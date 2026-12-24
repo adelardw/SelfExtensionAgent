@@ -1,0 +1,7 @@
+# H. Sensitivity to the per-request output ceiling
+
+G had 14 Relay-only strict successes. Nine coincided with an output limit in Single. This is post-assignment, so restricting to untruncated successes would not identify a treatment effect. Test whether the policy contrast survives a doubled maximum output allowance per request. Keep the aggregate budget unchanged.
+
+Re-run every one of the 67 matched states in G, with fresh requests in both arms. Same endpoint per task, same seed, identical verifier and all G settings except max_output_tokens increases from 1500 to 3000 for both. The governor may still impose a smaller cap per call. This is a ceiling change, not a requirement to use 3000 tokens. Keep 32000 total tokens, six calls, 105 seconds and USD 0.005 per run. USD 0.67 maximum for the full series. No model changes, retries or dropped assignments. Shuffle with a fresh seed. Preserve all receipts and seal before withheld tests.
+
+Primary sensitivity endpoint is strict Relay minus Single under the relaxed per-call ceiling, exact two-sided problem sign test at .05, ties removed. Report the G all-strata criterion as well. Report paired change in the policy gap between H and G, resampling the same problems in both together by corpus. Also report per-arm changes in truncation, cost and success. The test reuses problems, arose from the prior outcomes and runs later in time. Treat as a robustness check. Do not pool G and H as independent trials or infer a causal ceiling interaction from temporal contrasts.

@@ -2,45 +2,76 @@
   <img src="docs/sea_logo.svg" alt="SEA — self-extension-agent" width="640">
 </p>
 
-<p align="center">
-  <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white">
-  <img alt="LangGraph" src="https://img.shields.io/badge/LangGraph-1C3C3C?logo=langgraph&logoColor=white">
-  <img alt="LangChain" src="https://img.shields.io/badge/LangChain-1C3C3C?logo=langchain&logoColor=white">
-  <img alt="MCP" src="https://img.shields.io/badge/MCP-adapters-6E56CF">
-  <img alt="OpenAI" src="https://img.shields.io/badge/OpenAI-412991?logo=openai&logoColor=white">
-  <img alt="OpenRouter" src="https://img.shields.io/badge/OpenRouter-gateway-3a6ea5">
-  <img alt="Ollama" src="https://img.shields.io/badge/Ollama-local-000000?logo=ollama&logoColor=white">
-</p>
-<p align="center">
-  <img alt="Textual" src="https://img.shields.io/badge/Textual-TUI-5A4FCF">
-  <img alt="Rich" src="https://img.shields.io/badge/Rich-console-009688">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
-  <img alt="Pydantic" src="https://img.shields.io/badge/Pydantic-E92063?logo=pydantic&logoColor=white">
-  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white">
-  <img alt="LightRAG" src="https://img.shields.io/badge/LightRAG-graph%20KB-0E8088">
-  <img alt="BM25s" src="https://img.shields.io/badge/BM25s-retrieval-7c899c">
-  <img alt="TurboVec" src="https://img.shields.io/badge/TurboVec-vectors-0E8088">
-  <img alt="TextGrad" src="https://img.shields.io/badge/TextGrad-backward%20opt-D79B00">
-  <img alt="tests" src="https://img.shields.io/badge/tests-offline%20suite-3fae5a">
-</p>
-
 # self-extension-agent
 
-Local self-audit and enforced tool/API boundaries: [security controls and their limits](docs/security.md).
-Run `sea security audit --network`; no model calls or active network probes.
+[Русская версия](#self-extension-agent-русская-версия) · [Run locally](#quickstart-5-minutes) · [Design](docs/adr/0007-foundational-swarm.md) · [Security](docs/security.md)
 
-A self-extending, self-improving personal agent built on **LangGraph**. It picks a *thinking
-mode* per task, remembers the user across sessions, extends itself with skills, and **learns
-from its own traces** — treating its graph as a trainable program.
+**One model can work alone or delegate under a shared budget.** The Swarm controller
+selects a working profile, packs context, schedules nested groups and checks the result.
+A worker can pass a failing example to a peer. The parent decides whether to repair,
+integrate or stop. Admitting a result to reusable memory is a separate decision.
 
-Idea: a cheap model → a highly capable agent through the **harness**, not model size. Useful to
-everyone via **per-user optimization** (personalization = the path to universality), keeping
-context compact through **context engineering**.
+From a configured checkout, plan a change in a project you trust.
 
-Architectural principle — the **amortized agent**: with ReAct / plan-execute the cost per task is
-~constant; here every successful run leaves an artifact (pattern → habit → skill) that makes
-similar tasks cheaper and more reliable. Proven on a live bench: a warm pass is **−13% tokens
-with quality rising 78%→98%** (`scripts/amortize_bench.py`).
+```sh
+uv run sea code --root . --plan "Trace the retry path and propose a regression test"
+```
+
+See the [coding guide](docs/local_coding_harness.md) for model selection, live steering,
+required checks and delegation. Run `uv run sea security audit --network` for a local
+inspection without model calls or active network probes.
+
+## When is another candidate worth generating?
+
+[Manuscript](experiments/contrast/paper.pdf) · [Data and offline replay](experiments/contrast/README.md) · [Lean certificates](experiments/contrast/Certificate.lean) · [Independent reanalysis of earlier runs](experiments/publication_review/README.md)
+
+We froze three Python proposals per model and task on two low-cost models.
+The selector could ask for one reference answer. Each entry counts strict successes
+on both the probe panel and a separate audit set.
+
+| Cohort | First probe | Probe separating most pairs | All probe labels |
+|---|---:|---:|---:|
+| 72 HumanEval+ and MBPP+ tasks | 102/144 | 104/144 | 105/144 |
+| 96 further MBPP+ tasks | 120/192 | 121/192 | 122/192 |
+
+Six follow-up tasks had unusable references and count as zero for both models.
+**The follow-up did not establish a quality gain over the first probe.** Across both
+cohorts, 51 banks retained candidates that agreed but shared a panel error. A further
+13 deliveries passed the whole panel and failed the separate audit.
+
+**A live stopping test** on [50 further problems](experiments/contrast/prospective/report.json)
+used 126 requests. We saved each decision before collecting the 144 skipped proposals
+for comparison. Every one of the 90 gradable decisions matched the later full-bank
+check, including 74 strict hits, 13 abstentions and 3 false deliveries. Five problems
+had invalid references. The controller saved 57.6% of generation tokens in its online
+phase. The study paid for the controls as well. This result concerns fixed-order
+stopping. The full Swarm still needs evidence of a repeatable advantage on project work.
+
+## Does a repair worker improve the submitted program?
+
+[Full analysis](experiments/contrast/results.md) · [1,200 runs in CSV](experiments/contrast/assignments.csv) · [Offline archive](output/pdf/swarm-journal-replay.zip) · [Repair policy](experiments/contrast_admission/run.py) · [Follow-up design](experiments/contrast_followup/protocol.md)
+
+We forked the actual coding loop from a rejected write. Each run used one frozen
+Ministral 3B or Qwen 9B endpoint, one inference slot and a shared allowance for all workers.
+A public pass was rechecked against withheld inputs. Numbers count **strict deliveries**.
+
+| Policy | First comparison, 143 states | Locked follow-up, 67 other states |
+|---|---:|---:|
+| Owner with retries | 46 | 24 |
+| Workers, optional diagnostic links disabled | 54 | — |
+| Admit a feasible pair, cancel on first success | 55 | — |
+| Same pair with sibling diagnostics | 59 | 35 |
+
+In the [follow-up](experiments/contrast_followup/report.json) the pair with diagnostics won on 14 problems, lost on 3 and tied on 36 (two-sided sign test p = 0.013). It used 7.63% fewer tokens and 57.36% more attempts. All 11 net additional successes came from MBPP+. Both policies solved 4 of 6 HumanEval+ states. The requirement for gains on **both** corpora failed.
+
+At [twice the output ceiling](experiments/contrast_capacity/report.json) with unchanged total limits, the same 67 states yielded 36 versus 28 (p = 0.115). This sensitivity check used 18.19% fewer tokens in the Relay arm. It repeated the same problems.
+
+An earlier scheduling trial sent zero sibling diagnostics in 120 enabled runs. Changing admission
+led to 116 packed diagnostics in 104 of 143 runs. Enabling the channel added four strict
+successes versus the same paired schedule without messages. The 95% resampling range
+for the difference was −2.90 to +8.45 percentage points. The end-to-end comparison
+with the owner was exploratory in the first series. Only those two policies went into
+the follow-up. These are research settings. The default configuration is unchanged.
 
 ## Shared harness: software, mathematics, algorithms
 
@@ -136,8 +167,7 @@ see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 ## Quickstart (5 minutes)
 
 ```bash
-# 1. Get the code and install (adds the `sea` CLI)
-git clone <repo> && cd self_extension_agent
+# 1. Install from the repository root
 uv sync && uv pip install -e .
 .venv/bin/python -m playwright install chromium     # optional: stealth-browser search
 
@@ -170,7 +200,7 @@ sea config                                               # shows the effective e
 Nothing to configure beyond that: models, memory and skills ship with sensible defaults in
 `config.yml`. Not sure it works? `sea doctor` tells you exactly what is broken and how to fix it.
 
-## Benchmarks & results
+## Earlier assistant benchmarks
 
 Honest numbers from live runs — not benchmark-tuned. Two model tiers measured on GAIA (n=100 each).
 
@@ -188,8 +218,7 @@ huge CI). It costs MORE per token, not less. The cheap-tier **$0.81 is realistic
 (~$0.10/$0.40 + $0.09/$0.18) match the flat estimator. The strong tier's flat log read $0.45, but at
 **real prices** (gemini-3.1-flash-lite $0.25/$1.50, glm-5.1 $0.98/$3.08) the run's ~4.1M input /
 0.12M output tokens cost **≈ $1.2–4.4, ~$2.8\*** (\*per-call tokens aren't logged per role → a range;
-the exact figure is the OpenRouter bill). Aggregate Wilson intervals overlap → the gain is real but not
-yet significant at n=100; the L2 gap is solid. An earlier cheap-tier run scored 23% (run-to-run variance).
+the exact figure is the OpenRouter bill). The observed difference is descriptive. Separate Wilson intervals do not test a paired difference. An earlier cheap-tier run scored 23% (run-to-run variance).
 Context: GPT-4+plugins score ~15% on GAIA; top agents ~40–50% on L1 only.
 Reproduce: `AGENT_EVAL_MODE=1 AGENT_NO_BROWSER=1 python scripts/gaia_resilient.py 100 --jsonl data/eval/gaia100.jsonl`.
 **Raw per-task logs (proofs) + a no-network verifier: [`eval_results/gaia/`](eval_results/gaia/)** —
@@ -719,18 +748,73 @@ use requires a separate license from the author. Copyright © 2026 Yaroslav Serg
 
 # self-extension-agent (Русская версия)
 
-Самораширяющийся, самообучающийся персональный агент на **LangGraph**. Сам выбирает
-тип мышления под задачу, помнит пользователя между сессиями, расширяет себя навыками
-и **обучается на собственных трейсах**, относясь к своему графу как к обучаемой программе.
+**Swarm управляет работой одной модели с общим бюджетом.** Она может решить задачу
+самостоятельно, вызвать помощника или собрать вложенные группы. Контроллер выбирает
+профиль и объём контекста. Исполнители могут передавать друг другу контрпримеры.
+Родитель проверяет сборку. Для сохранения опыта в памяти действует отдельная проверка.
 
-Идея: дешёвая модель → высокоспособный агент за счёт **harness**, не размера модели.
-Полезен каждому через **оптимизацию под конкретного пользователя** (персонализация =
-метод универсальности), держа контекст компактным через **контекстный инжиниринг**.
+В настроенном проекте можно начать с плана изменений.
 
-Архитектурный принцип — **амортизированный агент**: у ReAct/plan-execute стоимость задачи
-~постоянна, здесь каждый успешный прогон оставляет артефакт (паттерн → привычка → навык),
-делающий похожие задачи дешевле и надёжнее. Проверено живым бенчем: тёплый проход
-**−13% токенов при росте качества 78%→98%** (`scripts/amortize_bench.py`).
+```sh
+uv run sea code --root . --plan "Найди причину повторных запросов и предложи регрессионный тест"
+```
+
+[Руководство](docs/local_coding_harness.md) · [Архитектура Swarm](docs/adr/0007-foundational-swarm.md) · [Безопасность](docs/security.md)
+
+## Когда стоит запрашивать ещё одно решение
+
+[Рукопись](experiments/contrast/paper.pdf) · [Данные и воспроизведение без API](experiments/contrast/README.md) · [Доказательства Lean](experiments/contrast/Certificate.lean) · [Пересчёт прежних экспериментов](experiments/publication_review/README.md)
+
+Для каждой задачи две модели независимо получили по три попытки написать функцию.
+При выборе решения можно было узнать один эталонный ответ. Успех требовал прохождения
+всех проверок, включая отложенные.
+
+| Выборка | Первый пример | Пример с максимумом расхождений | Все эталонные ответы |
+|---|---:|---:|---:|
+| 72 задачи HumanEval+ и MBPP+ | 102/144 | 104/144 | 105/144 |
+| Ещё 96 задач MBPP+ | 120/192 | 121/192 | 122/192 |
+
+У шести задач второй серии отказал эталон. Обеим моделям на них засчитан ноль.
+**Преимущество перед первым примером во второй серии не подтвердилось.**
+В двух сериях после устранения разногласий 51 группа кандидатов сохранила общую
+ошибку. Ещё 13 выбранных программ прошли все доступные проверки и провалили отложенные.
+
+**В третьей серии на [50 новых задачах](experiments/contrast/prospective/report.json)**
+исполнитель остановился после 126 запросов. Затем для контроля собрали ещё 144 варианта.
+При повторной проверке совпали все 90 оцениваемых решений. Из них 74 прошли строгую
+проверку, 13 закончились отказом и 3 оказались ошибочными. На пяти задачах отказал
+эталон. До контрольной генерации исполнитель использовал на 57,6% меньше токенов.
+Контроль тоже оплачен. Эксперимент проверяет раннюю остановку при заданном порядке
+попыток. Преимущество всего Swarm в разработке остаётся открытым вопросом.
+
+## Помогает ли второй исполнитель исправить программу
+
+[Разбор результатов](experiments/contrast/results.md) · [1 200 запусков в CSV](experiments/contrast/assignments.csv) · [Архив для проверки без API](output/pdf/swarm-journal-replay.zip) · [Планировщик эксперимента](experiments/contrast_admission/run.py) · [Протокол повторной проверки](experiments/contrast_followup/protocol.md)
+
+Сравнивали работу из одного и того же состояния после неудачной записи файла.
+В каждом запуске одна модель, Ministral 3B или Qwen 9B, и общий бюджет на всех участников.
+Засчитывали только сданный код, который прошёл повторную публичную и отложенную проверку.
+
+| Стратегия | Первая серия, 143 состояния | Повторная серия, 67 других состояний |
+|---|---:|---:|
+| Один агент с повторными попытками | 46 | 24 |
+| С исполнителями без дополнительных подсказок | 54 | — |
+| Пара с отменой второго запроса после успеха первого | 55 | — |
+| Та же пара с передачей диагностики между участниками | 59 | 35 |
+
+В [повторной серии](experiments/contrast_followup/report.json) у пары с диагностикой 14 побед, 3 поражения и 36 ничьих по задачам (двусторонний критерий знаков, p = 0,013). Она потратила на 7,63% меньше токенов, но сделала на 57,36% больше попыток. Все 11 дополнительных решений пришлись на MBPP+. На HumanEval+ обе стратегии справились с 4 из 6 случаев. Критерий улучшения **на обоих наборах** не выполнен.
+
+При [удвоенном лимите ответа](experiments/contrast_capacity/report.json) и прежнем общем бюджете на тех же 67 случаях получилось 36 против 28 (p = 0,115). Расход токенов у пары оказался ниже на 18,19%. Повторно использовали те же задачи.
+
+Раньше в 120 запусках с разрешённым обменом ни одно сообщение не дошло от одного
+исполнителя к соседнему. После изменения планировщика 116 сообщений попали в запросы
+в 104 из 143 запусков. Передача диагностики дала четыре дополнительных успеха по сравнению
+с такой же парой без сообщений. Диапазон разницы при повторной выборке задач составил
+от −2,90 до +8,45 процентного пункта. Сравнение всей стратегии с одиночным агентом
+выбрали после анализа первой серии. Во второй его зафиксировали заранее. Настройки
+по умолчанию остались прежними.
+
+Ниже приведена схема отдельного персонального ассистента на LangGraph.
 
 ## Архитектура
 
@@ -752,8 +836,7 @@ FastAPI), входящие в граф; ноды раскрашены по ро�
 ## Быстрый старт (5 минут)
 
 ```bash
-# 1. Код и установка (появится команда `sea`)
-git clone <repo> && cd self_extension_agent
+# 1. Установка из корня репозитория
 uv sync && uv pip install -e .
 .venv/bin/python -m playwright install chromium     # опц.: поиск через stealth-браузер
 
@@ -786,7 +869,7 @@ sea config                                               # покажет дей
 Больше настраивать нечего: модели, память и навыки идут с разумными дефолтами в `config.yml`.
 Не уверен, что всё поднялось? `sea doctor` скажет, что именно сломано и как чинить.
 
-## Бенчмарки и результаты
+## Ранние бенчмарки ассистента
 
 Честные числа из живых прогонов — не подгонялись под бенч. Два тира моделей замерены на GAIA (n=100 каждый).
 
@@ -804,8 +887,7 @@ glm-5.1 / deepseek-v4-pro заметно сильнее на агентских 
 цены (~$0.10/$0.40 + $0.09/$0.18) совпадают с единой ставкой оценщика. У сильного тира flat-лог дал $0.45,
 но по **реальным ценам** (gemini-3.1-flash-lite $0.25/$1.50, glm-5.1 $0.98/$3.08) на ~4.1M входных /
 0.12M выходных токенов прогона выходит **≈ $1.2–4.4, ~$2.8\*** (\*per-call токены по ролям не логируются →
-диапазон; точная сумма — в биллинге OpenRouter). Агрегатные Wilson-интервалы пересекаются → прирост реален,
-но на n=100 ещё не статзначим; по L2 разрыв уверенный. Более ранний прогон дешёвого тира дал 23%
+диапазон; точная сумма — в биллинге OpenRouter). Разница описательная. Отдельные интервалы Уилсона не проверяют парную разницу. Более ранний прогон дешёвого тира дал 23%
 (run-to-run разброс). Контекст: GPT-4+плагины дают
 ~15% на GAIA; топ-агенты ~40–50% только на L1. Воспроизведение:
 `AGENT_EVAL_MODE=1 AGENT_NO_BROWSER=1 python scripts/gaia_resilient.py 100 --jsonl data/eval/gaia100.jsonl`.

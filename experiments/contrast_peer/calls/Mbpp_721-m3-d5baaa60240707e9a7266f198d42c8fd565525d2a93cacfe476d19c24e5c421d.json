@@ -1,0 +1,19 @@
+{
+  "model": "m3",
+  "request": "d5baaa60240707e9a7266f198d42c8fd565525d2a93cacfe476d19c24e5c421d",
+  "source": "\"\"\"\nGiven a square matrix of size N*N, compute the maximum average path from the top-left to the bottom-right cell, moving only right or down.\n\nArgs:\n    matrix: A square matrix of integers representing cell costs.\n\nReturns:\n    The maximum average of all possible paths.\n\nExamples:\n    >>> maxAverageOfPath([[1, 2, 3], [6, 5, 4], [7, 3, 9]])\n    5.2\n    >>> maxAverageOfPath([[1, 0, 0], [1, 0, 0], [1, 0, 0]])\n    0.6\n\"\"\"\n\nimport sys\nfrom typing import List\n\n\ndef maxAverageOfPath(matrix: List[List[int]]) -> float:\n    if not matrix or len(matrix) == 0:\n        raise ValueError(\"Matrix must not be empty.\")\n    \n    n = len(matrix)\n    if n == 0 or any(len(row) != n for row in matrix):\n        raise ValueError(\"Matrix must be non-empty and square.\")\n    \n    # Initialize DP table for total cost and path length\n    dp_total = [[0.0 for _ in range(n)] for _ in range(n)]\n    dp_length = [[0 for _ in range(n)] for _ in range(n)]\n    \n    dp_total[0][0] = matrix[0][0]\n    dp_length[0][0] = 1\n    \n    # Fill first row (only right moves)\n    for j in range(1, n):\n        dp_total[0][j] = dp_total[0][j - 1] + matrix[0][j]\n        dp_length[0][j] = dp_length[0][j - 1] + 1\n    \n    # Fill first column (only down moves)\n    for i in range(1, n):\n        dp_total[i][0] = dp_total[i - 1][0] + matrix[i][0]\n        dp_length[i][0] = dp_length[i - 1][0] + 1\n    \n    # Fill the rest of the table\n    for i in range(1, n):\n        for j in range(1, n):\n            total_from_top = dp_total[i - 1][j] + matrix[i][j]\n            total_from_left = dp_total[i][j - 1] + matrix[i][j]\n            \n            if total_from_top >= total_from_left:\n                dp_total[i][j] = total_from_top\n                dp_length[i][j] = dp_length[i - 1][j] + 1\n            else:\n                dp_total[i][j] = total_from_left\n                dp_length[i][j] = dp_length[i][j - 1] + 1\n    \n    # Compute the maximum average\n    max_avg = -float('inf')\n    for i in range(n):\n        for j in range(n):\n            if i == 0 and j == 0:\n                continue\n            current_avg = dp_total[i][j] / dp_length[i][j]\n            if current_avg > max_avg:\n                max_avg = current_avg\n    \n    return max_avg",
+  "task": "Mbpp_721",
+  "usage": {
+    "input": 665,
+    "model": "mistralai/ministral-3b-2512",
+    "ms": 2439,
+    "output": 760,
+    "provider": "Mistral",
+    "status": "ok",
+    "tokens": 1425,
+    "tools": [
+      "submit"
+    ],
+    "usd": 0.00013098
+  }
+}
