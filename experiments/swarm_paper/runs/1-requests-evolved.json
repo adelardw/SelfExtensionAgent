@@ -1,0 +1,93 @@
+{
+  "admitted": 6,
+  "arm": "evolved",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 21.35,
+  "sha": "e92825c58e8a27d7eff217a7814013e6bbb6e826451d0ef0bef9b943b7371bc5",
+  "source": "\"\"\"Patch headers with changes.\"\"\"\n\nfrom typing import Any, Iterable, Tuple\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef patch(\n    headers: CaseInsensitiveDict[str],\n    changes: Iterable[Tuple[str, Any]],\n) -> CaseInsensitiveDict[str]:\n    \"\"\"Extend headers with patch.\n    \n    Args:\n        headers: A CaseInsensitiveDict of string fields.\n        changes: A single-pass iterable of (name, value) pairs.\n    \n    Returns:\n        A new requests.structures.CaseInsensitiveDict.\n    \n    Raises:\n        ValueError: If a name contains CR or LF or a string value contains CR or LF.\n    \"\"\"\n    # Materialize changes to avoid double iteration\n    change_list = list(changes)\n    \n    # Validate all changes first - reject any with CR or LF\n    for name, value in change_list:\n        if isinstance(value, str):\n            if '\\r' in name or '\\n' in name or '\\r' in value or '\\n' in value:\n                raise ValueError(\"Name or value contains CR or LF\")\n    \n    # Create a copy of the original headers\n    result = CaseInsensitiveDict(headers)\n    \n    # Track original keys to preserve order\n    original_keys_lower = {k.lower() for k in result}\n    \n    # Process each change\n    for name, value in change_list:\n        # Handle deletion when value is None\n        if value is None:\n            del result[name]\n        else:\n            lower_name = name.lower()\n            if lower_name in original_keys_lower:\n                # Update existing key - keep position\n                result[lower_name] = value\n            else:\n                # Add new key - append to end\n                result[name] = value\n    \n    return result",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "9adae61ca62fc9e23e13c0a88c20eb72a4974c480da026719877a04dbc3e18be",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "context_bytes": 178,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 3087,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e92825c58e8a27d7eff217a7814013e6bbb6e826451d0ef0bef9b943b7371bc5",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "verify",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "e92825c58e8a27d7eff217a7814013e6bbb6e826451d0ef0bef9b943b7371bc5",
+      "unique": 2
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00195856,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 22097,
+    "tokens_in": 16343,
+    "tokens_out": 5754,
+    "truncated_outputs": 0
+  }
+}

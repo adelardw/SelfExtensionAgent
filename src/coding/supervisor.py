@@ -66,6 +66,9 @@ class Supervisor:
             self.register(agent_id, agent_id, '')
         agent = self.agents[agent_id]
         if kind == 'request':
+            controller = getattr(self, 'obligation_control', None)
+            if controller:
+                controller.packed(agent_id, data.get('receipt') or {})
             agent.update(status='thinking', context=data.get('messages', []), reasoning='', output='',
                          receipt=data.get('receipt', {}))
         elif kind == 'reasoning':

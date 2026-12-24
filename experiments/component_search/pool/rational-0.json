@@ -1,0 +1,18 @@
+{
+  "case": "rational",
+  "error": "",
+  "problems": [],
+  "role": 0,
+  "sha": "7b5a32469d95cbe219fe6ab2e76477a5b7532de8fe3485fc36fc09cec1d22146",
+  "source": "def normal(n, d):\n    if d == 0:\n        raise ValueError('denominator cannot be zero')\n    if n == 0:\n        return (0, 1)\n    neg = (n < 0) != (d < 0)\n    n, d = abs(n), abs(d)\n    g = 1\n    while True:\n        q = n // d\n        r = n % d\n        if r == 0:\n            break\n        n, d = d, r\n        g *= q + 1 if q > 0 else 1\n        if q == 0:\n            break\n    while g > 1 and n % g == 0 and d % g == 0:\n        g //= 2\n        if g == 1:\n            break\n        while g > 1 and n % g == 0 and d % g == 0:\n            g //= 2\n    # Simplify by gcd properly\n    a, b = n, d\n    while b:\n        a, b = b, a % b\n    g = a\n    n //= g\n    d //= g\n    if neg:\n        n = -n\n    return (n, d)\n\ndef nearest(n, d):\n    num, den = normal(n, d)\n    if den == 0:\n        raise ValueError('denominator cannot be zero')\n    # Check for exact integer\n    if num % den == 0:\n        return num // den\n    # Determine floor and ceil\n    q = num // den\n    rem = num % den\n    if rem == 0:\n        return q\n    # Compare rem to half of den\n    # We want to round to nearest, ties to even\n    # If rem * 2 < den -> floor\n    # If rem * 2 > den -> ceil\n    # If rem * 2 == den -> tie, round to even\n    two_rem = rem << 1\n    if two_rem < den:\n        return q\n    elif two_rem > den:\n        return q + 1\n    else:\n        # Tie: round to even\n        if q & 1:\n            return q + 1\n        else:\n            return q\n\ndef balance(rows):\n    total_num = 0\n    total_den = 1\n    for row in rows:\n        if row is None or len(row) == 0:\n            continue\n        num, den = row[0], row[1]\n        if num == 0 and den == 1:\n            continue\n        # Normalize the fraction\n        n, d = normal(num, den)\n        # Find nearest integer\n        nearest_int = nearest(n, d)\n        # Compute difference: n/d - nearest_int = (n - nearest_int * d) / d\n        diff_num = n - nearest_int * d\n        diff_den = d\n        # Add to total using cross-multiplication\n        total_num = total_num * diff_den + diff_num * total_den\n        total_den = total_den * diff_den\n    if total_den == 0:\n        return (0, 1)\n    return normal(total_num, total_den)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00011158,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 973,
+    "tokens_in": 251,
+    "tokens_out": 722
+  }
+}

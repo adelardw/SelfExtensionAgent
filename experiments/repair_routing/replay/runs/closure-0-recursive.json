@@ -1,0 +1,293 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 18,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4"
+  ],
+  "answer": "from collections import defaultdict, deque\n\ndef order(nodes, edges, targets):\n    \"\"\"\n    Order nodes based on dependencies.\n    \n    Args:\n        nodes: iterable of all available keys\n        edges: list of tuples (u, v) meaning u is needed by v\n        targets: list of target nodes to compute prerequisites for\n    \n    Returns:\n        List of targets and their transitive prerequisites in dependency order\n    \"\"\"\n    node_set = set(nodes)\n    \n    # Build adjacency list: adj[v] contains all u such that u is needed by v\n    adj = defaultdict(set)\n    for u, v in edges:\n        if u in node_set and v in node_set:\n            adj[v].add(u)\n    \n    # Find all nodes reachable from targets (transitive prerequisites)\n    reachable = set()\n    queue = deque(targets)\n    for t in targets:\n        if t not in reachable:\n            reachable.add(t)\n            queue.append(t)\n    \n    while queue:\n        current = queue.popleft()\n        for dep in adj[current]:\n            if dep not in reachable:\n                reachable.add(dep)\n                queue.append(dep)\n    \n    # Build reverse adjacency for topological sort\n    rev_adj = defaultdict(set)\n    for u, v in edges:\n        if u in reachable and v in reachable:\n            rev_adj[u].add(v)\n    \n    # Calculate in-degree for each node\n    in_degree = {node: 0 for node in reachable}\n    for u in reachable:\n        for v in rev_adj[u]:\n            if v in in_degree:\n                in_degree[v] += 1\n    \n    # Track visited nodes to detect cycles\n    visited = set()\n    \n    # Process nodes in order of appearance in nodes\n    result = []\n    available = []\n    \n    for node in nodes:\n        if node not in reachable:\n            continue\n        if in_degree[node] == 0:\n            available.append(node)\n    \n    while available:\n        # Sort available by their position in original nodes list\n        available.sort(key=lambda x: next(i for i, n in enumerate(nodes) if n == x))\n        node = available.pop(0)\n        result.append(node)\n        visited.add(node)\n        \n        for dependent in rev_adj[node]:\n            if dependent not in visited:\n                in_degree[dependent] -= 1\n                if in_degree[dependent] == 0:\n                    available.append(dependent)\n    \n    # Check for remaining nodes with non-zero in-degree (cycle detected)\n    for node in reachable:\n        if node not in visited and in_degree[node] > 0:\n            raise ValueError(\"Cycle detected in dependency graph\")\n    \n    return result",
+  "arm": "recursive",
+  "case": "closure",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "2144a954e8d2e6b673ed27a2d0fd2e04c96ed0619fbb15b5e883a5cbb40562f3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 980,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "action": "repair",
+      "category": "types",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 2,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5125,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6235
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6235,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "a62d29fd68d673406627f3c61225f414d79045b90e1dbd2ec770a940b8c7455a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 40423,
+      "evidence_weight": 1,
+      "expected_tokens": 2244,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2244,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2073
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 4909
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "review",
+      "parent": "mind-1",
+      "payload_bytes": 5689
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2073,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4909,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft"
+      ],
+      "context_bytes": 5689,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "review",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "31b9081d89773858c69fa76f67a2f7a9ad05dee61a087e7bc9252024277fcf15",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "kind": "skip-draft"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "3b151447f2e624e59b32f99c2ee4993b5421b3cc14f2b726738c2a4162f4ef95",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason",
+        "repair",
+        "review"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "recursive-repeat",
+      "ref": "3fab0107fff25a4f35f9c6b472affca70e6ba84b5c0bfcba2203006bc2f08915"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "31b9081d89773858c69fa76f67a2f7a9ad05dee61a087e7bc9252024277fcf15",
+      "unique": 4
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/dependency_order.py"
+    },
+    {
+      "action": "repair",
+      "kind": "repair-feedback",
+      "scope": "675545346839ceb42e1fa772bc96eeb41dc190ccd0c208844a9faad29b95ced2",
+      "tokens": 2244,
+      "won": false
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 8.223,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3776,
+    "calls": 4,
+    "cost": 0.00084793,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1235,
+    "tokens": 8741,
+    "tokens_in": 5315,
+    "tokens_out": 3426,
+    "truncated_outputs": 0
+  }
+}

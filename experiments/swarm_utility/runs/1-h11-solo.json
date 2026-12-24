@@ -1,0 +1,41 @@
+{
+  "admitted": 9,
+  "arm": "solo",
+  "case": "h11",
+  "domain": "swe",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 20.411,
+  "sha": "2bf16f534f057b808ccc9369d9c9d3b184432b1f18826763111b14bfe23c1fc0",
+  "source": "from typing import Iterator, List, Tuple\n\nfrom ._events import Event, InformationalResponse, Response, Data, EndOfMessage\n\n\ndef collect(events: Iterator[Event], limit: int) -> Tuple[int, bytes, List[Tuple[bytes, bytes]]]:\n    \"\"\"Collect a complete HTTP response from an event iterator.\n    \n    Args:\n        events: An iterator of already parsed h11 events for one response.\n        limit: Maximum total number of bytes in the body.\n        \n    Returns:\n        A tuple of (status_code, bytes_body, list_of_raw_trailer_pairs).\n        \n    Raises:\n        ValueError: If the sequence is invalid, limit is negative, or body exceeds limit.\n    \"\"\"\n    if limit < 0:\n        raise ValueError(\"limit must be non-negative\")\n    \n    status_code = None\n    body_parts: List[bytes] = []\n    trailers: List[Tuple[bytes, bytes]] = []\n    \n    for event in events:\n        # Skip leading InformationalResponse events\n        if isinstance(event, InformationalResponse):\n            continue\n        \n        # Expect exactly one Response\n        if isinstance(event, Response):\n            if status_code is not None:\n                raise ValueError(\"Expected Response after skipping InformationalResponses, but got another Response\")\n            status_code = event.status_code\n            continue\n        \n        # After Response, expect Data or EndOfMessage\n        if isinstance(event, Data):\n            if status_code is None:\n                raise ValueError(\"Expected Response before Data\")\n            \n            # Check limit before adding\n            current_length = sum(len(part) for part in body_parts)\n            if current_length + len(event.data) > limit:\n                raise ValueError(\"Body would exceed limit\")\n            \n            body_parts.append(event.data)\n            continue\n        \n        # Expect EndOfMessage\n        if isinstance(event, EndOfMessage):\n            if status_code is None:\n                raise ValueError(\"Expected Response before EndOfMessage\")\n            \n            # Collect trailers using raw_items()\n            if event.headers is not None:\n                trailers.extend(event.headers.raw_items())\n            \n            # Join body parts\n            body = b''.join(body_parts)\n            return (status_code, body, trailers)\n        \n        # Unexpected event type\n        raise ValueError(f\"Unexpected event type: {type(event).__name__}\")\n    \n    # Premature exhaustion - no EndOfMessage received\n    raise ValueError(\"Premature exhaustion: EndOfMessage not received\")ollected data\n            return (status_code, b\"\".join(body_parts), trailers)\n        \n        # Unexpected event type\n        raise ValueError(f\"Unexpected event type: {type(event).__name__}\")\n    \n    # Premature exhaustion - no EndOfMessage received\n    raise ValueError(\"Premature exhaustion: EndOfMessage not received\")\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "checks": 2,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00282276,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 30393,
+    "tokens_in": 24409,
+    "tokens_out": 5984,
+    "truncated_outputs": 0
+  }
+}

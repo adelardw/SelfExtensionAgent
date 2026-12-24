@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(a,b):\n    if b == 0:\n        return a\n    # discount = b / 10000\n    # new_price = a * (1 - b/10000) = a * (10000 - b) / 10000\n    # We need to round to nearest integer, ties down.\n    # Formula for round half down: floor(x + 0.5 - epsilon) where epsilon is tiny positive? \n    # Actually standard round half up is floor(x + 0.5). Round half down is floor(x - 0.5 + 1) = ceil(x - 0.5)?\n    # Let's derive: value = N / D. Round half down means if fractional part is exactly 0.5, round down.\n    # Standard math: round(N/D) = floor((N + D/2) / D) for half-up.\n    # For half-down: we want floor((N + D/2 - 1) / D) ? No.\n    # Example: 3/2 = 1.5 -> 1. 4/2 = 2 -> 2.\n    # Half-up: floor((3+1)/2)=2 (wrong), floor((3+0.5)/2)=1.5->1. Wait.\n    # Python int division // is floor.\n    # To get round half up: (a * num + den // 2) // den ? No.\n    # Correct formula for round half up of x/y: (x + y//2) // y if y is even? No.\n    # General: floor((x + y/2) / y). In integers: (x * 2 + y) // (2*y) ? No.\n    # Let's use the property: round_half_up(n, d) = (n + d//2) // d works if we treat n/d as float? No.\n    # Correct integer arithmetic for round half up of A/B: (A + B//2) // B is wrong for odd B.\n    # Correct: (A * 2 + B) // (2 * B) is not right either.\n    # Let's stick to: result = floor(A/B + 0.5). \n    # A/B + 0.5 = (2A + B) / (2B). So floor((2A + B) / (2B)).\n    # This rounds 0.5 up. e.g. 1/2 -> (2+2)/4 = 1. 1/3 -> (2+3)/6 = 0.83->0. 2/3 -> (4+3)/6 = 1.16->1.\n    # We need round half DOWN. So 0.5 should go to 0.\n    # So we want floor(A/B - 0.5 + epsilon)? No, just strictly less than 0.5 goes down, >= 0.5 goes down? \n    # \"ties down\" means if fractional part is exactly 0.5, round towards zero (down for positive).\n    # So 1.5 -> 1. 1.49 -> 1. 1.51 -> 2.\n    # Formula: floor(A/B - 0.5 + 1e-9)? No.\n    # Logic: if remainder * 2 < denominator -> down. if remainder * 2 > denominator -> up. if equal -> down.\n    # So condition for up is remainder * 2 > denominator.\n    # Result = A // B + (1 if (A % B) * 2 > B else 0)\n    # Let's verify: 3/2 = 1 rem 1. 1*2=2. 2>2 False. Add 0. Result 1. Correct.\n    # 4/2 = 2 rem 0. 0*2=0. 0>2 False. Add 0. Result 2. Correct.\n    # 5/2 = 2 rem 1. 1*2=2. 2>2 False. Add 0. Result 2. Correct (2.5 -> 2).\n    # 7/2 = 3 rem 1. 1*2=2. 2>2 False. Add 0. Result 3. Correct (3.5 -> 3).\n    # 1/3 = 0 rem 1. 1*2=2. 2>3 False. Add 0. Result 0. Correct.\n    # 2/3 = 0 rem 2. 2*2=4. 4>3 True. Add 1. Result 1. Correct.\n    # So logic is: q = a_num // a_den; r = a_num % a_den; if r * 2 > a_den: q += 1\n    # Here numerator = a * (10000 - b), denominator = 10000.\n    # a is price in cents. b is basis points.\n    # discounted_value = a * (10000 - b) / 10000\n    # num = a * (10000 - b)\n    # den = 10000\n    # q = num // den\n    # r = num % den\n    # if r * 2 > den: q += 1\n    # return q\n    num = a * (10000 - b)\n    den = 10000\n    q = num // den\n    r = num % den\n    if r * 2 > den:\n        q += 1\n    return q",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001762,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1481
+  }
+}

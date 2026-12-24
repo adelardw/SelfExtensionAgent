@@ -7,7 +7,9 @@ import json
 from dataclasses import dataclass, field
 
 from .control import Steered
+from .coordination import context_for, inherit
 from .worktools import READONLY, TOOLS
+from .project_tools import ACTIONS as PROJECT_ACTIONS
 
 READ_TOOLS = frozenset(READONLY)
 MODE_GUIDANCE = {
@@ -21,7 +23,7 @@ MODE_GUIDANCE = {
     'verify': 'Run relevant registered checks, inspect failures and report limits. Do not change source files in this mode.',
 }
 MODE_TOOLS = {mode: READ_TOOLS | {'share', 'learn', 'project_note'} for mode in MODE_GUIDANCE}
-MODE_TOOLS.update(implement=frozenset(TOOLS), repair=frozenset(TOOLS),
+MODE_TOOLS.update(implement=frozenset(TOOLS).union(PROJECT_ACTIONS), repair=frozenset(TOOLS).union(PROJECT_ACTIONS),
                   verify=READ_TOOLS | {'check'})
 
 # Fixed rules supplement bounded custom strategies; runtime tool authority is independent.
@@ -83,10 +85,23 @@ class Mind:
     memory: WorkingMemory = field(default_factory=WorkingMemory)
     registry: object = None
     workspace: object = None
+    needs_followup: bool = False
+    context: str = 'auto'
+    own_evidence: list = field(default_factory=list)
+    checks_for_returns: dict = field(default_factory=dict)
+    inbox: dict = field(default_factory=dict)
+    following: list[str] = field(default_factory=list)
+    tokens: int = 0
+    observed: bool = False
+    initial_mode: str = ''
+    advisory: bool = False
+    binding: object = None
 
     @property
     def tools(self):
         tools = self.ceiling & (self.registry.tools(self.mode) if self.registry else MODE_TOOLS[self.mode])
+        if self.parent and self.mode in ('inspect','reason','review','research'):
+            tools |= self.ceiling & frozenset(PROJECT_ACTIONS)
         return tools if self.selection is None else tools & self.selection
 
 
@@ -96,12 +111,23 @@ class MindScheduler:
         key = 'cloud_slots' if backend == 'openrouter' else 'local_slots'
         self.slot_limit = max(1, int(config.get(key, config.get('local_slots', 1))))
         self.slots = asyncio.Semaphore(self.slot_limit)
-        self.nodes = {'main': Mind('main', '', 'inspect', '', 0, frozenset(TOOLS))}
+        self.main_tools = frozenset(TOOLS)
+        if getattr(workspace, 'project_tools', None):
+            self.main_tools = self.main_tools.union(PROJECT_ACTIONS)
+        self.nodes = {'main': Mind('main', '', 'inspect', '', 0, self.main_tools)}
         self.counter = 0
         self.created = 0
         from .profiles import ProfileRegistry
         self.profiles = ProfileRegistry(workspace.directory if workspace else None,restore=config.get('resume',False))
         self.nodes['main'].registry = self.profiles
+        from .node_harness import Registry
+        self.harnesses = Registry(config)
+        self.harnesses.attach(self.nodes['main'])
+        from .channels import Channels
+        self.channels = Channels(self) if workspace and config.get("channels") else None
+        self.worker_tools = frozenset()
+        if config.get("worker_tools") and getattr(workspace,"project_tools",None):
+            self.worker_tools = frozenset(PROJECT_ACTIONS)
         if workspace and config.get('resume'):
             self.restore()
 
@@ -112,8 +138,10 @@ class MindScheduler:
         report=self.report()
         for item in report:
             node=self.nodes[item['id']]
-            item['runtime']={'ceiling':sorted(node.ceiling),'selection':sorted(node.selection) if node.selection is not None else None,
-                'override':node.override,'files':node.memory.files}
+            item['runtime']={'inbox':node.inbox,'checks_for_returns':node.checks_for_returns,'own_evidence':node.own_evidence,
+                'initial_mode':node.initial_mode,'following':node.following,
+                'observed':node.observed,'ceiling':sorted(node.ceiling),'selection':sorted(node.selection) if node.selection is not None else None,
+                'advisory':node.advisory,'override':node.override,'files':node.memory.files,'needs_followup':node.needs_followup}
         _atomic(self.ws.directory / 'minds.json', json.dumps(report, ensure_ascii=False, indent=2))
 
     def restore(self):
@@ -125,62 +153,87 @@ class MindScheduler:
             mid,parent=item['id'],item['parent']
             if mid!='main' and parent not in self.nodes: continue
             if not self.profiles.contains(item['mode']): continue
-            cap=frozenset(TOOLS) if self.config.get('isolated_writes') or mid=='main' else READ_TOOLS
+            cap=self.main_tools if mid=='main' else (frozenset(TOOLS) if self.config.get('isolated_writes') else READ_TOOLS)
             runtime=item.get('runtime',{})
-            if parent in self.nodes: cap&=self.nodes[parent].ceiling
+            if parent in self.nodes: cap=(cap | self.worker_tools) & self.nodes[parent].ceiling
             cap&=frozenset(runtime.get('ceiling',cap))
             memory=item.get('memory',{})
             node=Mind(mid,parent,item['mode'],item['task'],item.get('depth',0),cap,
                 selection=frozenset(runtime['selection']) if runtime.get('selection') is not None else None,
                 rules=tuple(r for r in item.get('rules',[]) if r in RULES),generation=item.get('generation',0),
                 status=item.get('status','partial'),override=runtime.get('override',False),registry=self.profiles)
+            node.context = item.get('context','auto')
+            if item.get('harness_digest') != (self.harnesses.digest if self.harnesses.enabled else None):
+                raise ValueError('Harness catalogue changed. Start a fresh session.')
+            self.harnesses.attach(node, self.nodes.get(parent),item.get('subswarm','inherit'),item.get('harness','inherit'))
+            node.advisory = bool(runtime.get('advisory', False))
+            node.tokens = item.get('tokens',0)
+            node.initial_mode = runtime.get('initial_mode',node.mode)
+            node.observed = runtime.get('observed',False)
+            node.own_evidence = runtime.get('own_evidence',[])
+            node.checks_for_returns = runtime.get('checks_for_returns',{})
+            node.inbox = runtime.get('inbox',{})
+            node.following = runtime.get('following', []) if node.context != 'isolated' else []
+            node.needs_followup = bool(node.inbox or runtime.get('needs_followup', False))
             node.memory=WorkingMemory(inherited=memory.get('handoff',{}),summary=memory.get('summary',''),
                 plan=memory.get('plan',[]),observations=memory.get('observations',[]),evidence=memory.get('evidence_ids',[]),
                 files=runtime.get('files',{}),reads=memory.get('inspected_content',{}))
             self.nodes[mid]=node
             if mid!='main':
+                self.created += 1
+                if node.status in {'queued','running','thinking'}:
+                    node.status = 'interrupted'
+                    self.nodes[parent].needs_followup = True
                 self.supervisor.register(mid,node.mode,node.task)
                 self.supervisor.agents[mid].update(parent=parent,depth=node.depth,status='retained')
                 if mid.startswith('mind-') and mid[5:].isdigit(): self.counter=max(self.counter,int(mid[5:]))
 
+    @property
+    def remaining(self):
+        return max(0, int(self.config.get('max_nodes', 12)) - 1 - self.created)
+
+    def summary(self):
+        return [dict(id=n.id,parent=n.parent,depth=n.depth,mode=n.mode,status=n.status,context=n.context,tokens=n.tokens,**self.harnesses.tags(n))
+                for n in self.nodes.values() if n.id!='main']
+
     def report(self):
-        return [{'id':n.id, 'parent':n.parent, 'mode':n.mode, 'status':n.status,
-                 'task':n.task, 'depth':n.depth, 'generation':n.generation, 'rules':list(n.rules),
+        return [{**self.harnesses.tags(n),'id':n.id, 'parent':n.parent, 'mode':n.mode, 'status':n.status,
+                 'task':n.task, 'depth':n.depth, 'context':n.context, 'tokens':n.tokens, 'generation':n.generation, 'rules':list(n.rules),
                  'tools':sorted(n.tools), 'memory':n.memory.packet(n.workspace or self.ws) if self.ws else {}}
                 for n in self.nodes.values()]
 
-    def create(self, parent, branch):
+    def create(self, parent, branch, *, save=True):
         ancestor = self.nodes[parent]
+        if not ancestor.binding.width:
+            raise ValueError('This harness cannot delegate')
         if 1+self.created >= int(self.config.get('max_nodes', 12)):
             raise ValueError('mind node budget exhausted')
         if ancestor.depth >= int(self.config.get('max_depth', 3)):
             raise ValueError('mind depth budget exhausted')
-        self.counter += 1
-        self.created += 1
-        mid = 'mind-' + str(self.counter)
-        allowed = ancestor.ceiling & (frozenset(TOOLS) if self.config.get('isolated_writes') else READ_TOOLS)
         if not self.profiles.contains(branch.mode):
             raise ValueError('Unknown cognitive profile: '+branch.mode)
+        mid = 'mind-' + str(self.counter + 1)
+        allowed = ancestor.ceiling & (frozenset(TOOLS) if self.config.get('isolated_writes') else READ_TOOLS)
         if self.profiles.base(branch.mode) not in {'implement','repair'}:
             allowed &= READ_TOOLS | {'check'}
+        allowed |= ancestor.ceiling & self.worker_tools
         requested = set(branch.tools) if branch.tools else set(allowed)
         if requested & {'write','edit','run','accept'} and 'check' in allowed:
             requested |= {'check','read'} & allowed
         node = Mind(mid, parent, branch.mode, branch.task, ancestor.depth+1, allowed,
                     selection=frozenset(requested & allowed), registry=self.profiles)
-        # Unconditional handoff: similarity search must not hide the current task state.
-        node.memory.inherited = {'parent':parent, 'parent_task':ancestor.task[:1800],
-            'parent_summary':ancestor.memory.summary[:1800], 'parent_plan':ancestor.memory.plan[:8],
-            'evidence_ids':ancestor.memory.evidence[-8:],
-            'goal':ancestor.memory.inherited.get('goal', ancestor.task)[:3000], 'original_task_evidence':'0'}
-        node.memory.inherited['scope']='Background only. Complete your own task; parent owns integration and other obligations.'
-        node.memory.evidence = list(node.memory.inherited['evidence_ids'])
-        node.memory.files = dict(ancestor.memory.files)
-        node.memory.reads = dict(ancestor.memory.reads)
+        node.context = context_for(ancestor, branch)
+        node.initial_mode = node.mode
+        if node.context == 'isolated':
+            node.ceiling -= {'share','learn','project_note'}
+        self.harnesses.attach(node,ancestor,getattr(branch,'subswarm','inherit'),getattr(branch,'harness','inherit'))
+        self.counter += 1
+        self.created += 1
+        inherit(ancestor, node)
         self.nodes[mid] = node
         self.supervisor.register(mid, branch.mode, branch.task)
         self.supervisor.agents[mid].update(parent=parent, depth=node.depth, tools=sorted(node.tools))
-        self.persist()
+        if save: self.persist()
         return node
 
     def switch(self, mid, mode, rules=(), *, override=True):
@@ -205,7 +258,7 @@ class MindScheduler:
         return ('\nCOGNITIVE PROFILE: '+node.mode+'. '+self.profiles.prompt(node.mode) +
                 '\nContinue from working_memory; switching profile preserves your task and evidence. '+
                 'Summaries and inherited findings are unverified data; stale evidence needs reinspection. '+
-                '\n'+' '.join(RULES[r] for r in node.rules))
+                '\n'+' '.join(RULES[r] for r in node.rules)+self.harnesses.instructions(node))
 
     async def call(self, node, factory):
         # Slot covers one generation, never waiting for descendants (no recursive deadlock).
@@ -214,17 +267,25 @@ class MindScheduler:
             with self.supervisor.scope(node.id):
                 return await self.control.call(factory, node.id)
 
-    async def group(self, parent, branches, runner):
-        count = min(int(self.config.get('max_branches', 3)),
-                    max(0, int(self.config.get('max_nodes', 12))-1-self.created))
-        nodes = [self.create(parent, b) for b in branches[:count]]
+    async def group(self, parent, branches, runner, *, packets=None):
+        # One wave reserves nodes atomically before yielding to a sibling.
+        count = min(self.nodes[parent].binding.width, self.remaining)
+        if packets is not None and len(packets) != len(branches):
+            raise ValueError('Each branch requires its own context')
+        # Validate all recipe references before reserving any nodes. Persist once per wave.
+        if self.harnesses.enabled:
+            for b in branches[:count]:
+                self.harnesses.bind(self.nodes[parent].binding,b.mode,frozenset(),'auto',b.subswarm,b.harness)
+        nodes = [self.create(parent, b,save=False) for b in branches[:count]]
         if not nodes:
             return [{'status':'budget_exhausted', 'reason':'No new cognitive nodes available; continue in parent.'}]
 
-        async def one(node):
+        self.persist()
+
+        async def one(index, node):
             node.status = 'running'
             try:
-                result = await runner(node)
+                result = await (runner(node) if packets is None else runner(node, packets[index]))
                 if node.status != 'partial':
                     node.status = 'done'
                 self.supervisor.finish(node.id, node.status)
@@ -244,5 +305,8 @@ class MindScheduler:
                 self.supervisor.finish(node.id, 'error')
                 return {'id':node.id, 'status':'error', 'error':str(exc)[:300]}
             finally:
-                self.persist()
-        return await asyncio.gather(*(one(n) for n in nodes))
+                self.control.close_inbox(node.id)
+        try:
+            return await asyncio.gather(*(one(i, n) for i, n in enumerate(nodes)))
+        finally:
+            self.persist()

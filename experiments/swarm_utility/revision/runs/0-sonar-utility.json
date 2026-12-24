@@ -1,0 +1,235 @@
+{
+  "admitted": 10,
+  "arm": "utility",
+  "case": "sonar",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 46.378,
+  "sha": "34d44eaccde3381acdd9bb7b1b1491167d88a140f616182e17573dd54719fd37",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Binary classification predictor for sonar returns.\n    \n    Parameters:\n        X: Training features (n_samples, 60)\n        y: Training labels (n_samples,) - arbitrary integer codes\n        X_test: Test features (m_samples, 60)\n    \n    Returns:\n        Predictions for test set in row order (m_samples,)\n    \"\"\"\n    # Compute class centroids\n    classes = np.unique(y)\n    n_classes = len(classes)\n    \n    centroids = np.zeros((n_classes, X.shape[1]))\n    for i, c in enumerate(classes):\n        mask = y == c\n        centroids[i] = X[mask].mean(axis=0)\n    \n    # Compute within-class scatter matrix (regularized)\n    scatter = np.zeros((X.shape[1], X.shape[1]))\n    for i, c in enumerate(classes):\n        mask = y == c\n        if np.sum(mask) > 1:\n            diff = X[mask] - centroids[i]\n            scatter += diff.T @ diff / (np.sum(mask) - 1)\n    scatter /= n_classes\n    \n    # Add stronger regularization for numerical stability\n    scatter += np.eye(X.shape[1]) * 0.1\n    \n    # Compute inverse scatter matrix once\n    scatter_inv = np.linalg.inv(scatter)\n    \n    # Compute Mahalanobis distance to each centroid for each test point\n    m = X_test.shape[0]\n    distances = np.zeros((m, n_classes))\n    \n    for j in range(m):\n        x = X_test[j]\n        for i in range(n_classes):\n            diff = x - centroids[i]\n            distances[j, i] = np.sqrt(np.dot(diff, np.dot(scatter_inv, diff)))\n    \n    # Assign to closest centroid\n    predictions = classes[np.argmin(distances, axis=1)]\n    \n    return predictions\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "366c7b2d335e3be46d29ab3eceb9cc7d1d0c2105dfbed7832970c45079b7dae4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "reason",
+      "estimates": [
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 271,
+          "prior_tokens": 2097,
+          "role": "repair",
+          "tried": 0
+        },
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 416,
+          "prior_tokens": 1632,
+          "role": "reason",
+          "tried": 0
+        },
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 211,
+          "prior_tokens": 1562,
+          "role": "implement",
+          "tried": 0
+        }
+      ],
+      "kind": "utility",
+      "stalls": 0,
+      "threshold": 108
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        308
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "main",
+      "tokens_available": 25276,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1503
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1503,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "28e23b86f6b8db095c8dc4408c11bcbc96d349726f4e93f87828fb03b84d39f3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "gain": 0,
+      "kind": "utility-result",
+      "role": "reason",
+      "stalls": 1,
+      "tokens": 3115
+    },
+    {
+      "action": "implement",
+      "estimates": [
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 211,
+          "prior_tokens": 1562,
+          "role": "implement",
+          "tried": 0
+        }
+      ],
+      "kind": "utility",
+      "stalls": 1,
+      "threshold": 166
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        45
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "main",
+      "tokens_available": 22161,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1503
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1503,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "ab4e252e8ba647f331ed61c6411ee0a2fd59e5f5725c47bef01949043dfa659d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "gain": 0,
+      "kind": "utility-result",
+      "role": "implement",
+      "stalls": 2,
+      "tokens": 750
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "saturated",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "366c7b2d335e3be46d29ab3eceb9cc7d1d0c2105dfbed7832970c45079b7dae4",
+      "unique": 3
+    },
+    {
+      "budget": {
+        "accounted": 30271,
+        "auxiliary_calls": 2,
+        "auxiliary_left": 0,
+        "call_limit": 10,
+        "estimated": 0,
+        "limit": 42000,
+        "main_calls": 7,
+        "main_floor": 5,
+        "provider_bound_overruns": 0,
+        "remaining": 11729,
+        "reserved": 0
+      },
+      "checks": 5,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00291559,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 30271,
+    "tokens_in": 21707,
+    "tokens_out": 8564,
+    "truncated_outputs": 0
+  }
+}

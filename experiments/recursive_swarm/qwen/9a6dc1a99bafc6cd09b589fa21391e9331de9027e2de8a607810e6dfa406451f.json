@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from httpx import Response\nfrom datetime import datetime, timezone\nimport math\n\ndef schedule(responses: iter[Response], now: datetime, cap: int, total: int) -> list[int]:\n    delays = []\n    consumed_total = 0\n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            break\n        retry_after = resp.headers.get('Retry-After', '').strip()\n        if not retry_after:\n            break\n        wait = _parse_retry_after(retry_after, now)\n        if wait is None or wait > total - consumed_total:\n            break\n        wait = max(0, min(wait, cap))\n        delays.append(wait)\n        consumed_total += wait\n    return delays\n\ndef _parse_retry_after(value: str, now: datetime) -> int | None:\n    # Check for HTTP date format (contains comma)\n    if ',' in value:\n        try:\n            dt = datetime.fromisoformat(value.replace(' ', 'T').replace('+00:00', ''))\n            delta = dt - now\n            seconds = delta.total_seconds()\n        except ValueError:\n            return None\n        # Floor negatives to zero\n        if seconds < 0:\n            return 0\n        # Ceil positive fractions\n        return math.ceil(seconds)\n    else:\n        # ASCII unsigned decimal seconds\n        try:\n            seconds = int(value)\n        except ValueError:\n            return None\n        if seconds < 0:\n            return 0\n        return math.ceil(float(seconds))",
+  "usage": {
+    "calls": 1,
+    "cost": 8.687e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 908
+  }
+}

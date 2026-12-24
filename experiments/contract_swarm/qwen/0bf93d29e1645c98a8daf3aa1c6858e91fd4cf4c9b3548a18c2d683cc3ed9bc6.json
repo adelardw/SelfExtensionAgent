@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    X = X.copy()\n    Z = Z.copy()\n    mask_x = np.isnan(X)\n    mask_z = np.isnan(Z)\n    col_medians = np.nanmedian(X, axis=0)\n    for i in range(X.shape[1]):\n        if mask_x[:,i].any():\n            X[mask_x[:,i], i] = col_medians[i]\n        if mask_z[:,i].any():\n            Z[mask_z[:,i], i] = 0.0\n    mean = np.mean(X, axis=0)\n    std = np.std(X, ddof=0, axis=0)\n    std[std == 0] = 1.0\n    return (X - mean) / std, Z - mean\n\ndef predict(X, y, X_test):\n    _, Z_train = transform(X, np.zeros_like(X))\n    centroids = {}\n    for k in np.unique(y):\n        idx = y == k\n        centroids[k] = np.mean(X[idx], axis=0)\n    X_test_imp, _ = transform(X_test, np.zeros_like(X_test))\n    preds = []\n    for row in X_test_imp:\n        scores = {k: np.sum((row - centroids[k])**2) for k in centroids}\n        min_val = min(scores.values())\n        best = [k for k, v in scores.items() if v == min_val][0]\n        preds.append(best)\n    return np.array(preds)",
+  "usage": {
+    "calls": 1,
+    "cost": 7.486e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 716
+  }
+}

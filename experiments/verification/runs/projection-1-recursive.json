@@ -1,0 +1,388 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 9,
+    "read": 17,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Projection of scores onto the probability simplex.\n\nThe probability simplex is the set of nonnegative vectors whose entries sum to one.\n\nThe function :func:`project` returns the Euclidean projection of a real vector\nonto the simplex, i.e., the closest point (in Euclidean distance) in the simplex.\n\nThe algorithm is permutation-equivariant and translation-invariant.\n\nReferences\n----------\n1. Duchi, J., Shalev-Shwartz, S., & Singer, Y. (2011).\n   The complexity of exactly solving the projection onto the simplex problem.\n   Journal of Machine Learning Research, 12(1), 2303-2320.\n\n2. Chen, J., & Wang, P. (2012).\n   Projection onto the probability simplex: Algorithms and complexity.\n   arXiv preprint arXiv:1210.5401.\n\n\"\"\"\nfrom numbers import Real\nimport numpy as np\n\nfrom sklearn.utils._array_api import _is_numpy_namespace\nfrom sklearn.utils.validation import check_array\n\n\ndef project(x: Real | np.ndarray) -> np.ndarray:\n    \"\"\"\n    Project a real vector onto the probability simplex.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_,)\n        Input vector of shape (n_,). Must be nonempty and contain finite\n        real numbers in the range [-1e8, 1e8].\n\n    Returns\n    -------\n    p : ndarray of shape (n_,)\n        The Euclidean projection of x onto the probability simplex.\n        The result is a 1-D NumPy array of float dtype with nonnegative\n        entries summing to one, in the same order as the input.\n\n    Notes\n    -----\n    The projection is unique and can be computed in O(n log n) time\n    by sorting the entries and finding the threshold where the\n    solution becomes positive. The implementation below uses a\n    linear-time selection algorithm via sorting (O(n log n)), which is\n    simple and accurate enough for the required absolute accuracy 1e-6.\n\n    The function is permutation-equivariant: for any permutation matrix\n    P, project(P @ x) = P @ project(x).\n    It is translation-invariant: for any constant c, project(x + c)\n    equals project(x) (since adding a constant shifts all entries equally\n    and the projection onto the simplex does not change the relative\n    differences).\n\n    Raises\n    ------\n    ValueError\n        If x is empty or contains non-finite values.\n\n    Examples\n    --------\n    >>> project([1, 2, 3])\n    array([0.        , 0.333..., 0.666...])\n    >>> project([-1, 2, 3])\n    array([0.        , 0.333..., 0.666...])\n    >>> project([0.5, 0.5, 0.5])\n    array([0.333..., 0.333..., 0.333...])\n    \"\"\"\n    # Convert to array and check shape\n    x = check_array(x, ensure_1d=True, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input vector must be nonempty.\")\n    if not np.all(np.isfinite(x)):\n        raise ValueError(\"Input vector must contain only finite values.\")\n\n    # Simple projection onto the simplex using the standard algorithm:\n    # Sort descending, find the largest k such that x[k] + (sum_{i=1..k} x[i] - 1) / k > 0,\n    # then set the first k entries to max(0, x[i] - theta) where theta is chosen so that\n    # the sum of the positive part equals 1.\n    # Implementation from Duchi et al. (2011).\n\n    # Work on a copy to avoid modifying input\n    y = x.copy()\n    # Sort descending\n    idx = np.argsort(y)[::-1]  # descending order\n    y_sorted = y[idx]\n\n    # Find the threshold\n    cumsum = np.cumsum(y_sorted)\n    n = y_sorted.shape[0]\n\n    # Find the largest k such that y_sorted[k-1] + (cumsum[k-1] - 1) / k > 0\n    # i.e., y_sorted[k-1] > 1/k - (cumsum[k-1] - y_sorted[k-1]) / k\n    # Equivalent condition: y_sorted[k-1] > (1 - (cumsum[k-1] - y_sorted[k-1])) / k\n    # Simpler: solve for theta where sum_i max(y_i - theta, 0) = 1.\n    # We can use the standard method:\n    # Let tau be the threshold such that exactly the entries > tau are kept positive.\n    # Find the largest index k where y_sorted[k] > (cumsum[k] - 1) / (k + 1)\n    # Actually the standard algorithm:\n    #   Sort y in descending order: y[1] >= y[2] >= ... >= y[n]\n    #   Find the largest k such that y[k] > (sum_{i=1..k} y[i] - 1) / k\n    #   Set theta = (sum_{i=1..k} y[i] - 1) / k\n    #   Then p[i] = max(y[i] - theta, 0)\n    # We'll implement this directly.\n\n    # Compute the candidate k\n    # We'll iterate over k from 1 to n\n    # Use vectorized search for efficiency\n    # Compute the condition for each k\n    # Let s_k = cumsum[k-1] (sum of first k elements)\n    # Condition: y_sorted[k-1] > (s_k - 1) / k\n    # We want the largest k satisfying this.\n    # Note: y_sorted is 0-indexed, so y_sorted[k-1] is the k-th largest.\n\n    # Edge case: if all y_sorted <= 0, then projection is uniform (1/n)\n    if y_sorted[0] <= 0:\n        # All non-positive -> projection is uniform\n        return np.full_like(y, 1.0 / n, dtype=float)\n\n    # Find the largest k satisfying the condition\n    # We'll use a loop for clarity (n is small in typical usage)\n    # but could be vectorized; loop is fine and accurate.\n    k = 0\n    for i in range(n):\n        # i is 0-indexed, corresponding to k = i+1\n        s = cumsum[i]  # sum of first i+1 elements\n        if y_sorted[i] > (s - 1.0) / (i + 1):\n            k = i + 1\n        else:\n            # Since y_sorted is descending, once the condition fails for some i,\n            # it will fail for all larger i, so we can break early.\n            break\n\n    # If k == 0 (should not happen because we checked all <=0), fallback to uniform\n    if k == 0:\n        return np.full_like(y, 1.0 / n, dtype=float)\n\n    # Compute theta for the found k\n    s_k = cumsum[k - 1]  # sum of first k elements\n    theta = (s_k - 1.0) / k\n\n    # Project: p[i] = max(y[i] - theta, 0)\n    p_sorted = np.maximum(y_sorted - theta, 0.0)\n\n    # Map back to original order\n    p = np.empty_like(y)\n    p[idx] = p_sorted\n\n    # Due to floating-point errors, ensure nonnegativity and sum to 1 within tolerance\n    # Clip very small negatives to zero\n    p[p < 0] = 0.0\n    # Renormalize to sum exactly 1 (optional but safe)\n    # However, the algorithm already ensures sum = 1 up to machine precision.\n    # We do a final renormalization to correct any tiny drift.\n    total = p.sum()\n    if abs(total - 1.0) > 1e-12:\n        # Only renormalize if total is not extremely close to 1\n        # This handles cases where all entries become zero (should not happen with k>=1)\n        p = p / total\n\n    return p",
+  "arm": "recursive",
+  "case": "projection",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "17d98c76fc460e9ef9ef9109808a8fed02b9971672026d76b3c4032c6d01fa15",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 34063,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 14,
+      "context_bytes": 1682,
+      "kind": "reference",
+      "path": "sklearn/metrics/pairwise.py"
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 8253
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 8253,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "a1262cced149794e52fd411248913cf4debd6537b86b381eedc66602d8dc0a75",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 30507,
+      "evidence_weight": 2,
+      "expected_tokens": 3556,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 3556,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "action": "pair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.5
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 7586
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 4221
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 7586,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 4221,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "c1aa1017214ef0bbb043053ab0fd19f241505903f6c613255f600f6bc410755e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "f78d484252eee2c725a22d702646976c8af337f4ccb7442fd868a9bb169b797d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 24963,
+      "evidence_weight": 2,
+      "expected_tokens": 2772,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 5544,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 4221
+    },
+    {
+      "actor": "mind-4",
+      "channels": [],
+      "context_bytes": 4221,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "caed35d73c577c7bc6e59afb2d02e19073d52174fb8750259fa6d64a25deecf1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 22958,
+      "evidence_weight": 2,
+      "expected_tokens": 2005,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 2005,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 2,
+      "stalls": 3,
+      "workers": 1
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 3,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-3"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason"
+      ],
+      "source": "mind-3"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-3"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "17d98c76fc460e9ef9ef9109808a8fed02b9971672026d76b3c4032c6d01fa15",
+      "unique": 5
+    },
+    {
+      "action": "repair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "8dad4a28cc18499d374ef8f27234741caa0707dd6663d90cbf37b0c86cc4326c",
+      "tokens": 3556,
+      "won": false
+    },
+    {
+      "action": "pair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "8dad4a28cc18499d374ef8f27234741caa0707dd6663d90cbf37b0c86cc4326c",
+      "tokens": 5544,
+      "won": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 110.707,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 12608,
+    "calls": 12,
+    "cost": 0.00265662,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3309,
+    "tokens": 41049,
+    "tokens_in": 32593,
+    "tokens_out": 8456,
+    "truncated_outputs": 0
+  }
+}

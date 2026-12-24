@@ -1,0 +1,97 @@
+{
+  "config": {
+    "action_protocol": "tools",
+    "adaptive_tools": true,
+    "allow_web": false,
+    "backend": "openrouter",
+    "checks": {
+      "public": [
+        "public"
+      ]
+    },
+    "cloud_context_tokens": 49152,
+    "context_target_bytes": 8500,
+    "learn": false,
+    "max_cost_usd": 0.0015,
+    "max_failed_checks": 4,
+    "max_input_usd_per_million": 0.12,
+    "max_output_tokens": 1400,
+    "max_output_usd_per_million": 0.2,
+    "max_total_tokens": 9000,
+    "max_turns": 16,
+    "max_wall_seconds": 86400,
+    "model": "qwen/qwen3.5-9b",
+    "navigation": {
+      "backend": "lexical"
+    },
+    "planning": "adaptive",
+    "provider_only": [
+      "primeintellect/bf16"
+    ],
+    "provider_retries": 0,
+    "required_checks": [
+      "public"
+    ],
+    "source_prefetch_bytes": 3000,
+    "stall_turns": 7,
+    "structured_output": "auto",
+    "supervisor_review": false,
+    "temperature": 0.2,
+    "timeout_seconds": 70,
+    "trajectory_logging": false
+  },
+  "files": {
+    "hidden.py": "759e921797d6ebb699655c3bc8d84ded9d44369bd3c1fc530bd9d4498852cae8",
+    "protocol.md": "c9160f89bf33a282e45539ba07dc8f4330235076e4c1acd64518ab3fe0acdc68",
+    "recovery.py": "cc4071f895f7d5e8fbd8adb920afdcd07a5cc16d6b9ca8a021032487202c007e",
+    "run.py": "cbfaae7e890039cc35d2663484f1b8d65eb2a92e8efa22cbaf41aba755d68cdd",
+    "swarm.py": "71d2e3e4f17954a3acfabe2b2afc408d66cbda92fc5d51a930e9cab5800243f6"
+  },
+  "tasks": {
+    "bounds": {
+      "family": "math",
+      "public": "assert unit(iter([(-2,-3),(3,10)]))==(2,3) and total([(-2,-3),(3,10)])==2 and total([(0,-1)])==0",
+      "task": "unit(rows) takes one-shot (a,b) integers imposing a*x<=b for integer x. Return tight inclusive (lower,upper), using None for unbounded sides. Return None if inconsistent. total(rows) uses unit to return number of integer solutions or None if infinite. Exact arbitrary precision."
+    },
+    "congruence": {
+      "family": "math",
+      "public": "assert unit(iter([(3,4),(5,6)]))==(11,12) and total([(0,2),(0,3)])==6 and total([(1,2),(0,4)]) is None",
+      "task": "unit(rows) takes one-shot (residue, positive modulus) integer pairs. Return (least nonnegative common solution, lcm of moduli) or None if inconsistent. Empty gives (0,1). No brute force. total(rows) uses unit to return smallest strictly positive solution or None."
+    },
+    "events": {
+      "family": "swe",
+      "public": "assert unit(iter([(1,3),(3,7),(4,6)]))==[(1,1),(4,2),(6,1),(7,0)] and total([(1,3),(1,2)])==1",
+      "task": "unit(rows) takes one-shot (start,end) integer half-open intervals with start<=end. Return sorted list of (time,active_count) after simultaneous changes, omitting zero net changes and empty intervals. total(rows) uses unit to return length of time covered by exactly two intervals."
+    },
+    "holes": {
+      "family": "swe",
+      "public": "assert unit(iter([(4,8),(2,6),(10,100)]))==[(0,2),(8,10)] and total(iter([(5,98)]))==29",
+      "task": "unit(rows) takes one-shot (start,end) integer half-open intervals inside [0,100], start<=end. Return sorted list of maximal uncovered nonempty intervals inside [0,100] as tuples. total(rows) uses unit to return sum of squares of gap lengths."
+    },
+    "linear": {
+      "family": "math",
+      "public": "assert unit(iter([(2,4,6),(2,0,2)]))==[(2,3),(0,1)] and total([(2,4,6),(1,3,4)])==11 and total([(0,1,2)]) is None",
+      "task": "unit(rows) takes one-shot (a,b,m) integer triples m>0 requiring a*x=b mod m. Return list of normalized (smallest nonnegative residue, positive reduced modulus) for each in input order or None if any individually impossible. total(rows) uses unit and returns least nonnegative simultaneous solution or None, empty gives 0. No brute force."
+    },
+    "loss": {
+      "family": "ml",
+      "public": "assert unit(iter([(2,1,3),(2,0,4)]))=={2:3} and total(iter([(2,1,3),(2,0,4),(8,0,1)]))==2 and total([]) is None",
+      "task": "unit(rows) takes one-shot (integer class, true target, prediction) triples. Return dict class -> mean absolute error. total(rows) uses unit to return unweighted mean of class MAEs, or None for no samples."
+    },
+    "merge": {
+      "family": "swe",
+      "public": "assert unit(iter([(2,4),(1,2),(7,7)]))==[(1,4)] and total(iter([(3,7),(1,4)]))==6",
+      "task": "unit(rows) takes one-shot (start,end) integer pairs with start <= end. Return sorted list of disjoint half-open intervals merging overlaps and touches, drop empty. total(rows) uses unit to return union length."
+    },
+    "ranking": {
+      "family": "ml",
+      "public": "assert unit(iter([(1,1),(1,0),(0,0)]))==[(0,0,1),(1,1,1)] and total([(1,1),(1,0),(0,0)])==.75 and total([]) is None",
+      "task": "unit(rows) takes one-shot (integer score,binary label) pairs. Return sorted ascending list of (score,positives,negatives) grouped by score. total(rows) uses unit to compute ROC AUC with half credit for ties in O(n log n), or None if a class is missing."
+    },
+    "recall": {
+      "family": "ml",
+      "public": "assert unit(iter([(0,0,1),(0,1,3),(1,0,0)]))=={0:0.25} and total([(1,2,1),(2,2,2)])==0.5 and total([]) is None",
+      "task": "unit(rows) takes one-shot (true_class,predicted_class,nonnegative_integer_weight) triples. Return dict class -> weighted recall only for positive true support. total(rows) uses unit to return unweighted mean of these recalls or None when undefined."
+    }
+  }
+}

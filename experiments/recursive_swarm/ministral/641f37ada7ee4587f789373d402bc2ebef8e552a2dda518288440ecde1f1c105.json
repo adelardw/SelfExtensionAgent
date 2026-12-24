@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def schedule(responses, now, cap, total):\n    delays = []\n    for response in responses:\n        if response.status_code not in {429, 503} or not 'Retry-After' in response.headers:\n            break\n        retry_after = response.headers['Retry-After'].strip()\n        try:\n            if retry_after.isdigit():\n                retry_after = int(retry_after)\n            else:\n                # Parse HTTP date (e.g., 'Mon, 01 Jan 2024 00:00:04 GMT')\n                date_str = retry_after.split(',')[0].strip()\n                date_obj = datetime.strptime(date_str, '%a, %d %b %Y %H:%M:%S %Z').astimezone()\n                retry_after = (date_obj - now).total_seconds()\n        except ValueError:\n            continue\n        retry_after = max(0, min(int(retry_after), cap))\n        delays.append(retry_after)\n        total -= retry_after\n        if total <= 0:\n            break\n    return delays",
+  "usage": {
+    "calls": 1,
+    "cost": 8.26e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 826
+  }
+}

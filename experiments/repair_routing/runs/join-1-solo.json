@@ -1,0 +1,72 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 3,
+    "preview": 2,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nGrouped backward nearest-time join.\n\nProvides `indexer` that for each row in left picks the same key with greatest\ntime <= left time from right, breaking ties by last original right position.\nIf tolerance is provided, accept gaps at most that nonnegative integer.\n\"\"\"\nfrom __future__ import annotations\n\nimport bisect\nfrom typing import List, Tuple, Any\n\nimport numpy as np\n\nfrom pandas._typing import Hashable\n\n\ndef indexer(\n    left: List[Tuple[Hashable, int]],\n    right: List[Tuple[Hashable, int]],\n    tolerance: int | None = None,\n) -> List[int]:\n    \"\"\"\n    Return a list of right positions in left input order.\n\n    For each row pick the same key with greatest time <= left time,\n    breaking ties by LAST original right position. Missing gives -1.\n    If tolerance is provided accept gaps at most that nonnegative integer.\n\n    Parameters\n    ----------\n    left : list of (key, time) pairs, unsorted\n    right : list of (key, time) pairs, unsorted\n    tolerance : int or None, default None\n        If provided, accept gaps at most this nonnegative integer.\n        i.e., right time <= left time + tolerance\n\n    Returns\n    -------\n    list[int]\n        Positions in right (0-based) matching the rule, or -1 if no match.\n    \"\"\"\n    # Build per-key lists of (time, original_position) for right\n    right_by_key = {}\n    for pos, (key, time) in enumerate(right):\n        if key not in right_by_key:\n            right_by_key[key] = []\n        right_by_key[key].append((time, pos))\n\n    # For each key, sort by time ascending, and keep only the best candidate\n    # for each time? Actually we need greatest time <= left time with tie-break\n    # by last original right position (i.e., highest pos among equal times).\n    # So for each key we sort by time ascending, and for equal times keep the\n    # largest pos. Then we can binary search on time.\n    for key in right_by_key:\n        lst = right_by_key[key]\n        # sort by time ascending, then by pos descending (so that for equal times\n        # the last original position comes first in the sorted list for that time)\n        lst.sort(key=lambda x: (x[0], -x[1]))\n        # filter to keep only the best candidate for each time:\n        # after sorting by time ascending and pos descending, for equal times\n        # the first entry has the largest pos, so we keep it and drop subsequent\n        # equal-time entries\n        filtered = []\n        prev_time = None\n        for time, pos in lst:\n            if prev_time is None or time != prev_time:\n                filtered.append((time, pos))\n                prev_time = time\n            # if time == prev_time, we already have the largest pos (since sorted\n            # by -pos), so skip\n        right_by_key[key] = filtered\n\n    # Process left in order\n    result = []\n    for left_key, left_time in left:\n        if left_key not in right_by_key:\n            result.append(-1)\n            continue\n\n        lst = right_by_key[left_key]\n        # lst is sorted by time ascending\n        # find greatest time <= left_time (with tolerance)\n        # tolerance means right_time <= left_time + tolerance\n        # equivalently, we need right_time <= left_time + tolerance\n        # but also right_time <= left_time (since we want <= left_time)\n        # Actually tolerance relaxes the <= condition: accept gaps at most tolerance\n        # i.e., if right_time <= left_time + tolerance, it's acceptable.\n        # However we still want the greatest time <= left_time + tolerance?\n        # The spec: \"accept gaps at most that nonnegative integer\" and \"greatest time <= left time\"\n        # with tolerance means we allow right_time to be up to left_time + tolerance.\n        # So we search for greatest time <= left_time + tolerance.\n        target = left_time + (tolerance if tolerance is not None else 0)\n        # binary search for rightmost time <= target\n        lo, hi = 0, len(lst)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if lst[mid][0] <= target:\n                lo = mid + 1\n            else:\n                hi = mid\n        # lo is first index where time > target, so candidate index is lo-1\n        idx = lo - 1\n        if idx < 0:\n            result.append(-1)\n        else:\n            # idx points to the greatest time <= target\n            # tie-break by LAST original right position is already ensured by\n            # keeping only the largest pos for each time during filtering\n            result.append(lst[idx][1])\n\n    return result\n        # we need the greatest time <= left time. So we need all times,\n        # but for equal times we want the largest pos. Since we sorted by\n        # time ascending and pos descending, the first occurrence of a given\n        # time will have the largest pos among that time. Subsequent same-time\n        # entries have smaller or equal pos and are dominated (since time equal\n        # and pos smaller), so they can be dropped.\n        filtered = []\n        last_time = None\n        for time, pos in lst:\n            if time == last_time:\n                # same time, pos is <= previous pos (because we sorted pos desc),\n                # so skip\n                continue\n            filtered.append((time, pos))\n            last_time = time\n        right_by_key[key] = filtered\n\n    # For each key, extract sorted times and corresponding positions\n    # (positions are already in order of increasing time due to filtering)\n    key_times = {}\n    key_positions = {}\n    for key in right_by_key:\n        lst = right_by_key[key]\n        times = [t for t, _ in lst]\n        positions = [p for _, p in lst]\n        key_times[key] = times\n        key_positions[key] = positions\n\n    # Process left in order\n    result = []\n    for key_l, time_l in left:\n        if key_l not in key_times:\n            result.append(-1)\n            continue\n\n        times = key_times[key_l]\n        positions = key_positions[key_l]\n\n        # Find greatest time <= time_l (with tolerance)\n        # tolerance: accept gaps at most tolerance, i.e., right time <= left time + tolerance\n        # So we need greatest time <= time_l + tolerance\n        target = time_l + (tolerance if tolerance is not None else 0)\n\n        # binary search for rightmost time <= target\n        lo, hi = 0, len(times)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if times[mid] <= target:\n                lo = mid + 1\n            else:\n                hi = mid\n        # lo is first index where times[lo] > target, so candidate index is lo-1\n        idx = lo - 1\n        if idx < 0:\n            result.append(-1)\n            continue\n\n        # Among all times <= target, we need greatest time <= time_l (without tolerance)\n        # Actually tolerance allows right time up to time_l + tolerance, but we still\n        # need greatest time <= time_l? The spec: \"accept gaps at most that nonnegative integer.\"\n        # Means if tolerance is provided, we accept right time <= left time + tolerance.\n        # So we should find greatest time <= time_l + tolerance, but also ensure time <= time_l?\n        # The phrase \"greatest time <= left time\" with tolerance means we allow right time\n        # to be up to left time + tolerance? Let's read: \"If tolerance is provided accept gaps\n        # at most that nonnegative integer.\" Typically a tolerance in time joins allows right\n        # time to be within tolerance after left time? But \"backward nearest-time join\" suggests\n        # picking right with greatest time <= left time, but tolerance relaxes the <= to <= left time + tolerance.\n        # So we find greatest time <= time_l + tolerance.\n        # However tie-breaking by last original right position already handled by filtering.\n        # So we use target = time_l + tolerance.\n        # Already computed idx as greatest index with times[idx] <= target.\n        # But we must ensure times[idx] <= time_l? No, tolerance allows up to time_l + tolerance.\n        # So idx is correct.\n\n        # However we must also ensure that among equal times we pick the last original position.\n        # Our filtering kept only the largest pos for each time, so positions[idx] is the last pos for that time.\n        # That satisfies tie-breaking.\n\n        result.append(positions[idx])\n\n    return result",
+  "arm": "solo",
+  "case": "join",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 89.187,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 12736,
+    "calls": 10,
+    "cost": 0.00294144,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 10
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3822,
+    "tokens": 42271,
+    "tokens_in": 31401,
+    "tokens_out": 10870,
+    "truncated_outputs": 1
+  }
+}

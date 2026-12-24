@@ -1,0 +1,224 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 6,
+    "read": 13,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "error"
+    }
+  ],
+  "arm": "prior",
+  "budget": {
+    "accounted": 27309,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 5,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 36691,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0026707049999999998
+  },
+  "candidates": {
+    "83d9cb466555c286b60c9743e2f62ad174afae6572b276e30e45257d81f9c814": "\"\"\"Pool statistics module for merging batch summaries.\"\"\"\n\nimport numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"Merge per-batch summaries into (mean, population_variance).\n    \n    Parameters\n    ----------\n    n : array-like of shape (n_batches,)\n        Nonnegative integer count array.\n    means : array-like of shape (n_batches, n_features)\n        Mean values for each batch.\n    variances : array-like of shape (n_batches, n_features)\n        Population variance values for each batch.\n    \n    Returns\n    -------\n    mean : ndarray of shape (n_features,)\n        Pooled mean.\n    variance : ndarray of shape (n_features,)\n        Pooled population variance.\n    \n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \"\"\"\n    n = np.asarray(n, dtype=np.int64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n    \n    valid_mask = n > 0\n    if not np.any(valid_mask):\n        raise ValueError(\"Total count is zero\")\n    \n    valid_indices = np.where(valid_mask)[0]\n    total_n = n[valid_mask].sum()\n    \n    weighted_sum = (n[valid_mask] * means[valid_mask]).sum(axis=0)\n    pooled_mean = weighted_sum / total_n\n    \n    sum_sq = (n[valid_mask] * (variances[valid_mask] + means[valid_mask]**2)).sum(axis=0)\n    pooled_variance = sum_sq / total_n - pooled_mean**2\n    \n    return pooled_mean, pooled_variance\n",
+    "c12366644e79199bc0178f32262e26e448dd01ad4e07b603c75210269bbb2b68": "\"\"\"Pool statistics module for merging batch summaries.\"\"\"\n\nimport numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"Merge per-batch summaries into (mean, population_variance).\n    \n    This function combines statistics from multiple batches using a numerically\n    stable algorithm that avoids materializing samples. It handles zero-size\n    batches by ignoring them and raises an error if the total count is zero.\n    \n    Parameters\n    ----------\n    n : array-like of shape (n_batches,)\n        Nonnegative integer count array for each batch.\n    \n    means : array-like of shape (n_batches, n_features)\n        Mean values for each batch.\n    \n    variances : array-like of shape (n_batches, n_features)\n        Population variance values for each batch.\n    \n    Returns\n    -------\n    mean : ndarray of shape (n_features,)\n        Pooled mean across all batches.\n    \n    variance : ndarray of shape (n_features,)\n        Pooled population variance across all batches.\n    \n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \n    Notes\n    -----\n    Uses a numerically stable algorithm based on the identity:\n    Var(X) = E[X^2] - E[X]^2\n    \n    Zero-size batches are ignored even when their statistics are NaN.\n    \"\"\"\n    n = np.asarray(n, dtype=np.int64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n    \n    # Filter out zero-size batches\n    valid_mask = n > 0\n    \n    if not np.any(valid_mask):\n        raise ValueError(\"Total count is zero\")\n    \n    # Get valid indices\n    valid_indices = np.where(valid_mask)[0]\n    \n    # Compute total count\n    total_n = n[valid_mask].sum()\n    \n    # Compute weighted sum of means\n    weighted_sum = (n[valid_mask] * means[valid_mask]).sum(axis=0)\n    pooled_mean = weighted_sum / total_n\n    \n    # Compute sum of squares using the identity:\n    # sum(x^2) = sum(n_i * (variance_i + mean_i^2))\n    # This avoids cancellation issues for large means\n    sum_of_squares = (n[valid_mask] * (variances[valid_mask] + means[valid_mask]**2)).sum(axis=0)\n    \n    # Compute pooled variance: Var = E[X^2] - E[X]^2\n    pooled_variance = sum_of_squares / total_n - pooled_mean**2\n    \n    return pooled_mean, pooled_variance\n",
+    "c32120eeec34e8f1161e6b5cee79343c2bee4ebb61f8694ff6befe0087a9f7f6": "\"\"\"Pool statistics module for merging batch summaries.\"\"\"\n\nimport numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"Merge per-batch summaries into (mean, population_variance).\n    \n    This function combines statistics from multiple batches using a numerically\n    stable algorithm that avoids materializing samples. It handles zero-size\n    batches by ignoring them and raises an error if the total count is zero.\n    \n    Parameters\n    ----------\n    n : array-like of shape (n_batches,)\n        Nonnegative integer count array for each batch.\n    \n    means : array-like of shape (n_batches, n_features)\n        Mean values for each batch.\n    \n    variances : array-like of shape (n_batches, n_features)\n        Population variance values for each batch.\n    \n    Returns\n    -------\n    mean : ndarray of shape (n_features,)\n        Pooled mean across all batches.\n    \n    variance : ndarray of shape (n_features,)\n        Pooled population variance across all batches.\n    \n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \n    Notes\n    -----\n    Uses a numerically stable algorithm based on the identity:\n    Var(X) = E[X^2] - E[X]^2\n    \n    Zero-size batches are ignored even when their statistics are NaN.\n    \"\"\"\n    n = np.asarray(n, dtype=np.int64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n    \n    # Filter out zero-size batches\n    valid_mask = n > 0\n    \n    if not np.any(valid_mask):\n        raise ValueError(\"Total count is zero\")\n    \n    # Get valid indices\n    valid_indices = np.where(valid_mask)[0]\n    \n    # Compute total count\n    total_n = n[valid_mask].sum()\n    \n    # Compute weighted sum of means\n    weighted_sum = (n[valid_mask] * means[valid_mask]).sum(axis=0)\n    pooled_mean = weighted_sum / total_n\n    \n    # Compute sum of squares using the identity:\n    # sum(x^2) = sum(n_i * (variance_i + mean_i^2))\n    # This avoids cancellation issues for large means\n    sum_of_squares = (n[valid_mask] * (variances[valid_mask] + means[valid_mask]**2)).sum(axis=0)\n    \n    # Compute pooled variance: Var = E[X^2] - E[X]^2\n    pooled_variance = sum_of_squares / total_n - pooled_mean**2\n    \n    return np.asarray(pooled_mean), np.asarray(pooled_variance)\n"
+  },
+  "case": "pool",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 1,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 1,
+    "joint-cap": 1,
+    "joint-outcome": 1,
+    "joint-plan": 3,
+    "marginal": 2,
+    "preview": 2,
+    "profile-start": 1,
+    "recovery-choice": 2,
+    "recovery-result": 1,
+    "recovery-stall": 1,
+    "recursive-group": 1,
+    "recursive-lattice": 2,
+    "recursive-lattice-result": 1,
+    "recursive-return": 1,
+    "recursive-topology": 2,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-symptom": 2,
+    "selection": 1,
+    "swarm-choice": 5,
+    "unavailable": 1
+  },
+  "final": "c12366644e79199bc0178f32262e26e448dd01ad4e07b603c75210269bbb2b68",
+  "initial": "56101ee48f17eb852457cb6903008c0d1e0901de3526a3b6f4a94e3773a3eff8",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "ee929091ee11c0c353444fa1db464b64588d6d9f2efd2d6a801642f1fb4b5326",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8351,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "8ad67ba709096ded230ea8e1810ae93c6886be1a8461fe521aa9d7a7c7df6740",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14702,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "25a3904be3b6babad2d2310f257c227175c75a9b4745d1079fd3921d7cf00fb6",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 8706,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "3faa250d6a394b15b6958e4eb576f9e8eff5e0d0bae962633e9a14ace09d6f7f",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 2003,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "befe818e7739a1bdd9a3b7e0424469389955ec4aa45668e5d1bd12756bbd788b",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 12634,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "1d63f204e8599c416a711a81a9ac5d45535adc2e96bc38cbcaeb119a1b7e7b1e",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 13704,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "5eb1ccccdb56dcc473397e9df343d5414bd11c541adf6c10a1637f34df426a8c",
+      "index": 7,
+      "parent_evidence": false,
+      "payload_bytes": 13915,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "c12366644e79199bc0178f32262e26e448dd01ad4e07b603c75210269bbb2b68",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 4,
+      "candidate": "83d9cb466555c286b60c9743e2f62ad174afae6572b276e30e45257d81f9c814",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "c12366644e79199bc0178f32262e26e448dd01ad4e07b603c75210269bbb2b68",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "c32120eeec34e8f1161e6b5cee79343c2bee4ebb61f8694ff6befe0087a9f7f6",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 6,
+      "candidate": "c12366644e79199bc0178f32262e26e448dd01ad4e07b603c75210269bbb2b68",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 7,
+      "candidate": "c12366644e79199bc0178f32262e26e448dd01ad4e07b603c75210269bbb2b68",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "mind-2",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 33.557,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.0026707,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 5157,
+    "tokens": 27309,
+    "tokens_in": 18573,
+    "tokens_out": 8736,
+    "truncated_outputs": 1
+  }
+}

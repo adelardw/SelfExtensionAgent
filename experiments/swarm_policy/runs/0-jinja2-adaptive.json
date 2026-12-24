@@ -1,0 +1,171 @@
+{
+  "admitted": 16,
+  "arm": "adaptive",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-5",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 47.877,
+  "sha": "e30f04b25f2df8c5e5b6d02235cddad348f3d4f9edac2f7a433796c6a2baa52b",
+  "source": "\"\"\"Group consecutive items by key filter for Jinja2 templates.\"\"\"\n\nfrom typing import Any, Callable, Dict, List, Optional, Tuple, Union\n\nfrom typing import Any, Callable, Dict, List, Optional, Tuple, Union\n\nfrom .utils import consume, make_attrgetter\nfrom .utils import pass_environment\nfrom .environment import Environment\n\n\ndef _group_consecutive(items: Any, key_func: Callable[[Any], Any]) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items by their key value without sorting.\"\"\"\n    result: List[Tuple[Any, List[Any]]] = []\n    \n    if items is None or not hasattr(items, '__iter__') or isinstance(items, str):\n        return result\n    \n    iterator = iter(items)\n    try:\n        first_item = next(iterator)\n        current_key = key_func(first_item)\n        current_group: List[Any] = [first_item]\n        \n        for item in iterator:\n            item_key = key_func(item)\n            # For case-insensitive comparison, use casefold on strings only\n            if isinstance(current_key, str) and isinstance(item_key, str):\n                if current_key.casefold() == item_key.casefold():\n                    current_group.append(item)\n                else:\n                    result.append((current_key, current_group))\n                    current_key = item_key\n                    current_group = [item]\n            elif current_key == item_key:\n                current_group.append(item)\n            else:\n                result.append((current_key, current_group))\n                current_key = item_key\n                current_group = [item]\n        \n        # Don't forget the last group\n        result.append((current_key, current_group))\n    except StopIteration:\n        pass\n    \n    return result\n\n\ndef runs(\n    items: Any,\n    attribute: Optional[str] = None,\n    default: Optional[Any] = None,\n    case_sensitive: bool = False\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items by a key attribute.\n    \n    Usage in templates: rows|runs('user.name') or rows|runs\n    \n    Returns a list of (key, list_of_original_items) for consecutive equal keys\n    without sorting. Default uses each item itself.\n    \n    :param items: Iterable to group\n    :param attribute: Attribute path to extract as key (e.g., 'user.name' for nested attrs)\n    :param default: Value to replace missing attribute values with\n    :param case_sensitive: Whether string comparisons should be case-sensitive\n    :return: List of (key, list_of_original_items) tuples\n    \"\"\"\n    # Get the key extraction function\n    if attribute is not None:\n        key_func = make_attrgetter(attribute, default=default, case_sensitive=case_sensitive)\n    else:\n        key_func = lambda x: x\n    \n    return _group_consecutive(items, key_func)\n\n\ndef install(environment: Any) -> None:\n    \"\"\"Register the runs filter on the given Jinja2 environment.\"\"\"\n    from .environment import Environment\n    \n    if isinstance(environment, Environment):\n        environment.filters['runs'] = runs\n    else:\n        raise TypeError(\"Expected a Jinja2 Environment instance\")\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "57435a48b23d20e391bfd2eccd805d8465bea1f53a4150bcca3db5bd103d9c9f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4551,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "6cbbafd0df84f0201fb15e3c683d01b4dde686616a02b76ddf628a854dd99f9c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "67153566f3070da9c49d0c5f4dfb0ee5f5579b88e056af77ac85b287b915c67e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "0a8c47931549a47742b4e43d8d8466d05896cfa941f664ddf78b2ead6463c0ab",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 5592,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "94fab5f20801bf507c099baa39980983fc866eac783ea008c243a7d72eb030ac",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 2,
+      "source_actor": "mind-3"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors",
+        "repair_hint"
+      ],
+      "context_bytes": 3845,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "57435a48b23d20e391bfd2eccd805d8465bea1f53a4150bcca3db5bd103d9c9f",
+      "unique": 5
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 15,
+    "cost": 0.00485228,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 15
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 50736,
+    "tokens_in": 37243,
+    "tokens_out": 13493,
+    "truncated_outputs": 1
+  }
+}

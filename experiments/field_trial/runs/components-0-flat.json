@@ -1,0 +1,122 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 8,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency layers module for parallel execution layering.\"\"\"\n\nfrom collections import defaultdict\nfrom itertools import chain\n\n\ndef blocks(vertices, edges):\n    \"\"\"\n    Return strongly connected components sorted within and by first vertex position.\n    \n    Parameters\n    ----------\n    vertices : iterable\n        Ordered distinct string IDs representing graph vertices.\n    edges : iterable\n        Edges (u,v) meaning u must precede v. May repeat.\n    \n    Returns\n    -------\n    list of lists\n        List of strongly connected components, each sorted internally,\n        and components sorted by first vertex position in original vertices list.\n    \n    Raises\n    ------\n    ValueError\n        If an edge references an unknown endpoint.\n    \"\"\"\n    # Validate vertices\n    vertex_set = set(vertices)\n    \n    # Validate edges and build adjacency\n    for u, v in edges:\n        if u not in vertex_set:\n            raise ValueError(f\"Unknown endpoint {u}\")\n        if v not in vertex_set:\n            raise ValueError(f\"Unknown endpoint {v}\")\n    \n    # Build reverse adjacency for SCC algorithm\n    adj = defaultdict(set)\n    for u, v in edges:\n        adj[u].add(v)\n    \n    # Get SCCs using sympy's implementation\n    from sympy.utilities.iterables import strongly_connected_components\n    \n    # Convert to format expected by strongly_connected_components\n    # It expects edges as an iterable of 2-tuples\n    edge_tuples = list(edges)\n    scc_result = strongly_connected_components(edge_tuples)\n    \n    # Convert back to lists and sort within each component\n    result = [sorted(scc) for scc in scc_result]\n    \n    # Sort components by first vertex position in original vertices list\n    def first_vertex_position(comp):\n        return vertices.index(comp[0])\n    \n    result.sort(key=first_vertex_position)\n    \n    return result\n\n\ndef layers(vertices, edges):\n    \"\"\"\n    Return waves of components where each wave removes all predecessor-free components.\n    \n    Parameters\n    ----------\n    vertices : iterable\n        Ordered distinct string IDs representing graph vertices.\n    edges : iterable\n        Edges (u,v) meaning u must precede v. May repeat.\n    \n    Returns\n    -------\n    list of lists of lists\n        Each inner list represents a wave containing components that can be\n        executed in parallel. Empty graph gives [].\n    \n    Raises\n    ------\n    ValueError\n        If an edge references an unknown endpoint.\n    \"\"\"\n    # Handle empty graph\n    if not vertices:\n        return []\n    \n    # Get blocks (SCCs)\n    components = blocks(vertices, edges)\n    \n    if not components:\n        return []\n    \n    # Build dependency map: which components depend on which\n    # For each component, track which other components it depends on\n    comp_deps = defaultdict(set)\n    \n    # Map vertices to their component index\n    vertex_to_comp = {}\n    for i, comp in enumerate(components):\n        for v in comp:\n            vertex_to_comp[v] = i\n    \n    # Build dependencies between components\n    for u, v in edges:\n        comp_u = vertex_to_comp[u]\n        comp_v = vertex_to_comp[v]\n        if comp_u != comp_v:\n            comp_deps[comp_v].add(comp_u)\n    \n    # Process waves\n    remaining = set(range(len(components)))\n    waves = []\n    \n    while remaining:\n        # Find all components with no remaining predecessors\n        ready = set()\n        for comp_idx in remaining:\n            if not comp_deps[comp_idx].intersection(remaining):\n                ready.add(comp_idx)\n        \n        if not ready:\n            # Cycle detected - shouldn't happen with proper SCC handling\n            break\n        \n        # Sort ready components by first vertex position\n        def first_vertex_position(comp_idx):\n            return vertices.index(components[comp_idx][0])\n        \n        ready_sorted = sorted(ready, key=first_vertex_position)\n        \n        # Add this wave\n        waves.append([components[i] for i in ready_sorted])\n        \n        # Remove processed components\n        remaining -= ready\n    \n    return waves\n",
+  "arm": "flat",
+  "case": "components",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "dda478bdf38e162fc8162bfc2d7fc24436a401f910ee6f00dd76dac8409c1d0b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2502,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2502,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2502,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "58a85affaf4459061acc3a2ea7d20338803b450822c496e2b1d64e56d25b72b4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "61be0ebff6468650aaadf07da0637e9917a5372a611616b29e54155a8b6a13c2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "9b2e5d5c9a04c7172ee95349ff41753e22d9728cd44f251c19906af98c00a86a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "dda478bdf38e162fc8162bfc2d7fc24436a401f910ee6f00dd76dac8409c1d0b",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 25.237,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 12,
+    "cost": 0.00263703,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1045,
+    "tokens": 33648,
+    "tokens_in": 28991,
+    "tokens_out": 4657,
+    "truncated_outputs": 0
+  }
+}

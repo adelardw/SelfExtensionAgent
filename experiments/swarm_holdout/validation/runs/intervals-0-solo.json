@@ -1,0 +1,43 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nInteger interval compression and merging utilities.\n\nThis module provides lossless adapters for inclusive integer ranges.\nIt does not enumerate gaps. Values may be negative or arbitrary precision.\n\nPublic API:\n    compress(x): reads a possibly unsorted, single-pass iterable of integers.\n                 Returns a sorted list of disjoint inclusive (start, end) tuples.\n                 Merges adjacent values into maximal ranges.\n    merge(left, right): returns the same canonical representation for the union\n                        of two iterables of inclusive intervals. Inputs may be\n                        unsorted, overlapping or contain duplicates. Raises\n                        ValueError on start > end. Both functions run in O(n log n).\n\"\"\"\n\nfrom typing import Iterable, List, Tuple\n\n\ndef compress(x: Iterable[int]) -> List[Tuple[int, int]]:\n    \"\"\"\n    Compress a possibly unsorted, single-pass iterable of integers into\n    a sorted list of disjoint inclusive (start, end) tuples.\n\n    Adjacent values are merged into maximal ranges. For example:\n        compress([3, 5, 4, 3, 9]) -> [(3, 5), (9, 9)]\n\n    Time complexity: O(n log n) where n is the number of input items.\n    Space complexity: O(n) for storing the result.\n    \"\"\"\n    # Convert to sorted list of unique values\n    sorted_unique = sorted(set(x))\n    \n    if not sorted_unique:\n        return []\n    \n    # Build intervals by merging adjacent values\n    intervals = []\n    current_start = sorted_unique[0]\n    current_end = sorted_unique[0]\n    \n    for value in sorted_unique[1:]:\n        if value == current_end + 1:\n            # Extend current interval\n            current_end = value\n        else:\n            # Finalize current interval and start new one\n            intervals.append((current_start, current_end))\n            current_start = value\n            current_end = value\n    \n    # Append the last interval\n    intervals.append((current_start, current_end))\n    \n    return intervals\n\n\ndef merge(left: Iterable[Tuple[int, int]], right: Iterable[Tuple[int, int]]) -> List[Tuple[int, int]]:\n    \"\"\"\n    Merge two iterables of inclusive intervals into their canonical representation.\n\n    The function handles unsorted inputs, overlapspping intervals, and duplicates.\n    It raises ValueError if any interval has start > end.\n\n    Example:\n        merge([(0, 2)], [(3, 5)]) -> [(0, 5)]\n\n    Time complexity: O(n log n) where n is the total number of intervals.\n    Space complexity: O(n) for storing the result.\n    \"\"\"\n    # Validate all intervals first\n    for start, end in intervals:\n        if start > end:\n            raise ValueError(f\"Invalid interval: start ({start}) > end ({end})\")\n    \n    # Convert to sorted list of intervals\n    sorted_intervals = sorted(intervals, key=lambda x: (x[0], x[1]))\n    \n    if not sorted_intervals:\n        return []\n    \n    # Merge overlapping or adjacent intervals\n    merged = [sorted_intervals[0]]\n    \n    for start, end in sorted_intervals[1:]:\n        last_start, last_end = merged[-1]\n        \n        # Check if current interval overlaps with or is adjacent to the last merged interval\n        if start <= last_end + 1:\n            # Merge by extending the end of the last interval\n            merged[-1] = (last_start, max(last_end, end))\n        else:\n            # No overlap, add as new interval\n            merged.append((start, end))\n    \n    return merged\n",
+  "arm": "solo",
+  "case": "intervals",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 12.769,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00130554,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 585,
+    "tokens": 14500,
+    "tokens_in": 12674,
+    "tokens_out": 1826,
+    "truncated_outputs": 0
+  }
+}

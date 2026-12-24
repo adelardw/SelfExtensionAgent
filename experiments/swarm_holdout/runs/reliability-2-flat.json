@@ -1,0 +1,126 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 5,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom ..utils.validation import _check_sample_weight\n\n\ndef table(y, p, w, n):\n    \"\"\"Compute weighted reliability table.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        True binary targets.\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Finite nonnegative weights.\n    n : int\n        Number of samples.\n\n    Returns\n    -------\n    table : ndarray of shape (n, 3)\n        Rows contain (weight_sum, weighted_mean_probability, weighted_mean_target).\n        Zero-weight bins have three zeros.\n\n    \"\"\"\n    y = np.asarray(y, dtype=np.float64)\n    p = np.asarray(p, dtype=np.float64)\n    w = np.asarray(w, dtype=np.float64)\n    \n    # Validate weights\n    _check_sample_weight(w)\n    \n    # Compute cumulative weights and bin indices\n    cum_weights = np.cumsum(w)\n    bin_indices = np.searchsorted(cum_weights, np.linspace(0, cum_weights[-1], n))\n    bin_indices = np.clip(bin_indices, 0, n - 1)\n    \n    # Initialize table with zeros\n    table = np.zeros((n, 3))\n    \n    # Fill table for each bin\n    for i in range(n):\n        bin_idx = bin_indices[i]\n        table[i, 0] = cum_weights[bin_idx]\n        table[i, 1] = np.average(p[np.where(bin_indices <= bin_idx)[0]], weights=w[np.where(bin_indices <= bin_idx)[0]])\n        table[i, 2] = np.average(y[np.where(bin_indices <= bin_idx)[0]], weights=w[np.where(bin_indices <= bin_idx)[0]])\n    \n    return table\n\n\ndef gap(y, p, w, n):\n    \"\"\"Compute the weighted gap between predicted and true targets.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        True binary targets.\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Finite nonnegative weights.\n    n : int\n        Number of samples.\n\n    Returns\n    -------\n    gap : float\n        Mean absolute difference of weighted means between predicted and true targets.\n\n    Raises\n    ------\n    ValueError\n        If total weight mass is zero.\n\n    \"\"\"\n    table_result = table(y, p, w, n)\n    \n    # Extract weighted means\n    weighted_mean_p = table_result[:, 1]\n    weighted_mean_y = table_result[:, 2]\n    \n    # Compute absolute differences\n    abs_diff = np.abs(weighted_mean_p - weighted_mean_y)\n    \n    # Compute weighted mean of absolute differences\n    total_weight = table_result[:, 0].sum()\n    if total_weight == 0:\n        raise ValueError(\"Total weight mass is zero.\")\n    \n    gap_value = np.average(abs_diff, weights=table_result[:, 0])\n    \n    return gap_value",
+  "arm": "flat",
+  "case": "reliability",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "d39da25fcd1a4e440ae38038cf3127a4157083f9bb3127a63c0912ae3cd6ed93",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2420,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2420,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2420,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "2e5e59b364b74f20bcad32cd718332993566c05300dc2ee2153167b2e61729ff",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5b94d2e585442a7847d11492658be196548fcadee583ea1b07c0a79310fcdbbf",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "64873443edee57ab8bc1726ce3d39b3cc26dafa6e60420cc2c92a7088150a490",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "d39da25fcd1a4e440ae38038cf3127a4157083f9bb3127a63c0912ae3cd6ed93",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 73.097,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 6294,
+    "calls": 9,
+    "cost": 0.00283564,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 9
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 34021,
+    "tokens_in": 20414,
+    "tokens_out": 13607,
+    "truncated_outputs": 1
+  }
+}

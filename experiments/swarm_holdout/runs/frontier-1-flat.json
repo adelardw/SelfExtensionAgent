@@ -1,0 +1,115 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "\"\"\"Incremental rebuild scheduling for DAGs.\n\nProvides `rebuild` that schedules changed nodes and all their descendants\naccording to priority order.\n\"\"\"\n\nfrom collections import defaultdict, deque\nfrom itertools import chain\nimport networkx as nx\n\n\ndef rebuild(nodes, edges, changed):\n    \"\"\"Return a list of lists scheduling changed nodes and all their descendants.\n\n    Parameters\n    ----------\n    nodes : iterable of distinct strings\n        All nodes in the DAG, in priority order (earliest first).\n    edges : iterable of (u, v) pairs\n        Directed edges where u precedes v.\n    changed : iterable of strings\n        Subset of nodes that have changed; schedule these and all descendants.\n\n    Returns\n    -------\n    list[list[str]]\n        List of lists, each inner list contains nodes ready to be rebuilt at\n        that step, in original priority order.\n\n    Raises\n    ------\n    ValueError\n        If any node in nodes, edges, or changed is unknown, or if a cycle\n        exists within the affected subgraph (changed nodes + descendants).\n\n    Notes\n    -----\n    Input iterators may be one-shot; the function consumes them.\n    Repeated edges and repeated changes are allowed.\n    \"\"\"\n    # Convert to sets/lists for fast lookup\n    node_set = set()\n    for n in nodes:\n        if n not in node_set:\n            node_set.add(n)\n        else:\n            # nodes are distinct per spec, but guard anyway\n            pass\n\n    # Build adjacency and indegree maps for the full graph\n    adj = defaultdict(list)\n    indeg = defaultdict(int)\n    for u, v in edges:\n        if u not in node_set or v not in node_set:\n            raise ValueError(f\"unknown endpoint in edge ({u}, {v})\")\n        adj[u].append(v)\n        indeg[v] += 1\n        if u not in indeg:\n            indeg[u] = 0\n        if v not in indeg:\n            indeg[v] = 0\n\n    # Ensure all nodes appear in indeg\n    for n in node_set:\n        if n not in indeg:\n            indeg[n] = 0\n\n    # Collect changed nodes and ensure they exist\n    changed_set = set()\n    for c in changed:\n        if c not in node_set:\n            raise ValueError(f\"unknown changed node {c}\")\n        changed_set.add(c)\n\n    # Find all descendants of changed nodes (including themselves)\n    # Use BFS/DFS from each changed node\n    from collections import deque\n\n    affected = set()\n    for c in changed_set:\n        # BFS limited to node_set\n        q = deque([c])\n        seen = {c}\n        while q:\n            cur = q.popleft()\n            if cur in affected:\n                continue\n            affected.add(cur)\n            for nb in adj.get(cur, []):\n                if nb not in node_set:\n                    raise ValueError(f\"unknown endpoint in edge ({cur}, {nb})\")\n                if nb not in seen:\n                    seen.add(nb)\n                    q.append(nb)\n\n    # Build subgraph adjacency and indegree only for affected nodes\n    adj_aff = defaultdict(list)\n    indeg_aff = defaultdict(int)\n    for n in affected:\n        indeg_aff[n] = 0\n    for u, v in edges:\n        if u in affected and v in affected:\n            adj_aff[u].append(v)\n            indeg_aff[v] += 1\n\n    # Check for cycles within affected subgraph\n    # Use Kahn's algorithm; if we cannot remove all affected nodes, cycle exists\n    indeg_copy = indeg_aff.copy()\n    q = deque([n for n in affected if indeg_copy[n] == 0])\n    topo_order = []\n    while q:\n        # process in priority order? Kahn's normally FIFO; we need priority order.\n        # We'll sort the zero-indegree nodes by original priority each step.\n        zero_nodes = [n for n in affected if indeg_copy[n] == 0]\n        if not zero_nodes:\n            break\n        # sort by original priority (nodes list order)\n        zero_nodes.sort(key=lambda n: nodes.index(n))\n        # take all zero nodes (as per spec: take ALL remaining nodes with no remaining scheduled predecessors)\n        # We'll process them in priority order within the current step.\n        # But we need to output steps; we can collect all zero nodes for this step.\n        # However, if we take all zero nodes now, we might schedule nodes that are not descendants?\n        # All zero nodes are affected, so fine.\n        # We'll assign them to current step and remove them.\n        # For cycle detection, we just need to see if we can remove all.\n        # We'll simulate removal of all zero nodes at once.\n        for n in zero_nodes:\n            topo_order.append(n)\n            indeg_copy[n] = -1  # mark removed\n            for nb in adj_aff[n]:\n                indeg_copy[nb] -= 1\n        # after removing all zero nodes, recompute zero set\n    # after loop, if any node in affected still has indeg_copy >=0, cycle exists\n    for n in affected:\n        if indeg_copy[n] >= 0:\n            raise ValueError(\"cycle detected in affected subgraph\")\n\n    # Now schedule using frontier algorithm: at each step take ALL remaining\n    # nodes with no remaining scheduled predecessors, in original priority order.\n    # We'll work with a copy of indegrees and a set of remaining nodes.\n    remaining = set(affected)\n    indeg_rem = indeg_aff.copy()\n    schedule = []  # list of lists\n\n    # Helper to get zero-indegree nodes in priority order\n    def zero_nodes(rem_set):\n        zero = [n for n in rem_set if indeg_rem[n] == 0]\n        zero.sort(key=lambda n: nodes.index(n))\n        return zero\n\n    while remaining:\n        zero = zero_nodes(remaining)\n        if not zero:\n            # No zero-indegree nodes but remaining not empty -> cycle (should not happen)\n            raise ValueError(\"cycle detected in affected subgraph\")\n        # take all zero nodes (as per spec)\n        step = []\n        for n in zero:\n            step.append(n)\n            remaining.remove(n)\n            for nb in adj_aff[n]:\n                indeg_rem[nb] -= 1\n        schedule.append(step)\n\n    return schedule",
+  "arm": "flat",
+  "case": "frontier",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "057248fd34f69812b971817781628a879154c0f411e6a0d7e94ef28fd853517d",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ed1436fe19f322c5db56cbf921ecedbbe446221d8fdd8b39f091bb1f781542ef",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "7a86abb3527f8cb49c7905d83b3ade712012c7c5015e7738ea35ccee1780e450",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "9653efdfc427ec63dd06f40ed19a5fed2f56e0d866e49d509f361d0e665cbbbc",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 3,
+      "replaced": false,
+      "selected": "057248fd34f69812b971817781628a879154c0f411e6a0d7e94ef28fd853517d",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 36.436,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 7232,
+    "calls": 5,
+    "cost": 0.00105114,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 17,
+    "tokens": 14684,
+    "tokens_in": 9178,
+    "tokens_out": 5506,
+    "truncated_outputs": 0
+  }
+}

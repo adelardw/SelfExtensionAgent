@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Compute the most frequent value of each nonempty prefix of x.\n\nReturns a list with the most frequent value of each nonempty prefix of x,\nin order of increasing prefix length. At equal frequency choose the value\nwhose first appearance was earliest in x. Expected linear time.\n\nParameters\n----------\nx : list-like of integers\n\nReturns\n-------\nlist of ints\n    Most frequent value in each prefix.\n\"\"\"\nfrom typing import List\n\nimport numpy as np\nfrom pandas._typing import AnyArrayLike\n\nfrom pandas.core.dtypes.common import is_integer_dtype\n\n\ndef most_frequent_prefix(x: AnyArrayLike) -> List[int]:\n    \"\"\"Return most frequent value of each nonempty prefix of x.\n\n    At equal frequency choose the value whose first appearance was earliest\n    in x. Works for integer lists.\n\n    Parameters\n    ----------\n    x : list-like of integers\n\n    Returns\n    -------\n    list of ints\n        Most frequent value in each prefix.\n\n    Examples\n    --------\n    >>> most_frequent_prefix([1, 2, 2])\n    [1, 1, 2]\n    \"\"\"\n    # Ensure we have a 1-D integer array-like\n    if hasattr(x, \"to_numpy\"):\n        arr = x.to_numpy(dtype=int, copy=False)\n    else:\n        # Assume list-like\n        arr = np.asarray(x, dtype=int)\n\n    # Remove any NaN? Not needed for integer lists.\n    # We'll work with the raw array.\n\n    # Track for each prefix:\n    # - current most frequent value\n    # - its frequency\n    # - first appearance index of that value (relative to start of prefix)\n    # We'll iterate and update.\n\n    n = len(arr)\n    if n == 0:\n        return []\n\n    # result list\n    res = []\n\n    # For the current prefix ending at i (0-indexed), we need:\n    # freq dict counting occurrences of values in prefix[0:i+1]\n    # best_val: value with highest frequency; tie broken by earliest first appearance.\n    # We'll maintain a dict freq and also first_seen dict (first index where value appears).\n    # But first_seen is constant for each value across prefixes; we can store first index globally.\n    # As we extend prefix, we update freq and check if current value becomes best.\n\n    freq = {}\n    first_seen = {}  # first index (global) where value appears\n    best_val = None\n    best_freq = 0\n    best_first = None  # earliest first appearance among best candidates\n\n    for i, val in enumerate(arr):\n        # Record first appearance if not already\n        if val not in first_seen:\n            first_seen[val] = i\n        # Increment frequency\n        freq[val] = freq.get(val, 0) + 1\n\n        # Determine best among all values in current prefix\n        # We can just check if current val could beat best, but need to consider all.\n        # Simpler: iterate over freq items? That would be O(k) per step -> O(n^2).\n        # Need linear time. We can maintain best efficiently:\n        # When we increment freq[val], compare with best_freq.\n        # If freq[val] > best_freq, then val becomes best.\n        # If freq[val] == best_freq, tie break by earliest first_seen.\n        # However, when best_val is not val and freq[val] == best_freq, we need to compare first_seen[val] vs best_first.\n        # Also, when we increment other values not val, they could tie with best? No, only val's frequency increased.\n        # But best could change if another value's frequency equals best_freq and its first_seen is earlier.\n        # However, only val's frequency increased; other frequencies stay same. So only val can surpass or tie with best.\n        # But what if best_val was some other value and val ties with it? Then we compare first_seen.\n        # However, if best_val was some other value and val's frequency equals best_freq but first_seen[val] < best_first, then val should become best.\n        # Conversely, if best_val was val and another value ties later? No, only val increased.\n        # So we only need to compare val with current best.\n\n        # Update best candidate\n        if best_val is None:\n            best_val = val\n            best_freq = 1\n            best_first = first_seen[val]\n        else:\n            # Compare val with best_val\n            if freq[val] > best_freq:\n                best_val = val\n                best_freq = freq[val]\n                best_first = first_seen[val]\n            elif freq[val] == best_freq:\n                # tie: choose earliest first appearance\n                if first_seen[val] < best_first:\n                    best_val = val\n                    best_first = first_seen[val]\n                # else keep current best\n\n        # However, consider case where best_val is not val and some other value's frequency equals best_freq but first_seen earlier? That other value's frequency didn't change, so if it was already tied with best_freq and had earlier first_seen, it should have been best already. So our maintenance works.\n\n        res.append(best_val)\n\n    return res",
+  "arm": "solo",
+  "case": "nearest",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 16.326,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1120,
+    "calls": 2,
+    "cost": 0.00052053,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 10,
+    "tokens": 7483,
+    "tokens_in": 6128,
+    "tokens_out": 1355,
+    "truncated_outputs": 0
+  }
+}

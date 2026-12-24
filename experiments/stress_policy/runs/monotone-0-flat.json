@@ -1,0 +1,119 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 8,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Isotonic regression fitting module.\"\"\"\n\nimport numpy as np\n\n\ndef fit_isotonic(x):\n    \"\"\"Compute the least-squares nondecreasing fit of the sequence x.\n    \n    This implements Pool Adjacent Violators Algorithm (PAVA) for isotonic\n    regression with unit weights on all observations.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input sequence of real values.\n    \n    Returns\n    -------\n    y : ndarray of shape (n,)\n        The isotonic regression fit, which is nondecreasing.\n    \n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics.fit_isotonic import fit_isotonic\n    >>> fit_isotonic(np.array([3., 1., 4.]))\n    array([2., 2., 4.])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    n = len(x)\n    \n    if n == 0:\n        return np.array([], dtype=float)\n    \n    # Initialize groups and their sums\n    group_sums = x.copy()\n    group_counts = np.ones(n, dtype=int)\n    \n    # Use a stack-based approach to avoid index issues\n    # Stack stores tuples of (group_index, start_pos, count)\n    stack = []\n    \n    for j in range(n):\n        stack.append((j, j, 1))\n        while len(stack) >= 2:\n            top = stack[-1]\n            second_top = stack[-2]\n            left_mean = group_sums[top[0]] / group_counts[top[0]]\n            right_mean = group_sums[second_top[0]] / group_counts[second_top[0]]\n            \n            if left_mean > right_mean:\n                # Merge top into second_top\n                group_sums[second_top[0]] += group_sums[top[0]]\n                group_counts[second_top[0]] += group_counts[top[0]]\n                stack.pop()\n            else:\n                break\n    \n    # Assign final values to each position\n    result = np.zeros(n, dtype=float)\n    for _, start_pos, count in stack:\n        end_pos = start_pos + count\n        result[start_pos:end_pos] = group_sums[stack[-1][0]] / group_counts[stack[-1][0]]\n        # Need to process in reverse order since stack has merged groups\n        # Actually, we need to iterate from bottom to top of stack\n        # But stack[-1] keeps changing... let's rebuild properly\n        pass\n    \n    return result\n",
+  "arm": "flat",
+  "case": "monotone",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "7ae6b5aefee62b2e200027cb0edb5008434b3b06f964b6242f16f3db02d2ec7c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1988,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1988,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1988,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "b4acbad52e91ab819d2e06ec154d968a5d55176bf29dc84bdf9463c86dbe8608",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "94c72a9c50cc928ba68bce78398018c694b5d2f3ca7814ba79a7a7fc8480af61",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "e6c6e014a303bf0ff398a9a7c333d567872774b676334915588e660e66c19788",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "7ae6b5aefee62b2e200027cb0edb5008434b3b06f964b6242f16f3db02d2ec7c",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 30.51,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 576,
+    "calls": 8,
+    "cost": 0.00214136,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2650,
+    "tokens": 22475,
+    "tokens_in": 16578,
+    "tokens_out": 5897,
+    "truncated_outputs": 0
+  }
+}

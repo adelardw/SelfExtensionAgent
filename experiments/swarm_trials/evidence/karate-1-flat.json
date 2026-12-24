@@ -1,0 +1,174 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 45883,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 10,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 18117,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 39.278,
+  "peak": 3,
+  "problems": [],
+  "public": false,
+  "source": "import numpy as np\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n    \n    Parameters:\n    -----------\n    adj : np.ndarray\n        Adjacency matrix of shape (n_nodes, n_nodes), unweighted (0/1)\n    labels : np.ndarray\n        Array of shape (n_nodes,) with integer labels, -1 for unknown\n    \n    Returns:\n    --------\n    pred : np.ndarray\n        1D array of predicted labels for unknown vertices only, in ascending row order\n    \"\"\"\n    n = adj.shape[0]\n    \n    # Make copies to avoid mutating inputs\n    adj = adj.copy()\n    labels = labels.copy()\n    \n    # Identify known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        return np.array([], dtype=np.int64)\n    \n    # Get indices of known and unknown nodes\n    known_indices = np.where(known_mask)[0]\n    unknown_indices = np.where(unknown_mask)[0]\n    \n    # Build label counts for known nodes\n    # We'll track the count of each label among neighbors\n    label_counts = np.zeros((n,), dtype=np.int64)\n    \n    # Initialize with known labels\n    for i in range(n):\n        if known_mask[i]:\n            label_counts[i] = labels[i]\n    \n    # Label propagation iterations\n    max_iter = 100\n    tol = 1e-9\n    \n    for iteration in range(max_iter):\n        changed = False\n        \n        # Process unknown nodes\n        for i in unknown_indices:\n            # Sum labels from neighbors\n            neighbor_labels = adj[i, :] * label_counts\n            \n            # Count total weight of neighbors\n            total_weight = np.sum(neighbor_labels)\n            \n            if total_weight > 0:\n                # Find the most common label among neighbors\n                unique_labels = np.unique(neighbor_labels)\n                best_label = None\n                best_count = -1\n                \n                for label in unique_labels:\n                    if label == -1:\n                        continue\n                    count = np.sum(neighbor_labels == label)\n                    if count > best_count:\n                        best_count = count\n                        best_label = label\n                \n                if best_label is not None:\n                    old_label = label_counts[i]\n                    label_counts[i] = best_label\n                    if old_label != best_label:\n                        changed = True\n        \n        if not changed:\n            break\n    \n    # Collect predictions for unknown nodes in ascending order\n    predictions = []\n    for i in sorted(unknown_indices):\n        predictions.append(label_counts[i])\n    \n    return np.array(predictions, dtype=np.int64)\n",
+  "source_hash": "b81af7cd20fcec8d10dd12c4496c3882244737aa88ff6ea51a284fab53fc57d3",
+  "stage": 1,
+  "status": "paused",
+  "stop": "no_progress",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b81af7cd20fcec8d10dd12c4496c3882244737aa88ff6ea51a284fab53fc57d3",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 3012,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 3012,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 3012,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "374c306726c1084c9ef9a390d28ae7fac0ba68318ff6bdeb9004ee04e552d84a",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "1a3226f3847046f4f3eeaa5bd2d2c66997f33fc694899d719d48d3984f10510f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "e93d67cd5d923b59677853513c63f4cb931f7c8a01044ac1379544551a624fd1",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "b81af7cd20fcec8d10dd12c4496c3882244737aa88ff6ea51a284fab53fc57d3",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1920,
+    "calls": 13,
+    "cost": 0.00438565,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2524,
+    "reasoning_usage_calls": 13,
+    "tokens": 45883,
+    "tokens_in": 33335,
+    "tokens_out": 12548,
+    "truncated_outputs": 0
+  }
+}

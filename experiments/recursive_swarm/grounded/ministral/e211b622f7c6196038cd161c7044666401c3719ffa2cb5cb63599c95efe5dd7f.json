@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit\n\nclass overlay:\n    @staticmethod\n    def __call__(url_obj: URL, changes: iter) -> URL:\n        split = urlsplit(url_obj)\n        query_pairs = parse_qsl(split.query, keep_blank_values=True)\n        for key, value in changes:\n            if isinstance(value, iter) and not isinstance(value, str):\n                for val in value:\n                    idx = next((i for i, (k, _) in enumerate(query_pairs) if k == key), -1)\n                    if idx != -1:\n                        query_pairs[idx] = (key, val)\n            else:\n                idx = next((i, (k, v)) for i, (k, v) in enumerate(query_pairs) if k == key)\n                if idx is not None:\n                    query_pairs[idx] = (key, value)\n        new_query = urlencode(query_pairs, doseq=True)\n        return urlunsplit((split.scheme, split.netloc, split.path, split.params, new_query, split.fragment))",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001248,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1248
+  }
+}

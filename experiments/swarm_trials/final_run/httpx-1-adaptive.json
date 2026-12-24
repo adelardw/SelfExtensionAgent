@@ -1,0 +1,200 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 47977,
+    "auxiliary_calls": 4,
+    "auxiliary_left": 1,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 8,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 16023,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 31.264,
+  "peak": 3,
+  "problems": [
+    [
+      "mind-4",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "\"\"\"Backoff utilities for HTTP retries.\"\"\"\n\nfrom datetime import datetime, timezone, timedelta\nfrom typing import Optional\n\n\ndef retry_delay(response: \"httpx.Response\", now: datetime, cap: int) -> Optional[int]:\n    \"\"\"Calculate the delay before retrying a request.\n\n    Returns None unless status is 429 or 503.\n    Parses Retry-After header as ASCII unsigned whole seconds or a valid\n    timezone-aware HTTP date. Rounds positive waits up to the next whole second\n    and clamps to [0, cap] for nonnegative integer cap.\n    Missing, duplicate, malformed or timezone-naive values yield None.\n    Preserves the response.\n    \"\"\"\n    if response.status not in (429, 503):\n        return None\n\n    headers = response.headers.get(\"Retry-After\")\n    if headers is None:\n        return None\n\n    # Strip surrounding whitespace\n    headers = headers.strip()\n    if not headers:\n        return None\n\n    # Try parsing as an integer (seconds)\n    try:\n        # Check if it's all digits (ASCII unsigned whole seconds)\n        if headers.isdigit():\n            wait_seconds = int(headers)\n            if wait_seconds >= 0:\n                # Round up to next whole second (already integer, so no change needed)\n                wait_seconds = -(-wait_seconds)  # Ceiling for positive numbers\n                return max(0, min(wait_seconds, cap))\n            return None\n    except ValueError:\n        pass\n\n    # Try parsing as an HTTP date\n    # HTTP date format: Sun, 01 Jan 2024 00:00:00 GMT\n    # We need to parse this and check if it's timezone-aware\n    try:\n        # Try common HTTP date formats\n        parsed_dt = _parse_http_date(headers)\n        if parsed_dt is not None:\n            # Check if it's timezone-aware\n            if parsed_dt.tzinfo is not None:\n                # Calculate delay from now\n                delta = parsed_dt - now\n                total_seconds = delta.total_seconds()\n                if total_seconds >= 0:\n                    # Round up to next whole second\n                    wait_seconds = -(-int(total_seconds))  # Ceiling\n                    return max(0, min(wait_seconds, cap))\n            return None\n    except Exception:\n        pass\n\n    return None\n\n\ndef _parse_http_date(header_value: str) -> Optional[datetime]:\n    \"\"\"Parse an HTTP date string into a datetime object.\n    \n    Returns None if parsing fails or the result is timezone-naive.\n    \"\"\"\n    # Common HTTP date formats\n    formats = [\n        \"%a, %d %b %Y %H:%M:%S GMT\",\n        \"%a, %d %b %Y %H:%M:%S %Z\",\n        \"%a, %d %b %Y %H:%M:%S %z\",\n        \"%a, %d %b %Y %H:%M:%S %z%::%z\",\n    ]\n    \n    for fmt in formats:\n        try:\n            dt = datetime.strptime(header_value, fmt)\n            # Ensure timezone-aware\n            if dt.tzinfo is not None:\n                return dt\n        except ValueError:\n            continue\n    \n    return Nonete(date_string: str) -> Optional[datetime]:\n    \"\"\"Parse an HTTP date string into a datetime object.\n    \n    Returns None if parsing fails or if the result is timezone-naive.\n    \"\"\"\n    # Common HTTP date formats:\n    # RFC 7231: Sun, 06 Nov 1994 08:49:37 GMT\n    # RFC 850: Sunday, 06-Nov-94 08:49:37 GMT\n    # ANSI C: Sun Nov  6 08:49:37 1994\n    \n    # Try RFC 7231 format first (most common)\n    # Format: Day, DD Mon YYYY HH:MM:SS TZ\n    rfc7231_pattern = r\"^([A-Za-z]{3}),\\s+(\\d{1,2})\\s+([A-Za-z]{3})\\s+(\\d{4})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+(GMT|UTC|[+-]\\d{2}:?\\d{2})$\"\n    match = __import__(\"re\").match(rfc7231_pattern, date_string)\n    if match:\n        day, month_str, year, hour, minute, second, tz = match.groups()\n        day = int(day)\n        year = int(year)\n        hour = int(hour)\n        minute = int(minute)\n        second = int(second)\n        \n        months = {\n            'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,\n            'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12\n        }\n        month = months.get(month_str)\n        if month is None:\n            return None\n        \n        # Parse timezone\n        if tz == 'GMT' or tz == 'UTC':\n            dt = datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc)\n        else:\n            # Handle offset like +05:30 or -0800\n            tz_sign = 1 if tz[0] == '+' else -1\n            tz_hours = int(tz[1:3])\n            tz_minutes = int(tz[3:5]) if len(tz) > 3 else 0\n            tz_offset = timedelta(hours=tz_sign * tz_hours, minutes=tz_sign * tz_minutes)\n            dt = datetime(year, month, day, hour, minute, second, tzinfo=timezone(tz_offset))\n        \n        return dt\n\n    # Try RFC 850 format: Day, DD-Mon-YY HH:MM:SS TZ\n    rfc850_pattern = r\"^([A-Za-z]{3}),\\s+(\\d{1,2})-(\\w{3})-(\\d{2})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+(GMT|UTC|[+-]\\d{2}:?\\d{2})$\"\n    match = __import__(\"re\").match(rfc850_pattern, date_string)\n    if match:\n        day, month_str, year_short, year_full, hour, minute, second, tz = match.groups()\n        day = int(day)\n        year_short = int(year_short)\n        year_full = int(year_full)\n        hour = int(hour)\n        minute = int(minute)\n        second = int(second)\n        \n        months = {\n            'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,\n            'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12\n        }\n        month = months.get(month_str)\n        if month is None:\n            return None\n        \n        # Convert 2-digit year to 4-digit (assume 20xx for years < 100)\n        year = 2000 + year_short\n        \n        # Parse timezone\n        if tz == 'GMT' or tz == 'UTC':\n            dt = datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc)\n        else:\n            tz_sign = 1 if tz[0] == '+' else -1\n            tz_hours = int(tz[1:3])\n            tz_minutes = int(tz[3:5]) if len(tz) > 3 else 0\n            tz_offset = timedelta(hours=tz_sign * tz_hours, minutes=tz_sign * tz_minutes)\n            dt = datetime(year, month, day, hour, minute, second, tzinfo=timezone(tz_offset))\n        \n        return dt\n\n    # Try ANSI C format: Day Mon DD HH:MM:SS YYYY\n    ansi_c_pattern = r\"^([A-Za-z]{3})\\s+([A-Za-z]{3})\\s+(\\d{1,2})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+(\\d{4})$\"\n    match = __import__(\"re\").match(ansi_c_pattern, date_string)\n    if match:\n        month_str, day_str, day, hour, minute, second, year = match.groups()\n        day = int(day)\n        year = int(year)\n        hour = int(hour)\n        minute = int(minute)\n        second = int(second)\n        \n        months = {\n            'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,\n            'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12\n        }\n        month = months.get(month_str)\n        if month is None:\n            return None\n        \n        # This format doesn't include timezone info, so we can't make it timezone-aware\n        # Return None as per requirements\n        return None\n\n    return None\n\n\n# Import timedelta at module level to avoid circular imports\nfrom datetime import timedelta\n",
+  "source_hash": "1cca740a69533937891386204e61a7794a880b4264c8fc1e67d478b0c5830911",
+  "stage": 1,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "2bcb607872518a56f4d4df7c71770466e9e1a3bf15f5a2ae1293ca642640c1ee",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "context_bytes": 1300,
+      "text": "api"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 10285,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 3667,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2343,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "b7eef7509a573f61b5b16d9bf5bc8ba881c7b6df97cf58a4458430e4cf9f9816",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "cf07d77f66a942e2f579d493a7e953ef9ab4f053bd51ecd2b4d30c9432f259f9",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "98174a03b26e5eff8f8a52cd5563a8a19c18a50e0c3091a2985fbeb22cea277f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 5295,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "mind-2",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-4",
+      "status": "error",
+      "text": "unavailable"
+    },
+    {
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "2bcb607872518a56f4d4df7c71770466e9e1a3bf15f5a2ae1293ca642640c1ee",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 3072,
+    "calls": 12,
+    "cost": 0.00470273,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 7353,
+    "reasoning_usage_calls": 12,
+    "tokens": 47977,
+    "tokens_in": 31707,
+    "tokens_out": 16270,
+    "truncated_outputs": 2
+  }
+}

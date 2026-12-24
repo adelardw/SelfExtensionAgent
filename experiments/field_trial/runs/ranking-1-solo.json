@@ -1,0 +1,57 @@
+{
+  "activity": {
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Query-level weighted ranking metrics for binary classification.\n\nThis module implements query-level weighted ranking metrics for binary classification\nsupporting ties without arbitrary tie breaking.\n\"\"\"\n\nfrom typing import Optional, Tuple\n\nimport numpy as np\n\nfrom sklearn.metrics import average_precision_score, roc_auc_score\n\n\ndef query_metrics(y, scores, weights) -> Optional[Tuple[float, float]]:\n    \"\"\"\n    Compute weighted average precision and weighted ROC AUC for a query.\n\n    Parameters\n    ----------\n    y : ndarray of shape (n_samples,)\n        Binary ground truth labels (0 or 1). Integer group IDs are not used here.\n    scores : ndarray of shape (n_samples,)\n        Prediction scores. Finite values.\n    weights : ndarray of shape (n_samples,)\n        Positive finite sample weights.\n\n    Returns\n    -------\n    tuple (weighted_ap, weighted_auc) or None\n        Weighted average precision and weighted ROC AUC if both classes are present.\n        Returns None if either class label 0 or 1 is absent.\n\n    Notes\n    -----\n    Ties in scores are handled without arbitrary tie breaking by using the\n    underlying sklearn metrics which are stable with respect to ties.\n    \"\"\"\n    # Check that inputs are 1-D and same length\n    if len(y.shape) != 1 or len(scores.shape) != 1 or len(weights.shape) != 1:\n        raise ValueError(\"y, scores, and weights must be 1-D arrays\")\n    if not (y.shape == scores.shape == weights.shape):\n        raise ValueError(\"y, scores, and weights must have the same length\")\n\n    # Check that weights are positive finite\n    if not np.all(np.isfinite(weights)) or np.any(weights <= 0):\n        raise ValueError(\"weights must be positive finite numbers\")\n\n    # Check that scores are finite\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"scores must be finite\")\n\n    # Check that y contains only 0 or 1\n    if not np.all(np.isin(y, [0, 1])):\n        raise ValueError(\"y must contain only 0 or 1\")\n\n    # Check presence of both classes\n    if not (np.any(y == 0) and np.any(y == 1)):\n        return None\n\n    # Compute weighted average precision and weighted ROC AUC\n    # average_precision_score and roc_auc_score accept sample_weight\n    weighted_ap = average_precision_score(y, scores, sample_weight=weights)\n    weighted_auc = roc_auc_score(y, scores, sample_weight=weights)\n\n    return (weighted_ap, weighted_auc)\n\n\ndef macro_metrics(y, scores, weights, groups) -> Tuple[float, float, int]:\n    \"\"\"\n    Compute macro-averaged weighted ranking metrics over groups.\n\n    Parameters\n    ----------\n    y : ndarray of shape (n_samples,)\n        Binary ground truth labels (0 or 1).\n    scores : ndarray of shape (n_samples,)\n        Prediction scores.\n    weights : ndarray of shape (n_samples,)\n        Positive finite sample weights.\n    groups : ndarray of shape (n_samples,)\n        Integer group IDs.\n\n    Returns\n    -------\n    tuple (mean_ap, mean_auc, valid_group_count)\n        Mean weighted AP and mean weighted AUC over valid groups,\n        averaged equally among valid groups. valid_group_count is the number\n        of groups that contain both classes (i.e., for which query_metrics\n        does not return None). Raises ValueError if no group is valid\n        (i.e., valid_group_count == 0) or if input is empty.\n\n    Raises\n    ------\n    ValueError\n        If the input arrays are empty or if no group is valid.\n    \"\"\"\n    # Check that inputs are 1-D and same length\n    if len(y.shape) != 1 or len(scores.shape) != 1 or len(weights.shape) != 1 or len(groups.shape) != 1:\n        raise ValueError(\"y, scores, weights, and groups must be 1-D arrays\")\n    if not (y.shape == scores.shape == weights.shape == groups.shape):\n        raise ValueError(\"All inputs must have the same length\")\n\n    if y.size == 0:\n        raise ValueError(\"Input arrays are empty\")\n\n    # Unique groups\n    unique_groups = np.unique(groups)\n\n    # Lists to accumulate results for valid groups\n    valid_aps = []\n    valid_aucs = []\n    valid_count = 0\n\n    for g in unique_groups:\n        mask = groups == g\n        y_g = y[mask]\n        scores_g = scores[mask]\n        weights_g = weights[mask]\n\n        # Check that the group has at least one sample\n        if y_g.size == 0:\n            continue\n\n        # Compute query metrics for this group\n        res = query_metrics(y_g, scores_g, weights_g)\n        if res is None:\n            # Group missing one of the classes\n            continue\n\n        weighted_ap, weighted_auc = res\n        valid_aps.append(weighted_ap)\n        valid_aucs.append(weighted_auc)\n        valid_count += 1\n\n    # If no valid group, raise ValueError\n    if valid_count == 0:\n        raise ValueError(\"No valid group found (i.e., every group misses at least one class)\")\n\n    # Average equally among valid groups\n    mean_ap = np.mean(valid_aps)\n    mean_auc = np.mean(valid_aucs)\n\n    return (mean_ap, mean_auc, valid_count)",
+  "arm": "solo",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 15.868,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 6512,
+    "calls": 5,
+    "cost": 0.0007338,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 19,
+    "tokens": 14795,
+    "tokens_in": 13249,
+    "tokens_out": 1546,
+    "truncated_outputs": 0
+  }
+}

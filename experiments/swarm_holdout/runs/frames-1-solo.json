@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nStrict stream codec for strings.\n\nProvides pack and unpack functions that encode a list of strings\nas a colon-separated stream of length:string records.\n\nThe format is: <length>:<string>, where length is the decimal ASCII\ncode point count of the string (no leading zeros except for length 0),\nand string contains only ASCII characters (including empty string).\n\nThe whole stream is the concatenation of records without any terminator.\n\npack(x) returns the stream string for list x.\nunpack(s) parses the whole stream to a list of strings, raising ValueError\non any malformed input.\n\nExamples\n========\n>>> from sympy.utilities.text_frames import pack, unpack\n>>> pack(['', 'ab', '\u00e9'])\n'0:2:ab1:\u00e9'\n>>> unpack('2:::1:x')\n['::', 'x']\n>>> unpack('2:x')\nTraceback (most recent call last):\n  ...\nValueError: malformed input\n\"\"\"\n\ndef pack(seq):\n    \"\"\"\n    Pack a list of strings into a strict stream codec string.\n\n    Parameters\n    ==========\n    seq : list of str\n        List of strings to encode. Strings may contain any Unicode characters,\n        but only ASCII characters are allowed in the encoded representation\n        (non-ASCII characters are encoded as their UTF-8 bytes? No: the spec says\n        original string; but unpack expects to decode back to original string.\n        The spec says \"original string\". We must encode the exact string as given.\n        However the codec only uses ASCII code point count and the string itself.\n        The string may contain non-ASCII; we must store it as is. The length is\n        the count of code points (Unicode code points), not bytes.\n\n    Returns\n    =======\n    str\n        The concatenated records \"<len>:<string>\" without terminator.\n    \"\"\"\n    if not isinstance(seq, (list, tuple)):\n        raise TypeError(\"seq must be a list or tuple\")\n    out_parts = []\n    for item in seq:\n        if not isinstance(item, str):\n            raise TypeError(\"each element must be a string\")\n        # count Unicode code points\n        length = len(item)\n        # encode length as decimal without leading zeros (except 0 -> \"0\")\n        len_str = str(length)\n        # record format: <len_str>:<item>\n        # No whitespace allowed in lengths; we ensure len_str has no leading zeros\n        # except length 0 -> \"0\"\n        if length == 0 and len_str != \"0\":\n            # should not happen\n            raise ValueError(\"length zero must be encoded as '0'\")\n        # check for leading zero: if length > 0 and len_str[0] == '0' and len_str != \"0\":\n        if length > 0 and len_str[0] == '0':\n            # leading zero not allowed\n            raise ValueError(\"leading zero in length not allowed\")\n        out_parts.append(f\"{len_str}:{item}\")\n    return \"\".join(out_parts)\n\n\ndef unpack(s):\n    \"\"\"\n    Unpack a stream string produced by pack into a list of strings.\n\n    Parameters\n    ==========\n    s : str\n        Stream string consisting of records \"<len>:<string>\" concatenated.\n\n    Returns\n    =======\n    list of str\n        List of decoded strings.\n\n    Raises\n    ======\n    ValueError\n        If the stream is malformed: signed lengths, whitespace in lengths,\n        non-ASCII digits in length, noncanonical zeros (leading zero for >0),\n        truncation, garbage, or if parsing fails.\n    \"\"\"\n    if not isinstance(s, str):\n        raise TypeError(\"s must be a string\")\n    if s == \"\":\n        return []\n\n    i = 0\n    n = len(s)\n    result = []\n\n    while i < n:\n        # find next colon that separates length and string\n        # length part must be non-empty and consist only of digits 0-9\n        j = i\n        while j < n and s[j] != ':':\n            j += 1\n        if j == i:\n            # no colon found -> malformed\n            raise ValueError(\"malformed input: missing colon\")\n        len_str = s[i:j]\n        # validate len_str\n        if len_str == \"\":\n            raise ValueError(\"malformed input: empty length\")\n        # check for leading zero: if length > 0 and len_str[0] == '0' and len_str != \"0\":\n        if len_str[0] == '0' and len_str != \"0\":\n            # leading zero not allowed\n            raise ValueError(\"leading zero in length not allowed\")\n        # check all characters are digits\n        for ch in len_str:\n            if not ('0' <= ch <= '9'):\n                raise ValueError(\"malformed input: non-digit in length\")\n        # convert to int\n        try:\n            length = int(len_str)\n        except ValueError:\n            # should not happen due to digit check\n            raise ValueError(\"malformed input: invalid length\")\n        if length < 0:\n            raise ValueError(\"malformed input: signed length\")\n        # after colon, the string part must be exactly length characters\n        if j + 1 >= n:\n            # not enough characters for string\n            raise ValueError(\"malformed input: insufficient string data\")\n        # take exactly length characters\n        string_part = s[j+1:j+1+length]\n        if len(string_part) != length:\n            # this can happen if length > remaining chars\n            raise ValueError(\"malformed input: truncation\")\n        # no further validation needed; string may contain any Unicode\n        result.append(string_part)\n        # advance i past this record\n        i = j + 1 + length\n\n    return result",
+  "arm": "solo",
+  "case": "frames",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 13.526,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1136,
+    "calls": 2,
+    "cost": 0.00045894,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 19,
+    "tokens": 6329,
+    "tokens_in": 4881,
+    "tokens_out": 1448,
+    "truncated_outputs": 0
+  }
+}

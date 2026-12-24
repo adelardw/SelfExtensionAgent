@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from starlette.datastructures import URLPath\nfrom urllib.parse import urlsplit, urlunsplit, urlparse\n\ndef absolute(route, base_url):\n    \"\"\"\n    Return an absolute URL given a route (URLPath) and a base_url string or URL.\n    Follows Starlette scheme, route protocol, route host override and mount path semantics.\n    No query or fragment.\n    \"\"\"\n    # Normalize base_url if it's a URLPath? base_url may be string or URL.\n    # Ensure base_url is a string.\n    if hasattr(base_url, 'url'):  # maybe URLPath\n        base_url = str(base_url)\n    # Parse base_url\n    parsed = urlparse(base_url)\n    # Determine scheme/protocol from route if present\n    protocol = getattr(route, 'protocol', None)\n    host = getattr(route, 'host', None)\n    # If protocol is websocket, use ws/wss scheme\n    if protocol == 'websocket':\n        scheme = 'ws' if parsed.scheme != 'https' else 'wss'\n    else:\n        scheme = parsed.scheme\n    # Override host if route has host\n    if host is not None:\n        # replace netloc with host:port? route.host may include port\n        # simple replace netloc\n        parsed = parsed._replace(netloc=host)\n    # Mount path: route.path (URLPath path) should be appended to base path\n    # route.path is relative path without leading slash? Assume includes leading slash\n    path = getattr(route, 'path', '')\n    # Combine base path and route path: if base_url has path, join\n    base_path = parsed.path\n    # Remove trailing slash from base_path? typical mount semantics: route path overrides base path after mount\n    # Simple join: if base_path ends with '/' and path starts with '/', use path\n    if base_path and base_path.endswith('/') and path.startswith('/'):\n        full_path = path\n    else:\n        # join\n        if base_path:\n            full_path = base_path.rstrip('/') + '/' + path.lstrip('/')\n        else:\n            full_path = path\n    # Rebuild URL with scheme, netloc, path, empty query and fragment\n    result = urlunsplit((scheme, parsed.netloc, full_path, '', ''))\n    return result\n",
+  "cost": 9.936e-05,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 237,
+    "caller": false,
+    "kind": "experiment-read"
+  },
+  "seconds": 5.613,
+  "sent": false,
+  "tokens": 1200,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e66087e6c76829d442c4856ed32cdc61d298f4a60e7e8fe4f4752564f6a642de",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1236,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "0dcb5efcf2608ad9e6a718d3da8e3cf702e5e61e4870062f8f7ec7f9c7b1844d",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

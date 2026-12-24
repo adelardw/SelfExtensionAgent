@@ -1,0 +1,56 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 2,
+    "failed_edit": 5,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Weighted reliability metrics for binary classification.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef table(y, p, w, n):\n    \"\"\"Compute weighted reliability table for binary classification.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Target values (0 or 1).\n    p : array-like of shape (n_samples,)\n        Probability estimates in [0, 1].\n    w : array-like of shape (n_samples,)\n        Sample weights (finite, non-negative).\n    n : int\n        Number of equal-width bins.\n\n    Returns\n    -------\n    result : ndarray of shape (n_bins, 3)\n        Each row contains (weight_sum, weighted_mean_probability, weighted_mean_target)\n        for the corresponding bin. Zero-weight bins have three zeros.\n    \"\"\"\n    y = np.asarray(y, dtype=np.float64)\n    p = np.asarray(p, dtype=np.float64)\n    w = np.asarray(w, dtype=np.float64)\n\n    # Compute bin indices using floor(n * p), capped at n-1\n    bin_indices = np.minimum(np.floor(n * p).astype(int), n - 1)\n\n    # Initialize result array\n    result = np.zeros((n, 3), dtype=np.float64)\n\n    # Accumulate per-bin statistics\n    for i in range(len(y)):\n        idx = bin_indices[i]\n        result[idx, 0] += w[i]\n        result[idx, 1] += w[i] * p[i]\n        result[idx, 2] += w[i] * y[i]\n\n    # Compute weighted means by dividing by weight sum\n    total_weight = np.sum(result[:, 0])\n    result[:, 1] = result[:, 1] / result[:, 0]\n    result[:, 2] = result[:, 2] / result[:, 0]\n\n    return result\n\n\ndef gap(y, p, w, n):\n    \"\"\"Compute the weighted mean absolute difference between predicted and actual.\n\n    This is the mean absolute difference of the two means (weighted mean probability\n    and weighted mean target) weighted by bin mass.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Target values (0 or 1).\n    p : array-like of shape (n_samples,)\n        Probability estimates in [0, 1].\n    w : array-like of shape (n_samples,)\n        Sample weights (finite, non-negative).\n    n : int\n        Number of equal-width bins.\n\n    Returns\n    -------\n    gap_value : float\n        Mean absolute difference weighted by bin mass.\n\n    Raises\n    ------\n    ValueError\n        If total weight is zero.\n    \"\"\"\n    result = table(y, p, w, n)\n\n    # Check total mass\n    total_mass = np.sum(result[:, 0])\n    if total_mass == 0:\n        raise ValueError(\"Total weight is zero\")\n\n    # Compute weighted mean of weighted mean probability\n    weighted_mean_p = np.sum(result[:, 1]) / total_mass\n\n    # Compute weighted mean of weighted mean target\n    weighted_mean_y = np.sum(result[:, 2]) / total_mass\n\n    # Return mean absolute difference weighted by bin mass\n    return np.abs(weighted_mean_p - weighted_mean_y)\n",
+  "arm": "solo",
+  "case": "reliability",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 33.712,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00359551,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 5251,
+    "tokens": 43579,
+    "tokens_in": 32677,
+    "tokens_out": 10902,
+    "truncated_outputs": 1
+  }
+}

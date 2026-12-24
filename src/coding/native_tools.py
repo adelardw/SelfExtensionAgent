@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from .prompts import HINTS
+from .swarm import ACTIONS
 
 STRING={'type':'string'}
 INTEGER={'type':'integer'}
@@ -10,7 +11,16 @@ BOOLEAN={'type':'boolean'}
 STRINGS={'type':'array','items':STRING}
 
 
-def parameters(name):
+def parameters(name, *, channels=False, resources=False):
+    if name == 'make_tool':
+        sample = {'type':'object','required':['input','expected'],'additionalProperties':False,
+                  'properties':{'input':{'description':'JSON input to solve(data)'},
+                                'expected':{'description':'Exact expected JSON return value'}}}
+        fields = {'name':{**STRING,'pattern':'^[a-z][a-z0-9_]{0,39}$'},
+                  'description':{**STRING,'maxLength':128},
+                  'js_body':{**STRING,'description':'JavaScript BODY using variable data. Example: return data * 2;'},
+                  'examples':{'type':'array','items':sample,'minItems':2,'maxItems':5}}
+        return {'type':'object','properties':fields,'required':list(fields),'additionalProperties':False}
     if name=='edit':
         replacement={'type':'object','properties':{'path':STRING,'old':STRING,'new':STRING},
                      'required':['path','old','new'],'additionalProperties':False}
@@ -19,11 +29,12 @@ def parameters(name):
                 'anyOf':[{'required':['path','old','new']},{'required':['changes']}],
                 'additionalProperties':False}
     fields={
+        'use_tool':({'name':STRING,'data':{'description':'New JSON input of the correct type'}},['name','data']),
         'ask_user':({'question':STRING,'why':STRING,'options':STRINGS,'answer_id':STRING},['question','why']),
         'inspect_artifact':({'path':STRING},['path']),
         'security_audit':({},[]),
         'tree':({},[]),
-        'read':({'path':STRING,'start':INTEGER,'end':INTEGER},['path']),
+        'read':({'path':STRING,'start':INTEGER,'end':INTEGER,'resolves':STRING},['path']),
         'write':({'path':STRING,'content':STRING},['path','content']),
         'search':({'pattern':STRING,'path':STRING},['pattern']),
         'grep':({'pattern':STRING,'path':STRING,'regex':BOOLEAN},['pattern']),
@@ -31,19 +42,23 @@ def parameters(name):
         'run':({'argv':STRINGS,'network':BOOLEAN,'project_write':BOOLEAN},['argv']),
         'register_check':({'name':STRING,'argv':STRINGS},['name','argv']),
         'experiment':({'language':{'type':'string','enum':['python','cpp']},'code':STRING},['language','code']),
-        'math':({'op':{'type':'string','enum':['simplify','factor','expand','solve','diff','integrate','limit','sum','identity']},
-                 'expr':{**STRING,'description':'Arithmetic expression only, without =. For solve this is the left-hand side.'},
+        'math':({'op':{'type':'string','enum':['simplify','factor','expand','solve','diff','integrate','limit','sum','identity','pack']},
+                 'expr':{**STRING,'description':'Expression without =. For pack use JSON text with weights, bins, capacity and optional budget.'},
                  'var':{**STRING,'description':'One variable name, e.g. x.'},
                  'rhs':{**STRING,'description':'Right-hand expression for solve/identity, defaults to 0. For systems use experiment.'},'point':STRING,
                  'bounds':{'type':'array','items':{'anyOf':[STRING,{'type':'number'}]},'minItems':2,'maxItems':2},
                  'assumptions':{'type':'object','additionalProperties':{'type':'object','additionalProperties':BOOLEAN}}},['op','expr']),
-        'evidence':({'id':STRING,'context_id':INTEGER,'query':STRING,'after':INTEGER,'limit':INTEGER,
+        'evidence':({'id':STRING,'resolves':STRING,'context_id':INTEGER,'query':STRING,'after':INTEGER,'limit':INTEGER,
                     'start':INTEGER,'end':INTEGER},[]),
         'web':({'query':STRING},['query']),
         'fetch':({'url':STRING,'find':STRING},['url']),
-        'resume_agent':({'id':STRING,'instructions':STRING},['id']),
-        'context':({'action':{'type':'string','enum':['next','back','reset','query']},'query':STRING,
+        'resume_agent':({'id':STRING,'instructions':STRING,'profile':STRING},['id']),
+        'context':({'action':{'type':'string','enum':['next','back','reset','query','note','revise','withdraw','notes','resource',*ACTIONS]},'query':STRING,
+                    'root':STRING,'after':INTEGER,'id':STRING,'path':STRING,
+                    'text':STRING,'kind':STRING,'audience':STRING,'version':INTEGER,'evidence':STRINGS,'files':STRINGS,
                     'tools':{'type':'array','items':{'type':'string','enum':['compute','files','develop','coordinate','memory','research','all']}}},[]),
+        'share':({'path':STRING,'start':INTEGER,'end':INTEGER,'trigger':STRING,
+                  'text':STRING,'evidence':STRINGS,'files':STRINGS},[]),
         'status':({},[]),
         'diff':({'path':STRING,'stat':BOOLEAN},[]),
         'patch':({'id':STRING,'ids':STRINGS},[]),
@@ -53,6 +68,18 @@ def parameters(name):
     if name not in fields:
         return {'type':'object','properties':{},'additionalProperties':True}
     props,required=fields[name]
+    if name=='context':
+        actions=props['action']['enum']
+        if not channels:
+            for field in ('text','kind','audience','version','evidence','files'):
+                props.pop(field)
+            for op in ('note','revise','withdraw','notes'):
+                actions.remove(op)
+        if not resources:
+            actions.remove('resource')
+    if name=='share':
+        return {'type':'object','properties':props,'additionalProperties':False,
+                'oneOf':[{'required':['path','start','end']},{'required':['text','evidence']}]}
     if name=='evidence':
         return {'type':'object','properties':props,'additionalProperties':False,
                 'oneOf':[{'required':[key]} for key in ('id','context_id','query')]}
@@ -67,14 +94,17 @@ def compile_tools(schema):
         props=branch['properties'];action=props['action']['const']
         if action=='tool':
             for name in props['tool']['enum']:
-                args=parameters(name)
+                args=parameters(name,channels=getattr(schema,'channels_enabled',False),
+                                resources=getattr(schema,'resources_enabled',False))
+                if name=='edit' and props['args'].get('properties',{}).get('path',{}).get('enum'):
+                    args=props['args']
                 if name=='check' and props['args'].get('properties',{}).get('name',{}).get('enum'):
                     args=props['args']
                 definitions.append({'type':'function','function':{'name':name,
                     'description':HINTS.get(name,name),'parameters':args}})
         else:
             descriptions={'plan':'Record a short executable plan when needed to coordinate work. A plan does not grant execution permissions.',
-                          'delegate':'Assign a narrower independent subtask; not a copy of the parent task.',
+                          'delegate':'Assign a subtask or parallel independent branches with distinct scopes.',
                           'finish':'Propose the final answer. Runtime verification still decides completion.'}
             definitions.append({'type':'function','function':{'name':action,'description':descriptions[action],
                 'parameters':{'type':'object','properties':{k:v for k,v in props.items() if k!='action'},
@@ -82,7 +112,13 @@ def compile_tools(schema):
     return definitions
 
 
+class MissingFinalCall(ValueError):
+    """The provider returned no action in a finish-only turn."""
+
+
 def decode_call(calls,definitions):
+    if not calls and [d['function']['name'] for d in definitions] == ['finish']:
+        raise MissingFinalCall('Return exactly ONE native function call per step; none executed')
     if len(calls)!=1: raise ValueError('Return exactly ONE native function call per step; none executed')
     call=next(iter(calls.values()));name=call['name']
     allowed={d['function']['name'] for d in definitions}

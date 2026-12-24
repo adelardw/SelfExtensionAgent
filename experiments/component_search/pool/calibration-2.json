@@ -1,0 +1,18 @@
+{
+  "case": "calibration",
+  "error": "",
+  "problems": [],
+  "role": 2,
+  "sha": "6c468e29b957021f2047a819bb95f488feb9b8eba5b0e83d017b3d69999f1b24",
+  "source": "def bin_id(p, k):\n    if not isinstance(k, int) or k <= 0:\n        raise ValueError(\"k must be a positive integer\")\n    if not isinstance(p, (int, float)) or p != p or p < 0.0 or p > 1.0:\n        raise ValueError(\"p must be a finite float in [0, 1]\")\n    return int(p * k)\n\ndef stats(rows):\n    total_weight = 0\n    weighted_prob_sum = 0\n    weighted_label_sum = 0\n    for prob, label, weight in rows:\n        if weight == 0:\n            continue\n        total_weight += weight\n        weighted_prob_sum += weight * prob\n        weighted_label_sum += weight * label\n    if total_weight == 0:\n        return (0.0, 0.0, 0.0)\n    return (total_weight, weighted_prob_sum / total_weight, weighted_label_sum / total_weight)\n\ndef ece(rows, k):\n    if k <= 0:\n        raise ValueError(\"k must be positive\")\n    bins = [0.0] * k\n    bin_weights = [0.0] * k\n    for prob, label, weight in rows:\n        try:\n            bid = bin_id(prob, k)\n        except ValueError:\n            continue\n        if bid >= k:\n            continue\n        bins[bid] += weight * label\n        bin_weights[bid] += weight\n    total_weight = sum(bin_weights)\n    if total_weight == 0:\n        return 0.0\n    error = 0.0\n    for i in range(k):\n        w = bin_weights[i]\n        if w == 0:\n            continue\n        mean_label = bins[i] / w\n        mean_prob = (i + 1) / k\n        error += w * abs(mean_label - mean_prob)\n    return error / total_weight",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 7.872e-05,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 720,
+    "tokens_in": 282,
+    "tokens_out": 438
+  }
+}

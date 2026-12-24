@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\nfrom math import sqrt\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Nonlinear regression predictor using polynomial features and ridge regression.\n    \n    Args:\n        X: Training features matrix (n_samples, n_features)\n        y: Training targets (n_samples,)\",\n        X_test: Test features matrix (m_samples, n_features)\n    \n    Returns:\n        Predictions for X_test (m_samples,)\n    \"\"\"\n    # Store original shapes\n    n_train = X.shape[0]\n    n_features = X.shape[1]\n    n_test = X_test.shape[0]\n    \n    # Create polynomial features (degree 2)\n    def add_polynomial_features(X_poly):\n        result = np.column_stack([X_poly])\n        # Squared terms\n        squared = X_poly ** 2\n        result = np.column_stack([result, squared])\n        # Interaction terms (pairwise products)\n        interactions = []\n        for i in range(n_features):\n            for j in range(i + 1, n_features):\n                interactions.append((X_poly[:, i] * X_poly[:, j]).reshape(-1, 1))\n        if interactions:\n            result = np.column_stack([result, interactions])\n        return result\n    \n    # Add bias column to training data\n    X_poly = add_polynomial_features(X)\n    X_bias = np.column_stack([np.ones(n_train), X_poly])\n    \n    # Add bias column to test data\n    X_test_poly = add_polynomial_features(X_test)\n    X_test_bias = np.column_stack([np.ones(n_test), X_test_poly])\n    \n    # Ridge regression with regularization\n    alpha = 1.0\n    XtX = X_bias.T @ X_bias\n    Xty = X_bias.T @ y\n    \n    # Solve regularized normal equations\n    weights = np.linalg.solve(XtX + alpha * np.eye(X_bias.shape[1]), Xty)\n    \n    # Make predictions\n    predictions = X_test_bias @ weights\n    \n    return predictions",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00018781,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1601
+  }
+}

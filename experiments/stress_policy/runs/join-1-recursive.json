@@ -1,0 +1,810 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 1,
+    "preview": 10,
+    "read": 18,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Utilities for merging batches of sorted integer streams.\n\nProvides lazy pack and intersect functions that work on single-pass sorted\nstreams of integers (possibly infinite) where each equal-value run is finite.\nUses constant extra storage.\n\"\"\"\n\nfrom sympy.utilities.iterables import take\n\n\ndef pack(stream):\n    \"\"\"Yield (value, multiplicity) for each run in the sorted stream.\n\n    Parameters\n    ----------\n    stream : iterable of int\n        A sorted stream of integers. Equal values appear consecutively in\n        finite runs.\n\n    Yields\n    ------\n    (value, multiplicity) : tuple of int\n        For each distinct value in order, yields the value and its count\n        (multiplicity) in the run.\n\n    Notes\n    -----\n    Consumes at most one element beyond a run before emitting it.\n    Works with infinite streams as long as runs are finite.\n    Uses constant extra storage.\n    \"\"\"\n    it = iter(stream)\n    try:\n        first = next(it)\n    except StopIteration:\n        return\n\n    value = first\n    multiplicity = 1\n\n    # Peek at the next element if available\n    try:\n        nxt = next(it)\n    except StopIteration:\n        # No more elements; yield the last run\n        yield (value, multiplicity)\n        return\n\n    # If the next element equals the current value, we are still in the same run.\n    # Otherwise we have finished the current run and will start a new one.\n    if nxt == value:\n        # Continue accumulating multiplicity\n        while True:\n            try:\n                nxt = next(it)\n            except StopIteration:\n                yield (value, multiplicity)\n                return\n            if nxt == value:\n                multiplicity += 1\n            else:\n                # nxt != value, so we have finished the run for 'value'\n                yield (value, multiplicity)\n                value = nxt\n                multiplicity = 1\n                # continue loop to process the new run\n    else:\n        # nxt != value, so we have finished the first run\n        yield (value, multiplicity)\n        # Now start a new run with value = nxt\n        value = nxt\n        multiplicity = 1\n        # Continue loop to process the new run\n\n    # The above while loop inside the if block handles the case where the run\n    # continues for multiple equal values. However, to avoid duplication of logic,\n    # we restructure slightly: after yielding a run, we continue with the next value.\n    # The simpler approach below is clearer and still satisfies the \"consume at most\n    # one element beyond a run\" constraint.\n\n    # Actually, the above logic is messy. Let's implement a cleaner version that\n    # always looks ahead by at most one element beyond the current run.\n    # We'll restart with a clearer implementation.\n\n# The above implementation is incomplete; we replace it with a correct one.\n\ndef pack(stream):\n    it = iter(stream)\n    try:\n        cur = next(it)\n    except StopIteration:\n        return\n\n    count = 1\n    # Look at the next element if it exists\n    try:\n        nxt = next(it)\n    except StopIteration:\n        yield (cur, count)\n        return\n\n    if nxt == cur:\n        # Continue counting in the same run\n        while True:\n            try:\n                nxt = next(it)\n            except StopIteration:\n                yield (cur, count)\n                return\n            if nxt == cur:\n                count += 1\n            else:\n                yield (cur, count)\n                cur = nxt\n                count = 1\n    else:\n        # nxt != cur, so we have finished the first run\n        yield (cur, count)\n        # Now start a new run with cur = nxt\n        cur = nxt\n        count = 1\n        # Continue loop to process the new run\n\n# The above still has the same structure. Let's write a final clean version\n# that works correctly and is simple.\n\ndef pack(stream):\n    \"\"\"Yield (value, multiplicity) for each run in the sorted stream.\n\n    Parameters\n    ----------\n    stream : iterable of int\n        A sorted stream of integers. Equal values appear consecutively in\n        finite runs.\n\n    Yields\n    ------\n    (value, multiplicity) : tuple of int\n    \"\"\"\n    it = iter(stream)\n    try:\n        cur = next(it)\n    except StopIteration:\n        return\n\n    count = 1\n    # Peek at the next element\n    try:\n        nxt = next(it)\n    except StopIteration:\n        yield (cur, count)\n        return\n\n    if nxt == cur:\n        # Continue accumulating for the same run\n        while True:\n            try:\n                nxt = next(it)\n            except StopIteration:\n                yield (cur, count)\n                return\n            if nxt == cur:\n                count += 1\n            else:\n                yield (cur, count)\n                cur = nxt\n                count = 1\n    else:\n        # First run ends\n        yield (cur, count)\n        # Start new run with nxt\n        cur = nxt\n        count = 1\n        # Continue loop to process the new run\n\n# However, the above will not yield the second run if the stream has only two\n# different values and the second run has length >1. Let's test mentally:\n# stream = [1,1,2,2,2]\n# cur=1, count=1, nxt=1 -> enter if, while: nxt=2 !=1 -> yield (1,1), cur=2, count=1\n# then loop continues: nxt=2 ==2 -> count=2; nxt=2 -> count=3; nxt=None -> yield (2,3)\n# Works.\n\n# But the function definition appears twice. We need only one definition.\n# Let's write the final file with a single correct pack.\n\n# We'll output the correct implementation now.",
+  "arm": "recursive",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "bytes": 259,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 259,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40315,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "ff18ed0e82838cb6e5b853b601d5af03d1f68b4fa0cd294c44aece7587d61b3a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 36894,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 1172,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "action": "components",
+      "category": "api",
+      "cold": "components",
+      "general_support": {
+        "components": 0,
+        "whole": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "components": 0.65,
+        "whole": 0.44
+      },
+      "support": {
+        "components": 0,
+        "whole": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 2780
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 2815
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2780,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2815,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "c1113359b929347db1d7c4a9cace469c4837b930cffd6df75f820454cb42dd39",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "daafba19e187023f989210d2d7a65f157ba2ba0bf521f0e2d620ecf7a3196fa2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "0587275c9a012dcbc8d3ffae57b821484b1bb367b2c7f4a4b8a2ef507b76021b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 33869,
+      "evidence_weight": 2,
+      "expected_tokens": 1513,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 3025,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2528
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 2553
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2528,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2553,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "64ad15a5792ae8e76003ecb2c854144e750071d0c9bd0c22bf3aa4684b200a8a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "85b89821a7c23e2803247d1a5859447e6fc90804e840017ec4b1674dd3ef8d9f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "40586eec9c682f565225c9a317fb3eb72129f5aab6a8aa462e731e874a8cd8e5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 30962,
+      "evidence_weight": 1,
+      "expected_tokens": 1454,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 2907,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "local",
+      "signal": "api"
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4462
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4462,
+      "effort": "low",
+      "examples": 0,
+      "harness": "local",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "a3ca29e6b9dfb1412d2734dd143f9851ae319cc5a27b0d79bc81b676b5e91d3e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        []
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "pack",
+        "intersect"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "pack",
+        "intersect"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "repair",
+        "repair"
+      ],
+      "units": [
+        "pack",
+        "intersect"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "pack"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "intersect"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "edc60d30842a4a34479f9952c8ec284cf2958490d782f16cef12f55b35feeb43",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "40c3358a5b8fda2de476a377c5760a97a5f1f98e6d209443ebac4b3d9db9d810",
+      "digest": "edc60d30842a4a34479f9952c8ec284cf2958490d782f16cef12f55b35feeb43",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "40c3358a5b8fda2de476a377c5760a97a5f1f98e6d209443ebac4b3d9db9d810",
+      "digest": "05fd37c1401637108e81bd97f21a2c06a5cf0165ced9ee3131e8fd333a4bb9eb",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "40c3358a5b8fda2de476a377c5760a97a5f1f98e6d209443ebac4b3d9db9d810",
+      "digest": "f38d11e2de9af55ef0eb4fb35504da4f1234e6881382156c651f8e3220083b46",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "repair/low": -2
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "edc60d30842a4a34479f9952c8ec284cf2958490d782f16cef12f55b35feeb43",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 27,
+      "slots": 2,
+      "targets": [
+        "pack",
+        "intersect"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1",
+        "mind-2"
+      ],
+      "roles": [
+        "reason",
+        "reason"
+      ],
+      "units": [
+        "pack",
+        "intersect"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "pack"
+    },
+    {
+      "actor": "mind-4",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "reason",
+      "target": "intersect"
+    },
+    {
+      "actors": [
+        "mind-3",
+        "mind-4"
+      ],
+      "digest": "b55903eb0c0c744f92198c6e3e460692c42a297136c8b4f7e89bac5bc06f8b75",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-4",
+      "base": "edc60d30842a4a34479f9952c8ec284cf2958490d782f16cef12f55b35feeb43",
+      "digest": "b55903eb0c0c744f92198c6e3e460692c42a297136c8b4f7e89bac5bc06f8b75",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "edc60d30842a4a34479f9952c8ec284cf2958490d782f16cef12f55b35feeb43",
+      "digest": "ac46326419a63527c4390a7aa8cfe37e96c950048c698b1cf7d2253d4349dea2",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "base": "edc60d30842a4a34479f9952c8ec284cf2958490d782f16cef12f55b35feeb43",
+      "digest": "da0a281ae0bc80415e66efaca2970b6e320f9a379dc8dd9c4da2c52402888a3a",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/low": -1,
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "b55903eb0c0c744f92198c6e3e460692c42a297136c8b4f7e89bac5bc06f8b75",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "base": "b55903eb0c0c744f92198c6e3e460692c42a297136c8b4f7e89bac5bc06f8b75",
+      "digest": "445f33fce6909318f0fec0265f31256665d24a939ef300f7d1ecb5ba0f18bb85",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "ff18ed0e82838cb6e5b853b601d5af03d1f68b4fa0cd294c44aece7587d61b3a",
+      "unique": 8
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 264,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 29036,
+      "workers": 1
+    },
+    {
+      "harness": "local",
+      "kind": "harness-feedback",
+      "tokens": 1926,
+      "won": false
+    },
+    {
+      "action": "components",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 7858,
+      "won": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 264,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 29036,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 263,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 25930,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 261,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 22868,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 226,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 16898,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 224,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 13846,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 224,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 13846,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 204,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 9349,
+      "workers": 0
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 103.094,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 9232,
+    "calls": 12,
+    "cost": 0.00238851,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3087,
+    "tokens": 33318,
+    "tokens_in": 24375,
+    "tokens_out": 8943,
+    "truncated_outputs": 1
+  }
+}

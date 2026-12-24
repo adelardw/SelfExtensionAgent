@@ -1,0 +1,570 @@
+--- a/src/coding/cli.py
++++ b/src/coding/cli.py
+@@ -24,8 +24,8 @@
+                         help='Allow bounded JS functions. Project mode retains used functions after successful checks.')
+     parser.add_argument('--bounded-build', action='store_true',
+                         help='Focus a single-file build with a required check. Limits helper setup and repetitive reads.')
+-    parser.add_argument('--swarm', choices=['off', 'flat', 'adaptive', 'feedback'],
+-                        help='Check alternative drafts. feedback re-plans after each batch (--auto --require-check NAME)')
++    parser.add_argument('--swarm', choices=['off', 'flat', 'adaptive', 'feedback', 'space'],
++                        help='space adjusts prompts, context, effort and tools. Add --auto --require-check NAME for checked drafts')
+     parser.add_argument('--swarm-memory', choices=['off', 'session', 'project'],
+                         help='Reuse checked artifact interfaces with --swarm adaptive')
+     parser.add_argument("--plan", action="store_true")
+@@ -75,11 +75,17 @@
+     if opts.swarm_memory:
+         config['swarm_memory'] = opts.swarm_memory
+     if opts.swarm:
+-        if opts.swarm == 'feedback':
++        if opts.swarm == 'space':
++            if opts.critic:
++                parser.error('--swarm space requires one model without a separate critic')
++            config.update(swarm_search='adaptive', swarm_policy='space')
++        elif opts.swarm == 'feedback':
+             config.update(swarm_search='adaptive', swarm_policy='feedback')
+             config.setdefault('orchestration', {})['same_model'] = True
+         else:
+             config['swarm_search'] = opts.swarm
++            if config.get('swarm_policy') in {'space','feedback'}:
++                config.pop('swarm_policy')
+     if opts.focused_repair:
+         config.setdefault('orchestration', {})['focused_repair'] = True
+     if opts.require_check:
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -531,6 +531,9 @@
+             from omegaconf import OmegaConf
+             base = load_base_config().get('coding')
+             config = select_backend(OmegaConf.to_container(base, resolve=True) if base is not None else {})
++        if config.get('swarm_policy') == 'space':
++            from .swarm_space import configure
++            config = configure(config)
+         self.base_config = dict(config)
+         self.config = dict(self.base_config)
+         self.context_metrics = {}
+@@ -1053,6 +1056,10 @@
+                     context['swarm_graph'] = graph_packet
+             if graph:
+                 self.control.snapshot['swarm_graph'] = graph.report()
++            from .swarm_space import turn as choose_route
++            route = choose_route(self.config, context, continuation)
++            if route and selected == 'auto' and not (main_mind and main_mind.override):
++                selected = route.effort
+             packet = continuation.prepare(context,self.control.version())
+             if registry and (not orchestration or 'use_tool' in offered):
+                 packet['project_tools'] = registry.catalog()
+@@ -1103,6 +1110,8 @@
+                 system_prompt+='\nPLANNING: a separate plan action is optional. Inspect only missing evidence, then act. Use plan to coordinate complex work; do not wait for a plan action before an otherwise permitted edit or check.'
+             if delegates:
+                 system_prompt+='\nIntegrate worker findings internally. Follow the user’s exact final format. When only a value is requested, omit all commentary.'
++            if route and not (main_mind and main_mind.override):
++                system_prompt += '\nWithin the current task and permissions: ' + route.prompt
+             system_prompt+=continuation.prompt
+             system_prompt += guidance(query, context.get('workspace', {}).get('paths', []))
+             if required_checks:
+--- a/src/coding/orchestration.py
++++ b/src/coding/orchestration.py
+@@ -962,6 +962,8 @@
+             packet['recovery']=frontier.packet()
+             from .tool_scope import scope_packet
+             offered=scope_packet(ws,node,self.domains,self.harness.config,packet)
++            from .swarm_space import turn as choose_route
++            route = choose_route(self.harness.config, packet, continuation)
+             if advisory and step == turns - 1:
+                 offered = set()
+             packet['capabilities']=sorted(offered)
+@@ -996,6 +998,8 @@
+                 focus = self.focused_repair(node, ws, packet, offered)
+                 profile = self.scheduler.profiles.custom.get(node.mode)
+                 preferred = profile.reasoning if profile else 'auto'
++                if route and not node.override and preferred == 'auto':
++                    preferred = route.effort
+                 fallback = 'medium' if failures >= 2 else self.config.get('reasoning','low')
+                 if fallback not in ('low','medium','high'):
+                     fallback = 'low'
+@@ -1013,6 +1017,8 @@
+                     return await propose(self.model, focus, schema, effort, self.scheduler.prompt(node))
+                 from .prompts import action_policy
+                 prompt=self.branch_prompt(node,offered)+action_policy(schema,native=self.harness.native_tools)
++                if route and not node.override:
++                    prompt += '\nWithin the current assignment and permissions: ' + route.prompt
+                 if advisory:
+                     prompt += '\nReturn only a specific diagnosis and a testable correction, at most 400 characters. Use finish, no escalation.'
+                 from .workflows import guidance
+--- a/src/coding/swarm_feedback.py
++++ b/src/coding/swarm_feedback.py
+@@ -181,7 +181,11 @@
+             fresh = fresh_child(actor)
+             reason = "progress" if advanced else "untried-child" if fresh else "plateau"
+             best = rank
+-            offers = options(s, strategies, actor, draft, error, advanced, fresh)
++            if s.space:
++                from .swarm_space import proposals
++                offers = proposals(s, actor, draft, error, advanced, fresh)
++            else:
++                offers = options(s, strategies, actor, draft, error, advanced, fresh)
+             if (advanced or fresh) and actor in o.scheduler.nodes and s.capacity(actor):
+                 parent = actor
+         capacity = min(
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -80,7 +80,8 @@
+         self.used = self.spawned = False
+         self.trace = []
+         self.attempted = set()
+-        self.feedback = mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'feedback'
++        self.space = mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'space'
++        self.feedback = self.space or (mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'feedback')
+ 
+     def record(self, kind, **fields):
+         self.trace.append(dict(kind=kind, **fields))
+@@ -152,6 +153,8 @@
+             self.api = ''
+             self.symbols = {}
+             self.iterator_attempts = 0
++            self.truncated = False
++            self.simplifications = 0
+             self.seen = set()
+             self.passing = []
+             self.failed = []
+@@ -215,7 +218,7 @@
+                 self.progress[actor] = diagnostic_rank(index, message)
+                 if (self.mode == 'adaptive' and self.path.endswith('.py') and not self.expected
+                         and 'AssertionError' in message and self.iterator_attempts < 2
+-                        and portfolio(self.o.harness.config, self.family)):
++                        and (self.space or portfolio(self.o.harness.config, self.family))):
+                     candidate = retain_first(source)
+                     if candidate and not self.digest_seen(candidate):
+                         self.iterator_attempts += 1
+@@ -263,7 +266,7 @@
+                     payload['observed_definitions'] = dict(sorted(
+                         ((k,v) for k,v in self.symbols.items() if v and len(v) <= 120),
+                         key=lambda pair: pair[0] not in self.task)[:6])
+-                if self.api and node.mode in {'reason','repair','review'}:
++                if self.api and (self.space or node.mode in {'reason','repair','review'}):
+                     payload['api'] = self.api
+                 if self.mode == 'adaptive' and self.family == 'prediction':
+                     payload['numerics'] = ('Keep label IDs distinct from column indices. Use stable vectorized operations.')
+@@ -278,7 +281,12 @@
+                         payload['untrusted_examples'] = hints
+             if self.feedback:
+                 from .swarm_feedback import pack
+-                payload = pack(payload, node.mode, o.policy.budget.packet()['remaining'] - o.parent_reserve)
++                available = o.policy.budget.packet()['remaining'] - o.parent_reserve
++                if self.space:
++                    from .swarm_space import packet_for
++                    payload = packet_for(self, node.mode, payload, available)
++                else:
++                    payload = pack(payload, node.mode, available)
+                 self.record('delivery', actor=node.id, parent=parent, mode=node.mode,
+                             fields=sorted(payload), payload_bytes=len(json.dumps(payload, ensure_ascii=False).encode()))
+             text = json.dumps(payload, ensure_ascii=False)
+@@ -307,7 +315,14 @@
+             async def generate():
+                 if not self.current() or o.control.is_cancelled(node.id):
+                     raise Steered()
+-                effort = o.harness.effort_policy.choose(node.id, node.mode, {'task': self.task},
++                profile = 'auto'
++                if self.space:
++                    from .swarm_space import inference
++                    profile = inference(self, node.mode, data)
++                    self.record('variant', actor=node.id, instruction=fingerprint(instruction),
++                                packet=fingerprint(text), requested=profile,
++                                prompt_bytes=len(instruction.encode()) + len(text.encode()))
++                effort = o.harness.effort_policy.choose(node.id, node.mode, {'task': self.task}, profile=profile,
+                                                        manual=self.reasoning, failures=int('failure' in data))
+                 self.record('branch', actor=node.id, parent=parent, mode=node.mode,
+                             context_bytes=len(text.encode()), channels=sorted(data), effort=effort,
+@@ -326,7 +341,9 @@
+                 from pydantic import ValidationError
+                 try:
+                     answer = await o.scheduler.call(node, generate)
+-                except (OutputBudgetExceeded, ValidationError):
++                except (OutputBudgetExceeded, ValidationError) as exc:
++                    if isinstance(exc, OutputBudgetExceeded):
++                        self.truncated = True
+                     retryable.add(node.id)
+                     raise
+             if (not self.current() or o.control.is_cancelled(node.id)
+@@ -376,7 +393,7 @@
+                     break
+             if suffix == '.py':
+                 text = '\n'.join(chunks)
+-                if portfolio(self.o.harness.config, self.family):
++                if self.space or portfolio(self.o.harness.config, self.family):
+                     for key, module in exports(path, text, self.task, draft).items():
+                         self.symbols[key] = module if self.symbols.get(key, module) == module else None
+                 examples = interface_examples(text)
+@@ -401,6 +418,10 @@
+         if self.feedback and passed and not self.notes.get(source):
+             self.record('dispatch', action='accept', workers=0, reason='clean')
+             return source
++        if self.space and self.proof_block and not passed:
++            await self.simplify(source)
++            if self.passing:
++                return self.passing[0]
+         if policy:
+             if passed and self.iterator_attempts:
+                 self.record('policy', family=self.family, support=policy.support, action='local-repair')
+@@ -432,7 +453,7 @@
+             return
+         if self.mode == 'adaptive':
+             await self.library(source)
+-            if policy and not passed and not self.expected and self.symbols:
++            if (self.space or policy) and not passed and not self.expected and self.symbols:
+                 proposal = move_import(source, self.failed[0][2], self.symbols, self.path)
+                 if proposal:
+                     self.record('policy-step', action='relocate-import')
+@@ -557,11 +578,27 @@
+                 await self.repair_failures()
+         self.record('policy-step', action='verify' if self.passing else 'continue')
+ 
++    async def simplify(self, source):
++        from .swarm_space import proof_neighbors
++        if not self.failed or self.failed[-1][1] != source:
++            return
++        for proposal in proof_neighbors(source, self.failed[-1][2]):
++            if self.simplifications >= 3 or not self.current():
++                break
++            if self.digest_seen(proposal):
++                continue
++            self.simplifications += 1
++            await self.evaluate(f'local-proof-{self.simplifications}', proposal)
++            if self.passing:
++                break
++
+     async def evaluate_child(self, row):
+         text = row['result'].content
+         if self.proof_block:
+             text = indent_proof(text)
+         await self.evaluate(row['id'], text)
++        if self.space and self.proof_block and not self.passing:
++            await self.simplify(text)
+ 
+     async def review_risks(self):
+         # A passing example can still violate another clause of the specification.
+--- /dev/null
++++ b/src/coding/swarm_space.py
+@@ -0,0 +1,310 @@
++"""Finite actions over prompt, evidence, tool scope and inference effort.
++
++The controller sees public outcomes only. No weights, auxiliary model, history
++of solved tasks or task IDs enter the rule.
++"""
++
++from __future__ import annotations
++
++import re
++from dataclasses import dataclass
++from itertools import combinations
++
++from .allocation import family
++from .coordination import terms
++from .swarm_feedback import Offer, size
++from .swarm_policy import contract
++
++
++def configure(config):
++    """Keep operator ceilings and backend, forbid auxiliary inference services."""
++    o = config.get("orchestration", {})
++    return dict(
++        config,
++        swarm_search="adaptive",
++        adaptive_tools=True,
++        context_policy="adaptive",
++        learn=False,
++        supervisor_review=False,
++        navigation={"backend": "lexical"},
++        orchestration=dict(
++            o, same_model=True, decision={"max_calls": 0}, critic={"enabled": False}
++        ),
++    )
++
++
++@dataclass(frozen=True)
++class Route:
++    name: str
++    prompt: str
++    effort: str
++    # Fraction of the configured soft target. Protected evidence can exceed it.
++    quarters: int
++    hide: tuple[str, ...] = ()
++
++
++ROUTES = {
++    r.name: r
++    for r in (
++        Route(
++            "close",
++            "Report only verified outcomes and remaining limits.",
++            "low",
++            1,
++            ("compute", "research"),
++        ),
++        Route(
++            "check",
++            "Check the changed result against its original contract.",
++            "low",
++            2,
++            ("research",),
++        ),
++        Route(
++            "bind",
++            "Locate the actual declaration and match names, imports, arguments and types.",
++            "low",
++            4,
++            ("research",),
++        ),
++        Route(
++            "local",
++            "Fix the first diagnostic at its source. Preserve working interfaces.",
++            "low",
++            3,
++            ("research",),
++        ),
++        Route(
++            "proof",
++            "Work backwards from the goal. Match exact local signatures, named binders and explicit arguments. Stop once all goals close.",
++            "medium",
++            4,
++            ("research",),
++        ),
++        Route(
++            "measure",
++            "Verify data shapes, units, labels and evaluation first. Change the estimator if the metric stalls.",
++            "medium",
++            4,
++        ),
++        Route(
++            "contrast",
++            "Find a counterexample to the current approach. Change one assumption and check the result.",
++            "medium",
++            4,
++        ),
++        Route(
++            "derive",
++            "Derive a simple solution directly from the contract. Check an adversarial boundary.",
++            "medium",
++            3,
++        ),
++        Route(
++            "explore",
++            "Identify the smallest missing fact. Reuse checked dependencies before exploring.",
++            "auto",
++            3,
++        ),
++    )
++}
++
++
++def diagnose(domain, message):
++    if re.search(
++        r"SyntaxError|IndentationError|unexpected token|invalid syntax|no goals to be solved",
++        message,
++        re.IGNORECASE,
++    ):
++        return "local"
++    if re.search(
++        r"ImportError|ModuleNotFoundError|NameError|AttributeError|unknown identifier|unknown constant",
++        message,
++        re.IGNORECASE,
++    ):
++        return "bind"
++    if domain == "proof":
++        return "proof"
++    if domain == "prediction":
++        return "measure"
++    return "contrast"
++
++
++def route(packet):
++    problem = packet.get("active_failure") or {}
++    kind = family(packet.get("task", ""))
++    if problem.get("status") == "observed_failure":
++        name = diagnose(kind, str(problem.get("output", "")))
++    elif packet.get("verified") and not any(
++        packet.get(k)
++        for k in (
++            "missing_checks",
++            "pending_proposals",
++            "completion_blockers",
++            "failed_checks",
++            "human_action",
++        )
++    ):
++        name = "close"
++    elif problem.get("source_changed_since_failure") or packet.get("phase") == "verify":
++        name = "check"
++    elif packet.get("phase") == "research":
++        name = "explore"
++    else:
++        name = {"proof": "proof", "prediction": "measure"}.get(kind, "explore")
++    return ROUTES[name]
++
++
++def turn(config, packet, continuation):
++    if config.get("swarm_policy") != "space":
++        return None
++    r = route(packet)
++    target = int(config.get("context_target_bytes", 8000))
++    continuation.target = max(1024, target * r.quarters // 4)
++    counts = continuation.metrics.setdefault("routes", {})
++    counts[r.name] = counts.get(r.name, 0) + 1
++    return r
++
++
++def menu(packet, tools, hidden, groups):
++    """Only withdraw optional, discoverable tools. Retain explicitly requested groups."""
++    if "context" not in tools or packet.get("human_action"):
++        return
++    for group in route(packet).hide:
++        removable = tools & groups[group] - {"make_tool", "use_tool"}
++        if removable:
++            hidden[group] = sorted(removable | set(hidden.get(group, ())))
++            tools.difference_update(removable)
++
++
++def proposals(s, actor, draft, error, advanced, fresh):
++    """Finite prompt grammar. Prefer grounded edits, then independent attempts."""
++    kind = diagnose(s.family, error)
++    # A long prior answer or an identical failure makes a blind restart cheaper.
++    same = sum(msg.strip() == error.strip() for _, _, msg in s.failed)
++    if error and same <= 2 and (advanced or fresh):
++        yield Offer(
++            "repair",
++            17 if same == 1 else 11,
++            {"draft": draft, "failure": error},
++            ROUTES[kind].prompt,
++        )
++    if not s.expected and s.path.endswith(".py"):
++        focus = contract(draft, error, s.checks[s.progress[actor][0]])
++        if focus:
++            yield Offer(
++                "implement",
++                10,
++                focus,
++                "Implement only the target function from its signature and the public contract.",
++            )
++    independent = {"proof": "proof", "prediction": "measure"}.get(s.family, "derive")
++    yield Offer("reason", 10, {}, ROUTES[independent].prompt)
++    yield Offer(
++        "implement",
++        8,
++        {},
++        "Start independently. Use the smallest reliable public primitives. Check all preconditions.",
++    )
++
++
++def packet_for(s, role, payload, available):
++    """Reserve intact evidence for the next operation, then rank atomic optional fields."""
++    required = {
++        "task",
++        "target",
++        "replacement_region",
++        "target_function",
++        "interfaces",
++        "possible_issues",
++        "numerics",
++    }
++    if role in {"repair", "review"}:
++        required.add("draft")
++    if role == "repair":
++        required.add("failure")
++    result = {k: v for k, v in payload.items() if k in required}
++    order = ["api", "excerpts", "swarm_graph", "observed_definitions", "reference"]
++    if s.family == "proof":
++        order = ["excerpts", "reference", "swarm_graph"]
++    elif role == "repair" and diagnose(s.family, payload.get("failure", "")) == "bind":
++        order = ["observed_definitions", "api", "excerpts", "swarm_graph", "reference"]
++    if role in {"review", "repair"}:
++        order.append("untrusted_examples")
++    # UTF-8 bytes before provider packing. Grow only when there is headroom.
++    limit = size(result) + max(0, min(3600, available // 3))
++    # Exact search over at most six channels. Reward relevant identifiers once,
++    # including overlaps between channels. Account for JSON keys and separators.
++    focus = terms(str(result.get("failure", "")) + " " + str(result.get("task", "")))
++    covered = terms(str(result))
++    channels = {}
++    for i, key in enumerate(order):
++        if not payload.get(key):
++            continue
++        extra = size({**result, key: payload[key]}) - size(result)
++        if extra > limit - size(result):
++            continue
++        words = terms(str(payload[key])) - covered
++        # Ground the topic in the task and diagnostic even if the request itself
++        # is mandatory. Novel tokens count only for distinguishing alternatives.
++        hits = terms(str(payload[key])) & focus
++        channels[key] = (extra, 7 - i, hits, words)
++
++    def utility(keys):
++        cost = sum(channels[k][0] for k in keys)
++        hits = set().union(*(channels[k][2] for k in keys))
++        novelty = set().union(*(channels[k][3] for k in keys))
++        return (
++            sum(channels[k][1] for k in keys)
++            + min(12, len(hits))
++            + min(4, len(novelty) // 8)
++            - cost // 384,
++            -cost,
++        )
++
++    candidates = (
++        keys
++        for n in range(len(channels) + 1)
++        for keys in combinations(channels, n)
++        if sum(channels[k][0] for k in keys) <= limit - size(result)
++    )
++    best = max(candidates, key=utility)
++    return {**result, **{k: payload[k] for k in best}}
++
++
++def inference(s, role, data):
++    if role == "repair":
++        name = diagnose(s.family, data["failure"])
++    elif role == "implement":
++        name = "local"
++    else:
++        name = {"proof": "proof", "prediction": "measure"}.get(s.family, "derive")
++    # An earlier truncated answer consumes budget, but carries no usable content.
++    return "low" if s.truncated else ROUTES[name].effort
++
++
++def proof_neighbors(source, error):
++    """Try local simplifications on *tactic bodies only*. Keep the theorem fixed."""
++    from .swarm_evidence import indent_proof
++
++    body = indent_proof(source)
++    if body != source:
++        yield body
++    lines = body.rstrip().splitlines()
++    if len(lines) < 2:
++        return
++    if "no goals to be solved" in error.lower():
++        yield "\n".join(lines[:-1]) + "\n"
++        if "simp argument is unused" in error.lower():
++            for i, line in enumerate(lines[:-1]):
++                if re.fullmatch(r"\s*simp only \[.*\]\s*", line):
++                    yield "\n".join(lines[:i] + lines[i + 1 : -1]) + "\n"
++    if "no goals" in error.lower() or "unsolved goals" in error.lower():
++        return
++    # Last tactic may refer to a missing rewrite or a local name. Ask the kernel.
++    if "error:" in error.lower() and lines[-1].strip() not in (
++        "assumption",
++        "simp_all",
++    ):
++        yield (
++            "\n".join(lines[:-1] + [re.match(r" *", lines[-1])[0] + "simp_all"]) + "\n"
++        )
+--- a/src/coding/tool_scope.py
++++ b/src/coding/tool_scope.py
+@@ -70,6 +70,9 @@
+         checks=ws.checks,pending=packet.get('pending_proposals'),
+         children=packet.get('subtasks',{}).get('items'),web=ws.allow_web,
+         learn=config.get('learn',True),focus=focus)
++    if config.get('swarm_policy') == 'space' and not focus and not node.override:
++        from .swarm_space import menu
++        menu(packet, tools, hidden, GROUPS)
+     packet['tool_discovery']={'hidden_groups':hidden,
+         'usage':'context {tools:[group]} reveals permitted tools. Use ["all"] for all, [] to reset.'} if hidden else {}
+     if 'software' not in domains and not packet.get('workspace',{}).get('paths'):

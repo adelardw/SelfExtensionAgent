@@ -1,0 +1,38 @@
+[
+  {
+    "arm": "solo_checked",
+    "base": "45f2e5ed3bf73077dbec0da53e23f11f5bbb30401b26fe7b626fbcaa9a439b09",
+    "candidate": "import numpy as np\n\ndef transform(X, Z):\n    return ((X > 7).astype(float), (Z > 7).astype(float))\n\ndef predict(X, y, X_test):\n    p_train, _ = transform(X, X)\n    if len(y) == 0:\n        return np.array([], dtype=int)\n    scores = []\n    for row in X_test:\n        p_row, _ = transform(row.reshape(1, -1), None)\n        dists = np.sum(np.abs(p_row - p_train), axis=1)\n        idx = np.argmin(dists)\n        scores.append(int(y[idx]))\n    return np.array(scores, dtype=int)",
+    "case": "digits",
+    "checks": 5,
+    "model": "qwen",
+    "public": false
+  },
+  {
+    "arm": "solo_checked",
+    "base": "bd58a6e4b9ebc20f278f6f23cc6aa15827025d6c80a48809ada4ebfdbfc8da82",
+    "candidate": "import numpy as np\n\ndef transform(X, Z):\n    return ((X > 7).astype(float), (Z > 7).astype(float))\n\ndef predict(X, y, X_test):\n    p_train, p_z = transform(X, None)\n    p_test, _ = transform(X_test, X_test)\n    n = len(y)\n    dists = np.zeros((len(X_test), n))\n    for i in range(len(X_test)):\n        diff = p_test[i] ^ p_train\n        dists[i] = np.sum(diff)\n    _, idx = np.min(dists, axis=1)\n    return y[idx]",
+    "case": "digits",
+    "checks": 6,
+    "model": "qwen",
+    "public": false
+  },
+  {
+    "arm": "solo_checked",
+    "base": "571725d8708de98fd858e589981539ab8e44b6d87574fac10cd169b348138230",
+    "candidate": "import numpy as np\n\ndef transform(X, Z):\n    return ((X > 7).astype(float), (Z > 7).astype(float))\n\ndef predict(X, y, X_test):\n    p_train, _ = transform(X, X)\n    p_test, _ = transform(X_test, X_test)\n    n = len(y)\n    dists = np.zeros((len(X_test), n))\n    for i in range(len(X_test)):\n        diff = p_test[i] ^ p_train\n        dists[i] = np.sum(diff)\n    _, idx = np.min(dists, axis=1)\n    return y[idx]",
+    "case": "digits",
+    "checks": 7,
+    "model": "qwen",
+    "public": false
+  },
+  {
+    "arm": "swarm_checked",
+    "base": "279f1e40d85a7d59267959fd726ac4d87844fbb0b86cdd49e61f2ae9a93ffe4d",
+    "candidate": "import numpy as np\n\ndef transform(X, Z):\n    p = (X > 7).astype(float)\n    q = (Z > 7).astype(float) if Z is not None else np.zeros_like(p)\n    return (p, q)\n\ndef predict(X, y, X_test):\n    _, _ = transform(X, X)\n    p_train, _ = transform(X, X)\n    p_test, _ = transform(X_test, X_test)\n    dists = np.sum(p_test != p_train, axis=1)\n    idx = np.argmin(dists)\n    return y[idx]",
+    "case": "digits",
+    "checks": 6,
+    "model": "qwen",
+    "public": false
+  }
+]

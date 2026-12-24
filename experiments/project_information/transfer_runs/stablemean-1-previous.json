@@ -1,0 +1,428 @@
+{
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "moments.py": "def stats(x):\n    \"\"\"Return (count, mean, population variance) for a nonempty list of finite floats.\"\"\"\n    n = len(x)\n    if n == 0:\n        raise ValueError(\"list must be nonempty\")\n    # compute mean\n    total = sum(x)\n    mean = total / n\n    # compute population variance: E[x^2] - mean^2\n    # use direct sum of squares to avoid cancellation? but for small lists it's fine\n    # for numerical stability with large offsets, we can use Welford's algorithm or compensated sum\n    # but requirement is simple pure deterministic Python; we'll use direct computation with float\n    # population variance = sum((xi - mean)**2) / n\n    # compute sum of squares relative to mean\n    # To avoid cancellation, we can compute sum of (xi - mean)**2 directly\n    # but that still subtracts mean from each xi; for large offsets it's fine because mean is average\n    # We'll implement straightforwardly\n    var = sum((xi - mean) ** 2 for xi in x) / n\n    return (n, mean, var)",
+    "pool.py": "from moments import stats\n\ndef combine(a, b):\n    \"\"\"\n    Combine two triples (n1, mean1, var1) and (n2, mean2, var2)\n    where var1 and var2 are population variances (i.e., E[(x-mean)^2]).\n    Return (n, mean, var) for the combined dataset using a stable formula\n    that avoids cancellation when means differ greatly.\n    \"\"\"\n    n1, mean1, var1 = a\n    n2, mean2, var2 = b\n    n = n1 + n2\n    # combined mean\n    mean = (n1 * mean1 + n2 * mean2) / n\n    # stable combination of variances:\n    # var = (n1*var1 + n2*var2 + n1*(mean1-mean)^2 + n2*(mean2-mean)^2) / n\n    # This is equivalent to population variance of combined data.\n    # Compute using compensated sums to avoid cancellation.\n    # We'll compute delta1 = mean1 - mean, delta2 = mean2 - mean\n    delta1 = mean1 - mean\n    delta2 = mean2 - mean\n    # var = (sum1 + sum2 + n1*delta1^2 + n2*delta2^2) / n\n    # where sum1 = n1*var1, sum2 = n2*var2\n    sum1 = n1 * var1\n    sum2 = n2 * var2\n    # Add the squared deviations\n    sum1 += n1 * delta1 * delta1\n    sum2 += n2 * delta2 * delta2\n    var = (sum1 + sum2) / n\n    return (n, mean, var)\n\ndef pooled(x, y):\n    \"\"\"\n    Combine statistics for two nonempty lists x and y.\n    Return (n, mean, var) for the combined list x+y.\n    \"\"\"\n    # stats returns (n, mean, var)\n    a = stats(x)\n    b = stats(y)\n    return combine(a, b)\n\ndef merge(x, y):\n    \"\"\"\n    Return stats(x + y) i.e., combine statistics for two nonempty lists.\n    \"\"\"\n    # stats of concatenated list\n    return stats(x + y)"
+  },
+  "arm": "previous",
+  "case": "stablemean",
+  "domain": "science",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "77c478b2a27f0076d95b542f73163ed63d2384279c62c294eac0c9a7508b3977",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 40261,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.43667,
+        "return": 0.0
+      },
+      "seconds": 305,
+      "selected": "pair",
+      "stage": "repair",
+      "tokens": 40261,
+      "workers": 6
+    },
+    {
+      "action": "pair",
+      "category": "logic",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.64,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "rebuild",
+      "signal": "logic"
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "reason",
+      "options": {
+        "independent": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "independent",
+      "signal": "fresh"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 1904
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 839
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 1904,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "rebuild",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 839,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "independent",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "81b03b7dd509c2833c86d961e5a61c6ba6a69a30f493709c3308077dfc9e5cae",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "a775b9e0a215b974881d9c160c7ce31af8f835808263e0095bc8a5ab86950f00",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 37946,
+      "evidence_weight": 2,
+      "expected_tokens": 1158,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 2315,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.335,
+        "pair": 0.23,
+        "repair": 0.415,
+        "return": 0.0
+      },
+      "seconds": 298,
+      "selected": "repair",
+      "stage": "repair",
+      "tokens": 37946,
+      "workers": 4
+    },
+    {
+      "action": "repair",
+      "category": "logic",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.36,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.31739,
+          1
+        ]
+      },
+      "parent": "mind-1",
+      "pressure": false,
+      "selected": "native",
+      "signal": "logic"
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "draft",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 2580
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2580,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "6017cf258dee3677832dba493bf339cbc41dfcad1efdeb3d2f49217b7f2efab6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 36391,
+      "evidence_weight": 1,
+      "expected_tokens": 1555,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1555,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 3,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "77c478b2a27f0076d95b542f73163ed63d2384279c62c294eac0c9a7508b3977",
+      "unique": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 294,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 36391,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 293,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 33668,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 288,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 30016,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 287,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 30016,
+      "workers": 3
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 20.046,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 2704,
+    "calls": 6,
+    "cost": 0.00087174,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 12651,
+    "tokens_in": 10047,
+    "tokens_out": 2604
+  }
+}

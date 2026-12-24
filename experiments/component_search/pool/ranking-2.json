@@ -1,0 +1,18 @@
+{
+  "case": "ranking",
+  "error": "",
+  "problems": [],
+  "role": 2,
+  "sha": "580cbc6b69dfafbc9ea29dc9d2b8656235d93bc8e71607a85453d3380b25bbec",
+  "source": "def blocks(rows):\n    if not rows:\n        return []\n    sorted_rows = sorted(rows, key=lambda x: -x[0])\n    groups = []\n    current_score = None\n    current_positives = 0\n    current_count = 0\n    for score, label in sorted_rows:\n        if score != current_score:\n            if current_score is not None:\n                groups.append((current_score, current_positives, current_count))\n            current_score = score\n            current_positives = 0\n            current_count = 0\n        current_count += 1\n        if label == 1:\n            current_positives += 1\n    if current_score is not None:\n        groups.append((current_score, current_positives, current_count))\n    return groups\n\ndef ap(groups):\n    if not groups:\n        return 0.0\n    total_positives = sum(g[1] for g in groups)\n    if total_positives == 0:\n        return 0.0\n    hits = 0\n    misses = 0\n    precision_sum = 0.0\n    rank = 0\n    for score, positives, count in groups:\n        rank += count\n        hits += positives\n        misses += (count - positives)\n        precision_at_rank = hits / rank\n        precision_sum += precision_at_rank\n    return precision_sum / total_positives\n\ndef macro(stream):\n    if not stream:\n        return 0.0\n    aps = []\n    for query, scores, labels in stream:\n        pairs = list(zip(scores, labels))\n        groups = blocks(pairs)\n        ap_val = ap(groups)\n        aps.append(ap_val)\n    return sum(aps) / len(aps)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 7.227e-05,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 663,
+    "tokens_in": 265,
+    "tokens_out": 398
+  }
+}

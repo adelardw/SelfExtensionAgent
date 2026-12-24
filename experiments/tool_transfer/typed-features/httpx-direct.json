@@ -1,0 +1,75 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 11, in <module>\n    assert run(429,'12')==12\n           ~~~^^^^^^^^^^\n  File \"/privatePROJECT/test_entry.py\", line 10, in run\n    return retry_delay(httpx.Response(s,headers={'Retry-After':x}),t,60)\n  File \"/privatePROJECT/httpx/backoff.py\", line 19, in retry_delay\n    if response.status not in (429, 503):\n       ^^^^^^^^^^^^^^^\nAttributeError: 'Response' object has no attribute 'status'\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "3,'Mon, 01 Jan 2024 00:01:30 GMT')==60\n           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/privatePROJECT/test_entry.py\", line 10, in run\n    return retry_delay(httpx.Response(s,headers={'Retry-After':x}),t,60)\n  File \"/privatePROJECT/httpx/backoff.py\", line 38, in retry_delay\n    parsed = _parse_retry_after(value)\n  File \"/privatePROJECT/httpx/backoff.py\", line 127, in _parse_retry_after\n    diff = dt - now\n                ^^^\nNameError: name 'now' is not defined. Did you mean: 'pow'?\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError unterminated triple-quoted string literal (detected at line 215) (<unknown>, line 203)"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError invalid syntax (<unknown>, line 96)"
+    }
+  ],
+  "admissions": 9,
+  "author_tools": {},
+  "case": "httpx",
+  "elapsed": 11.978,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport datetime\nimport re\nfrom typing import Optional\n\nfrom ._models import Response\n\n\ndef retry_delay(response: Response, now: datetime.datetime, cap: int) -> Optional[int]:\n    \"\"\"\n    Calculate the delay in seconds before retrying a request.\n    \n    Returns None unless status is 429 or 503.\n    Parses Retry-After header as ASCII unsigned whole seconds or a valid timezone-aware HTTP date.\n    Rounds positive waits up to the next whole second and clamps to [0, cap] for nonnegative integer cap.\n    Surrounding whitespace is valid. Missing, duplicate, malformed or timezone-naive values yield None.\n    \"\"\"\n    if response.status_code not in (429, 503):\n        return None\n    \n    headers = response.headers\n    retry_after_values = []\n    \n    # Collect all Retry-After header values (in case of duplicates)\n    for key in headers.keys():\n        if key.lower() == \"retry-after\":\n            value = headers[key]\n            retry_after_values.append(value)\n    \n    # If no Retry-After header found, return None\n    if not retry_after_values:\n        return None\n    \n    # Parse each Retry-After value and collect valid ones\n    parsed_values = []\n    for value in retry_after_values:\n        parsed = _parse_retry_after(value)\n        if parsed is not None:\n            parsed_values.append(parsed)\n    \n    # If no valid values found, return None\n    if not parsed_values:\n        return None\n    \n    # Use the first valid value (per HTTP spec, first occurrence wins)\n    wait_seconds = parsed_values[0]\n    \n    # Round up to the next whole second if positive\n    if wait_seconds > 0:\n        wait_seconds = -(-wait_seconds)  # Ceiling division by 1\n    \n    # Clamp to [0, cap]\n    if cap < 0:\n        return None\n    if wait_seconds < 0:\n        wait_seconds = 0\n    if wait_seconds > cap:\n        wait_seconds = cap\n    \n    return wait_seconds\n\n\ndef _parse_retry_after(value: str) -> Optional[int]:\n    \"\"\"\n    Parse a Retry-After header value.\n    \n    Returns an integer number of seconds if the value is:\n    - An ASCII unsigned whole number (seconds)\n    - A valid timezone-aware HTTP date\n    \n    Returns None for:\n    - Missing value\n    - Malformed or timezone-naive values\n    \"\"\"\n    # Strip surrounding whitespace\n    value = value.strip()\n    \n    # Try parsing as an ASCII unsigned whole number first\n    if re.match(r'^[0-9]+$', value):\n        try:\n            return int(value)\n        except ValueError:\n            return None\n    \n    # Try parsing as an HTTP date\n    try:\n        dt = datetime.datetime.strptime(value, '%a, %d %b %Y %H:%M:%S GMT')\n        dt = dt.replace(tzinfo=datetime.timezone.utc)\n        diff = dt - now\n        total_seconds = diff.total_seconds()\n        if total_seconds < 0:\n            return None\n        return int(total_seconds)\n    except (ValueError, TypeError):\n        return None- Duplicate, malformed or timezone-naive values\n    \"\"\"\n    # Strip surrounding whitespace\n    value = value.strip()\n    \n    if not value:\n        return None\n    \n    # Try parsing as an ASCII unsigned whole number first\n    if re.match(r'^[0-9]+$', value):\n        try:\n            seconds = int(value)\n            if seconds < 0:\n                return None\n            return seconds\n        except ValueError:\n            return None\n    \n    # Try parsing as an HTTP date\n    # HTTP date format: day-name, DD Mon YYYY HH:MM:SS GMT\n    # Example: Mon, 01 Jan 2024 00:01:30 GMT\n    http_date_pattern = r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun),\\s+(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s+(\\d{4})\\s+(\\d{2}):([\\d]{2}):([\\d]{2})\\s+GMT$'\n    match = re.match(http_date_pattern, value, re.IGNORECASE)\n    if match:\n        try:\n            day_str, month_str, year_str, hour_str, minute_str, second_str = match.groups()\n            day = int(day_str)\n            month_map = {'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,\n                         'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12}\n            month = month_map.get(month_str.lower())\n            if month is None:\n                return None\n            year = int(year_str)\n            hour = int(hour_str)\n            minute = int(minute_str)\n            second = int(second_str)\n            \n            # Create a timezone-aware datetime in UTC\n            dt = datetime.datetime(year, month, day, hour, minute, second, tzinfo=datetime.timezone.utc)\n            \n            # Check if the provided 'now' is timezone-aware\n            if now.tzinfo is None:\n                return None\n            \n            # Calculate the difference\n            diff = dt - now\n            \n            # If the difference is negative, it means the retry time has already passed\n            if diff.total_seconds() < 0:\n                return 0\n            \n            # Return the total seconds as an integer\n            return int(diff.total_seconds())\n        except (ValueError, TypeError):\n            return None\n    \n    return None- Malformed value\n    - Timezone-naive date\n    - Non-whole number\n    \"\"\"\n    if not isinstance(value, str):\n        return None\n    \n    # Strip surrounding whitespace\n    value = value.strip()\n    \n    if not value:\n        return None\n    \n    # Try parsing as an integer (seconds) first\n    # Must be ASCII unsigned whole number\n    if _is_ascii_unsigned_whole_number(value):\n        try:\n            seconds = int(value)\n            if seconds >= 0:\n                return seconds\n        except ValueError:\n            pass\n        return None\n    \n    # Try parsing as an HTTP date\n    # RFC 7231 Section 7.1.1.2\n    http_date_pattern = r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun),\\s+(\\d{2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s+(\\d{4})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s*(GMT)?$'\n    \n    match = re.match(http_date_pattern, value, re.IGNORECASE)\n    if match:\n        day_names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']\n        months = {'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,\n                  'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12}\n        \n        day_name = match.group(1)\n        day = int(match.group(2))\n        month_str = match.group(3)\n        year = int(match.group(4))\n        hour = int(match.group(5))\n        minute = int(match.group(6))\n        second = int(match.group(7))\n        \n        # Check if timezone is specified (must be GMT for this pattern)\n        has_timezone = match.group(8) is not None\n        \n        if not has_timezone:\n            # No timezone specified means it's naive, which is invalid per requirements\n            return None\n        \n        try:\n            dt = datetime.datetime(year, months[month_str], day, hour, minute, second, tzinfo=datetime.timezone.utc)\n            \n            # Compare with now to get the difference\n            diff = dt - now\n            \n            # Return the total seconds, rounded up\n            total_seconds = diff.total_seconds()\n            \n            if total_seconds >= 0:\n                return -(-total_seconds)  # Ceiling\n            else:\n                # Date is in the past, return 0\n                return 0\n        except (ValueError, KeyError):\n            return None\n    \n    return None\n\n\ndef _is_ascii_unsigned_whole_number(value: str) -> bool:\n    \"\"\"\n    Check if value is an ASCII unsigned whole number.\n    Only digits 0-9 are allowed, no leading zeros except for \"0\" itself.\n    \"\"\"\n    if not value:\n        return False\n    \n    # Check if all characters are digits\n    if not value.isdigit():\n        return False\n    \n    # Check for leading zeros (except for \"0\" itself)\n    if len(value) > 1 and value[0] == '0':\n        return False\n    \n    return True\n",
+  "source_hash": "2d5815e56378c49211843c78c244b072b3ba460db95785e0a49cecf1cc85779b",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00277524,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 9,
+    "tokens": 31375,
+    "tokens_in": 28666,
+    "tokens_out": 2709,
+    "truncated_outputs": 0
+  }
+}

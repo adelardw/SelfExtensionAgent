@@ -1,0 +1,113 @@
+--- a/src/harness/coevolution.py
++++ b/src/harness/coevolution.py
+@@ -170,6 +170,16 @@
+             return merit
+ 
+         winner = max(pool, key=lambda g: (score(g), -distance(g, seed), g))
++        # Cold-start experiment: use at most one supported step on an exact
++        # tie. Never change a strict win, owner choice or feasible set.
++        if inherited and not history and not scarce and winner == seed:
++            supported = {
++                g for g in inherited
++                if g in pool and distance(g, seed) == 1 and score(g) == score(seed)
++            }
++            if len(supported) == 1:
++                winner = next(iter(supported))
++                self.s.record("joint-inherited-tie", role=role, distance=1)
+         self.s.record(
+             "joint-plan",
+             parent=parent,
+--- a/src/harness/continual.py
++++ b/src/harness/continual.py
+@@ -158,27 +158,36 @@
+         self.retry_used = False
+         self.profile = Profile(model, protocol, conservative=True)
+         graph = getattr(host, "swarm_graph", None)
+-        if (
+-            mode == "project"
+-            and model
+-            and graph
+-            and graph.mode == "project"
+-            and not graph.damaged
+-        ):
+-            p = graph.path.with_name("format-" + self.profile.key + ".json")
+-            try:
+-                if p.resolve() != p or p.is_symlink():
+-                    raise ValueError("unsafe memory path")
+-                self.profile = Profile(
+-                    model, protocol, memory_items(p, strict=True), conservative=True
+-                )
+-                self.path = p
+-            except (OSError, ValueError, RecursionError):
+-                search.record("profile-unavailable")
++        # Artifact receipts remain session-only under the unified runtime.
++        # A separate, explicit project opt-in may retain format counters only.
++        if mode == "project" and model and graph and not graph.damaged:
++            directory = None
++            if graph.mode == "project":
++                directory = graph.path.parent
++            elif (
++                graph.mode == "session"
++                and cfg.get("swarm_unified") is True
++                and cfg.get("swarm_memory") == "project"
++                and cfg.get("learn", True) is True
++            ):
++                directory = graph.ws.directory.parent
++            if directory is not None:
++                self._load(directory / ("format-" + self.profile.key + ".json"), model, protocol)
+         search.record(
+             "profile-start", samples=len(self.profile.rows), persistent=bool(self.path)
+         )
+ 
++    def _load(self, p, model, protocol):
++        try:
++            if p.resolve() != p or p.is_symlink():
++                raise ValueError("unsafe memory path")
++            self.profile = Profile(
++                model, protocol, memory_items(p, strict=True), conservative=True
++            )
++            self.path = p
++        except (OSError, ValueError, RecursionError):
++            self.search.record("profile-unavailable")
++
+     def commit(self):
+         if not self.path or not self.profile.pending:
+             return
+--- /dev/null
++++ b/tests/test_seven_candidate.py
+@@ -0,0 +1,35 @@
++import asyncio
++from types import SimpleNamespace as NS
++
++from experiments.seven.audit import audit
++from test_evolution_runtime import policy
++from src.harness.coevolution import Joint, SPACE, distance
++
++
++def test_separate_profile():
++    legacy, unified, private, ephemeral = asyncio.run(audit())
++    for row in (legacy, unified):
++        assert [x["samples"] for x in row["sessions"]] == [0, 1]
++    for row in (private, ephemeral):
++        assert not any(x["persistent"] for x in row["sessions"])
++    assert {x["graph"] for x in unified["sessions"]} == {"session"}
++
++
++def test_inherited_tie(tmp_path):
++    s = policy(tmp_path, "case").search
++    s.stage_preview = True
++    s.hierarchy = NS(stage="task", hints=[])
++    joint = Joint(s)
++    for role, topology in (("group", None), ("repair", 0)):
++        seed = joint.select("main", role, topology=topology)
++        for g in SPACE:
++            s.hierarchy.hints = [{"genes": "".join(map(str, g))}]
++            result = joint.select("main", role, topology=topology)
++            admissible = topology is None or g[0] == topology
++            assert result == (g if admissible and distance(seed, g) == 1 else seed)
++        s.hierarchy.hints = []
++    g = (*seed[:-1], 1 - seed[-1])
++    s.hierarchy.hints = [{"genes": "".join(map(str, g))}]
++    assert joint.select("main", "repair") == g
++    joint.observe("main", "repair", "test", g, "regression")
++    assert joint.select("main", "repair") != g

@@ -1,0 +1,174 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1"
+  ],
+  "answer": "\"\"\"\nUtility functions for rotation offsets.\n\nProvides rotation_offset(x) returning the smallest zero-based starting index\nof a lexicographically minimal cyclic rotation of x. If several rotations tie,\nreturn their first position. Works in linear time on integer lists.\n\"\"\"\nfrom sympy.core.basic import Basic\nfrom sympy.utilities.iterables import take\nimport numpy as np\n\n\ndef rotation_offset(x):\n    \"\"\"\n    Return the smallest zero-based starting index of a lexicographically\n    minimal cyclic rotation of the list x.\n\n    If several rotations are equal (i.e., the list is periodic), return the\n    smallest index among those minimal rotations.\n\n    Parameters\n    ----------\n    x : list of integers\n        Nonempty list of integers.\n\n    Returns\n    -------\n    int\n        Zero-based index of the first occurrence of the lexicographically\n        minimal rotation.\n\n    Examples\n    --------\n    >>> rotation_offset([3, 1, 2])\n    1\n    >>> rotation_offset([1, 2, 3])\n    0\n    >>> rotation_offset([2, 2, 2])\n    0\n    >>> rotation_offset([1, 0, 1, 0])\n    0\n    \"\"\"\n    # Convert to list of integers (ensure all elements are integers)\n    # Input is guaranteed to be a nonempty integer list.\n    n = len(x)\n    if n == 0:\n        raise ValueError(\"Input list must be nonempty\")\n\n    # Booth's algorithm for lexicographically minimal rotation in O(n)\n    # Works for integer sequences.\n    # Duplicate the list to handle cyclic nature\n    # We'll use indices 0..2n-1 where x[i] = x[i % n]\n    # Algorithm from Booth (1964)\n    # Initialize\n    i = 0\n    j = 1\n    k = 0  # current match length\n    best = 0  # best starting index found so far\n\n    while i < n and j < n and k < n:\n        # Compare x[(i+k) % n] and x[(j+k) % n]\n        # Use direct indexing with modulo\n        a = x[(i + k) % n]\n        b = x[(j + k) % n]\n        if a < b:\n            # rotation starting at i is better\n            j = j + k + 1\n            if j <= i:\n                j = i + 1\n            k = 0\n        elif a > b:\n            # rotation starting at j is better\n            i = i + k + 1\n            if i <= j:\n                i = j + 1\n            k = 0\n        else:\n            # equal, increase match length\n            k += 1\n            # If we reach full length, both rotations are equal\n            # In that case we keep the smaller index (i < j) and break\n            if k == n:\n                break\n\n    # After loop, the minimal rotation starts at min(i, j)\n    # But we need the smallest index among all minimal rotations.\n    # Booth's algorithm guarantees that the minimal rotation is at index min(i, j)\n    # However, for periodic strings there may be multiple equal minimal rotations.\n    # We need the first occurrence of the minimal rotation.\n    # We can compute the minimal rotation string and find its first occurrence.\n    # Simpler: compute the minimal rotation using Booth and then scan for first occurrence.\n\n    # Compute the minimal rotation starting at best = min(i, j) after algorithm\n    # Actually the algorithm returns the minimal rotation index.\n    # We'll compute the rotation string at index best = min(i, j)\n    best = min(i, j)\n\n    # Build the rotation string (list) for comparison\n    rot = [x[(best + t) % n] for t in range(n)]\n\n    # Find first occurrence of rot in the doubled list (excluding wrap-around duplicates)\n    # Search in x concatenated with x[0:n-1] (since full repeat at end would be same as start)\n    # We'll scan for first index where rotation matches\n    for start in range(n):\n        match = True\n        for t in range(n):\n            if x[(start + t) % n] != rot[t]:\n                match = False\n                break\n        if match:\n            return start\n\n    # Should never reach here\n    return 0",
+  "arm": "recursive",
+  "case": "rotation",
+  "domain": "swe",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.67125,
+        "subswarm": 0.7225
+      },
+      "seconds": 307,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e4d70951c7857e645891cb4b50d21106f4243e96e02fa2dba5236491c25804ae",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 13,
+      "function": "rotation_offset",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.68333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 306,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 657,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 13,
+      "differences": 0,
+      "kind": "crosscheck-compare",
+      "runtime_failures": 0,
+      "verifier": "module"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "e4d70951c7857e645891cb4b50d21106f4243e96e02fa2dba5236491c25804ae",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 303,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42111,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/rotation_offset.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 303,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 42111,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 5.574,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 304,
+    "calls": 1,
+    "cost": 4.119e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 1
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 0,
+    "tokens": 556,
+    "tokens_in": 317,
+    "tokens_out": 239,
+    "truncated_outputs": 0
+  }
+}

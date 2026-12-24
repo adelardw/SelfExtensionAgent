@@ -1,0 +1,102 @@
+{
+  "admitted": 9,
+  "arm": "flat",
+  "case": "coast",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 23.001,
+  "sha": "c321bfb42dc921225d1d2b683f4f7d7f353cff54a35f7f3c821515b7003c22b0",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Classify land vs water using local spatial information.\n    \n    Args:\n        X: float array of shape (n_train, 2) - training (row, column) coordinates\n        y: 1D array of shape (n_train,) - training target labels (integer codes)\n        X_test: float array of shape (n_test, 2) - unseen coordinates\n    \n    Returns:\n        1D NumPy vector of predictions in test row order with original integer codes\n    \"\"\"\n    # Convert to numpy arrays if not already\n    X = np.asarray(X, dtype=np.float64)\n    y = np.asarray(y, dtype=np.int64)\n    X_test = np.asarray(X_test, dtype=np.float64)\n    \n    n_train = len(X)\n    n_test = len(X_test)\n    \n    # Compute distances from each test point to all training points\n    # Using Euclidean distance on (row, column) coordinates\n    diff = X_test[:, np.newaxis, :] - X[np.newaxis, :, :]\n    dists = np.sqrt(np.sum(diff**2, axis=2))\n    \n    # Find k nearest neighbors for each test point\n    # Use k=5 for robustness\n    k = min(5, n_train)\n    \n    # Get indices of k nearest neighbors\n    neighbor_indices = np.argpartition(dists, k, axis=1)[:, :k]\n    \n    # Get distances to k nearest neighbors\n    neighbor_dists = np.take_along_axis(dists, neighbor_indices, axis=1)\n    \n    # Sort by distance and take the closest one\n    sorted_indices = np.argsort(neighbor_dists, axis=1)\n    final_neighbor_indices = neighbor_indices[np.arange(n_test)[:, None], sorted_indices]\n    final_distances = neighbor_dists[np.arange(n_test)[:, None], sorted_indices]\n    \n    # Weighted voting based on inverse distance\n    weights = 1.0 / (final_distances + 1e-10)\n    \n    # Accumulate weighted votes for each class\n    unique_classes = np.unique(y)\n    n_classes = len(unique_classes)\n    class_totals = np.zeros((n_test, n_classes), dtype=float)\n    \n    for i, cls in enumerate(unique_classes):\n        mask = y == cls\n        class_weights = weights * mask[final_neighbor_indices].astype(float)\n        class_totals[:, i] = np.sum(class_weights, axis=1)\n    \n    # Assign class with highest weight for each test point\n    predictions = unique_classes[np.argmax(class_totals, axis=1)]\n    \n    return predictions.astype(np.int64)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e0346ef38cd830703f188ec6b79112d5abc2f33038d7e20c2c30f12a270c5c28",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1406,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1406,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1406,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "c7ec143a7cae20559dd75a80a7da9178089a398f8b9bfb87ac3adb9063ed9b6a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "d5da993f4eb3d603a86e04fe512c18dfc2e3b2e8dde25e5a13511d9f54a07ef2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "3165e0a638560be0b786dc6790ce96157030234c30854baf1a42bfd79be0d48a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "e0346ef38cd830703f188ec6b79112d5abc2f33038d7e20c2c30f12a270c5c28",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1024,
+    "calls": 9,
+    "cost": 0.00179779,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 20034,
+    "tokens_in": 17444,
+    "tokens_out": 2590,
+    "truncated_outputs": 0
+  }
+}

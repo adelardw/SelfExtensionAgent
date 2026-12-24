@@ -1,0 +1,46 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "failed_edit": 2,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Compute excluded percentiles for a vector of scores.\"\"\"\n\nimport numpy as np\n\n\ndef excluded_percentiles(x):\n    \"\"\"Compute the excluded percentile for each element.\n\n    For each element x[i], returns the fraction of all OTHER entries strictly\n    below x[i], plus half the fraction of OTHER entries equal to x[i].\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Nonempty real vector.\n\n    Returns\n    -------\n    result : ndarray of shape (n,)\n        Excluded percentile for each element. Singleton returns [0.5].\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics.excluded_percentiles import excluded_percentiles\n    >>> excluded_percentiles(np.array([2., 1., 3.]))\n    array([0.5, 0. , 1. ])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n\n    if x.size == 1:\n        return np.array([0.5])\n\n    # Create pairs of (value, original_index)\n    n = len(x)\n    values = x.copy()\n    indices = np.arange(n)\n\n    # Sort by value to enable efficient counting\n    sorted_indices = np.argsort(values)\n    sorted_values = values[sorted_indices]\n\n    # Count strictly below and equal for each position\n    # For position i in sorted order:\n    # - Strictly below: count of values < sorted_values[i]\n    # - Equal: count of values == sorted_values[i]\n\n    # Find boundaries for each unique value\n    # Use np.searchsorted to find where each value would be inserted\n    unique_values, unique_counts = np.unique(sorted_values, return_counts=True)\n\n    # Compute cumulative counts of elements strictly below each unique value\n    # cumsum_below[i] = total count of elements < unique_values[i]\n    cumsum_below = np.concatenate(([0], np.cumsum(unique_counts[:-1])))\n\n    # Map each sorted value to its contribution\n    result = np.zeros(n, dtype=float)\n\n    for i, idx in enumerate(sorted_indices):\n        val = sorted_values[i]\n        # Find which unique value this corresponds to\n        pos = np.searchsorted(unique_values, val)\n        \n        # Number of elements strictly below this value\n        below_count = cumsum_below[pos]\n        \n        # Number of elements equal to this value (including self)\n        equal_count = unique_counts[pos]\n        \n        # Fraction of OTHER elements strictly below\n        frac_below = below_count / (n - 1)\n        \n        # Half the fraction of OTHER elements equal\n        frac_equal = (equal_count - 1) / (n - 1) * 0.5\n        \n        result[idx] = frac_below + frac_equal\n\n    return result\n",
+  "arm": "solo",
+  "case": "percentiles",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 25.337,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00182106,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2457,
+    "tokens": 19229,
+    "tokens_in": 14564,
+    "tokens_out": 4665,
+    "truncated_outputs": 0
+  }
+}

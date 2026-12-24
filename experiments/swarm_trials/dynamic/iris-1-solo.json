@@ -1,0 +1,109 @@
+{
+  "actions": [
+    [
+      "read",
+      false
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 48340,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 1,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 12,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 15660,
+    "reserved": 0
+  },
+  "case": "iris",
+  "domain": "ml",
+  "elapsed": 32.095,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "import numpy as np\n\ndef predict(X_train, y_train, X_test):\n    \"\"\"\n    Nonparametric multiclass classifier using k-nearest neighbors.\n    \n    Args:\n        X_train: Training features (n_samples, n_features)\n        y_train: Training labels (n_samples,)\n        X_test: Test features (m_samples, n_features)\n    \n    Returns:\n        Predictions for each test sample (m_samples,)\n    \"\"\"\n    # Validate input shapes\n    assert X_train.ndim == 2, f\"X_train must be 2D, got {X_train.ndim}D\"\n    assert y_train.ndim == 1, f\"y_train must be 1D, got {y_train.ndim}D\"\n    assert X_test.ndim == 2, f\"X_test must be 2D, got {X_test.ndim}D\"\n    \n    n_train = len(y_train)\n    m_test = len(X_test)\n    \n    if n_train == 0 or m_test == 0:\n        return np.zeros(m_test, dtype=int)\n    \n    # Normalize features using training data statistics\n    train_mean = np.mean(X_train, axis=0)\n    train_std = np.std(X_train, axis=0)\n    train_std[train_std == 0] = 1  # Avoid division by zero\n    X_train_norm = (X_train - train_mean) / train_std\n    X_test_norm = (X_test - train_mean) / train_std\n    \n    # Compute pairwise Euclidean distances between test and training samples\n    diff = X_train_norm[:, np.newaxis, :] - X_test_norm[np.newaxis, :, :]\n    dists = np.sqrt(np.sum(diff ** 2, axis=2))\n    \n    # Use k=3 for better accuracy on Iris dataset\n    k = 3\n    \n    # Get indices of k nearest neighbors for each test point\n    neighbor_indices = np.argsort(dists, axis=1)[:, :k]\n    \n    # Collect labels of k nearest neighbors\n    neighbor_labels = y_train[neighbor_indices]\n    \n    # Vote for majority class for each test point\n    predictions = np.empty(m_test, dtype=int)\n    for i in range(m_test):\n        labels_i = neighbor_labels[i]\n        # Count occurrences of each label\n        unique, counts = np.unique(labels_i, return_counts=True)\n        # Get label with highest count (break ties by smallest index)\n        predictions[i] = unique[np.argmax(counts)]\n    \n    return predictions\n",
+  "source_hash": "161290b77e6d5d59c598b660a5728b0caefea5f440ce47a94f8e2373a9b1f6b4",
+  "stage": 1,
+  "status": "paused",
+  "stop": "turn_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00459062,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 5339,
+    "reasoning_usage_calls": 12,
+    "tokens": 48340,
+    "tokens_in": 36297,
+    "tokens_out": 12043,
+    "truncated_outputs": 0
+  }
+}

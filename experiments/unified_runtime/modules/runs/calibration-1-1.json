@@ -1,0 +1,303 @@
+{
+  "job": [
+    "calibration",
+    1,
+    true
+  ],
+  "answer": {
+    "bins": "def bucket(p, n):\n    \"\"\"Return the index of the equal-width bin in [0,1] for probability p.\n\n    Bins are left-inclusive, with 1 included in the last bin.\n    n is a positive integer.\n    \"\"\"\n    # Edge case: if n <= 0, but task says n is positive integer, so assume n >= 1\n    if n <= 0:\n        raise ValueError(\"n must be positive\")\n    # Handle p outside [0,1]? The spec says probability p, typically in [0,1].\n    # We'll clamp or follow typical behavior: if p < 0, put in first bin; if p > 1, put in last bin.\n    # But spec says \"probability p\", so assume p in [0,1].\n    # Bin width = 1/n\n    # Bin i covers [i/n, (i+1)/n) for i = 0..n-2, and last bin [ (n-1)/n, 1 ]\n    # Left-inclusive means p == i/n goes to bin i.\n    # For p == 1, it should go to last bin (index n-1).\n    # Compute raw index: floor(p * n) but need to handle p == 1 correctly.\n    # If p == 1, p*n == n, floor(n) = n, which would be out of range.\n    # So we use min(floor(p * n), n-1) or handle via condition.\n    # Better: if p == 1, return n-1. Otherwise, floor(p * n) works for p in [0,1).\n    # For p in [0,1), floor(p * n) gives 0..n-1.\n    # For p == 1, we want n-1.\n    # We can do: idx = int(p * n) if p < 1 else n-1, but int(p*n) for p<1 works.\n    # However, due to floating point, p might be slightly >1. Safer: clamp p to [0,1].\n    # Since it's a probability, we assume p in [0,1].\n    # Use: idx = min(int(p * n), n - 1) but int(p*n) for p<1 is < n, so safe.\n    # Actually, for p in [0,1), p*n < n, so int(p*n) <= n-1. For p=1, p*n=n, int(n)=n, too big.\n    # So: if p >= 1: return n-1\n    # else: return int(p * n)  # since p*n < n, int gives 0..n-1\n    # But left-inclusive: p == i/n should go to bin i. int(p*n) for p=i/n gives i exactly if no float error.\n    # Floating point might cause p=0.1, n=10 -> p*n=1.0000000000000002 -> int=1, but should be 0? No: bin 0 is [0,0.1), bin 1 is [0.1,0.2). p=0.1 should go to bin 1 (left-inclusive). Wait: left-inclusive means the left boundary is included. So bin i = [i/n, (i+1)/n) for i=0..n-2, and last bin = [(n-1)/n, 1]. So p = i/n goes to bin i. int(p*n) for p=i/n: p*n = i, int(i)=i, correct.\n    # Example: n=10, p=0.1 -> p*n=1.0 -> int=1 -> bin 1? But bin 0 is [0,0.1), bin 1 is [0.1,0.2). p=0.1 should be in bin 1 (since left-inclusive). Yes.\n    # So int(p*n) works for p in [0,1), but for p=1 it gives n.\n    # So handle p=1 separately.\n    if p >= 1.0:\n        return n - 1\n    # For p < 1, int(p * n) gives the correct bin index (0-based)\n    # But due to floating point, p might be slightly less than 1 but very close, e.g., 0.9999999999999999, p*n might be slightly less than n-1? Actually p<1 so p*n < n, int(p*n) <= n-1.\n    # However, if p is exactly 1 due to float representation, p>=1 catches it.\n    # Use math.floor? int() truncates toward zero, same as floor for non-negative. But safer to use floor.\n    # We'll use int(p * n) since p>=0.\n    # But to be precise: bin index = floor(p * n) for p in [0,1), and n-1 for p=1.\n    # floor(p*n) for p<1 gives 0..n-1. For p=1, floor(n)=n, so need special case.\n    # So:\n    # if p == 1.0: return n-1\n    # else: return int(p * n)  # since p<1, p*n < n, int(p*n) <= n-1\n    # But p might be 1.0 exactly or very close. Use p >= 1.0.\n    idx = int(p * n)  # p < 1 here due to the if guard\n    # However, if p is very close to 1 from below, p*n might be n-epsilon, int gives n-1, correct.\n    # If p is 0, idx=0, correct.\n    # Edge: p=0.0 -> idx=0, bin 0 [0,1/n), correct.\n    return idx\n"
+  },
+  "error": "",
+  "seconds": 33.797600582940504,
+  "status": "paused",
+  "admitted": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 10,
+    "tokens_in": 29427,
+    "tokens_out": 3887,
+    "tokens": 33314,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00161499,
+    "cost_estimated": false,
+    "cached_tokens": 16304,
+    "endpoints_used": {
+      "CoreWeave": 10
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 10,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 1500,
+      "completion_tokens": 55,
+      "reasoning_tokens": 0,
+      "visible_chars": 179,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ]
+  ],
+  "passed": [
+    "bins"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "bins",
+        "owner": "main",
+        "outputs": [
+          "bins.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 1,
+        "origin": "registered"
+      },
+      {
+        "check": "metrics",
+        "owner": "main",
+        "outputs": [
+          "metrics.py"
+        ],
+        "needs": [],
+        "state": "pending",
+        "revision": 1,
+        "origin": "registered"
+      },
+      {
+        "owner": "main",
+        "outputs": [
+          "0..n-2"
+        ],
+        "state": "unmapped",
+        "check": null,
+        "origin": "plan",
+        "revision": 1
+      },
+      {
+        "owner": "main",
+        "outputs": [
+          "test_bins.py"
+        ],
+        "state": "unmapped",
+        "check": null,
+        "origin": "plan",
+        "revision": 1
+      },
+      {
+        "owner": "main",
+        "outputs": [
+          "test_metrics.py"
+        ],
+        "state": "unmapped",
+        "check": null,
+        "origin": "plan",
+        "revision": 1
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "bins",
+          "metrics"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "bins"
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 1
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "metrics"
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 3
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "bins",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 5
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 1,
+        "step": 6
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 1,
+        "step": 7
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 1,
+        "step": 8
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 1,
+        "step": 9
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 1,
+        "step": 10
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 10,
+      "tokens_in": 29427,
+      "tokens_out": 3887,
+      "tokens": 33314,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00161499,
+      "cost_estimated": false,
+      "cached_tokens": 16304,
+      "endpoints_used": {
+        "CoreWeave": 10
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 10,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 1500,
+        "completion_tokens": 55,
+        "reasoning_tokens": 0,
+        "visible_chars": 179,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 33314
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null
+    },
+    "edges": [],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "unverified",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "swarm-choice",
+    "draft-channel",
+    "swarm-choice",
+    "swarm-choice",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "selection",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice"
+  ]
+}

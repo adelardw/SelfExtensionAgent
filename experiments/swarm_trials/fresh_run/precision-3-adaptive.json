@@ -1,0 +1,142 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 16027,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 47973,
+    "reserved": 0
+  },
+  "case": "precision",
+  "domain": "ml",
+  "elapsed": 19.863,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\ndef average_precision(y, scores, weights):\n    \"\"\"\n    Compute non-interpolated weighted average precision.\n\n    Parameters:\n        y: 1-D array of binary labels (0 or 1)\n        scores: 1-D array of finite scores\n        weights: 1-D array of nonnegative finite sample weights\n\n    Returns:\n        Scalar weighted average precision\n    \"\"\"\n    y = np.asarray(y, dtype=float)\n    scores = np.asarray(scores, dtype=float)\n    weights = np.asarray(weights, dtype=float)\n\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    assert y.shape == scores.shape == weights.shape == (n,)\n    assert np.all(np.isfinite(y)) and np.all(np.isfinite(scores)) and np.all(np.isfinite(weights))\n    assert np.all((y == 0) | (y == 1))\n    assert np.all(weights >= 0)\n\n    total_pos_weight = np.sum(weights[y == 1])\n    if total_pos_weight == 0:\n        return 0.0\n\n    order = np.argsort(-scores)\n    y_sorted = y[order]\n    w_sorted = weights[order]\n\n    i = 0\n    tp_weight = 0.0\n    fp_weight = 0.0\n    ap_sum = 0.0\n    prev_recall = 0.0\n\n    while i < n:\n        j = i\n        while j < n and scores[order[j]] == scores[order[i]]:\n            j += 1\n\n        group_y = y_sorted[i:j]\n        group_w = w_sorted[i:j]\n\n        pos_weight = np.sum(group_w[group_y == 1])\n        neg_weight = np.sum(group_w[group_y == 0])\n\n        tp_weight += pos_weight\n        fp_weight += neg_weight\n\n        recall = tp_weight / total_pos_weight\n        precision = tp_weight / (tp_weight + fp_weight) if (tp_weight + fp_weight) > 0 else 1.0\n\n        ap_sum += precision * (recall - prev_recall)\n        prev_recall = recall\n\n        i = j\n\n    return ap_sum",
+  "source_hash": "1f9b4e803f3b62f94b727ade5eec8486fb34fda2eb06d56a9c5fec325207759f",
+  "stage": 3,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "c0ee2dbc49a5f4916cca010e95bbb06b8e1306ff6194f9a95ab9700eab932496",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "context_bytes": 23,
+      "text": "api"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3254,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 902,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 868,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "1f9b4e803f3b62f94b727ade5eec8486fb34fda2eb06d56a9c5fec325207759f",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "c5623ac88805f670abebfbdc7e3db5a02f0b93a0cddc6deb5f63e7d0fde11e13",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "bd47fee60f22a011d9ab53b2da909d4ad5413bb7c208e261d4861a90b8312fef",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "1f9b4e803f3b62f94b727ade5eec8486fb34fda2eb06d56a9c5fec325207759f",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 2240,
+    "calls": 6,
+    "cost": 0.00163077,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 5135,
+    "reasoning_usage_calls": 6,
+    "tokens": 16027,
+    "tokens_in": 8839,
+    "tokens_out": 7188,
+    "truncated_outputs": 0
+  }
+}

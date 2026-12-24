@@ -1,0 +1,18 @@
+{
+  "case": "traffic",
+  "error": "",
+  "problems": [],
+  "role": 2,
+  "sha": "36c032ac24d4abe4040174679cb3d5b17614356f83651c7e75b952c995b2e479",
+  "source": "def parse(s):\n    if not isinstance(s, str):\n        raise ValueError(\"Input must be a string\")\n    s = s.strip()\n    if not s:\n        raise ValueError(\"Empty string\")\n    if len(s) > 1 and s[0] == '0':\n        raise ValueError(\"Leading zeros not allowed except for zero itself\")\n    if '.' in s:\n        parts = s.split('.')\n        if len(parts) != 2:\n            raise ValueError(\"Invalid decimal format\")\n        int_part, frac_part = parts\n        if len(int_part) > 1 and int_part[0] == '0':\n            raise ValueError(\"Leading zeros not allowed in integer part of decimal\")\n        if not int_part.isdigit():\n            raise ValueError(\"Integer part must be digits only\")\n        if not frac_part.isdigit():\n            raise ValueError(\"Fractional part must be digits only\")\n        if int_part == '' or frac_part == '':\n            raise ValueError(\"Decimal cannot have empty parts\")\n        # Check for signs\n        if s.startswith('-') or s.startswith('+'):\n            raise ValueError(\"Signs not allowed\")\n        # Parse as float then convert to int to handle decimals properly\n        try:\n            val = float(s)\n            if val < 0:\n                raise ValueError(\"Negative values not allowed\")\n            if val != int(val):\n                raise ValueError(\"Non-integer value after decimal parsing\")\n            return int(val)\n        except ValueError:\n            raise ValueError(\"Cannot parse number\")\n    else:\n        if len(s) > 1 and s[0] == '0':\n            raise ValueError(\"Leading zeros not allowed except for zero itself\")\n        if not s.isdigit():\n            raise ValueError(\"String must contain only digits\")\n        return int(s)\n\ndef retry(attempt, base, cap):\n    if attempt >= 63:\n        return cap\n    exp = 1 << attempt\n    result = base * exp\n    if result > cap:\n        return cap\n    return result\n\ndef schedule(start, delays, cap):\n    results = []\n    current_time = start\n    for delay_str in delays:\n        delay_ms = parse(delay_str)\n        next_attempt = 0\n        while True:\n            wait_time = retry(next_attempt, 1, cap)\n            if wait_time >= delay_ms:\n                break\n            next_attempt += 1\n            if next_attempt > 10**12:\n                raise ValueError(\"Too many retries needed\")\n        current_time += wait_time\n        results.append(current_time)\n    return results",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 9.893e-05,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 882,
+    "tokens_in": 283,
+    "tokens_out": 599
+  }
+}

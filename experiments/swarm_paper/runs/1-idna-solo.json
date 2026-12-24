@@ -1,0 +1,30 @@
+{
+  "admitted": 4,
+  "arm": "solo",
+  "case": "idna",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 5.938,
+  "sha": "8252d7808e3300cf122b2cc8b0a40f11ec990d251973ab78dcb9440078802d91",
+  "source": "\"\"\"Canonical domain name utilities.\"\"\"\n\nfrom typing import Iterable, List\n\n\ndef unique_hosts(names: Iterable[str]) -> List[str]:\n    \"\"\"Return unique lower-case ASCII domain names in first-seen order.\n    \n    Args:\n        names: One-shot iterable of Unicode domain names.\n        \n    Returns:\n        List of unique lower-case ASCII strings in first-seen order.\n        \n    Raises:\n        ValueError: If any element is not a string.\n    \"\"\"\n    seen = set()\n    result = []\n    \n    for name in names:\n        # Skip non-string elements\n        if not isinstance(name, str):\n            continue\n        \n        # Skip empty names\n        if not name:\n            continue\n        \n        # Strip surrounding whitespace\n        name = name.strip()\n        \n        # Skip if empty after stripping\n        if not name:\n            continue\n        \n        # Encode with IDNA using UTS46, STD3 rules, non-transitional processing\n        try:\n            encoded = encode_idna(name, uts46=True, std3_rules=True, transitional=False)\n        except Exception:\n            # Skip invalid domains\n            continue\n        \n        # Remove one optional trailing root dot after encoding\n        if encoded.endswith(b\".\"):\n            encoded = encoded[:-1]\n        \n        # Convert to lower-case ASCII string\n        hostname = encoded.decode(\"ascii\").lower()\n        \n        # Skip if already seen\n        if hostname in seen:\n            continue\n        \n        seen.add(hostname)\n        result.append(hostname)\n    \n    return result\n\n\ndef encode_idna(\n    s: str,\n    strict: bool = False,\n    uts46: bool = False,\n    std3_rules: bool = False,\n    transitional: bool = False,\n) -> bytes:\n    \"\"\"Encode a domain name using IDNA with UTS46 support.\n    \n    Args:\n        s: Domain name as a string.\n        strict: If True, use strict mode (no trailing dot handling).\n        uts46: If True, apply UTS46 processing.\n        std3_rules: If True, use STD3 rules for UTS46.\n        transitional: If True, use transitional processing.\n        \n    Returns:\n        Encoded domain name as bytes.\n        \n    Raises:\n        ValueError: If the domain name is invalid.\n    \"\"\"\n    from .core import encode as core_encode\n    \n    return core_encode(s, strict, uts46, std3_rules, transitional)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00104232,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 12727,
+    "tokens_in": 11730,
+    "tokens_out": 997,
+    "truncated_outputs": 0
+  }
+}

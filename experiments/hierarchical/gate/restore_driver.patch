@@ -1,0 +1,105 @@
+--- a/experiments/hierarchical/run.py
++++ b/experiments/hierarchical/run.py
+@@ -20,17 +20,17 @@
+ from src.security.integrity import require_integrity, source_hashes
+ from src.security.sensitive import guard_text
+ 
+-from .transfer_tasks import CASES
++from .tasks import CASES
+ 
+-ROOT = Path(__file__).parent.resolve() / "transfer"
++ROOT = Path(__file__).parent.resolve() / "trial"
+ ARMS = ("silent", "local", "shared")
+-LIMIT = 25
++LIMIT = 16
+ 
+ 
+ def config(c, model, arm):
+-    *parts, end = c["modules"]
++    a, b, end = c["modules"]
+     steps = {k: {"outputs": [k + ".py"]} for k in c["modules"]}
+-    steps[end]["inputs"] = [k + ".py" for k in parts]
++    steps[end]["inputs"] = [a + ".py", b + ".py"]
+     return {
+         "model": model,
+         "backend": "openrouter",
+@@ -48,7 +48,7 @@
+         "temperature": 0.2,
+         "structured_output": "auto",
+         "action_protocol": "json",
+-        "max_turns": LIMIT,
++        "max_turns": 16,
+         "planning": "adaptive",
+         "bounded_build": True,
+         "stall_turns": 12,
+@@ -66,12 +66,12 @@
+         "swarm_collective": "send",
+         "swarm_hierarchy": "shared" if arm == "shared" else "local",
+         "swarm_edge_mask": 0 if arm == "silent" else 3,
+-        "max_delegates": 4,
++        "max_delegates": 3,
+         "orchestration": {
+             "enabled": True,
+             "local_slots": 1,
+             "cloud_slots": 1,
+-            "max_nodes": 14,
++            "max_nodes": 10,
+             "max_depth": 3,
+             "max_branches": 2,
+             "decision": {"max_calls": 0},
+@@ -102,7 +102,7 @@
+         "tasks": fingerprint(CASES),
+         "order": list(jobs()),
+         "configs": [config(CASES[k], MODELS[m], a) for k, m, a in jobs()],
+-        "protocol": "Compare shared vs local and no optional H/V. All arms get the same four seeded drafts. "
++        "protocol": "Compare shared vs local and no optional H/V. All arms get the same three seeded drafts. "
+         "Owner replays writes, local checks and final rechecks. No generated owner turns. "
+         "Count every attempt. Endpoint = done + all live checks + hidden verification within caps. "
+         "Exploratory synthetic fixtures, one block per model, no inference across domains.",
+@@ -164,7 +164,7 @@
+             src = files.get(key, "")
+             allowed = {"math", "collections", "itertools", "functools", "fractions"}
+             if key == names[-1]:
+-                allowed.update(names[:-1])
++                allowed.update(names[:2])
+             if not validate(src, allowed):
+                 return {"ok": False, "output": "Invalid module " + key, "exit_code": 1}
+             (folder / (key + ".py")).write_text(src)
+@@ -279,17 +279,11 @@
+ 
+         async def fake(messages, schema, *args, **kwargs):
+             key = json.loads(messages[-1]["content"])["target"][:-3]
+-            src = c["oracle"][key]
+-            if "lines" in schema.model_fields:
+-                return schema(lines=src.splitlines())
+-            return schema(content=src)
++            return schema(content=c["oracle"][key])
+ 
+         model._request = fake
+     hitl.set_work_mode("auto")
+-    with (
+-        TemporaryDirectory() as d,
+-        run_context.request_scope(path(job).stem, "transfer"),
+-    ):
++    with TemporaryDirectory() as d, run_context.request_scope(path(job).stem, "trial"):
+ 
+         def new(*args):
+             ws = Lab(*args)
+@@ -363,7 +357,7 @@
+                 assert not (await grade(c, faulty, k))["ok"]
+             d = await attempt((name, 0, "shared"), True)
+             assert d["status"] == "done" and (await grade(c, d["answer"]))["ok"]
+-            assert sum(e["kind"] == "hierarchy-stage" for e in d["events"]) == 4
++            assert sum(e["kind"] == "hierarchy-stage" for e in d["events"]) == 3
+         ROOT.mkdir(exist_ok=True)
+         store(ROOT / "manifest.json", spec)
+         return
+@@ -386,8 +380,6 @@
+             u = d["usage"]
+             assert u["model"] == MODELS[job[1]]
+             hidden = await grade(CASES[job[0]], d["answer"])
+-            if hidden["exit_code"] < 0:
+-                raise ValueError("Hidden check unavailable")
+             valid = (
+                 u["tokens"] <= 96000
+                 and u["cost"] <= 0.018

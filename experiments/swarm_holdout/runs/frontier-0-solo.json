@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Incremental rebuild scheduling using networkx.\n\nThis module provides functionality for scheduling incremental rebuilds\nbased on node dependencies in a directed graph.\n\"\"\"\n\nfrom collections import defaultdict, deque\nimport networkx as nx\n\n\ndef rebuild(nodes, edges, changed):\n    \"\"\"Schedule exactly the changed nodes and all their descendants.\n\n    Parameters\n    ----------\n    nodes : iterator\n        Distinct strings in priority order.\n    edges : iterator\n        Pairs (u, v) saying u precedes v.\n    changed : iterator\n        Subset of nodes that have changed.\n\n    Returns\n    -------\n    list of lists\n        Schedule where each inner list contains nodes to process at that step.\n        Nodes are taken in original priority order when multiple are available.\n\n    Raises\n    ------\n    ValueError\n        If there are cycles in the affected subgraph, or if any endpoint\n        or changed node is unknown.\n    \"\"\"\n    # Convert iterators to sets/lists for processing\n    node_set = set(nodes)\n    edge_list = list(edges)\n    changed_set = set(changed)\n\n    # Validate all nodes exist\n    for n in changed_set:\n        if n not in node_set:\n            raise ValueError(f\"Unknown changed node: {n}\")\n\n    # Build the graph\n    G = nx.DiGraph()\n    G.add_nodes_from(node_set)\n    G.add_edges_from(edge_list)\n\n    # Find the affected subgraph (changed nodes + their descendants)\n    affected = set(changed_set)\n    for node in changed_set:\n        affected.update(nx.descendants(G, node))\n\n    # Check for cycles in the affected subgraph\n    affected_subgraph = G.subgraph(affected)\n    if not nx.is_directed_acyclic_graph(affected_subgraph):\n        raise ValueError(\"Cycle detected in affected subgraph\")\n\n    # Get all ancestors of changed nodes (nodes that must be processed before changed nodes)\n    # Actually, we only need changed nodes and their descendants\n    # But we need to ensure proper ordering based on dependencies\n\n    # For each node in affected, find its \"ready\" status\n    # A node is ready if all its predecessors in the affected subgraph are scheduled\n\n    # Build predecessor map for affected subgraph\n    pred = defaultdict(set)\n    succ = defaultdict(set)\n    for u, v in affected_subgraph.edges():\n        pred[v].add(u)\n        succ[u].add(v)\n\n    # Track scheduled nodes\n    scheduled = set()\n    result = []\n\n    # Process in rounds\n    while len(scheduled) < len(affected):\n        # Find all unscheduled nodes with no unscheduled predecessors\n        ready = []\n        for node in affected:\n            if node in scheduled:\n                continue\n            # Check if all predecessors are scheduled\n            if pred[node] <= scheduled:\n                ready.append(node)\n\n        if not ready:\n            # This shouldn't happen if there are no cycles\n            break\n\n        # Sort ready nodes by original priority order\n        # We need to preserve the relative order from the input nodes iterator\n        ready.sort(key=lambda x: next((i for i, n in enumerate(nodes) if n == x), float('inf')))\n\n        # Add all ready nodes to current batch\n        result.append(ready)\n        scheduled.update(ready)\n\n    return result\n",
+  "arm": "solo",
+  "case": "frontier",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 7.497,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00048917,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 486,
+    "tokens": 6003,
+    "tokens_in": 4681,
+    "tokens_out": 1322,
+    "truncated_outputs": 0
+  }
+}

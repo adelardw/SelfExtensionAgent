@@ -1,0 +1,63 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Excluded percentiles computation.\n\nProvides :func:`excluded_percentiles` which returns for each element of x\nthe fraction of all other entries strictly below x[i], plus half the fraction\nof other entries equal to x[i].\n\nReturns [0.5] for a singleton.\n\nTime complexity O(n log n), memory O(n).\n\"\"\"\nfrom numbers import Real\nimport numpy as np\nfrom ..utils.validation import check_array\n\n\ndef excluded_percentiles(x) -> np.ndarray:\n    \"\"\"Return excluded percentiles for each element of x.\n\n    For each element x[i], compute the fraction of all other entries\n    strictly below x[i], plus half the fraction of other entries equal to x[i].\n\n    Returns\n    -------\n    p : ndarray of shape (n,)\n        Float array where element i is the computed fraction.\n\n    Notes\n    -----\n    - For a singleton (n == 1), returns array([0.5]).\n    - Works for any nonempty real vector (including duplicates and NaNs? \n      NaNs are not handled; assume finite real numbers).\n    - Time complexity O(n log n), memory O(n).\n    \"\"\"\n    x = check_array(x, ensure_1d=True, dtype=float)\n    n = x.shape[0]\n    if n == 1:\n        return np.array([0.5], dtype=float)\n\n    # Sort and keep indices\n    idx = np.arange(n)\n    sorted_idx = idx[x.argsort()]\n    sorted_x = x[sorted_idx]\n\n    # Count strictly less and equal for each unique value\n    # Use searchsorted to find positions\n    # For each element in sorted order, we can compute counts efficiently\n    # by scanning from left and right.\n    # Simpler: for each unique value, compute total count of that value,\n    # and total count of values less than that value.\n    # Then for each occurrence, fraction = (less_count) / (n-1) + 0.5 * (equal_count-1) / (n-1)\n    # where less_count is number of elements < value, equal_count is number of elements == value.\n\n    # Get unique values and their counts\n    uniq = np.unique(sorted_x)\n    # positions of uniq in sorted_x\n    # Use searchsorted to find leftmost index for each uniq\n    left = np.searchsorted(sorted_x, uniq, side='left')\n    right = np.searchsorted(sorted_x, uniq, side='right')\n    # counts\n    counts = right - left\n\n    # less_counts: number of elements strictly less than each uniq\n    less = np.searchsorted(sorted_x, uniq, side='left')  # index of first >= uniq, equals less count\n\n    # Build result array in sorted order\n    res_sorted = np.empty(n, dtype=float)\n    for i, val in enumerate(uniq):\n        less_cnt = less[i]\n        equal_cnt = counts[i]\n        # For each occurrence of val, fraction = less_cnt/(n-1) + 0.5*(equal_cnt-1)/(n-1)\n        frac = less_cnt / (n - 1) + 0.5 * (equal_cnt - 1) / (n - 1)\n        # assign to all positions where sorted_x == val\n        mask = sorted_idx == i  # No, need mask for indices in sorted order where value == val\n        # Instead find slice in sorted order\n        start = left[i]\n        end = right[i]\n        res_sorted[start:end] = frac\n\n    # Map back to original order\n    result = np.empty(n, dtype=float)\n    result[sorted_idx] = res_sorted\n    return result",
+  "arm": "solo",
+  "case": "percentiles",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 63.025,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 8976,
+    "calls": 8,
+    "cost": 0.00171762,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3034,
+    "tokens": 28705,
+    "tokens_in": 24269,
+    "tokens_out": 4436,
+    "truncated_outputs": 1
+  }
+}

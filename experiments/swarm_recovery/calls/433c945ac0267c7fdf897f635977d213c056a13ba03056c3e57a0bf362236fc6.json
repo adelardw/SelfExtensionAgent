@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    if not rows:\n        return (None, None)\n    lower = -float('inf')\n    upper = float('inf')\n    for a, b in rows:\n        if a == 0:\n            if b < 0:\n                return (None, None)\n            continue\n        if a > 0:\n            x_max = b // a\n            if x_max < upper:\n                upper = x_max\n        else:\n            # a < 0: a*x <= b  =>  x >= ceil(b/a) = floor((b+1)/a) ? No.\n            # Let's derive carefully: a is negative. Divide by a (reverses inequality).\n            # x >= b / a. Since we want integer x, x >= ceil(b/a).\n            # In Python, ceil(x/y) for integers can be computed as -(x // -y) or similar.\n            # Actually, let's use the property: ceil(p/q) = -(-p // q). But here denominator is negative.\n            # Let's rewrite: a*x <= b with a < 0. Let a' = -a > 0. Then -a'*x <= b => a'*x >= -b => x >= ceil(-b/a').\n            # So x_min = ceil(-b / (-a)) = ceil(-b / |a|).\n            # Using integer arithmetic: ceil(n/d) = -(-n // d) for positive d.\n            # Here n = -b, d = -a (which is positive).\n            # So x_min = -(-(-b) // (-a)) = -(b // -a) = -(b // abs(a)). Wait, let's re-verify.\n            # Example: -2*x <= -3. a=-2, b=-3. -2x <= -3 => 2x >= 3 => x >= 1.5 => x >= 2.\n            # Formula: x_min = ceil(-b / -a) = ceil(3/2) = 2.\n            # Implementation: ceil(num, den) where den>0 is -(-num // den).\n            # num = -b, den = -a.\n            # x_min = -(-(-b) // (-a)) = -(b // -a). Since -a is positive, this works.\n            # Let's check: b=-3, a=-2. b//-a = -3//2 = -2. -( -2 ) = 2. Correct.\n            # Another example: -2*x <= 10. a=-2, b=10. -2x <= 10 => 2x >= -10 => x >= -5.\n            # Formula: x_min = -(10 // 2) = -5. Correct.\n            # What if b is negative? -2*x <= -5. a=-2, b=-5. -2x <= -5 => 2x >= 5 => x >= 2.5 => x >= 3.\n            # Formula: x_min = -(-5 // 2) = -(-3) = 3. Correct.\n            # So x_min = -(b // -a) is correct when a < 0.\n            x_min = -(b // -a)\n            if x_min > lower:\n                lower = x_min\n    if lower == -float('inf'):\n        lower = None\n    if upper == float('inf'):\n        upper = None\n    return (lower, upper)\n\ndef total(rows):\n    lower, upper = unit(rows)\n    if lower is None and upper is None:\n        return None\n    if lower is None or upper is None:\n        return None\n    if lower > upper:\n        return 0\n    return upper - lower + 1",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00013547,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1347
+  }
+}

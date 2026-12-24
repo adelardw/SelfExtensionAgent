@@ -1,0 +1,169 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 18102,
+    "auxiliary_calls": 4,
+    "auxiliary_left": 4,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 45898,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 15.604,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "import re\nimport math\nfrom datetime import datetime, timedelta\nfrom email.utils import parsedate_to_datetime\nimport httpx\n\n\ndef retry_delay(response: httpx.Response, now: datetime, cap: int) -> int | None:\n    \"\"\"Calculate retry delay based on Retry-After header.\"\"\"\n    if response.status_code not in (429, 503):\n        return None\n    \n    retry_after = response.headers.get(\"Retry-After\")\n    if not retry_after:\n        return None\n    \n    # Parse as seconds\n    match = re.fullmatch(r'\\s*([0-9]+)\\s*', retry_after)\n    if match:\n        seconds = int(match.group(1))\n        return max(0, min(math.ceil(seconds), cap))\n    \n    # Parse as HTTP date\n    try:\n        dt = parsedate_to_datetime(retry_after)\n        if dt.tzinfo is None:\n            return None\n        delta = dt - now\n        seconds = max(0, delta.total_seconds())\n        return min(math.ceil(seconds), cap)\n    except (ValueError, TypeError):\n        return None",
+  "source_hash": "ce74fff0c9c2f0a666519992715af60f88a7ebdfb20dcd6b0220f71c6b3a46cd",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f7c1d750a4ae54709bb2b91bd64ffb42afc773bb28b709081af821acc2add585",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "context_bytes": 1365,
+      "text": "api"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6085,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2595,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1206,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e176e152ad7760b4f3e98e037c76d5fd887519fab512db5aa1e017fdf35041f7",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "ce74fff0c9c2f0a666519992715af60f88a7ebdfb20dcd6b0220f71c6b3a46cd",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "count": 1,
+      "text": "lint"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "4f5dea64089d33190f2cbe30b26e214095d0f0ff79d3dcf0e3e2211c7e22632a",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "possible_issues"
+      ],
+      "context_bytes": 3697,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "review",
+      "parent": "mind-2",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "e66baa99485468077dedf2c7f311b05b4dfc13fe4c0fa4e1b1c404f560844880",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "ce74fff0c9c2f0a666519992715af60f88a7ebdfb20dcd6b0220f71c6b3a46cd",
+      "text": "selection",
+      "unique": 5
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00166158,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3124,
+    "reasoning_usage_calls": 7,
+    "tokens": 18102,
+    "tokens_in": 12962,
+    "tokens_out": 5140,
+    "truncated_outputs": 0
+  }
+}

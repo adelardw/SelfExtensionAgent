@@ -1,0 +1,54 @@
+{
+  "admitted": 9,
+  "arm": "solo",
+  "case": "banknote",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 32.631,
+  "sha": "18b8ff8505ecd88935032b127e30ff9fc7ea29aa7545c2edb14a9c754f4a3df9",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Binary/multi-class classifier using Gaussian discriminant analysis.\n    \n    Parameters:\n    -----------\n    X : ndarray of shape (n_samples, n_features)\n        Training feature matrix\n    y : ndarray of shape (n_samples,)\n        Training labels (arbitrary integer codes)\n    X_test : ndarray of shape (n_test_samples, n_features)\n        Test feature matrix\n    \n    Returns:\n    --------\n    pred : ndarray of shape (n_test_samples,)\n        Predicted labels in original integer code format\n    \"\"\"\n    # Handle edge cases\n    if len(X) == 0 or len(X_test) == 0:\n        return np.array([], dtype=np.int64)\n    \n    # Create label mapping from original codes to 0-indexed class IDs\n    unique_labels = np.unique(y)\n    label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n    n_classes = len(unique_labels)\n    \n    # Map training labels to 0-indexed\n    y_mapped = np.array([label_to_idx[label] for label in y])\n    \n    # Compute class means and covariances for each class\n    class_means = []\n    class_covs = []\n    class_counts = []\n    \n    for c in range(n_classes):\n        mask = y_mapped == c\n        X_c = X[mask]\n        count = X_c.shape[0]\n        class_counts.append(count)\n        \n        if count > 0:\n            mean = X_c.mean(axis=0)\n            cov = np.cov(X_c.T)\n            if np.isnan(cov).any():\n                cov = np.eye(len(X_c)) * 1e-6\n            class_means.append(mean)\n            class_covs.append(cov)\n        else:\n            class_means.append(np.zeros(len(X)))\n            class_covs.append(np.eye(len(X)) * 1e-6)\n    \n    class_means = np.array(class_means)\n    class_covs = np.array(class_covs)\n    \n    def compute_logit(X_sample, mean, cov):\n        \"\"\"Compute log probability for Gaussian.\"\"\"\n        diff = X_sample - mean\n        try:\n            cov_inv = np.linalg.inv(cov)\n        except np.linalg.LinAlgError:\n            cov_inv = np.eye(len(X)) * 1e-6\n        \n        quadratic = np.sum(diff @ cov_inv * diff, axis=1)\n        linear = None\n        if cov.shape[0] > 1:\n            linear = np.dot(diff, np.linalg.pinv(cov))\n        else:\n            linear = diff / (cov[0,0] + 1e-6)\n        \n        log_prob = -0.5 * (np.log(2 * np.pi) + np.log(np.abs(np.linalg.det(cov))))\n        log_prob -= 0.5 * quadratic\n        if linear is not None:\n            log_prob += linear\n        return log_prob\n    \n    # Compute log probabilities for each test sample and each class\n    n_test = len(X_test)\n    n_features = len(X)\n    \n    log_probs = np.zeros((n_test, n_classes))\n    \n    for c in range(n_classes):\n        log_probs[:, c] = compute_logit(X_test, class_means[c], class_covs[c])\n    \n    # Add log prior (class counts)\n    log_priors = np.log(np.array(class_counts) + 1e-10)\n    log_probs += log_priors\n    \n    # Get predicted class indices (0-indexed)\n    pred_mapped = np.argmax(log_probs, axis=1)\n    \n    # Map back to original labels\n    pred = np.array([unique_labels[idx] for idx in pred_mapped])\n    \n    return pred.astype(np.int64)\n    \n    # Compute class means and covariances for each class\n    class_means = []\n    class_covs = []\n    class_counts = []\n    \n    for c in range(n_classes):\n        mask = y_onehot[:, c] > 0\n        X_c = X[mask]\n        count = X_c.shape[0]\n        class_counts.append(count)\n        \n        if count > 0:\n            mean = X_c.mean(axis=0)\n            cov = np.cov(X_c.T)\n            if np.isnan(cov).any():\n                cov = np.eye(len(X_c)) * 1e-6\n            class_means.append(mean)\n            class_covs.append(cov)\n        else:\n            class_means.append(np.zeros(len(X)))\n            class_covs.append(np.eye(len(X)) * 1e-6)\n    \n    class_means = np.array(class_means)\n    class_covs = np.array(class_covs)\n    \n    def compute_logit(X_sample, mean, cov):\n        \"\"\"Compute log probability for Gaussian.\"\"\"\n        diff = X_sample - mean\n        try:\n            cov_inv = np.linalg.inv(cov)\n        except np.linalg.LinAlgError:\n            cov_inv = np.eye(len(X)) * 1e-6\n        \n        quadratic = np.sum(diff @ cov_inv * diff, axis=1)\n        linear = None\n        if cov.shape[0] > 1:\n            linear = np.dot(diff, np.linalg.pinv(cov))\n        else:\n            linear = diff / (cov[0,0] + 1e-6)\n        \n        log_prob = -0.5 * (np.log(2 * np.pi) + np.log(np.abs(np.linalg.det(cov))))\n        if linear is not None:\n            log_prob += np.sum(linear, axis=1)\n        log_prob -= 0.5 * quadratic\n        return log_prob\n    \n    # Predict for each test sample\n    predictions = []\n    for i in range(len(X_test)):\n        test_sample = X_test[i:i+1]\n        logits = np.array([compute_logit(test_sample, m, c) for m, c in zip(class_means, class_covs)])\n        pred_class = np.argmax(logits)\n        predictions.append(pred_class)\n    \n    return np.array(predictions, dtype=np.int64)\n\nif __name__ == \"__main__\":\n    # Quick sanity check\n    np.random.seed(42)\n    X = np.random.randn(100, 4)\n    y = np.random.randint(-2, 3, 100)\n    X_test = np.random.randn(20, 4)\n    pred = predict(X, y, X_test)\n    print(f\"Predictions shape: {pred.shape}\")\n    print(f\"Unique predictions: {np.unique(pred)}\")",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "budget": {
+        "accounted": 29561,
+        "auxiliary_calls": 0,
+        "auxiliary_left": 0,
+        "call_limit": 10,
+        "estimated": 0,
+        "limit": 42000,
+        "main_calls": 8,
+        "main_floor": 5,
+        "provider_bound_overruns": 0,
+        "remaining": 12439,
+        "reserved": 0
+      },
+      "checks": 2,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00278497,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29561,
+    "tokens_in": 22754,
+    "tokens_out": 6807,
+    "truncated_outputs": 0
+  }
+}

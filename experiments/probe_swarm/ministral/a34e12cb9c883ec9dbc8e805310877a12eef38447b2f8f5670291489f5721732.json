@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def pack(items):\n    frame_bytes = bytearray()\n    for item in items:\n        length = len(item).to_bytes(4, 'big')\n        frame_bytes.extend(length)\n        frame_bytes.extend(b':')\n        frame_bytes.extend(item.encode('utf-8'))\n    return bytes(frame_bytes)\n\ndef unpack(data):\n    frames = []\n    i = 0\n    while i < len(data):\n        if data[i] == b':':\n            raise ValueError('Missing frame length')\n        j = i + 1\n        while j < len(data) and data[j].isdigit():\n            j += 1\n        length = int(data[i:j])\n        if length < 0 or j >= len(data):\n            raise ValueError('Invalid frame length')\n        if i + j + 4 > len(data):\n            raise ValueError('Truncated frame')\n        if data[i + j:i + j + 4] != b'\\x00\\x00\\x00\\x00':\n            raise ValueError('Invalid length prefix')\n        frame_bytes = data[i + j:i + j + length]\n        if frame_bytes.startswith(b'\\x00\\x00'):\n            raise ValueError('Invalid UTF-8')\n        frame = frame_bytes.decode('utf-8')\n        frames.append(frame)\n        i = i + j + length\n    return frames if frames else []\n\ndef response(items):\n    return httpx.Response(200, content=pack(items), headers={'Content-Type': 'application/octet-stream'})",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010693,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1108
+  }
+}

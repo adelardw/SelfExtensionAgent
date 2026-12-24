@@ -1,0 +1,23 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "79c35f08d66df0223d958b80338c6cfcecfbd10b0d12973366b3e5538cfe3585",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from availability import gaps\n\n\ndef book(busy, start, end, durations):\n    \"\"\"Schedule consecutive requests in order, each starting as early as possible.\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: Start of the scheduling window (inclusive).\n        end: End of the scheduling window (exclusive).\n        durations: Iterable of positive integer durations for each request.\n        \n    Returns:\n        List of (start, end) tuples or None for each request.\n        \n    Raises:\n        ValueError: If any duration is nonpositive.\n    \"\"\"\n    # Convert busy to a list since we'll be modifying it\n    busy_list = list(busy)\n    \n    results = []\n    \n    for duration in durations:\n        if duration <= 0:\n            raise ValueError(f\"Duration must be positive, got {duration}\")\n        \n        # Get free windows\n        free_windows = gaps(busy_list, start, end)\n        \n        # Find the first window that can fit the duration\n        booked = None\n        for w_start, w_end in free_windows:\n            if w_end - w_start >= duration:\n                # Book this slot\n                booked_start = w_start\n                booked_end = w_start + duration\n                booked = (booked_start, booked_end)\n                \n                # Add to busy intervals\n                busy_list.append((booked_start, booked_end))\n                break\n        \n        results.append(booked)\n    \n    return results\n",
+  "status": "paused",
+  "usage": {
+    "calls": 15,
+    "cost": 0.00460591,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 49983
+  },
+  "workers": 3
+}

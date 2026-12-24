@@ -16,13 +16,16 @@ is the backward pass over that trace.
 
 ## Shared problem-solving loop and cognitive branches
 
+[ADR 0007](docs/adr/0007-foundational-swarm.md) maps the intended Swarm architecture to the current execution paths, experimental controllers, formal results and open questions.
+
 `src/harness.Harness` (compatible with `src/coding.CodingHarness`) is one executor for software,
 mathematics and algorithm problems with explicit local/cloud profiles; see
 [the design and comparison](docs/local_coding_harness.md). Its model adapter, workspace tools,
 verification state machine and process lock are independent of the general LangGraph graph.
 Desktop `/chat` selects it with `task_mode=coding`; `sea solve` / `sea code` import it directly.
 Cognitive profiles compose trusted system rules and scoped tools while keeping per-node working
-memory. A bounded Decision-model routes delegation/anomalies and can create scoped profiles. Recursive branches inherit
+memory. An optional Decision-model can route delegation and anomalies and create scoped profiles.
+The recursive solver disables this model and the separate critic. Recursive branches inherit
 compact handoffs and share evidence, rather than full transcripts. Operator messages cancel stale
 generations and propagate down the addressed subtree. Writable workers use private source snapshots;
 parents inspect/check/adopt proposals with conflict detection and rollback. Native checks use disposable
@@ -291,6 +294,8 @@ the interface), rather than printed as text to copy.
 ---
 
 # Архитектура self-extension-agent (Русская версия)
+
+Отдельный цикл `sea solve`, устройство Swarm, требования к памяти и проверке, границы реализации и формализации описаны в [ADR 0007](docs/adr/0007-foundational-swarm.md). Схема ниже относится к общему диалоговому графу.
 
 Самораширяющийся, самообучающийся агент на LangGraph. Граф агента трактуется как
 **обучаемая программа**: запуск = forward pass (трейс активаций), а self-learning —

@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Weighted reliability metrics for binary classification calibration.\n\nThis module provides :func:`table` and :func:`gap` for computing reliability\ntables and gap statistics using weighted samples.\n\n.. versionadded:: 1.5\n\"\"\"\nfrom typing import Union\n\nimport numpy as np\nfrom sklearn.utils import check_array\n\n\ndef table(y: Union[np.ndarray, list], p: Union[np.ndarray, list],\n           w: Union[np.ndarray, list], n: int) -> np.ndarray:\n    \"\"\"Return weighted reliability table.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary targets, values 0 or 1.\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Non-negative weights.\n    n : int\n        Positive integer, number of bins (equal width).\n\n    Returns\n    -------\n    table : ndarray of shape (n, 3)\n        Rows correspond to bins indexed 0..n-1.\n        Columns: total weight in bin, weighted mean probability in bin,\n        weighted mean target in bin.\n        Zero-weight bins have three zeros.\n\n    Raises\n    ------\n    ValueError\n        If ``n`` is not a positive integer.\n    \"\"\"\n    y = np.asarray(y, dtype=float)\n    p = np.asarray(p, dtype=float)\n    w = np.asarray(w, dtype=float)\n\n    if y.ndim != 1 or p.ndim != 1 or w.ndim != 1:\n        raise ValueError(\"y, p, w must be 1-dimensional arrays\")\n    if y.shape != p.shape or y.shape != w.shape:\n        raise ValueError(\"y, p, w must have the same shape\")\n    if n <= 0:\n        raise ValueError(\"n must be a positive integer\")\n\n    # Ensure probabilities are within [0, 1] (clip to avoid bin edge issues)\n    p = np.clip(p, 0.0, 1.0)\n\n    # Compute bin edges: equal width bins [0, 1] with n intervals\n    # Bin i corresponds to interval [(i-1)/n, i/n) for i=1..n-1 and last bin [ (n-1)/n, 1]\n    # Use floor(n * p) to assign each point to a bin index (0-based)\n    # Edge case: p == 1 -> floor(n*1) = n, but we cap at n-1\n    bin_idx = np.floor(n * p).astype(int)\n    bin_idx = np.clip(bin_idx, 0, n - 1)\n\n    # Initialize table with zeros\n    table_arr = np.zeros((n, 3), dtype=float)\n\n    # Aggregate per bin\n    for i in range(n):\n        mask = bin_idx == i\n        if np.any(mask):\n            total_weight = w[mask].sum()\n            if total_weight > 0:\n                weighted_prob = (w[mask] * p[mask]).sum() / total_weight\n                weighted_target = (w[mask] * y[mask]).sum() / total_weight\n                table_arr[i, 0] = total_weight\n                table_arr[i, 1] = weighted_prob\n                table_arr[i, 2] = weighted_target\n            # else total_weight == 0 -> already zeros\n        # else all weights zero -> already zeros\n\n    return table_arr\n\n\ndef gap(y: Union[np.ndarray, list], p: Union[np.ndarray, list],\n         w: Union[np.ndarray, list], n: int) -> float:\n    \"\"\"Return the mean absolute difference of the two means weighted by bin mass.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary targets, values 0 or 1.\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Non-negative weights.\n    n : int\n        Positive integer, number of bins (equal width).\n\n    Returns\n    -------\n    gap : float\n        Mean absolute difference between weighted mean probability and\n        weighted mean target across bins, weighted by bin mass.\n\n    Raises\n    ------\n    ValueError\n        If total mass (sum of all weights) is zero.\n    \"\"\"\n    table_arr = table(y, p, w, n)\n\n    total_mass = table_arr[:, 0].sum()\n    if total_mass == 0.0:\n        raise ValueError(\"total mass is zero\")\n\n    # For each bin with positive mass, compute |mean_prob - mean_target|\n    # Weighted by bin mass (already in table_arr[:,0])\n    abs_diffs = np.abs(table_arr[:, 1] - table_arr[:, 2])\n    # Weighted average of abs_diffs by bin mass\n    gap_val = np.sum(table_arr[:, 0] * abs_diffs) / total_mass\n    return float(gap_val)",
+  "arm": "recursive",
+  "case": "reliability",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "2ec563a4fff47491b026fc9eaf534a6d739c8a12ea5ecf01719bf357ae9473f5",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "2ec563a4fff47491b026fc9eaf534a6d739c8a12ea5ecf01719bf357ae9473f5",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/weighted_reliability.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 14.886,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1344,
+    "calls": 2,
+    "cost": 0.000399,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 20,
+    "tokens": 5654,
+    "tokens_in": 4318,
+    "tokens_out": 1336,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Empirical entropy computation for discrete data.\"\"\"\nfrom typing import Union\n\nimport numpy as np\n\n\ndef empirical_entropy(x: Union[np.ndarray, list, tuple]) -> float:\n    \"\"\"\n    Compute the Shannon entropy in natural units of the empirical distribution\n    of distinct values.\n\n    Treat equal signed zeros as the same value.\n\n    Parameters\n    ----------\n    x : array-like\n        Nonempty real vector.\n\n    Returns\n    -------\n    entropy : float\n        The empirical Shannon entropy.\n\n    Examples\n    --------\n    >>> from sklearn.metrics import empirical_entropy\n    >>> empirical_entropy([1, 2, 2, 3])\n    0.673...\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    # Handle signed zeros: -0.0 and 0.0 should be treated as the same value.\n    # We can use np.unique with a key that normalizes signed zeros.\n    # One way: replace -0.0 with 0.0 before unique.\n    # np.where(np.sign(x) == -1 and x == 0) might not work due to floating point.\n    # Simpler: use np.unique on x after ensuring 0.0 representation.\n    # Actually, np.unique considers -0.0 and 0.0 as different in some cases.\n    # We'll explicitly convert -0.0 to 0.0.\n    # Find indices where x is exactly 0.0 or -0.0 (IEEE 754 signed zero).\n    # Use np.isclose with atol=0? Better: check signbit.\n    # Use np.sign(x) == -1 and x == 0.0? In numpy, -0.0 == 0.0 is True.\n    # But np.unique may still treat them differently. Let's test conceptually:\n    # We'll use np.unique on x after setting -0.0 to 0.0 via np.where.\n    # However, we cannot mutate input. We'll create a copy for processing.\n    # Since we only need counts, we can use np.unique with a key that normalizes.\n    # Simpler approach: use np.unique on x after replacing -0.0 with 0.0.\n    # We'll do:\n    #   x_clean = x.copy()\n    #   x_clean[np.sign(x_clean) == -1 and x_clean == 0] = 0.0\n    # But np.sign(-0.0) is -1.0, and -0.0 == 0.0 is True.\n    # So we can do:\n    #   mask = (x == 0.0) & (np.sign(x) == -1)\n    # However, due to floating point, exact equality with 0.0 might be safe if input is exact.\n    # The problem says \"Treat equal signed zeros as the same value.\" So we must ensure -0.0 and 0.0 are merged.\n    # We'll use np.unique with a custom key that maps -0.0 to 0.0.\n    # Actually, we can use np.unique on x after applying np.signbit correction:\n    #   x_norm = np.where(np.signbit(x), -x, x)  # not correct\n    # Better: use np.unique on x after setting all -0.0 to 0.0.\n    # We'll do:\n    #   x_copy = x.copy()\n    #   x_copy[np.signbit(x_copy)] = np.abs(x_copy)  # no, that flips sign\n    # Let's think: we want -0.0 to become 0.0. So if x == 0.0 and signbit is set, set to 0.0.\n    # We'll do:\n    #   mask = (x == 0.0) & np.signbit(x)\n    #   x_clean = x.copy()\n    #   x_clean[mask] = 0.0\n    # But x == 0.0 might not catch -0.0? In numpy, -0.0 == 0.0 is True.\n    # So (x == 0.0) is True for both 0.0 and -0.0.\n    # Then mask = (x == 0.0) & np.signbit(x) will be True only for -0.0.\n    # That works.\n    # However, for safety with floating point, we might use np.isclose(x, 0.0, atol=0) but that's same as ==.\n    # We'll implement as:\n    #   x_clean = x.copy()\n    #   mask = (x_clean == 0.0) & np.signbit(x_clean)\n    #   x_clean[mask] = 0.0\n    # Then use np.unique on x_clean.\n    # But note: if x contains very small numbers close to zero but not exactly zero, they should not be merged.\n    # Only exact signed zeros (i.e., 0.0 and -0.0) should be treated as same.\n    # So exact equality with 0.0 is appropriate.\n    # We'll do the cleaning only for zero values.\n\n    # Clean signed zeros\n    x_clean = x.copy()\n    # Find indices where value is exactly 0.0 and has negative sign bit\n    mask = (x_clean == 0.0) & np.signbit(x_clean)\n    x_clean[mask] = 0.0\n\n    # Get unique values\n    unique_vals = np.unique(x_clean)\n\n    # Count occurrences of each unique value\n    # Use np.bincount for 1D array? But values may be non-integer.\n    # Use np.unique with return_counts\n    unique_vals, counts = np.unique(x_clean, return_counts=True)\n\n    # Normalize counts to probabilities\n    probs = counts / counts.sum()\n\n    # Avoid log(0) by ignoring zero probabilities (they contribute 0 to entropy)\n    # Only consider positive probabilities\n    mask_pos = probs > 0\n    probs_pos = probs[mask_pos]\n\n    # Compute entropy: -sum(p * log(p))\n    # Use np.log; for p=0, contribution is 0, so skip\n    entropy = -np.sum(probs_pos * np.log(probs_pos))\n\n    return float(entropy)",
+  "arm": "solo",
+  "case": "entropy",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 47.272,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 5744,
+    "calls": 5,
+    "cost": 0.00100938,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3000,
+    "tokens": 14087,
+    "tokens_in": 9391,
+    "tokens_out": 4696,
+    "truncated_outputs": 1
+  }
+}

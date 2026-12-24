@@ -1,0 +1,74 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 10, in <module>\n    assert retry_window(iter([resp('2'),resp('10'),resp('1',200)]),t,6)==(2,6)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    }
+  ],
+  "admissions": 12,
+  "author_tools": {},
+  "case": "httpx",
+  "elapsed": 11.254,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport datetime\nfrom typing import Iterable, Optional, Tuple\n\n\ndef retry_window(responses: Iterable[\"Response\"], now: datetime.datetime, cap: int) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    For a finite one-pass iterable of httpx.Response return (earliest,latest) valid wait seconds or None if none.\n    Only statuses 429 and 503 qualify. A single Retry-After header (case insensitive) is valid if ASCII unsigned whole seconds or a timezone-aware HTTP date.\n    Strip outer whitespace. Round positive date differences from aware datetime now up and clamp each wait to [0, cap] for nonnegative integer cap.\n    Skip duplicates, malformed and naive values. Do not mutate inputs.\n    \"\"\"\n    seen: set[float] = set()\n    earliest: Optional[int] = None\n    latest: Optional[int] = None\n    \n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            continue\n        \n        retry_after = resp.headers.get(\"Retry-After\", \"\")\n        # Case-insensitive check for the header name\n        retry_after_lower = retry_after.lower()\n        if retry_after_lower != \"retry-after\":\n            continue\n        \n        value = retry_after.strip()\n        if not value:\n            continue\n        \n        try:\n            # Try parsing as seconds first\n            parsed_seconds = int(value)\n            if parsed_seconds < 0:\n                continue\n            \n            # Check for duplicate\n            if parsed_seconds in seen:\n                continue\n            seen.add(parsed_seconds)\n            \n            wait = parsed_seconds\n            \n        except ValueError:\n            # Try parsing as HTTP date\n            try:\n                # Parse the date - it should be timezone-aware\n                dt_str = value.strip()\n                # Try various formats\n                parsed_dt = None\n                \n                # Common HTTP date formats\n                for fmt in [\n                    \"%a, %d %b %Y %H:%M:%S GMT\",\n                    \"%a, %d %b %Y %H:%M:%S %z\",\n                    \"%a, %d %b %Y %H:%M:%S %Z\",\n                    \"%A, %d %B %Y %H:%M:%S %z\",\n                    \"%A, %d %B %Y %H:%M:%S %Z\",\n                ]:\n                    try:\n                        parsed_dt = datetime.datetime.strptime(dt_str, fmt)\n                        break\n                    except ValueError:\n                        continue\n                \n                if parsed_dt is None:\n                    # Try with different timezone handling\n                    # If the string contains timezone info like +00:00 or UTC\n                    if '+' in dt_str or '-' in dt_str or 'UTC' in dt_str.upper():\n                        # Handle ISO-like format\n                        try:\n                            # Remove any trailing Z and convert to +00:00\n                            clean_str = dt_str.replace('Z', '+00:00')\n                            parsed_dt = datetime.datetime.fromisoformat(clean_str)\n                        except ValueError:\n                            pass\n                    else:\n                        continue\n                \n                if parsed_dt is None:\n                    continue\n                \n                # Check if the parsed datetime is timezone-aware\n                if parsed_dt.tzinfo is None:\n                    continue\n                \n                # Calculate difference from now\n                diff = parsed_dt - now\n                \n                # If diff is negative, the date is in the past, so wait would be negative\n                # We need to round up positive differences\n                if diff.total_seconds() <= 0:\n                    continue\n                \n                wait = int(diff.total_seconds())\n                # Round up (ceiling)\n                if wait > 0 and diff.total_seconds() - wait > 0:\n                    wait += 1\n                \n            except (ValueError, TypeError):\n                continue\n        \n        # Clamp to [0, cap]\n        if wait < 0:\n            wait = 0\n        if wait > cap:\n            wait = cap\n        \n        # Check for duplicate after clamping\n        if wait in seen:\n            continue\n        seen.add(wait)\n        \n        if earliest is None or wait < earliest:\n            earliest = wait\n        if latest is None or wait > latest:\n            latest = wait\n    \n    if earliest is None:\n        return None\n    \n    return (earliest, latest)",
+  "source_hash": "875e71ba3d28a564a4b2e885b21d0c8dc5e5d4d66b1761d3290b575bb0510dd0",
+  "stage": 2,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00452657,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 52595,
+    "tokens_in": 51195,
+    "tokens_out": 1400,
+    "truncated_outputs": 0
+  }
+}

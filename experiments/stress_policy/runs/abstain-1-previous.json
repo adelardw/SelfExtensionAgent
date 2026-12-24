@@ -1,0 +1,833 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 1,
+    "preview": 8,
+    "read": 13,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Selective scoring for binary classification with confidence scores.\n\nThe module provides :func:`curve` and :func:`area` for computing coverage-risk\ncurve and area under the curve given binary correctness labels and finite\nconfidence scores.\n\nReferences\n----------\n.. [1] sklearn/metrics/_ranking.py\n\n\"\"\"\nfrom typing import List, Tuple\n\nimport numpy as np\n\n\ndef curve(correct: np.ndarray, confidence: np.ndarray) -> List[Tuple[float, float]]:\n    \"\"\"Return coverage-risk curve points at tie-group boundaries.\n\n    Parameters\n    ----------\n    correct : ndarray of bool, shape (n_,)\n        Ground-truth correctness labels (True/False). Equal length with\n        ``confidence``.\n    confidence : ndarray of float, shape (n_,)\n        Finite real confidence scores. Equal length with ``correct``.\n\n    Returns\n    -------\n    curve_points : list of (coverage, risk) pairs\n        For each nonempty prefix ending at a tie group boundary, in decreasing\n        confidence order. Coverage is the fraction of selected items among the\n        prefix, risk is the fraction of incorrect items among the selected.\n        Empty input yields an empty list.\n\n    Notes\n    -----\n    Tie groups are maximal contiguous blocks with equal confidence values.\n    Within each tie group, all items are selected together (or not at all) when\n    moving in decreasing confidence order. The algorithm selects items in order\n    of decreasing confidence, and at each tie group boundary it records the\n    coverage and risk of the selected set so far.\n    \"\"\"\n    if correct.size == 0 or confidence.size == 0:\n        if correct.size != confidence.size:\n            raise ValueError(\"correct and confidence must have the same length\")\n        return []\n\n    # Ensure inputs are 1-D and of equal length\n    correct = np.asarray(correct, dtype=bool).ravel()\n    confidence = np.asarray(confidence, dtype=float).ravel()\n    if correct.shape != confidence.shape:\n        raise ValueError(\"correct and confidence must have the same shape\")\n\n    # Pair correctness with confidence and sort by confidence descending\n    # We need to keep track of original positions to identify tie groups\n    idx = np.arange(len(correct))\n    # Sort indices by confidence descending; for equal confidence, keep original order\n    # (stable sort ensures deterministic tie-breaking)\n    sorted_idx = np.argsort(-confidence, kind='stable')\n    sorted_correct = correct[sorted_idx]\n    sorted_conf = confidence[sorted_idx]\n\n    # Identify tie groups: contiguous blocks with equal confidence\n    # Use np.diff on the sorted confidence to find boundaries\n    # A tie group starts where confidence changes (or at index 0)\n    # We'll iterate through sorted items and collect groups\n    groups = []\n    i = 0\n    n = len(sorted_conf)\n    while i < n:\n        j = i\n        cur_conf = sorted_conf[i]\n        # Expand while same confidence (stable sort ensures contiguous equal values)\n        while j + 1 < n and np.isclose(sorted_conf[j + 1], cur_conf):\n            j += 1\n        # group indices [i, j] inclusive\n        group_correct = sorted_correct[i:j + 1]\n        group_size = j - i + 1\n        groups.append((group_correct, group_size))\n        i = j + 1\n\n    # Now accumulate selections in decreasing confidence order (groups already sorted)\n    selected_correct = []  # list of bools for selected items in order\n    selected_total = 0\n    selected_incorrect = 0\n\n    curve_points = []\n\n    for group_correct, group_size in groups:\n        # All items in this tie group are selected together\n        # Count incorrect in this group\n        group_incorrect = np.sum(group_correct == False)  # False means incorrect\n        # Add to selected\n        selected_incorrect += group_incorrect\n        selected_total += group_size\n\n        # Coverage = selected / total processed so far (i.e., up to current group)\n        # Total processed = sum of sizes of groups seen so far\n        # We need cumulative total of groups processed\n        # We'll keep a running total of processed items\n        # Actually we already have selected_total which equals processed total since we select all\n        coverage = selected_total / (selected_total)  # Wait: processed total = selected_total because we select all groups seen\n        # But coverage should be fraction selected among the prefix up to this group boundary.\n        # Since we select all items in each group as we go, the prefix size equals selected_total.\n        # So coverage = selected_total / selected_total = 1? That's wrong.\n        # Let's reconsider: The prefix is the set of items with confidence >= current group's confidence.\n        # We process groups in decreasing confidence, so after processing a group, the prefix includes all groups processed so far.\n        # We select all items in each group (since we must include whole tie group).\n        # Thus the selected set equals the prefix set. Therefore coverage = 1 always? No:\n        # The definition: \"Include a whole tie group at a time in decreasing confidence order.\"\n        # Means when we move to the next lower confidence tie group, we decide to include that whole group or not?\n        # Actually \"Include a whole tie group at a time\" suggests that at each step we consider adding the next tie group (in decreasing confidence) to the selected set.\n        # So the prefix is the set of items with confidence >= current group's confidence (i.e., all groups processed so far).\n        # And we select all items in those groups (since we include whole tie groups). Thus coverage = 1 for all prefixes? That can't be.\n        # Let's read the spec again: \"returns a list of (coverage, risk) pairs for each nonempty prefix ending at a tie group boundary.\"\n        # \"Coverage is the fraction selected and risk the fraction incorrect among the selected.\"\n        # If we select all items in the prefix (because we include whole tie groups), then coverage = 1 always.\n        # But the example: correct = [True, False], confidence = [2., 1.] gives curve([(0.5, 0.), (1., 0.5)]).\n        # Let's compute: two items, conf 2 (True) and conf 1 (False). Tie groups: each single since different conf.\n        # Process highest conf group (True): select it. Prefix size =1, selected=1, coverage=1/1=1? But curve point is (0.5,0.) for first point.\n        # Wait the example output: [(0.5, 0.), (1., 0.5)].\n        # First point corresponds to prefix ending at first tie group boundary? Possibly after selecting the first group (confidence 2), coverage = 1/2? No.\n        # Let's interpret: \"Include a whole tie group at a time in decreasing confidence order.\" Means we consider adding tie groups one by one in decreasing confidence, but we may choose to include or exclude? No, \"include a whole tie group at a time\" suggests that when we decide to select items, we must select all items in a tie group together.\n        # However the curve should list points for each prefix ending at a tie group boundary, where the prefix consists of all items with confidence >= current group's confidence (i.e., all groups processed so far), and the selected set is exactly those items (since we include whole tie groups). Then coverage would be 1 always, which contradicts example.\n        # Let's re-express example: correct = [True, False], confidence = [2., 1.].\n        # Tie groups: group1 (conf 2): [True]; group2 (conf 1): [False].\n        # Decreasing order: group1 then group2.\n        # Prefix after group1: items with conf >=2 -> just the True item. Selected = {True}. Coverage = 1/1 =1? But example first point is (0.5,0.).\n        # Maybe coverage is fraction of selected among all items (including those not yet seen)? That would be 1/2 =0.5 for first point. Risk = fraction incorrect among selected = 0/1 =0. That matches (0.5,0.).\n        # Prefix after group2: all items. Selected = both. Coverage = 2/2 =1? But example second point is (1.,0.5). Coverage 1, risk 0.5 (since one False). Yes!\n        # So coverage = (#selected) / (#total items in prefix), where prefix size = total items with confidence >= current group's confidence (i.e., all groups processed so far). Since we select all items in the prefix (whole tie groups), coverage = 1? No: #selected = #prefix because we select all items in the prefix. Wait #selected = #prefix if we select all items in the prefix. Then coverage = #prefix/#prefix =1. But example shows 0.5 for first point.\n        # Let's compute carefully: After processing group1 (highest conf), the prefix consists of items with confidence >= conf of group1, i.e., just group1. We select group1 (whole tie group). So selected = {True}, prefix size =1, coverage =1/1=1. But example says 0.5.\n        # Maybe coverage is fraction of selected among all items (the entire dataset), not just prefix. That would be 1/2=0.5 for first point. Risk is fraction incorrect among selected =0/1=0. That matches.\n        # Second point: after group2, selected = both items, coverage =2/2=1, risk=1/2=0.5. That matches.\n        # So coverage = (#selected) / (total number of items in the whole input), not prefix size.\n        # Let's read spec: \"Coverage is the fraction selected\". Could be fraction of selected among all items? Usually coverage in ranking context might be proportion of items selected out of all. The phrase \"fraction selected\" ambiguous.\n        # Given example, coverage = selected / total (n). Risk = incorrect / selected.\n        # Let's adopt that interpretation.\n        # We'll compute total_n = len(correct).\n        # As we process groups in decreasing confidence, we accumulate selected items.\n        # At each group boundary (after including the group), we record:\n        #   coverage = selected_total / total_n\n        #   risk = selected_incorrect / selected_total   (if selected_total > 0)\n        # Only record nonempty prefixes (i.e., after at least one group).\n        pass\n    # The above reasoning is mid-implementation; need to finalize.\n    # Let's restart cleanly.",
+  "arm": "previous",
+  "case": "abstain",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 422,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 422,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40199,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "5c5d9f80213a93ba9f8d31a2129e0c87fc83419ff09450ba5ca30b6e2f015f1f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "count": 1,
+      "kind": "interface-mismatch"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 34796,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1493,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "action": "components",
+      "category": "api",
+      "cold": "components",
+      "general_support": {
+        "components": 0,
+        "whole": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "components": 0.65,
+        "whole": 0.44
+      },
+      "support": {
+        "components": 0,
+        "whole": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 3189
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3189,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "f69083ae28ba5c4503c3db657b83370c17a580e5f3296b6d6e5e6feb98734b09",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 32868,
+      "evidence_weight": 2,
+      "expected_tokens": 1928,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 1928,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "mind-1",
+      "payload_bytes": 2561
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3126
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2561,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3126,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "fda5af2c46619dc15b8322a597603d303e465b5036c7f28755a5811a6615e8d7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "3e2954fce8d9d88240c25b035a037d047b7e096e1511aa3762c23700a67f6077",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "a0b6a9710f79fe2040415d1859249445e5a6f4a6a7eb4279d7a83d8962c4ed7d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 29602,
+      "evidence_weight": 2,
+      "expected_tokens": 1633,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 3266,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "reason",
+      "options": {
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.64,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "rebuild",
+      "signal": "counterexample"
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2792
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2792,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "rebuild",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "56067503a2a65e6efc7fcb835303c9acd5c3ed70546332c471ba8887e25a33a9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 27854,
+      "evidence_weight": 1,
+      "expected_tokens": 1748,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1748,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 2,
+      "stalls": 3,
+      "workers": 1
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.64,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "rebuild",
+      "signal": "counterexample"
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5476
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 5476,
+      "effort": "low",
+      "examples": 0,
+      "harness": "rebuild",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "a429212a8667fea5064f86b4be73d74358045aa94c104458c849b712de1b24ed",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        []
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "allowance": 3,
+      "cost": 1,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 20,
+      "slots": 1,
+      "targets": [
+        "area"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 5,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": [
+        "area"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "area"
+    },
+    {
+      "actors": [
+        "mind-1"
+      ],
+      "digest": "a76ae345f59d4db6236081a8501d40ac293c5643121570694693497c9ccd0a52",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-1",
+      "base": "30982e547420e3d4b9f4dabae44b15be0b169022fecab3a6d62d4f68daba0a88",
+      "digest": "a76ae345f59d4db6236081a8501d40ac293c5643121570694693497c9ccd0a52",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "repair/low": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-1",
+      "checks": [],
+      "digest": "a76ae345f59d4db6236081a8501d40ac293c5643121570694693497c9ccd0a52",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 4,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 35,
+      "slots": 2,
+      "targets": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "mind-1",
+      "parents": [
+        "mind-1",
+        "mind-1"
+      ],
+      "roles": [
+        "implement",
+        "reason"
+      ],
+      "units": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "implement",
+      "target": "curve"
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "area"
+    },
+    {
+      "actors": [
+        "mind-2",
+        "mind-3"
+      ],
+      "digest": "ab4aa5cbd9c3fc0a25d369e00729bb765bead983eacc020e933bb15a334940de",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-3",
+      "base": "a76ae345f59d4db6236081a8501d40ac293c5643121570694693497c9ccd0a52",
+      "digest": "ab4aa5cbd9c3fc0a25d369e00729bb765bead983eacc020e933bb15a334940de",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "a76ae345f59d4db6236081a8501d40ac293c5643121570694693497c9ccd0a52",
+      "digest": "51d32abd340e91ac5739096b760da7fe043acfbeef7b0fee1348948ec4c840eb",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "a76ae345f59d4db6236081a8501d40ac293c5643121570694693497c9ccd0a52",
+      "digest": "3bc4e9fe316a7ed8adfac0390ff9bce4e3b834d5cfc314433836f80c4e0fc041",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1,
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [],
+      "digest": "ab4aa5cbd9c3fc0a25d369e00729bb765bead983eacc020e933bb15a334940de",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-4",
+      "base": "ab4aa5cbd9c3fc0a25d369e00729bb765bead983eacc020e933bb15a334940de",
+      "digest": "242c4cf894b1d1058e96134b18ce1a39c5d2a2bd9da87c9cb14a78721170aca3",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "242c4cf894b1d1058e96134b18ce1a39c5d2a2bd9da87c9cb14a78721170aca3",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "base": "242c4cf894b1d1058e96134b18ce1a39c5d2a2bd9da87c9cb14a78721170aca3",
+      "digest": "88c9a9d2ad0e6559237a6d697c1e97a43423fe455e57bc2b66565f94375562a5",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "checks": [],
+      "digest": "88c9a9d2ad0e6559237a6d697c1e97a43423fe455e57bc2b66565f94375562a5",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "5c5d9f80213a93ba9f8d31a2129e0c87fc83419ff09450ba5ca30b6e2f015f1f",
+      "unique": 7
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 237,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 25362,
+      "workers": 1
+    },
+    {
+      "harness": "rebuild",
+      "kind": "harness-feedback",
+      "tokens": 1748,
+      "won": false
+    },
+    {
+      "harness": "rebuild",
+      "kind": "harness-feedback",
+      "tokens": 2492,
+      "won": false
+    },
+    {
+      "action": "components",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 9434,
+      "won": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 236,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 25362,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 235,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 22273,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 205,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 16752,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 170,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 10517,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 169,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 7220,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 168,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 4030,
+      "workers": 0
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 139.448,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 10816,
+    "calls": 12,
+    "cost": 0.00289215,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 4317,
+    "tokens": 38637,
+    "tokens_in": 26852,
+    "tokens_out": 11785,
+    "truncated_outputs": 1
+  }
+}

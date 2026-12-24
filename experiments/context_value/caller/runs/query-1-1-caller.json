@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit\n\ndef include(url, fields):\n    \"\"\"Return a new URL with query parameters updated per Starlette's MultiDict semantics.\n\n    Replaces existing keys in the query string with values from `fields` (a dict).\n    Keeps blank values and duplicate keys that are not updated.\n    \"\"\"\n    # Parse the URL into components\n    parsed = urlsplit(url)\n    # Parse the query string into a list of (key, value) pairs, preserving order and duplicates\n    query_pairs = parse_qsl(parsed.query, keep_blank_values=True)\n    # Build a mapping of keys that appear in fields (only the first value per key matters for replacement)\n    # We'll replace all occurrences of a key with the new value from fields.\n    # However, Starlette's MultiDict.update semantics replace all existing entries for a key.\n    # So we need to filter out any pair whose key is in fields and replace it with the field's value.\n    # But keep duplicates of keys not in fields.\n    # Approach: iterate through pairs, if key in fields, skip it; otherwise keep.\n    # Then add the field values (only once per key) at the end? Actually update semantics replace existing entries.\n    # The typical behavior: if you have ?a=1&a=2 and you update a=3, result should be ?a=3 (only one a).\n    # So we should drop all pairs with keys in fields and then append the field values.\n    # However keep blanks and duplicates of untouched keys.\n    # So:\n    new_pairs = []\n    for key, value in query_pairs:\n        if key in fields:\n            continue  # drop all occurrences of this key\n        new_pairs.append((key, value))\n    # Add field values; if a field value is None or empty string? treat as empty.\n    # Use string representation? fields values are already strings or numbers? Should be stringified.\n    # Use urlencode which will convert.\n    # Add pairs from fields\n    for key, val in fields.items():\n        # Ensure value is string; if None, use empty string? keep blank? We'll convert via str\n        # but keep blank values: if val is None -> ''? We'll just pass val.\n        new_pairs.append((key, str(val) if val is not None else ''))\n    # Encode back\n    new_query = urlencode(new_pairs, doseq=False)  # doseq=False because we already handled duplicates via dropping.\n    # However duplicates of untouched keys must be kept; we kept all untouched pairs.\n    # urlencode with doseq=False will not repeat keys; it will only keep the last occurrence.\n    # That would lose duplicates. Need to preserve duplicates for untouched keys.\n    # So we must not use urlencode that collapses duplicates. Instead we need to manually join.\n    # Simpler: reconstruct query string by joining key=value pairs with '&', using proper quoting.\n    # Use urllib.parse.quote for each value? urlencode with keep_blank_values=True and doseq=True?\n    # doseq=True will repeat keys for each value, which is what we want for duplicates.\n    # But we dropped field keys duplicates, so doseq=True is fine.\n    # However doseq=True expects a list of values per key; we have flat list.\n    # So use doseq=False and manually join with '&', quoting each pair.\n    # We'll use urllib.parse.quote for each value, and key already safe.\n    # Simplest: use urlencode with doseq=False and keep duplicates? Actually urlencode with doseq=False will only keep last.\n    # So we implement manual join:\n    # from urllib.parse import quote\n    # pairs_str = '&'.join(f'{quote(str(k), safe=\"\")}={quote(str(v), safe=\"\")}' for k, v in new_pairs)\n    # But need to handle empty values correctly.\n    # Use quote with safe='' and allow empty.\n    # Let's do manual:\n    from urllib.parse import quote\n    query_str_parts = []\n    for k, v in new_pairs:\n        # key and value may contain special chars; quote them.\n        # key should not be quoted? Usually keys are not quoted in query strings.\n        # But safe to quote both.\n        k_q = quote(str(k), safe='')\n        v_q = quote(str(v), safe='')\n        query_str_parts.append(f'{k_q}={v_q}')\n    new_query = '&'.join(query_str_parts)\n    # Rebuild URL\n    new_parsed = parsed._replace(query=new_query)\n    return urlunsplit(new_parsed)\n",
+  "cost": 0.00018285,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 524,
+    "caller": true,
+    "kind": "experiment-read"
+  },
+  "seconds": 9.369,
+  "sent": false,
+  "tokens": 1861,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "f82e082cae223cb434bebd7aa9d6c81012d1e21874085a11eaed16deb298003d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1442,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "49dc810e4f77c0525b51a9ed446eeede504a4c3e8cf4ba842ffe907421dda0c4",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

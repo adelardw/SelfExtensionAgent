@@ -1,0 +1,171 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 41172,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 11,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 22828,
+    "reserved": 0
+  },
+  "case": "starlette",
+  "domain": "swe",
+  "elapsed": 18.639,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nfrom typing import Any, Iterable, Mapping, Sequence\n\nfrom .datastructures import URL, QueryParams\n\n\ndef overlay(url: URL, layers: Iterable[Mapping[str, Sequence[str] | None]]) -> URL:\n    \"\"\"\n    Overlay query parameters on a URL using a sequence of layers.\n    \n    Each layer is an ordered dict mapping decoded string keys to lists of strings or None.\n    For each layer:\n    - Remove all query pairs whose keys occur in this layer\n    - Preserve all other pairs in order\n    - Append new pairs in mapping and value order\n    \n    None and [] delete the key-value pair. Blank values are kept.\n    Path, authority and fragment are preserved unchanged.\n    \n    Never mutates inputs.\n    \"\"\"\n    # Parse the query string into a list of (key, value) tuples\n    import urllib.parse\n    query_string = url.query\n    if not query_string:\n        original_params = []\n    else:\n        original_params = list(urllib.parse.parse_qsl(query_string, keep_blank_values=True))\n    \n    # Process each layer\n    for layer in layers:\n        # Get keys that appear in this layer\n        layer_keys = set(layer.keys())\n        \n        # Filter out pairs whose keys are in this layer\n        filtered = [(k, v) for k, v in original_params if k not in layer_keys]\n        \n        # Build new pairs from the layer\n        new_pairs = []\n        for key, values in layer.items():\n            if values is None or values == []:\n                continue\n            for value in values:\n                new_pairs.append((key, value))\n        \n        # Combine filtered and new pairs\n        original_params = filtered + new_pairs\n    \n    # Reconstruct the URL with updated query params\n    return URL(\n        scheme=url.scheme,\n        netloc=url.netloc,\n        path=url.path,\n        query=\"&\".join(f\"{k}={v}\" for k, v in original_params),\n        fragment=url.fragment,\n    )\n",
+  "source_hash": "b33b2651f4ec91e686a4fadfca94c75923b6941a35f80b58b874a7e54234e4bd",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "baf7fe749301fdd2b9ead16869021fbaae1feeefc2ae850cda6576b336919bd7",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2426,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2426,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2426,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "130ba2556d3ba79ec3faf423bfd84ebc66195c541da600c76af8c8d8b1b9e2a2",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "3ce3d713969e92e4a0eff0858ceef7adb06d06dd90ad153f7576c5b9091d5607",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "09b1e15816b4f9869c653262553e5520040c478844106aac461ae9848e1031ba",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "baf7fe749301fdd2b9ead16869021fbaae1feeefc2ae850cda6576b336919bd7",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 8832,
+    "calls": 14,
+    "cost": 0.00360087,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 973,
+    "reasoning_usage_calls": 14,
+    "tokens": 41172,
+    "tokens_in": 36764,
+    "tokens_out": 4408,
+    "truncated_outputs": 0
+  }
+}

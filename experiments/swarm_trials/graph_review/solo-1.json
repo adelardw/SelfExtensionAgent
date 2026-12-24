@@ -1,0 +1,17 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "cb57b5504c638c24d1a6f08d080e358b575a94379951c7542ac3c1583849175c",
+  "problems": [],
+  "public": true,
+  "source": "from spans import fuse\n\ndef gaps(busy, start, end):\n    \"\"\"Find maximal free half-open intervals within [start, end), subtracting busy intervals.\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: Start of the window (inclusive).\n        end: End of the window (exclusive).\n        \n    Returns:\n        Sorted list of disjoint (start, end) tuples representing free time within [start, end).\n        \n    Raises:\n        ValueError: If any interval has reversed bounds (start >= end).\n    \"\"\"\n    # Validate bounds\n    if start > end:\n        raise ValueError(\"reversed bounds\")\n    \n    # Use fuse from spans.py to merge busy intervals\n    merged_busy = fuse(busy)\n    \n    # Filter busy intervals to only those that overlap with [start, end)\n    # An interval [b_start, b_end) overlaps with [start, end) if:\n    # b_start < end AND b_end > start\n    \n    # Clip busy intervals to the window\n    clipped_busy = []\n    for b_start, b_end in merged_busy:\n        # Clip to window boundaries\n        clipped_start = max(b_start, start)\n        clipped_end = min(b_end, end)\n        if clipped_start < clipped_end:\n            clipped_busy.append((clipped_start, clipped_end))\n    \n    # Find gaps between busy intervals within [start, end)\n    result = []\n    current_pos = start\n    \n    for b_start, b_end in clipped_busy:\n        if current_pos < b_start:\n            # There's a gap before this busy interval\n            result.append((current_pos, b_start))\n        current_pos = max(current_pos, b_end)\n    \n    # Check for gap after last busy interval\n    if current_pos < end:\n        result.append((current_pos, end))\n    \n    return result\n",
+  "status": "done",
+  "usage": {
+    "calls": 6,
+    "cost": 0.00135804,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 15929
+  },
+  "workers": 0
+}

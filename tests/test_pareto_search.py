@@ -286,3 +286,214 @@ def test_real_quality_runner_emits_ingestible_provenance(tmp_path, monkeypatch):
     assert saved['expected_cases'] == [case.name]
     assert saved['source_unchanged_during_run'] is True
     assert len(saved['evaluation_protocol']) == 64
+
+
+def test_team_crossover_uses_only_screen_and_never_relaxes_limits(tmp_path):
+    from src.eval.harness_search import propose_team,TeamLimits
+    from scripts.quality_ladder import build_parser,configuration
+    from src.config.config_paths import load_base_config
+    from omegaconf import OmegaConf
+    p=SearchPlan.model_validate_json(Path('experiments/swarm_search.json').read_text())
+    p.promotion.draws=100
+    assert p.envelope()['maximum_task_executions']==99
+    assert p.envelope()['fits_full_search']
+    args=build_parser().parse_args([])
+    args.orchestration=p.configurations()['nested']['orchestration']
+    cfg=configuration(OmegaConf.to_container(load_base_config()['coding'],resolve=True),args)
+    assert cfg['orchestration']['max_nodes']==10 and not cfg['orchestration']['critic']['enabled']
+    with pytest.raises(ValueError):
+        TeamLimits.model_validate(dict(args.orchestration,isolated_writes=False))
+    seen=[]
+    async def evaluate(plan,stage,knobs,target,work):
+        name=target.parent.parent.name
+        if stage==p.test:
+            seen.append(name)
+        tokens={'solo':2000,'wide':1400,'nested':1100,'offspring_3':800,'offspring_4':700}[name]
+        save_json(target,report(stage,knobs,str(target),tokens))
+    archive=asyncio.run(campaign(p,tmp_path/'evolve',evaluate,lambda:'stable'))
+    rows=archive['variants']
+    assert len(rows)==5 and seen==['offspring_4']*3
+    assert archive['production_changed'] is False
+    assert archive['reserved_usd']==1.98
+    parents={k:{'status':rows[k]['status'],'screen':rows[k]['screen']} for k in ('solo','wide','nested')}
+    expected=propose_team(parents,p.configurations(),p.screen.seed+3)
+    assert expected==(rows['offspring_3']['knobs'],rows['offspring_3']['lineage'])
+    for item in parents.values():
+        item['screen']['summary']['false_accept']=.1
+    assert propose_team(parents,p.configurations(),0) is None
+    original=rows['solo']['screen']
+    changed=deepcopy(rows['wide']['screen'])
+    changed['identity']['configuration']['orchestration']['isolated_writes']=True
+    with pytest.raises(ValueError,match='Non-tunable'):
+        compatible(original,changed)
+
+
+def local_plan():
+    p = SearchPlan.model_validate_json(Path('experiments/foundation_local.json').read_text())
+    p.promotion.draws = 100
+    return p
+
+
+def test_coalition_math_separates_complementarity_and_redundancy():
+    from src.eval.coalitions import decompose
+    assert decompose([0, 0, 0, 1]) == dict(memory=.5, delegation=.5, interaction=1, joint_delta=1)
+    assert decompose([0, 1, 1, 1])['interaction'] == -1
+    for values in ([12, 14, 33, 31], [.3, .7, .5, .2], [0, 1, 1, 0]):
+        effect = decompose(values)
+        assert effect['memory'] + effect['delegation'] == pytest.approx(values[-1] - values[0])
+
+
+def test_local_plan_strict_factorial_and_zero_spend():
+    p = local_plan()
+    assert p.envelope()['maximum_task_executions'] == 126
+    assert p.envelope()['maximum_reserved_usd'] == p.envelope()['calls_without_live'] == 0
+    for key, value in (('total_budget_usd', .02), ('provider', 'google-ai-studio'), ('backend', 'openrouter')):
+        with pytest.raises(ValueError):
+            SearchPlan.model_validate(dict(p.model_dump(), **{key: value}))
+    data = p.model_dump()
+    data['variants'][-1]['knobs']['planning'] = 'required'
+    with pytest.raises(ValueError, match='matched'):
+        SearchPlan.model_validate(data)
+
+
+def test_process_violation_is_false_completion_even_for_right_answer():
+    r = report(plan().test, {}, 'violation')
+    r['reports'][0].update(process_passed=False, passed=False)
+    row = observations(r, 0)[0]
+    assert not row.quality and row.false_accept
+    r['completion_rule'] = 'answer_and_process'
+    with pytest.raises(ValueError,match='disagree'):
+        observations(r, 0)
+    r['reports'][0]['false_accept'] = True
+    assert observations(r, 0)[0].false_accept
+
+
+def test_candidate_diagnostics_are_separate_from_selection(tmp_path):
+    paths = []
+    for i in range(3):
+        r = report(plan().test, {}, str(i), success=False)
+        r['reports'][0]['candidate_correct_any'] = i == 1
+        paths.append(tmp_path/f'repeat-{i}.json')
+        save_json(paths[-1], r)
+    stage = load_stage(paths)
+    assert stage['candidate_diagnostics'] == dict(measured=3, correct_seen=1, lost=1, paused_with_correct=1)
+    assert not stage['summary']['quality']
+
+
+@pytest.mark.parametrize('case', ['joint', 'silent', 'regression', 'changed_model', 'missing_tree'])
+def test_coalition_search_uses_full_screen_then_freezes_heldout_comparator(tmp_path, case):
+    p = local_plan()
+    phases = []
+    async def evaluate(plan, stage, knobs, target, work):
+        name, phase = target.parent.parent.name, target.parent.name
+        phases.append((phase, name))
+        frozen = json.loads((tmp_path/'search'/'archive.json').read_text())
+        if phase == 'test':
+            assert frozen['test_comparator'] == 'solo'
+            assert frozen['selected'] == ('solo' if case == 'silent' else 'offspring_5')
+        # Neither singleton passes screening in isolation. Their joint policy
+        # has an advantage on screen. Dev also offers a passing control.
+        joint = name == 'joint' or name.startswith('offspring_')
+        success = joint or (phase != 'screen' and name == 'solo')
+        if phase == 'test' and case == 'regression' and joint:
+            success = False
+        tokens = {'solo': 1600, 'memory': 1550, 'team': 1500, 'joint': 1400,
+                  'offspring_4': 1200, 'offspring_5': 1100}[name]
+        r = report(stage, deepcopy(knobs), str(target), tokens, success)
+        r.update(model=plan.model, provider_only=plan.provider,
+                 generation_seed=3407+int(target.stem.split('-')[-1]))
+        r['configuration'].update(backend=plan.backend, max_cost_usd=0, allow_web=False)
+        r['configuration']['orchestration'].update(same_model=True, local_slots=1)
+        for item in r['reports']:
+            active = knobs['orchestration']['max_nodes'] > 1 and case != 'silent'
+            item['result'].update(provider=plan.backend, model=plan.model, cost=0.,
+                agents=[{'id':'mind-1','depth':1,'parent':'main','tokens':100}] if active else [],
+                parameter_count=4_000_000_000 + int(name=='team' and case=='changed_model'))
+            if case == 'missing_tree':
+                item['result'].pop('agents')
+        save_json(target, r)
+    run = campaign(p, tmp_path/'search', evaluate, lambda:'frozen')
+    if case in {'changed_model', 'missing_tree'}:
+        with pytest.raises(ValueError, match='local_model|execution tree'):
+            asyncio.run(run)
+        return
+    result = asyncio.run(run)
+    assert [name for phase,name in phases[:12] if phase=='screen'] == [
+        name for name in ('solo','memory','team','joint') for _ in range(3)]
+    assert result['coalition']['effects']['quality']['interaction'] == 1
+    assert result['production_changed'] is False
+    if case == 'silent':
+        assert result['coalition']['breeding_pool'] == []
+        assert len(result['variants']) == 4 and result['selected'] == 'solo'
+        return
+    assert result['coalition']['breeding_pool'] == ['joint']
+    assert result['variants']['offspring_4']['parent'] == 'joint'
+    assert result['selected'] == 'offspring_5'
+    assert result['heldout_delta']['tokens'] == -500
+    assert len(phases)*3 == p.envelope()['maximum_task_executions']
+    selected = json.loads((tmp_path/'search'/'selected-profile.json').read_text())
+    assert selected['eligible_for_manual_adoption'] is (case == 'joint')
+    if case == 'joint':
+        from src.eval.harness_search import apply_local_profile
+        local = {'backend':p.backend,'model':p.model, 'allow_web':False,
+                 'orchestration':dict(max_nodes=12,max_depth=3,max_branches=4,mind_turns=16,
+                                      isolated_writes=False)}
+        approved = tmp_path/'search'/'selected-profile.json'
+        cfg = apply_local_profile(local, approved)
+        assert not cfg['orchestration']['isolated_writes'] and not cfg['allow_web']
+        assert cfg['result_memory'] and 'result_memory' not in local
+        assert 'planning' not in cfg
+        with pytest.raises(ValueError,match='ceiling'):
+            apply_local_profile(dict(local, orchestration=dict(local['orchestration'],max_nodes=1)), approved)
+        with pytest.raises(ValueError,match='validated'):
+            apply_local_profile(dict(local, backend='openrouter'), approved)
+        save_json(approved, dict(selected,runtime_id='other'))
+        with pytest.raises(ValueError,match='runtime'):
+            apply_local_profile(local, approved)
+        selected['coding_overrides']['orchestration']['isolated_writes'] = True
+        save_json(approved, selected)
+        with pytest.raises(ValueError):
+            apply_local_profile(local, approved)
+
+
+@pytest.mark.parametrize('backend', ['llama_cpp', 'ollama'])
+def test_local_quality_ladder_with_real_actor_and_mocked_loopback(tmp_path, monkeypatch, backend):
+    import httpx
+    from scripts import quality_ladder
+    from src.eval.quality_cases import cases
+    case = cases(42)[0]
+    calls = []
+    def transport(request):
+        assert request.url.host == '127.0.0.1' and 'authorization' not in request.headers
+        if request.url.path == '/v1/models':
+            return httpx.Response(200, json={'data':[{'id':'sea-local','meta':{'n_params':4e9}}]})
+        if request.url.path == '/props':
+            return httpx.Response(200, json={'default_generation_settings':{'n_ctx':16384}})
+        if request.url.path == '/api/show':
+            return httpx.Response(200, json={'model_info':{'general.parameter_count':4e9}})
+        body = json.loads(request.content)
+        calls.append(body)
+        content = json.dumps({'action':'finish','summary':{'value':str(case.expected),'derivation':'fixture'}})
+        if backend == 'ollama':
+            return httpx.Response(200,json={'message':{'content':content},'prompt_eval_count':120,'eval_count':15})
+        return httpx.Response(200,json={'choices':[{'message':{'content':content}}],
+                                        'usage':{'prompt_tokens':120,'completion_tokens':15}})
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, 'AsyncClient', lambda **kw: client(transport=httpx.MockTransport(transport),**kw))
+    a = quality_ladder.build_parser().parse_args([])
+    a.model, a.backend, a.provider, a.budget_usd = 'sea-local', backend, backend, 0.
+    for key, value in local_plan().configurations()['joint'].items():
+        setattr(a, key, value)
+    a.seed, a.case, a.generation_seed = 42, [case.name], 3408
+    a.output, a.work_dir = str(tmp_path/'result.json'), str(tmp_path/'work')
+    asyncio.run(quality_ladder.run(a))
+    saved = json.loads(Path(a.output).read_text())
+    cfg = saved['configuration']
+    assert not cfg['allow_web'] and not cfg['orchestration']['critic']['enabled']
+    assert cfg['orchestration']['local_slots'] == 1 and len(calls) == 1
+    if backend == 'llama_cpp':
+        assert calls[0]['seed'] == 3408
+    # A fixture that jumps directly to a correct answer fails process checks.
+    assert observations(saved, 0)[0].false_accept
+    from src.eval.harness_search import identity
+    assert identity(saved)['local_model']['parameters'] == 4_000_000_000

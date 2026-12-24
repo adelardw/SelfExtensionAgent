@@ -1,0 +1,89 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 26895,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 8,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 37105,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 12.939,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "from datetime import datetime, timezone\nfrom typing import Optional\nimport re\n\ndef retry_delay(response: \"httpx.Response\", now: datetime, cap: int) -> Optional[int]:\n    \"\"\"\n    Calculate the delay before retrying a request based on Retry-After header.\n    \n    Returns None unless status is 429 or 503.\n    Parses Retry-After as ASCII unsigned whole seconds or valid timezone-aware HTTP date.\n    Rounds positive waits up to next whole second and clamps to [0, cap].\n    Missing, duplicate, malformed or timezone-naive values yield None.\n    \"\"\"\n    if response.status_code not in (429, 503):\n        return None\n    \n    headers = response.headers.get(\"Retry-After\")\n    if headers is None:\n        return None\n    \n    # Strip surrounding whitespace\n    headers = headers.strip()\n    if not headers:\n        return None\n    \n    # Try parsing as integer seconds first\n    try:\n        # Check if it's all digits (possibly with leading zeros)\n        if headers.isdigit():\n            seconds = int(headers)\n            if seconds >= 0:\n                # Round up to next whole second for positive values\n                if seconds > 0:\n                    seconds = -(-seconds)  # Ceiling division by 1\n                # Clamp to [0, cap]\n                if seconds < 0:\n                    seconds = 0\n                if seconds > cap:\n                    seconds = cap\n                return seconds\n        return None\n    except ValueError:\n        pass\n    \n    # Try parsing as HTTP date\n    # HTTP date format: day-name, DD Mon YYYY HH:MM:SS GMT\n    # We need to parse this and compare with now\n    try:\n        # Parse the HTTP date string\n        # Format: \"Mon, 01 Jan 2024 00:01:30 GMT\"\n        parts = headers.split()\n        if len(parts) != 5:\n            return None\n        \n        day_name, day, month, time_str, tz = parts\n        \n        # Validate timezone is GMT\n        if tz.upper() != \"GMT\":\n            return None\n        \n        # Parse the date components\n        # Day name validation\n        valid_days = [\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\", \"Sun\"]\n        if day_name not in valid_days:\n            return None\n        \n        # Day must be 01-31\n        day_int = int(day)nt(day)\n        if day_int < 1 or day_int > 31:\n            return None\n        \n        # Month validation\n        months = {\n            \"Jan\": 1, \"Feb\": 2, \"Mar\": 3, \"Apr\": 4, \"May\": 5, \"Jun\": 6,\n            \"Jul\": 7, \"Aug\": 8, \"Sep\": 9, \"Oct\": 10, \"Nov\": 11, \"Dec\": 12\n        }\n        if month not in months:\n            return None\n        month_int = months[month]\n        \n        # Parse time\n        time_parts = time_str.split(\":\")\n        if len(time_parts) != 3:\n            return None\n        \n        hour, minute, second = int(time_parts[0]), int(time_parts[1]), int(time_parts[2])\n        if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):\n            return None\n        \n        # Create datetime from parsed components\n        parsed_dt = datetime(year=day_int, month=month_int, day=day_int,\n                           hour=hour, minute=minute, second=second,\n                           tzinfo=timezone.utc)\n        \n        # Check if parsed datetime is timezone-aware (it should be since we use timezone.utc)\n        if parsed_dt.tzinfo is None:\n            return None\n        \n        # Calculate delay\n        delta = parsed_dt - now\n        \n        # If parsed time is in the past, delay is 0\n        if delta.total_seconds() <= 0:\n            return 0\n        \n        # Convert to seconds and round up\n        seconds = delta.total_seconds()\n        if seconds > 0:\n            seconds = -(-int(seconds))  # Ceiling\n        \n        # Clamp to [0, cap]\n        if seconds < 0:\n            seconds = 0\n        if seconds > cap:\n            seconds = cap\n        \n        return int(seconds)\n    except (ValueError, IndexError):\n        return None\n",
+  "source_hash": "c80d907de81e7b8321b7a281a3d42c1ef06de1084f7952b14d156e4bbbcbb2df",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00236264,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 580,
+    "reasoning_usage_calls": 8,
+    "tokens": 26895,
+    "tokens_in": 24981,
+    "tokens_out": 1914,
+    "truncated_outputs": 0
+  }
+}

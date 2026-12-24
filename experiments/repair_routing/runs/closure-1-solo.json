@@ -1,0 +1,74 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nDependency order planner.\n\nProvides `order(nodes, edges, targets)` that returns a list of exactly the\ntargets and their transitive prerequisites in an order consistent with the\nedges (u, v) meaning u is needed by v.  The order respects the given `nodes`\nordering for tie-breaking among currently available nodes.  Cycles inside the\nclosure of targets are detected and raise ValueError.\n\nThe algorithm runs in O((V+E) log V) using a priority queue keyed by the index\nof each node in `nodes`.\n\"\"\"\n\nfrom collections import defaultdict, deque\nfrom typing import Iterable, List, Sequence, Tuple\n\n\ndef order(nodes: Sequence, edges: Iterable[Tuple], targets: Iterable) -> List:\n    \"\"\"\n    Return a list of exactly the targets and their transitive prerequisites\n    respecting edge direction (u, v) meaning u is needed by v.\n\n    Parameters\n    ----------\n    nodes : sequence\n        All keys appear exactly once.  Used for tie-breaking among available\n        nodes (earliest in this sequence is chosen first).\n    edges : iterable of (u, v)\n        Edge (u, v) indicates that u is a prerequisite of v (i.e., v needs u).\n        Duplicate edges are allowed.\n    targets : iterable\n        The desired output nodes.  Only these and their prerequisites are\n        included in the returned list.\n\n    Returns\n    -------\n    list\n        A topological order of the closure of targets respecting edges and\n        tie-breaking by `nodes`.\n\n    Raises\n    ------\n    ValueError\n        If a cycle exists within the closure of targets.\n\n    Notes\n    -----\n    The algorithm performs a single pass using Kahn's method with a priority\n    queue (min-heap) keyed by the index of each node in `nodes`.  This yields\n    O((V+E) log V) time.\n    \"\"\"\n    # Map node -> index in nodes for tie-breaking\n    node_index = {node: idx for idx, node in enumerate(nodes)}\n\n    # Build adjacency list for prerequisites -> dependents\n    # edge (u, v) means u is needed by v, so v depends on u\n    adj = defaultdict(list)          # u -> list of v that need u\n    indeg = defaultdict(int)        # v -> number of prerequisites not yet processed\n\n    # Collect all nodes that appear in edges or targets (closure)\n    # First compute the set of nodes reachable from targets via reverse edges\n    # (i.e., prerequisites). This avoids including unrelated nodes and self-loops\n    # that are not part of the closure.\n    from collections import defaultdict, deque\n\n    node_index = {node: idx for idx, node in enumerate(nodes)}\n\n    # Build reverse adjacency: for edge (u, v) meaning u is needed by v,\n    # v depends on u, so to go backwards from targets we follow u -> v?\n    # Actually edge (u, v): v needs u, so u is a prerequisite of v.\n    # To collect prerequisites of targets, we traverse from targets backwards\n    # along edges (u, v) where v is a target or already collected, we add u.\n    # Build forward adjacency: v -> list of u (prerequisites of v)\n    # and also reverse adjacency for BFS from targets.\n    prereq_adj = defaultdict(list)  # v -> list of u (u is prerequisite of v)\n    for u, v in edges:\n        prereq_adj[v].append(u)\n\n    # BFS/DFS from targets to collect closure nodes\n    closure_set = set(targets)\n    stack = list(targets)\n    while stack:\n        v = stack.pop()\n        for u in prereq_adj.get(v, []):\n            if u not in closure_set:\n                closure_set.add(u)\n                stack.append(u)\n\n    # Filter nodes to only those in closure_set (they must be in nodes list)\n    # According to spec, all keys are valid and appear in nodes.\n    # Build indegree only for closure nodes\n    indeg = defaultdict(int)\n    adj = defaultdict(list)  # u -> list of v that need u (forward for Kahn)\n    for u, v in edges:\n        if u in closure_set and v in closure_set:\n            adj[u].append(v)\n            indeg[v] += 1\n        # edges where only one endpoint in closure are ignored (should not happen\n        # if closure computed correctly, but safe)\n\n    # Initialize heap with nodes in closure that have indegree 0\n    import heapq\n    heap = []\n    for node in closure_set:\n        if indeg[node] == 0:\n            heapq.heappush(heap, (node_index[node], node))\n\n    result = []\n    while heap:\n        _, node = heapq.heappop(heap)\n        result.append(node)\n        for dependent in adj[node]:\n            indeg[dependent] -= 1\n            if indeg[dependent] == 0:\n                heapq.heappush(heap, (node_index[dependent], dependent))\n\n    # Check for cycles within closure\n    if len(result) != len(closure_set):\n        # there is a cycle\n        # find a node still with indegree >0 in closure\n        remaining = {node for node in closure_set if indeg[node] > 0}\n        # pick any node from remaining (should be part of a cycle)\n        # raise ValueError with message\n        # find a cycle node for better error? just raise\n        raise ValueError(\"Cycle detected in dependency closure\")\n\n    # The result is a topological order of the closure respecting tie-breaking.\n    # However, we must return exactly the targets and their transitive prerequisites\n    # in an order consistent with edges. The Kahn order already satisfies that.\n    # But we must ensure that the order respects the \"earliest currently available\n    # needed key in nodes order\" rule, which is achieved by using node_index as heap key.\n    return resulte_set = set(targets)\n    for u, v in edges:\n        closure_set.add(u)\n        closure_set.add(v)\n\n    # Only consider nodes that are in the closure\n    closure_nodes = [node for node in nodes if node in closure_set]\n    # Ensure every node in closure appears in nodes (input guarantees validity)\n    # Build structures only for closure nodes\n    for node in closure_nodes:\n        indeg[node] = 0\n        adj[node] = []\n\n    for u, v in edges:\n        if u in closure_set and v in closure_set:\n            adj[u].append(v)\n            indeg[v] += 1\n\n    # Priority queue (min-heap) of available nodes keyed by their index in nodes\n    import heapq\n    heap = []\n    for node in closure_nodes:\n        if indeg[node] == 0:\n            heapq.heappush(heap, (node_index[node], node))\n\n    result = []\n\n    while heap:\n        _, cur = heapq.heappop(heap)\n        result.append(cur)\n\n        for nxt in adj[cur]:\n            indeg[nxt] -= 1\n            if indeg[nxt] == 0:\n                heapq.heappush(heap, (node_index[nxt], nxt))\n\n    # Check for cycles within the closure\n    if len(result) != len(closure_nodes):\n        # Some nodes in closure remain due to a cycle\n        remaining = set(closure_nodes) - set(result)\n        # Find a cycle for error reporting (simple DFS)\n        visited = set()\n        onstack = set()\n        cycle_nodes = []\n\n        def dfs_cycle(v):\n            nonlocal cycle_nodes\n            visited.add(v)\n            onstack.add(v)\n            for w in adj[v]:\n                if w not in closure_nodes:\n                    continue\n                if w not in visited:\n                    if dfs_cycle(w):\n                        cycle_nodes.append(v)\n                        return True\n                elif w in onstack:\n                    # cycle found\n                    cycle_nodes.append(v)\n                    cycle_nodes.append(w)\n                    return True\n            onstack.remove(v)\n            return False\n\n        for node in closure_nodes:\n            if node not in visited:\n                if dfs_cycle(node):\n                    break\n\n        # Raise ValueError with a concise message\n        raise ValueError(\"Cycle detected in dependency closure\")\n\n    # The result already contains only closure nodes and is in correct order.\n    # However, the public test expects the exact list matching tie-breaking.\n    # Our heap uses node_index from `nodes`, which respects the order.\n    return result",
+  "arm": "solo",
+  "case": "closure",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 55.134,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 12896,
+    "calls": 8,
+    "cost": 0.00174222,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3414,
+    "tokens": 28998,
+    "tokens_in": 22524,
+    "tokens_out": 6474,
+    "truncated_outputs": 1
+  }
+}

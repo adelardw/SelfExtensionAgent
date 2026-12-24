@@ -18,6 +18,7 @@ type Cfg = { provider?: string; base_url?: string; api_key_source?: string; acti
   searxng_url?: string; model_modalities?: string[]; bridge_connected?: boolean; bridge_token?: string; bridge_port?: number }
 
 type RunSnapshot = {
+  messages?: Msg[]; cursor?: number; next_run?: string
   steps?: string[]; tokens?: number; cost?: number; tools_used?: { name: string; sec: number | null }[]; rationale?: string;
   findings_used?: boolean; timings?: Record<string, number>; research_log?: string[];
   attach?: { n: string; ok: boolean }[]; mode?: string; status?: string; progress?: string;
@@ -143,6 +144,9 @@ export default function App() {
   const [transcribing, setTranscribing] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [codingOptions, setCodingOptions] = useState(initialCodingOptions)
+  const generation = useRef(0)
+  const cursor = useRef(0)
+  const [sending, setSending] = useState(false)
   const [activeRun, setActiveRun] = useState<string | null>(null)
   const [showSupervisor, setShowSupervisor] = useState(false)
   const [pending, setPending] = useState<{ run_id: string; questions?: { question: string; options: string[]; why?: string }[]; confirm?: string } | null>(null)
@@ -160,11 +164,30 @@ export default function App() {
   useEffect(() => { const boot = setTimeout(() => { void loadThreads() }, 0); const t = setInterval(loadThreads, 15000); return () => { clearTimeout(boot); clearInterval(t) } }, [loadThreads])
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }) }, [msgs])
 
-  const newChat = () => { setCur(newId()); setMsgs([]); setTitle("New chat"); setMode(""); setTokens(0); setCost(0); setTools([]); setRationale(""); setFindingsUsed(false); setTimings({}); setResearchLog([]); setAttachInfo([]); setAttached([]); setVisionWarn(false); setPending(null); setSteps([]); setProgress(""); ta.current?.focus() }
+  const leaveThread = () => {
+    generation.current++
+    cursor.current = 0
+    setBusy(false); setSending(false); setActiveRun(null); setShowSupervisor(false)
+    setInput(""); setAttachErr("")
+    return generation.current
+  }
+  const newChat = () => { leaveThread(); setCur(newId()); setMsgs([]); setTitle("New chat"); setMode(""); setTokens(0); setCost(0); setTools([]); setRationale(""); setFindingsUsed(false); setTimings({}); setResearchLog([]); setAttachInfo([]); setAttached([]); setVisionWarn(false); setPending(null); setSteps([]); setProgress(""); ta.current?.focus() }
   const openThread = async (id: string) => {
-    setCur(id); setAttached([]); setVisionWarn(false); setPending(null); setSteps([]); setProgress(""); setTools([]); setRationale(""); setFindingsUsed(false); setTimings({}); setResearchLog([]); setAttachInfo([]); setMode(""); setTokens(0); setCost(0)
-    try { const d = await (await fetch(`/chats/${id}`)).json(); setTitle(d.thread?.title || "Chat"); setMsgs(d.messages || []) }
-    catch { setMsgs([]) }
+    const epoch = leaveThread()
+    setBusy(true); setCur(id); setAttached([]); setVisionWarn(false); setPending(null); setSteps([]); setProgress(""); setTools([]); setRationale(""); setFindingsUsed(false); setTimings({}); setResearchLog([]); setAttachInfo([]); setMode(""); setTokens(0); setCost(0)
+    try {
+      const d = await (await fetch(`/chats/${id}?user_id=${encodeURIComponent(uid)}`)).json()
+      if (epoch !== generation.current) return
+      setTitle(d.thread?.title || "Chat")
+      setMsgs(d.messages || [])
+      if (d.active_run) {
+        setCodingOptions(options => ({ ...options, task_mode: "coding" }))
+        setActiveRun(d.active_run)
+        cursor.current = d.cursor
+        setMsgs(m => [...m, { role: "assistant", content: "…" }])
+        void poll(d.active_run, epoch)
+      } else setBusy(false)
+    } catch { if (epoch === generation.current) { setMsgs([]); setBusy(false) } }
   }
   const del = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation(); await fetch(`/chats/${id}`, { method: "DELETE" })
@@ -175,19 +198,33 @@ export default function App() {
     setMsgs(m => { const c = [...m]; if (c.length) c[c.length - 1] = { ...c[c.length - 1], role: "assistant", content }; return c })
   const setLastArtifacts = (artifacts: Artifact[]) =>
     setMsgs(m => { const c = [...m]; if (c.length) c[c.length - 1] = { ...c[c.length - 1], artifacts }; return c })
-  const streamAnswer = (full: string) => new Promise<void>(res => {
+  const streamAnswer = (full: string, epoch: number) => new Promise<void>(res => {
     const total = full.length, per = Math.max(1, Math.ceil(total / Math.min(total || 1, 90)))
     let n = 0
-    const tick = () => { n = Math.min(total, n + per); setLastAssistant(full.slice(0, n)); if (n < total) window.setTimeout(tick, 16); else res() }
+    const tick = () => { if (generation.current !== epoch) return res(); n = Math.min(total, n + per); setLastAssistant(full.slice(0, n)); if (n < total) window.setTimeout(tick, 16); else res() }
     tick()
   })
   const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-  const poll = async (run_id: string): Promise<void> => {
+  const poll = async (run_id: string, epoch = generation.current): Promise<void> => {
     for (; ;) {
-      await sleep(650)
+      await sleep(450)
+      if (generation.current !== epoch) return
       let d: RunSnapshot
-      try { d = await (await fetch(`/run/${run_id}`)).json() } catch { continue }  // транзиент → ещё раз
+      try { d = await (await fetch(`/run/${run_id}?since=${cursor.current}`)).json() } catch { continue }  // транзиент → ещё раз
+      if (generation.current !== epoch) return
+      if (d.messages && d.cursor !== undefined) {
+        cursor.current = d.cursor
+        const batch = d.messages
+        const tail: Msg[] = d.status === 'done' && !d.next_run ? [] : [{role:'assistant', content:'…'}]
+        if (batch.length || !tail.length) setMsgs(m => [...m.slice(0, -1), ...batch, ...tail])
+        if (d.next_run) {
+          run_id = d.next_run
+          cursor.current = 0
+          setActiveRun(run_id); setSteps([]); setProgress(''); setTokens(0); setCost(0)
+          continue
+        }
+      }
       if (d.steps) setSteps(d.steps)
       if (typeof d.tokens === "number") setTokens(d.tokens)   // живой счётчик токенов
       if (Array.isArray(d.tools_used)) setTools(d.tools_used)
@@ -203,7 +240,7 @@ export default function App() {
         if (d.pending?.type === "confirm") { setPending({ run_id, confirm: d.pending.text }); return }
         setProgress(d.progress || ""); continue
       }
-      if (d.status === "done") { setProgress(""); if (typeof d.tokens === "number") setTokens(d.tokens); if (typeof d.cost === "number") setCost(d.cost); await streamAnswer(d.answer || "(empty)"); if (Array.isArray(d.artifacts) && d.artifacts.length) setLastArtifacts(d.artifacts); if (d.mode) setMode(d.mode); if (d.title) setTitle(d.title); loadThreads(); setBusy(false); return }
+      if (d.status === "done") { setProgress(""); if (typeof d.tokens === "number") setTokens(d.tokens); if (typeof d.cost === "number") setCost(d.cost); if (!d.messages) await streamAnswer(d.answer || "(empty)", epoch); if (generation.current !== epoch) return; if (Array.isArray(d.artifacts) && d.artifacts.length) setLastArtifacts(d.artifacts); if (d.mode) setMode(d.mode); if (d.title) setTitle(d.title); loadThreads(); setBusy(false); return }
       if (d.status === "error") { setProgress(""); setLastAssistant("⚠ error: " + (d.error || "")); setBusy(false); return }
       setProgress(""); setLastAssistant("⚠ run not found (server restarted?)"); setBusy(false); return
     }
@@ -211,16 +248,27 @@ export default function App() {
 
   const sendText = async (text: string, resume = false) => {
     text = text.trim(); if (!text || uploading > 0) return
+    const epoch = generation.current
     if (busy) {
-      if (codingOptions.task_mode !== 'coding' || !activeRun) return
-      try {
-        const response = await fetch(`/run/${activeRun}/steer`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({message:text,interrupt:true}) })
-        if (!response.ok) throw new Error(await response.text())
+      if (codingOptions.task_mode !== 'coding' || !activeRun || sending) return
+      if (pending?.questions?.length === 1) {
         setInput('')
-        setMsgs(m => [...m.slice(0,-1), {role:'user',content:text}, {role:'assistant',content:'…'}])
-      } catch (e) { setAttachErr('Уточнение не отправлено: ' + errorMessage(e)) }
+        await submitClarify([text])
+        return
+      }
+      setSending(true); setAttachErr('')
+      try {
+        const response = await fetch(`/run/${activeRun}/message`, {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({message:text, thread_id:cur, user_id:uid}) })
+        if (!response.ok) throw new Error((await response.json()).detail || 'HTTP ' + response.status)
+        if (epoch === generation.current) setInput(value => value.trim() === text ? '' : value)
+      } catch (e) {
+        if (epoch === generation.current) setAttachErr('Сообщение не отправлено. ' + errorMessage(e))
+      } finally { if (epoch === generation.current) setSending(false) }
       return
-    }  // не слать, пока грузятся файлы
+    }
+    setActiveRun(null); cursor.current = codingOptions.task_mode === 'coding' ? 1 : 0
     setBusy(true); setInput(""); setSteps([]); setProgress(""); setTokens(0); setCost(0); setTools([]); setRationale(""); setFindingsUsed(false); setTimings({}); setResearchLog([]); setAttachInfo([]); if (ta.current) ta.current.style.height = "auto"
     setMsgs(m => [...m, { role: "user", content: text }, { role: "assistant", content: "…" }])
     setAttached([]); setVisionWarn(false)
@@ -228,9 +276,12 @@ export default function App() {
       const r = await fetch("/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_id: uid, thread_id: cur, query: text, ...codingOptions, resume }) })
       if (!r.ok) throw new Error("HTTP " + r.status)
       const { run_id } = await r.json()
+      loadThreads()
+      if (generation.current !== epoch) return
       setActiveRun(run_id)
-      await poll(run_id)
+      await poll(run_id, epoch)
     } catch (e: unknown) {
+      if (generation.current !== epoch) return
       const net = /load failed|failed to fetch|networkerror/i.test(errorMessage(e))
       setLastAssistant("⚠ " + (net ? "connection lost — your text is saved, press ↑ to retry" : errorMessage(e)))
       setInput(text); setBusy(false)
@@ -240,15 +291,17 @@ export default function App() {
 
   const submitClarify = async (answers: string[]) => {
     if (!pending) return
+    const epoch = generation.current
     const run_id = pending.run_id; setPending(null); setLastAssistant("…")
     try { await fetch(`/run/${run_id}/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answers }) }) } catch { /* */ }
-    poll(run_id)
+    if (generation.current === epoch) void poll(run_id, epoch)
   }
   const submitConfirm = async (value: string) => {
     if (!pending) return
+    const epoch = generation.current
     const run_id = pending.run_id; setPending(null); setLastAssistant("…")
     try { await fetch(`/run/${run_id}/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) }) } catch { /* */ }
-    poll(run_id)
+    if (generation.current === epoch) void poll(run_id, epoch)
   }
   // Esc выходит из ожидающего уточнения/подтверждения: clarify → пустые ответы (агент действует
   // по своему усмотрению), confirm → «нет». Прогон разблокируется (иначе висит в waiting).
@@ -408,7 +461,7 @@ export default function App() {
             title="Toggle sidebar"><PanelLeft size={17} /></button>
           <span className="text-[14px] font-semibold truncate" style={{ color: "var(--ink)" }}>{title}</span>
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            {activeRun && codingOptions.task_mode === 'coding' && <button onClick={() => setShowSupervisor(true)} className="text-[12px] px-2 py-1 rounded" style={{color:'var(--accent)'}}>Оператор</button>}
+            {activeRun && codingOptions.task_mode === 'coding' && <button onClick={() => setShowSupervisor(true)} className="text-[12px] px-2 py-1 rounded" style={{color:'var(--accent)'}}>Ход работы</button>}
             <CodingControls value={codingOptions} onChange={setCodingOptions} busy={busy}
               onResume={() => { void sendText("Продолжи сохранённую задачу", true) }} />
             {busy && <button title="Остановить и сохранить контрольную точку" onClick={() => {
@@ -564,7 +617,7 @@ export default function App() {
               <button disabled={codingOptions.task_mode === "coding"} onClick={pickFiles} className={iconBtn} style={{ color: "var(--muted)" }}
                 onMouseEnter={e => (e.currentTarget.style.background = "var(--surface)")} onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
                 title="Attach file"><Paperclip size={18} /></button>
-              <textarea ref={ta} rows={1} value={input} placeholder={transcribing ? "Transcribing…" : busy && codingOptions.task_mode === "coding" ? "Уточнить задачу, пока агент работает…" : "Message agent…"}
+              <textarea ref={ta} rows={1} value={input} placeholder={transcribing ? "Transcribing…" : busy && codingOptions.task_mode === "coding" ? "Спросите о ходе работы или уточните задачу…" : "Message agent…"}
                 onChange={e => { setInput(e.target.value); grow(e.target) }} onKeyDown={onKey}
                 className="flex-1 resize-none bg-transparent outline-none text-[14.5px] leading-relaxed py-1.5 max-h-[200px]" style={{ color: "var(--ink)" }} />
               <button onClick={recording ? stopRec : startRec} className={iconBtn}
@@ -572,7 +625,7 @@ export default function App() {
                 onMouseEnter={e => { if (!recording) e.currentTarget.style.background = "var(--surface)" }}
                 onMouseLeave={e => { if (!recording) e.currentTarget.style.background = "transparent" }}
                 title={recording ? "Stop recording" : "Record voice"}>{recording ? <Square size={15} fill="#fff" /> : <Mic size={18} />}</button>
-              <motion.button whileTap={{ scale: 0.9 }} onClick={send} disabled={(busy && codingOptions.task_mode !== "coding") || uploading > 0 || !input.trim()}
+              <motion.button whileTap={{ scale: 0.9 }} onClick={send} disabled={sending || (busy && (!activeRun || codingOptions.task_mode !== "coding")) || uploading > 0 || !input.trim()}
                 title={uploading > 0 ? "wait — files are loading" : undefined}
                 className="grid place-items-center w-9 h-9 rounded-lg shrink-0 transition-all disabled:opacity-35"
                 style={{ background: "var(--accent)", color: "var(--accent-fg)", boxShadow: input.trim() ? "var(--sh1)" : "none" }}><ArrowUp size={17} strokeWidth={2.5} /></motion.button>

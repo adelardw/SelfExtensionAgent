@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from httpx import Response\nfrom datetime import datetime, timezone, timedelta\nimport math\nfrom email.utils import parsedate_to_datetime\n\ndef schedule(responses: iter[Response], now: datetime, cap: int, total: int) -> list[int]:\n    delays = []\n    count = 0\n    for resp in responses:\n        if not (resp.status_code == 429 or resp.status_code == 503):\n            break\n        count += 1\n        retry_after = resp.headers.get('Retry-After', '').strip()\n        if not retry_after:\n            continue\n        delay = None\n        try:\n            dt = parsedate_to_datetime(retry_after)\n            if dt.tzinfo is None:\n                dt = dt.replace(tzinfo=timezone.utc)\n            delta = dt - now\n            delay = max(0, math.ceil(delta.total_seconds()))\n        except Exception:\n            pass\n        if delay is None:\n            m = __import__('re').fullmatch(r'[0-9]+', retry_after)\n            if m:\n                delay = int(m.group())\n        if delay is None:\n            break\n        delay = max(0, min(delay, cap))\n        if count > 0 and delay > total:\n            break\n        delays.append(delay)\n        total -= delay\n        if total <= 0:\n            break\n    return delays + [0] * (count - len(delays))",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010234,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1126
+  }
+}

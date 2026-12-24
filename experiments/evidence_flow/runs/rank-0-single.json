@@ -1,0 +1,125 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 13129,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 3,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 50871,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0012733649999999998
+  },
+  "candidates": {
+    "f2bf0d8de143eba75e58e4c91cb8fd0b1c2998749fb9bf0dad296b23007f4f76": "\"\"\"Within-group concordance (weighted AUC) computation.\n\nThis module provides the ``concordance`` function, which computes a weighted\nmeasure of agreement between positive and negative samples within each group.\nIt is similar to the Wilcoxon-Mann-Whitney statistic but computed separately\nfor each group and then averaged with weights.\n\nThe function compares every positive sample against every negative sample in\nits own group only. A win (positive score > negative score) scores 1, a loss\nscores 0, and a tie scores 0.5. Each pair is weighted by the product of their\nweights. The final result is the weighted sum divided by the total weight.\n\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef concordance(y: np.ndarray, score: np.ndarray, group: np.ndarray, weight: np.ndarray) -> float:\n    \"\"\"Compute weighted concordance within groups.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Prediction scores for each sample. Must be finite.\n    group : array-like of shape (n,)\n        Integer group identifiers for each sample.\n    weight : array-like of shape (n,)\n        Non-negative finite weights for each sample.\n\n    Returns\n    -------\n    float\n        Weighted concordance score between 0 and 1. Returns 0 when there are\n        no weighted pairs (i.e., no positive or no negative samples in any group).\n\n    Notes\n    -----\n    The algorithm runs in O(n log n) time due to sorting within each group,\n    and uses linear storage even for many groups.\n    \"\"\"\n    y = np.asarray(y, dtype=np.int64)\n    score = np.asarray(score, dtype=np.float64)\n    group = np.asarray(group, dtype=np.int64)\n    weight = np.asarray(weight, dtype=np.float64)\n\n    # Validate inputs\n    if y.shape != score.shape != group.shape != weight.shape:\n        raise ValueError(\"All input arrays must have the same shape.\")\n    if len(y) == 0:\n        return 0.0\n\n    # Check for finite values\n    if not np.all(np.isfinite(score)):\n        raise ValueError(\"Scores must be finite.\")\n    if not np.all(np.isfinite(weight)):\n        raise ValueError(\"Weights must be finite.\")\n    if not np.all((weight >= 0)):\n        raise ValueError(\"Weights must be non-negative.\")\n\n    # Ensure binary labels\n    if not np.all((y == 0) | (y == 1)):\n        raise ValueError(\"Labels must be binary (0 or 1).\")\n\n    # Get unique groups\n    unique_groups = np.unique(group)\n    if len(unique_groups) == 0:\n        return 0.0\n\n    total_weighted_concordant_pairs = 0.0\n    total_weight = 0.0\n\n    for g in unique_groups:\n        mask = group == g\n        y_g = y[mask]\n        score_g = score[mask]\n        weight_g = weight[mask]\n\n        positives = score_g[y_g == 1]\n        negatives = score_g[y_g == 0]\n        w_pos = weight_g[y_g == 1]\n        w_neg = weight_g[y_g == 0]\n\n        n_pos = len(positives)\n        n_neg = len(negatives)\n\n        if n_pos == 0 or n_neg == 0:\n            continue\n\n        # Compute total weight for this group\n        group_total_weight = np.sum(w_pos * w_neg)\n        if group_total_weight == 0:\n            continue\n\n        # Sort scores within the group to enable efficient comparison\n        # We need to compare each positive with each negative\n        # Using rank-based approach for efficiency\n        \n        # Create combined indices for positives and negatives\n        pos_indices = np.where(y_g == 1)[0]\n        neg_indices = np.where(y_g == 0)[0]\n        \n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n            \n        pos_scores = score_g[pos_indices]\n        neg_scores = score_g[neg_indices]\n        pos_weights = w_pos\n        neg_weights = w_neg\n        \n        # For efficiency, we use a rank-based approach\n        # Concatenate all scores and compute ranks\n        all_scores = np.concatenate([pos_scores, neg_scores])\n        all_weights = np.concatenate([pos_weights, neg_weights])\n        \n        # Get ranks (average ranks for ties)\n        ranks = np.zeros(len(all_scores), dtype=np.float64)\n        sorted_indices = np.argsort(all_scores)\n        inv_sorted_indices = np.empty_like(sorted_indices)\n        inv_sorted_indices[sorted_indices] = np.arange(len(sorted_indices))\n        \n        # Assign ranks\n        current_rank = 1\n        i = 0\n        while i < len(all_scores):\n            j = i\n            while j < len(all_scores) - 1 and all_scores[j] == all_scores[j + 1]:\n                j += 1\n            # Average rank for tied elements\n            avg_rank = (current_rank + current_rank + j - i) / 2.0\n            for k in range(i, j + 1):\n                ranks[inv_sorted_indices[k]] = avg_rank\n            current_rank = j + 2\n            i = j + 1\n        \n        pos_ranks = ranks[:len(pos_scores)]\n        neg_ranks = ranks[len(pos_scores):]\n        \n        # Compute weighted concordance using rank differences\n        # Concordance = sum over all pairs of (rank_pos - rank_neg) * w_pos * w_neg\n        # This can be computed more efficiently\n        \n        # Total weighted concordant pairs\n        # For each positive at rank r_p with weight w_p, and negative at rank r_n with weight w_n:\n        # contribution = (r_p - r_n) * w_p * w_n\n        # Sum over all pairs = sum_{p} sum_{n} (r_p - r_n) * w_p * w_n\n        #                     = sum_{p} r_p * w_p * sum_{n} w_n - sum_{n} r_n * w_n * sum_{p} w_p\n        \n        sum_w_pos = np.sum(pos_weights)\n        sum_w_neg = np.sum(neg_weights)\n        \n        sum_r_p_w_p = np.sum(pos_ranks * pos_weights)\n        sum_r_n_w_n = np.sum(neg_ranks * neg_weights)\n        \n        weighted_concordant_pairs = sum_r_p_w_p * sum_w_neg - sum_r_n_w_n * sum_w_pos\n        \n        total_weighted_concordant_pairs += weighted_concordant_pairs\n        total_weight += group_total_weight\n\n    if total_weight == 0:\n        return 0.0\n    \n    return float(total_weighted_concordant_pairs / total_weight)\n"
+  },
+  "case": "rank",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "contract-final": 1,
+    "dispatch": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 4,
+    "verification": 2,
+    "verification-plan": 1
+  },
+  "final": "f2bf0d8de143eba75e58e4c91cb8fd0b1c2998749fb9bf0dad296b23007f4f76",
+  "initial": "79060e4b3fd608dadab3ae6a325b85a19f012d9b0d90212947d5999b75a90590",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "1a3d463970df8a44fda0352854fd4a2c7de1769181d08be322c085c91296d551",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7848,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "1262385b9d4aa03520e6fc546e441c4cfd39f85ff761cb97d8ad44c3246ab307",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14106,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "85c4d275a0ed559f658b80d910d96c8735e477b7b9e2f6145b8da84508276edd",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 14106,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 3,
+      "candidate": "f2bf0d8de143eba75e58e4c91cb8fd0b1c2998749fb9bf0dad296b23007f4f76",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "f2bf0d8de143eba75e58e4c91cb8fd0b1c2998749fb9bf0dad296b23007f4f76",
+      "ok": true
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 16.7814,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00127336,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 461,
+    "tokens": 13129,
+    "tokens_in": 9194,
+    "tokens_out": 3935,
+    "truncated_outputs": 1
+  }
+}

@@ -1,0 +1,570 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 2,
+    "preview": 8,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Excluded percentiles computation.\n\nThis module provides :func:`excluded_percentiles`, which computes for each\nelement of a 1-D array the fraction of other elements strictly below it,\nplus half the fraction of other elements equal to it.\n\nThe function runs in O(n log n) time and O(n) memory.\n\"\"\"\n\nfrom numbers import Real\nimport numpy as np\nfrom sklearn.utils import check_array\n\n\ndef excluded_percentiles(x) -> np.ndarray:\n    \"\"\"Return the excluded percentile fraction for each element.\n\n    For a 1-D array ``x``, element ``i`` of the output is the fraction of all\n    other entries strictly below ``x[i]``, plus half the fraction of other\n    entries equal to ``x[i]``.  For a singleton array the function returns\n    ``[0.5]``.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Nonempty real vector.\n\n    Returns\n    -------\n    out : ndarray of shape (n,)\n        Float NumPy vector where ``out[i]`` is the excluded percentile fraction\n        for ``x[i]``.\n\n    Notes\n    -----\n    The computation uses sorting and prefix sums to achieve O(n log n) time\n    and O(n) memory.\n\n    Examples\n    --------\n    >>> from sklearn.metrics import excluded_percentiles\n    >>> excluded_percentiles([1, 2, 2, 3])\n    array([0. , 0.5, 0.5, 1. ])\n    >>> excluded_percentiles([5])\n    array([0.5])\n    \"\"\"\n    x = check_array(x, dtype=float)\n    x = column_or_1d(x)\n    if x.size == 0:\n        raise ValueError(\"Input array must be nonempty.\")\n    if x.size == 1:\n        return np.array([0.5], dtype=float)\n\n    # Sort and keep original indices\n    idx = np.arange(x.size)\n    sort_idx = idx[np.argsort(x)]\n    x_sorted = x[sort_idx]\n\n    # Count unique values and their frequencies\n    # Use np.unique with return_counts\n    uniq, counts = np.unique(x_sorted, return_counts=True)\n\n    # Prefix sum of counts (cumulative number of elements <= current unique value)\n    cum_counts = np.cumsum(counts)\n\n    # For each position in the sorted array, find the unique value and its\n    # cumulative count up to that unique value (including all equal elements)\n    # We need the total number of elements strictly less than the current value\n    # and the number of elements equal to the current value (excluding the current element)\n    # We'll compute per-element result in the sorted order then map back.\n\n    # For each element in sorted order:\n    # Let u = x_sorted[i]\n    # Let less = total number of elements < u\n    # Let equal = total number of elements == u\n    # For element i, other_less = less if u is not the first occurrence of u,\n    #                     less + (equal - 1) if u is the first occurrence? Actually:\n    # All elements equal to u are considered equal; among \"other\" entries,\n    # those equal to u are counted with weight 0.5.\n    # So for element i:\n    #   other_strictly_below = number of elements < u\n    #   other_equal = number of elements == u minus 1 (excluding self)\n    #   fraction = other_strictly_below / (n-1) + 0.5 * other_equal / (n-1)\n    #           = (other_strictly_below + 0.5 * other_equal) / (n-1)\n\n    n = x.size\n    out_sorted = np.empty(n, dtype=float)\n\n    # Find for each position the unique value and its less count\n    # less[i] = number of elements strictly less than x_sorted[i]\n    # We can use np.searchsorted on uniq (since uniq is sorted)\n    # searchsorted(uniq, x_sorted[i], side='right') gives index of first element > x_sorted[i]\n    # so less = that index\n    less_idx = np.searchsorted(uniq, x_sorted, side='right')  # shape (n,)\n    less = less_idx  # number of unique values strictly less\n\n    # equal count for the unique value at position i\n    # map each sorted element to its unique index\n    # find index of uniq equal to x_sorted[i] (since uniq is unique and sorted)\n    # use np.searchsorted(uniq, x_sorted[i], side='left') to get first occurrence index\n    equal_idx = np.searchsorted(uniq, x_sorted, side='left')  # shape (n,)\n    # equal = counts[equal_idx]\n\n    # For each i, less_i = less[i], equal_i = counts[equal_idx[i]]\n    less_i = less\n    equal_i = counts[equal_idx]\n\n    # other_strictly_below = less_i\n    # other_equal = equal_i - 1\n    # fraction = (less_i + 0.5 * (equal_i - 1)) / (n - 1)\n    out_sorted = (less_i + 0.5 * (equal_i - 1)) / (n - 1)\n\n    # Map back to original order\n    out = np.empty_like(out_sorted)\n    out[sort_idx] = out_sorted\n    return out",
+  "arm": "recursive",
+  "case": "percentiles",
+  "domain": "ml",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40391,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "44533050454c2d4707616550b7f6c7974e91da3b546173afaca4f3eb4d0e92ec",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 34959,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 714,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.69667,
+        "return": 0.0
+      },
+      "seconds": 288,
+      "selected": "repair",
+      "stage": "repair",
+      "tokens": 34959,
+      "workers": 6
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6872
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6872,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "c5270c60a97d661a964499e91eab180d5fef70ccf7a44eeb889da06ff8cb4872",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 31753,
+      "evidence_weight": 2,
+      "expected_tokens": 3206,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 3206,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 6220
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6220,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "116a11aa72ba2a94b45619ee6203712e82133d0aed3aa4fd120948c7921baefa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 28854,
+      "evidence_weight": 2,
+      "expected_tokens": 2899,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 2899,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 4,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.335,
+        "pair": 0.47,
+        "repair": 0.435,
+        "return": 0.0
+      },
+      "seconds": 267,
+      "selected": "pair",
+      "stage": "repair",
+      "tokens": 28854,
+      "workers": 4
+    },
+    {
+      "action": "pair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.5
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6031
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2827
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6031,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [],
+      "context_bytes": 2827,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "97fae0b14d889d277f57299ee8415aeb0980f9ad83e178d86e214823b96184c5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "92b3641946afbccbaa6e430f4ca6296e4422ad2fc43aca09580564e28c7a8b92",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 24298,
+      "evidence_weight": 2,
+      "expected_tokens": 2278,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 4556,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 2,
+      "stalls": 3,
+      "workers": 2
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 1,
+      "parent": "main",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "mind-2"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-4"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "44533050454c2d4707616550b7f6c7974e91da3b546173afaca4f3eb4d0e92ec",
+      "unique": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 256,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 24298,
+      "workers": 2
+    },
+    {
+      "action": "repair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 3206,
+      "won": false
+    },
+    {
+      "action": "pair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 4556,
+      "won": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 256,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 24298,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 252,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 20894,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 251,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 20894,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 201,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 14614,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 200,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 11299,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 181,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 7007,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 179,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 7007,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 144,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 1913,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 108,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 0,
+      "workers": 0
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 199.523,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 11104,
+    "calls": 12,
+    "cost": 0.0034128,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3194,
+    "tokens": 46089,
+    "tokens_in": 33343,
+    "tokens_out": 12746,
+    "truncated_outputs": 1
+  }
+}

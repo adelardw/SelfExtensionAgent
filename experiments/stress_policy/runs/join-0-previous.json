@@ -1,0 +1,153 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Merge batches utilities for sorted integer streams.\"\"\"\n\nfrom itertools import groupby\n\n\ndef pack(stream):\n    \"\"\"\n    Pack a sorted stream into runs of (value, multiplicity).\n    \n    Yields tuples of (value, count) for each run of equal values.\n    Consumes at most one element beyond a run before emitting it.\n    \n    Examples\n    ========\n    \n    >>> list(pack([2, 2, 7]))\n    [(2, 2), (7, 1)]\n    \"\"\"\n    if not hasattr(stream, '__iter__'):\n        stream = iter(stream)\n    \n    iterator = iter(stream)\n    try:\n        first = next(iterator)\n    except StopIteration:\n        return\n    \n    current_value = first\n    count = 1\n    \n    for item in iterator:\n        if item == current_value:\n            count += 1\n        else:\n            yield (current_value, count)\n            current_value = item\n            count = 1\n    \n    yield (current_value, count)\n\n\ndef intersect(left, right):\n    \"\"\"\n    Compute the sorted multiset intersection of two sorted streams.\n    \n    Yields individual integers from the intersection.\n    Uses pack on each stream and merges lazily.\n    \n    Examples\n    ========\n    \n    >>> list(intersect([1, 2], [2, 4]))\n    [2]\n    \"\"\"\n    left_runs = pack(left)\n    right_runs = pack(right)\n    \n    left_val, left_count = next(left_runs, (None, 0))\n    right_val, right_count = next(right_runs, (None, 0))\n    \n    while left_val is not None and right_val is not None:\n        if left_val < right_val:\n            left_val, left_count = next(left_runs, (None, 0))\n        elif right_val < left_val:\n            right_val, right_count = next(right_runs, (None, 0))\n        else:\n            # Values match, yield min(counts) copies\n            count = min(left_count, right_count)\n            for _ in range(count):\n                yield left_val\n            \n            left_count -= count\n            right_count -= count\n            \n            if left_count == 0:\n                left_val, left_count = next(left_runs, (None, 0))\n            if right_count == 0:\n                right_val, right_count = next(right_runs, (None, 0))",
+  "arm": "previous",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "bytes": 259,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 259,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40368,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "05781011d84ec9ec4967145e649179a9280bea6a36529c5734c9dd2b0cbbc525",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 2,
+      "families": [
+        "fixture_unchanged",
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "05781011d84ec9ec4967145e649179a9280bea6a36529c5734c9dd2b0cbbc525",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 300,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35964,
+      "workers": 6
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/merge_batches.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 300,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 35964,
+      "workers": 6
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 8.233,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00063475,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1087,
+    "tokens": 6703,
+    "tokens_in": 5078,
+    "tokens_out": 1625,
+    "truncated_outputs": 0
+  }
+}

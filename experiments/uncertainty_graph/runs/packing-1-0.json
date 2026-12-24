@@ -1,0 +1,280 @@
+{
+  "job": [
+    "packing",
+    1,
+    0
+  ],
+  "answer": {
+    "bundles": "def pairs(xs, t):\n    \"\"\"Return the largest count of disjoint pairs of distinct indices whose values sum to at most t.\n\nArgs:\n    xs: list of integers (possibly negative)\n    t: integer threshold\n\nReturns:\n    int: maximum number of disjoint pairs (i, j) with i != j, each index used at most once,\n         and xs[i] + xs[j] <= t.\n    \"\"\"\n    # Work on a copy of values to avoid mutation\n    vals = list(xs)\n    n = len(vals)\n    if n < 2:\n        return 0\n    \n    # Sort values to enable efficient pairing\n    # We need to pair distinct indices; sorting helps find maximal matching\n    # Use greedy matching after sorting: pair smallest with largest that satisfies sum <= t\n    # This greedy works for maximizing count of disjoint pairs under sum constraint\n    vals_sorted = sorted(vals)\n    used = [False] * n\n    count = 0\n    \n    # Try to pair from both ends\n    left = 0\n    right = n - 1\n    while left < right:\n        if not used[left] and not used[right] and vals_sorted[left] + vals_sorted[right] <= t:\n            used[left] = True\n            used[right] = True\n            count += 1\n            left += 1\n            right -= 1\n        else:\n            # Move the pointer that is too large\n            if vals_sorted[left] + vals_sorted[right] > t:\n                right -= 1\n            else:\n                left += 1\n    return count\n",
+    "quota": "def minimum(xs, k):\n    if k <= 0:\n        return None\n    from bundles import pairs\n    # If not enough elements for any pair, impossible\n    if len(xs) < 2:\n        return None\n    # pairs returns count of disjoint pairs with sum <= t\n    # We need smallest t such that pairs(xs, t) >= k\n    # Brute-force search over possible t values\n    # Collect all possible pair sums\n    sums = []\n    n = len(xs)\n    for i in range(n):\n        for j in range(i + 1, n):\n            sums.append(xs[i] + xs[j])\n    if not sums:\n        return None\n    sums.sort()\n    # t must be at least the smallest pair sum to get 1 pair\n    # Use binary search on t among sorted unique sums\n    # Also consider t could be less than min sum? No, because pair sum <= t,\n    # so smallest t that gives at least k pairs is the k-th smallest pair sum\n    # But careful: pairs are disjoint, so not all combinations of k smallest sums work.\n    # However, pairs(xs, t) returns the maximum number of disjoint pairs with sum <= t.\n    # We cannot directly infer from sorted sums alone.\n    # Must search t values. Since t is integer (xs are integers), we can search\n    # among all pair sums and possibly between them, but minimum t achieving k pairs\n    # will be equal to some pair sum (because if t is between two sums, decreasing t\n    # to the next lower sum won't increase pair count).\n    # So candidate t values are the sorted unique pair sums.\n    # Binary search over these candidates.\n    candidates = sorted(set(sums))\n    # Also need to check t smaller than min sum? pairs(xs, t) = 0 for t < min sum,\n    # so no need.\n    # Edge: if k > maximum possible disjoint pairs (floor(n/2)), impossible\n    max_pairs = n // 2\n    if k > max_pairs:\n        return None\n    # Binary search for smallest t in candidates such that pairs(xs, t) >= k\n    lo = 0\n    hi = len(candidates) - 1\n    ans = None\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        t_mid = candidates[mid]\n        cnt = pairs(xs, t_mid)\n        if cnt >= k:\n            ans = t_mid\n            hi = mid - 1\n        else:\n            lo = mid + 1\n    # After binary search, ans is smallest candidate t with enough pairs\n    # But need to ensure ans is not None (should be since k <= max_pairs)\n    if ans is None:\n        # fallback linear scan (should not happen)\n        for t_cand in candidates:\n            if pairs(xs, t_cand) >= k:\n                ans = t_cand\n                break\n    return ans\n"
+  },
+  "error": "",
+  "seconds": 12.06970674986951,
+  "status": "done",
+  "admitted": [
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 3,
+    "tokens_in": 4133,
+    "tokens_out": 1234,
+    "tokens": 5367,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00035316,
+    "cost_estimated": false,
+    "cached_tokens": 1776,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 3,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 96,
+      "reasoning_tokens": 0,
+      "visible_chars": 450,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [],
+  "passed": [
+    "bundles",
+    "quota"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "bundles",
+        "owner": "main",
+        "outputs": [
+          "bundles.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "quota",
+        "owner": "main",
+        "outputs": [
+          "quota.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "bundles",
+          "quota"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "bundles"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "bundles",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "quota"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "bundles",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "quota",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "narrow",
+        "reason": "finish",
+        "revision": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "stop",
+        "revision": 2,
+        "step": 5
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 3,
+      "tokens_in": 4133,
+      "tokens_out": 1234,
+      "tokens": 5367,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00035316,
+      "cost_estimated": false,
+      "cached_tokens": 1776,
+      "endpoints_used": {
+        "CoreWeave": 3
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 3,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 96,
+        "reasoning_tokens": 0,
+        "visible_chars": 450,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 5367
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": false
+    },
+    "edges": [],
+    "claims": [
+      {
+        "kind": "claim",
+        "claim": "c7c001c286d4bce8e1984f824c2571c0ed27fd4d63671f55aede1235c64c07b6",
+        "check": "bundles",
+        "state": "open",
+        "revision": 0,
+        "source": "33c2bfbd49fac99d57c8e06ed75a3a0463f522b102e77a8c779bacccf38aa34d",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": []
+      },
+      {
+        "kind": "claim",
+        "claim": "c7c001c286d4bce8e1984f824c2571c0ed27fd4d63671f55aede1235c64c07b6",
+        "check": "bundles",
+        "state": "observe-only",
+        "revision": 0
+      },
+      {
+        "kind": "claim",
+        "claim": "6ea792c5d19730be04dc56f683c135ce5708adae3f4e32ee326c11d7970b789e",
+        "check": "quota",
+        "state": "open",
+        "revision": 1,
+        "source": "57f26653f82e59675f15b34a5c85cb7e6c66c30750e90042a22afc1bb4739162",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [
+          "bundles.py"
+        ]
+      },
+      {
+        "kind": "claim",
+        "claim": "6ea792c5d19730be04dc56f683c135ce5708adae3f4e32ee326c11d7970b789e",
+        "check": "quota",
+        "state": "observe-only",
+        "revision": 1
+      }
+    ],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "registered_only",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice"
+  ]
+}

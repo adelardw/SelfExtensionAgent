@@ -1,0 +1,18 @@
+{
+  "case": "f1",
+  "error": "",
+  "problems": [],
+  "role": 3,
+  "sha": "603e5739389ce5cfb7c67504b8ba97c700d5857beb0599e82a2c1a30b68ee409",
+  "source": "def fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"Beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    numerator = (1 + beta**2) * precision * recall\n    denominator = (beta**2 * precision) + recall\n    if denominator == 0:\n        return 0.0\n    return numerator / denominator\n\ndef counts(pairs):\n    result = {}\n    for true_label, predicted in pairs:\n        if true_label not in result:\n            result[true_label] = [0, 0, 0]\n        if predicted not in result:\n            result[predicted] = [0, 0, 0]\n        if true_label == predicted:\n            result[true_label][0] += 1\n        elif true_label != predicted:\n            result[true_label][1] += 1\n            result[predicted][2] += 1\n    return {label: tuple(counts_list) for label, counts_list in result.items()}\n\ndef aggregate(pairs, beta):\n    if not hasattr(pairs, '__iter__') or isinstance(pairs, str):\n        pairs_iter = iter(pairs)\n    else:\n        pairs_iter = pairs\n    \n    label_stats = {}\n    for true_label, predicted in pairs_iter:\n        if true_label not in label_stats:\n            label_stats[true_label] = [0, 0, 0]\n        if predicted not in label_stats:\n            label_stats[predicted] = [0, 0, 0]\n        if true_label == predicted:\n            label_stats[true_label][0] += 1\n        elif true_label != predicted:\n            label_stats[true_label][1] += 1\n            label_stats[predicted][2] += 1\n    \n    micro_tp = sum(stats[0] for stats in label_stats.values())\n    micro_fp = sum(stats[1] for stats in label_stats.values())\n    micro_fn = sum(stats[2] for stats in label_stats.values())\n    \n    macro_f_scores = []\n    for stats in label_stats.values():\n        macro_f_scores.append(fbeta(stats[0], stats[1], stats[2], beta))\n    \n    micro_f_beta = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    unweighted_macro_f_beta = sum(macro_f_scores) / len(macro_f_scores) if macro_f_scores else 0.0\n    \n    return (micro_f_beta, unweighted_macro_f_beta)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00010323,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 911,
+    "tokens_in": 266,
+    "tokens_out": 645
+  }
+}

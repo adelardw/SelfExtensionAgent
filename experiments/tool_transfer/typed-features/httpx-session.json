@@ -1,0 +1,98 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "examples": [
+          {
+            "expected": 42,
+            "input": {
+              "value": "42"
+            }
+          },
+          {
+            "expected": null,
+            "input": {
+              "value": "  abc  "
+            }
+          }
+        ],
+        "js_body": "const data = JSON.parse(data); // {value: string}\nlet v = data.value.trim();\nif (!/^\\d+$/.test(v)) return null;\nreturn parseInt(v, 10);",
+        "name": "parse_retry_after"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "examples": [
+          {
+            "expected": 42,
+            "input": {
+              "value": "42"
+            }
+          },
+          {
+            "expected": null,
+            "input": {
+              "value": "  abc  "
+            }
+          }
+        ],
+        "js_body": "const data = JSON.parse(data); // {value: string}\nlet v = data.value.trim();\nif (!/^\\d+$/.test(v)) return null;\nreturn parseInt(v, 10);",
+        "name": "parse_retry_after"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 5,
+  "author_tools": {
+    "events": [],
+    "mode": "session",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 5.119,
+  "exported": [],
+  "label": "session",
+  "mode": "session",
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport datetime\nimport re\nfrom typing import Optional, Tuple, Iterator\n\n\ndef _parse_retry_after(value: str) -> Optional[int]:\n    \"\"\"Parse Retry-After header value to seconds or datetime.\n    \n    Returns None for invalid values.\n    For integer seconds: returns the integer.\n    For HTTP date: returns the difference in seconds from now, rounded up.\n    \"\"\"\n    v = value.strip()\n    if not v:\n        return None\n    \n    # Try parsing as integer seconds first\n    if re.match(r'^\\d+$', v):\n        try:\n            seconds = int(v)\n            if seconds >= 0:\n                return seconds\n        except ValueError:\n            pass\n        return None\n    \n    # Try parsing as HTTP date\n    try:\n        dt = datetime.datetime.strptime(v, '%a, %d %b %Y %H:%M:%S GMT')\n        now = datetime.datetime.now(datetime.timezone.utc)\n        diff = (dt - now).total_seconds()\n        if diff < 0:\n            return None\n        # Round up\n        wait_seconds = int(diff) + (1 if diff != int(diff) else 0)\n        return max(0, wait_seconds)\n    except (ValueError, TypeError):\n        return None\n\n\ndef retry_window(responses: Iterator['Response'], now: datetime.datetime, cap: int) -> Optional[Tuple[int, int]]:\n    \"\"\"Calculate earliest and latest valid wait seconds from responses.\n    \n    Only statuses 429 and 503 qualify. A single Retry-After header is valid\n    if ASCII unsigned whole seconds or a timezone-aware HTTP date.\n    Skip duplicates, malformed and naive values.\n    Clamp each wait to [0, cap] for nonnegative integer cap.\n    \n    Returns (earliest, latest) valid wait seconds or None if none.\n    Does not mutate inputs.\n    \"\"\"\n    seen: set[str] = set()\n    waits: list[int] = []\n    \n    for response in responses:\n        status = response.status_code\n        if status not in (429, 503):\n            continue\n        \n        headers = response.headers\n        retry_after = None\n        \n        # Check for Retry-After header (case insensitive)\n        for key in headers.keys():\n            if key.lower() == 'retry-after':\n                retry_after = headers[key]\n                break\n        \n        if retry_after is None:\n            continue\n        \n        # Parse the Retry-After value\n        parsed = _parse_retry_after(retry_after)\n        if parsed is None:\n            continue\n        \n        # Skip duplicates\n        retry_key = f\"{status}:{retry_after}\"\n        if retry_key in seen:\n            continue\n        seen.add(retry_key)\n        \n        # Clamp to [0, cap]\n        wait = max(0, min(cap, parsed))\n        waits.append(wait)\n    \n    if not waits:\n        return None\n    \n    return (min(waits), max(waits))\n",
+  "source_hash": "53d197c751219fdbb59d0ca9a476339e959c80809b3c7b160185b26b23116b8c",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 8576,
+    "calls": 5,
+    "cost": 0.00133785,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 5,
+    "tokens": 16046,
+    "tokens_in": 14875,
+    "tokens_out": 1171,
+    "truncated_outputs": 0
+  }
+}

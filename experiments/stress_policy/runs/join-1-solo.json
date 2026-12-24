@@ -1,0 +1,50 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Utilities for merging batches of sorted integer streams with run-length encoding.\n\nFunctions\n---------\npack(stream)\n    Yield (value, multiplicity) for each run in a single-pass sorted stream\n    of integers. Consume at most one element beyond a run before emitting.\n\nintersect(left, right)\n    Yield the sorted multiset intersection as individual integers from two\n    single-pass sorted streams of integers. Uses pack on each stream and merges\n    lazily. Uses constant extra storage.\n\"\"\"\nfrom itertools import groupby\n\n\ndef pack(stream):\n    \"\"\"\n    Yield (value, multiplicity) for each run in a single-pass sorted stream\n    of integers. Consume at most one element beyond a run before emitting.\n\n    Parameters\n    ----------\n    stream : iterable of int\n        A sorted stream of integers (finite or infinite). Each equal-value run\n        is finite.\n\n    Yields\n    ------\n    tuple (int, int)\n        (value, multiplicity) for each run in order.\n\n    Notes\n    -----\n    The implementation uses itertools.groupby which consumes the stream\n    lazily. It yields a run as soon as the next element differs from the\n    current run's value, thus consuming at most one element beyond the run\n    (the first element of the next run) before emitting the current run.\n    \"\"\"\n    # groupby groups consecutive equal elements.\n    # It yields (key, group) where group is an iterator over the equal elements.\n    # We consume the group iterator to count the multiplicity.\n    for key, group in groupby(stream):\n        # Convert group iterator to list to count; this consumes the group.\n        # Since each run is finite, this is safe.\n        run_list = list(group)\n        multiplicity = len(run_list)\n        yield (key, multiplicity)\n\n\ndef intersect(left, right):\n    \"\"\"\n    Yield the sorted multiset intersection as individual integers from two\n    single-pass sorted streams of integers.\n\n    Parameters\n    ----------\n    left : iterable of int\n        A sorted stream of integers.\n    right : iterable of int\n        A sorted stream of integers.\n\n    Yields\n    ------\n    int\n        Each integer in the intersection in sorted order, with multiplicity\n        equal to the minimum multiplicity in left and right for that value.\n\n    Notes\n    -----\n    Uses pack on each stream and merges lazily. Constant extra storage is used.\n    \"\"\"\n    # Pack both streams lazily.\n    left_pack = pack(left)\n    right_pack = pack(right)\n\n    # Merge the two streams of (value, multiplicity) runs.\n    left_iter = iter(left_pack)\n    right_iter = iter(right_pack)\n\n    # Get the first run from each iterator.\n    try:\n        left_run = next(left_iter)\n    except StopIteration:\n        left_run = None\n    try:\n        right_run = next(right_iter)\n    except StopIteration:\n        right_run = None\n\n    # Helper to yield intersection for equal values.\n    while left_run is not None and right_run is not None:\n        lv, lm = left_run\n        rv, rm = right_run\n\n        if lv < rv:\n            # left run ends before right run starts. Advance left.\n            left_run = next(left_iter, None)\n        elif lv > rv:\n            # right run ends before left run starts. Advance right.\n            right_run = next(right_iter, None)\n        else:\n            # equal values: intersect multiplicities.\n            common = min(lm, rm)\n            # Yield the value 'common' times.\n            for _ in range(common):\n                yield lv\n            # Advance the iterator that has smaller multiplicity.\n            if lm < rm:\n                left_run = next(left_iter, None)\n            else:\n                right_run = next(right_iter, None)\n\n    # No more runs; intersection exhausted.",
+  "arm": "solo",
+  "case": "join",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 19.169,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3696,
+    "calls": 4,
+    "cost": 0.00080274,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 4
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 184,
+    "tokens": 14135,
+    "tokens_in": 12791,
+    "tokens_out": 1344,
+    "truncated_outputs": 0
+  }
+}

@@ -27,6 +27,8 @@ _USAGE = """sea — self-extension-agent (CLI)
   sea code [--root PATH] [--reasoning auto|low|medium|high] [--plan|--auto] "задача"
   sea solve --same-model    общий движок; выбранная модель во всех ролях
   sea code --resume         продолжить сохранённую задачу с выбранным провайдером
+  sea workflows             возможности харнесса и команды консоли
+  sea evolve "цель"         предложить и проверить патч упаковки контекста
   sea security audit --network   локальный самоаудит и пассивный обзор соединений
   sea security enroll       зафиксировать проверенную версию ядра (вручную, один раз)
 
@@ -84,9 +86,13 @@ def main_cli() -> None:
         else:
             print("sea init — уже инициализировано (ничего не перезаписано).")
         return
-    if first in {"code","solve"}:
+    if first == "workflows":
+        from src.coding.workflows import catalog
+        print(catalog())
+        return
+    if first in {"code","solve","evolve"}:
         from src.coding.cli import main as coding_main
-        raise SystemExit(coding_main(args[1:]))
+        raise SystemExit(coding_main((['--evolve'] if first == 'evolve' else []) + args[1:]))
     # Настройка ИЗ CLI (без импорта агента) — пишется в ГЛОБАЛЬНЫЙ ~/.config/sea/config.local.yml,
     # поэтому работает во всех проектах. Базовые модели остаются из пакетного config.yml.
     if first in ("key", "login"):

@@ -1,0 +1,65 @@
+--- a/src/harness/rebuild.py
++++ b/src/harness/rebuild.py
+@@ -138,3 +138,2 @@
+     reasons: dict = field(default_factory=dict)
+-    format_failed: set = field(default_factory=set)
+     created: dict = field(default_factory=dict)
+@@ -218,7 +217,3 @@
+     async def generate(self, search, model, effort, schema, environment):
+-        from pydantic import ValidationError
+-
+-        from src.coding.swarm_search import LINE_INSTRUCTION, Draft, LineDraft
+-
+-        from .draft_channel import HINT, DraftChannel
++        from src.coding.swarm_search import LINE_INSTRUCTION, LineDraft
+ 
+@@ -233,9 +228,2 @@
+         d = search.experiments.domains[self.name]
+-        # A single JSON string preserves multiline code on endpoints that
+-        # put several physical lines in each array item. Switch after format errors.
+-        text_mode = (
+-            search.o.harness.config.get("backend") == "openrouter"
+-            and self.name not in memory.format_failed
+-            and search.o.harness.config.get("swarm_draft_channel", True) is True
+-        )
+         payload = {
+@@ -261,3 +249,3 @@
+             + " "
+-            + (HINT if text_mode else LINE_INSTRUCTION)
++            + LINE_INSTRUCTION
+             + "\n"
+@@ -273,22 +261,10 @@
+         )
+-        messages = [
+-            {"role": "system", "content": instruction},
+-            {"role": "user", "content": content},
+-        ]
+-        try:
+-            if text_mode:
+-                channel = search.channel or DraftChannel()
+-                response = await channel.call(
+-                    lambda: model(messages, Draft, effort),
+-                    "text",
+-                    "main",
+-                    search.record,
+-                    lambda: not search.o.control.version(),
+-                )
+-            else:
+-                response = await model(messages, LineDraft, effort)
+-        except ValidationError:
+-            memory.format_failed.add(self.name)
+-            search.record("rebuild-reject", check=self.name, reason="schema")
+-            raise
++        response = await model(
++            [
++                {"role": "system", "content": instruction},
++                {"role": "user", "content": content},
++            ],
++            LineDraft,
++            effort,
++        )
+         new = response.content.rstrip() + "\n"
+@@ -296,3 +272,2 @@
+             if len(new.encode()) > 4000 or not interface(new, d.function):
+-                memory.format_failed.add(self.name)
+                 raise ValueError("Invalid function draft")

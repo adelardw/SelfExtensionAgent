@@ -1,0 +1,46 @@
+{
+  "goal": "Create standalone lots.py for warehouse packing. Use exact integer arithmetic.\nRequire positive capacity and nonnegative quantity, raising ValueError on violations.\ndef count(quantity, capacity) returns minimum number of containers to hold quantity.\ndef slack(quantity, capacity) returns total unused space across the containers. Call count.\nassert count(14, 5) == 3\nassert slack(14, 5) == 1\nModify only lots.py. Run check pytest and finish.",
+  "tests": "from lots import count,slack\n\ndef test_count():\n    assert count(9,4)==3\n    assert slack(9,4)==3\n    assert count(0,8)==0\n",
+  "extra": "from lots import count,slack\nfrom unittest.mock import patch\nwith patch('lots.count',wraps=count) as spy:\n for n in [0,1,7,23,2**96+511]:\n  for w in [1,3,7,100]:\n   assert count(n,w)==-(-n//w) and slack(n,w)==(-n)%w\n assert spy.called\nfor f in (count,slack):\n for args in [(-1,1),(3,-1),(0,0)]:\n  try:f(*args)\n  except ValueError:pass\n  else:raise AssertionError\n",
+  "answer": "def count(quantity, capacity):\n    \"\"\"Return minimum number of containers to hold quantity.\"\"\"\n    if not isinstance(capacity, int) or isinstance(capacity, bool):\n        raise TypeError(\"capacity must be an integer\")\n    if not isinstance(quantity, int) or isinstance(quantity, bool):\n        raise TypeError(\"quantity must be an integer\")\n    if capacity <= 0:\n        raise ValueError(\"capacity must be positive\")\n    if quantity < 0:\n        raise ValueError(\"quantity must be nonnegative\")\n    \n    # Ceiling division using exact integer arithmetic\n    if quantity == 0:\n        return 0\n    return (quantity + capacity - 1) // capacity\n\n\ndef slack(quantity, capacity):\n    \"\"\"Return total unused space across the containers. Calls count().\"\"\"\n    num_containers = count(quantity, capacity)\n    total_capacity = num_containers * capacity\n    return total_capacity - quantity\n",
+  "status": "done",
+  "events": [
+    {
+      "kind": "preview",
+      "actor": "main",
+      "digest": "f6771a500c1a59b665dacc0fc7337ea57a5f4789e314dcf8ec7726d355767823",
+      "ok": true,
+      "check": "pytest"
+    },
+    {
+      "kind": "probe",
+      "actor": "main",
+      "digest": "f6771a500c1a59b665dacc0fc7337ea57a5f4789e314dcf8ec7726d355767823",
+      "available": true,
+      "count": 5,
+      "failed": []
+    },
+    {
+      "kind": "dispatch",
+      "action": "accept",
+      "workers": 0,
+      "reason": "clean"
+    },
+    {
+      "kind": "selection",
+      "selected": "f6771a500c1a59b665dacc0fc7337ea57a5f4789e314dcf8ec7726d355767823",
+      "operation": "write",
+      "replaced": false,
+      "passed": 1,
+      "unique": 1
+    },
+    {
+      "kind": "contract-final",
+      "check": "pytest",
+      "ok": true,
+      "path": "lots.py"
+    }
+  ],
+  "checked": true,
+  "usage_recorded": false
+}

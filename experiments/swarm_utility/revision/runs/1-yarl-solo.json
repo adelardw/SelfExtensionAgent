@@ -1,0 +1,54 @@
+{
+  "admitted": 9,
+  "arm": "solo",
+  "case": "yarl",
+  "domain": "swe",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 25.037,
+  "sha": "dad47422cef7f3d738216d90a8fcec5e202bd8aba262b7efc055caed6810a8db",
+  "source": "\"\"\"URL query parameter redaction.\"\"\"\n\nfrom typing import Iterable\n\nfrom . import _query\n\n\ndef redact(url, names: Iterable[str], marker: str = \"***\") -> \"yarl.URL\":\n    \"\"\"Redact query parameter values by key.\n\n    Args:\n        url: A yarl.URL instance.\n        names: An iterable of decoded query key strings to redact.\n        marker: The string to replace matching values with.\n\n    Returns:\n        A new URL with matching query values replaced by the marker.\n        Original URL is not modified.\n\n    Comparison uses Unicode casefold for key matching.\n    All pairs in their original order are preserved, including duplicates\n    and blank values. Path, authority and fragment remain unchanged.\n    \"\"\"\n    # Build a set of normalized keys to match against\n    name_set = {name.casefold() for name in names}\n    \n    # Get the underlying MultiDict to preserve order and handle duplicates\n    q = url._query\n    \n    # Iterate through all items preserving order\n    # Use dict_items() which returns (key, value) pairs where value is a list\n    new_query = {}\n    \n    for key, values in q.items():\n        # Normalize key for comparison using casefold\n        norm_key = key.casefold()\n        \n        if norm_key in name_set:\n            # Redact all values for this key\n            new_query[key] = [marker] * len(values)\n        else:\n            # Keep original values\n            new_query[key] = list(values)\n    \n    # Rebuild the URL with the modified query\n    return url.with_query(new_query)\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "budget": {
+        "accounted": 29683,
+        "auxiliary_calls": 0,
+        "auxiliary_left": 0,
+        "call_limit": 10,
+        "estimated": 0,
+        "limit": 42000,
+        "main_calls": 8,
+        "main_floor": 5,
+        "provider_bound_overruns": 0,
+        "remaining": 12317,
+        "reserved": 0
+      },
+      "checks": 3,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00271305,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29683,
+    "tokens_in": 24933,
+    "tokens_out": 4750,
+    "truncated_outputs": 0
+  }
+}

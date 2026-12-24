@@ -1,0 +1,160 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 13,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": "\"\"\"Weighted binary ranking metrics.\n\nThis module provides weighted binary ranking metrics such as concordance\nfor binary labels with sample weights.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Union\n\nfrom sklearn.utils import check_array\n\n\ndef concordance(y, score, w) -> float:\n    \"\"\"\n    Compute the weighted fraction of positive-negative pairs where the positive\n    ranks higher, awarding half credit for equal scores.\n\n    Parameters\n    ----------\n    y : array-like, shape (n_,)\n        Binary labels with values 0 or 1.\n    score : array-like, shape (n_,)\n        Finite scores.\n    w : array-like, shape (n_,)\n        Nonnegative floating weights.\n\n    Returns\n    -------\n    concordance : float\n        Weighted fraction of concordant pairs.\n\n    Raises\n    ------\n    ValueError\n        If either class (positive or negative) has zero total weight.\n    \"\"\"\n    y = np.asarray(y, dtype=float)\n    score = np.asarray(score, dtype=float)\n    w = np.asarray(w, dtype=float)\n\n    if y.ndim != 1 or score.ndim != 1 or w.ndim != 1:\n        raise ValueError(\"y, score, and w must be 1-dimensional arrays.\")\n    if y.shape != score.shape or y.shape != w.shape:\n        raise ValueError(\"y, score, and w must have the same shape.\")\n    if not (np.isin(y, [0.0, 1.0]).all()):\n        raise ValueError(\"y must contain only 0 or 1.\")\n    if not np.isfinite(score).all():\n        raise ValueError(\"score must contain only finite values.\")\n    if not (w >= 0).all():\n        raise ValueError(\"weights must be nonnegative.\")\n\n    pos_mask = (y == 1.0)\n    neg_mask = (y == 0.0)\n    w_pos = w[pos_mask].sum()\n    w_neg = w[neg_mask].sum()\n\n    if w_pos == 0.0 or w_neg == 0.0:\n        raise ValueError(\"Either class has zero total weight.\")\n\n    # Sort by score\n    idx = np.arange(len(y))\n    sorted_idx = idx[score.argsort()]\n    y_sorted = y[sorted_idx]\n    w_sorted = w[sorted_idx]\n    score_sorted = score[sorted_idx]\n\n    # Process from highest score to lowest to accumulate positive weights seen\n    total_pos_weight_seen = 0.0\n    total_concordant_weight = 0.0\n\n    # Iterate through sorted indices (from highest to lowest score)\n    for i in range(len(score_sorted) - 1, -1, -1):\n        if y_sorted[i] == 1.0:  # positive class\n            total_pos_weight_seen += w_sorted[i]\n        else:  # negative class\n            # All positives with strictly higher scores contribute full weight\n            # Positives with equal scores contribute half weight\n            # Since we iterate from high to low, all equal-score positives will be seen after\n            # the current negative if they have the same score, so we need to handle ties\n            # by grouping equal scores together\n            total_concordant_weight += total_pos_weight_seen  # full for strictly higher\n            # For equal scores, we'll add half of the positive weights that have the same score\n            # We'll collect equal-score positives first, then add half when processing negatives\n            # Simpler: after sorting, find groups of equal scores and handle within group\n            pass  # placeholder, handled below\n\n    # Handle ties properly: group by equal scores\n    # Find unique score values and their indices\n    unique_scores, inverse_idx = np.unique(score_sorted, return_inverse=True)\n    # Group weights by score\n    from itertools import groupby\n    from operator import itemgetter\n\n    # Sort by score (already sorted), group by score\n    i = 0\n    while i < len(score_sorted):\n        j = i\n        while j < len(score_sorted) and np.isclose(score_sorted[j], score_sorted[i], atol=1e-12):\n            j += 1\n        # group [i, j)\n        group_scores = score_sorted[i:j]\n        group_y = y_sorted[i:j]\n        group_w = w_sorted[i:j]\n        \n        # Count positives and negatives in group\n        group_pos = group_y == 1.0\n        group_neg = group_y == 0.0\n        group_pos_w = group_w[group_pos].sum()\n        group_neg_w = group_w[group_neg].sum()\n        \n        # Concordant pairs within group: half credit for equal scores\n        # Number of positive-negative pairs in group\n        group_pairs = group_pos_w * group_neg_w  # approximate, need exact pairing\n        # Actually: for each positive-negative pair in the same score group,\n        # award 0.5 (half credit)\n        group_concordant_weight = 0.5 * group_pos_w * group_neg_w\n        total_concordant_weight += group_concordant_weight\n        \n        # For pairs with higher scores (strictly greater), all positives in this group\n        # contribute full weight to negatives in lower score groups\n        # We'll accumulate positive weights from higher groups\n        i = j\n\n    # Recompute correctly: accumulate positive weights from higher score groups\n    total_pos_weight_seen = 0.0\n    total_concordant_weight = 0.0\n    \n    # Iterate groups from highest score to lowest\n    for k in range(len(unique_scores) - 1, -1, -1):\n        group_scores = unique_scores[k:k+1]  # single value\n        # Find all indices with this score\n        mask = np.isclose(score_sorted, group_scores[0], atol=1e-12)\n        group_y = y_sorted[mask]\n        group_w = w_sorted[mask]\n        group_pos = group_y == 1.0\n        group_neg = group_y == 0.0\n        group_pos_w = group_w[group_pos].sum()\n        group_neg_w = group_w[group_neg].sum()\n        \n        # Add full concordance from higher score positives to current negatives\n        total_concordant_weight += total_pos_weight_seen * group_neg_w\n        \n        # Add half concordance within the same score group\n        total_concordant_weight += 0.5 * group_pos_w * group_neg_w\n        \n        # Update total_pos_weight_seen with positives in this group\n        total_pos_weight_seen += group_pos_w\n\n    # Total possible pair weight\n    total_pair_weight = w_pos * w_neg\n    \n    return total_concordant_weight / total_pair_weight\n",
+  "arm": "recursive",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "0a2114de06844254dd47efd4b6aaa19348201bf646d63da617295d58f7bfe9d0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 34657,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1554,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6643
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6643,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "c3596dca1516775af5836dea6760d1e4e93b81324d23974560d2f0d83efe9d0b",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "c3596dca1516775af5836dea6760d1e4e93b81324d23974560d2f0d83efe9d0b",
+      "unique": 2
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/weighted_order.py"
+    },
+    {
+      "action": "repair",
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 3904,
+      "won": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 42.535,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1392,
+    "calls": 3,
+    "cost": 0.00108258,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 16,
+    "tokens": 11914,
+    "tokens_in": 7132,
+    "tokens_out": 4782,
+    "truncated_outputs": 0
+  }
+}

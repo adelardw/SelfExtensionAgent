@@ -1,0 +1,112 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode signed integer x using Zigzag then unsigned LEB128.\"\"\"\n    # Zigzag: map signed to unsigned\n    zigzag = (x << 1) ^ (x >> 63)\n    return _encode_unsigned_leb128(zigzag)\n\ndef decode(b):\n    \"\"\"Decode unsigned LEB128 bytes back to signed integer.\"\"\"\n    value = 0\n    shift = 0\n    for byte in b:\n        value |= (byte & 0x7F) << shift\n        if (byte & 0x80) == 0:\n            break\n        shift += 7\n    # Zigzag inverse: recover signed from unsigned\n    return (value >> 1) ^ -(value & 1)\n\ndef _encode_unsigned_leb128(n):\n    \"\"\"Encode unsigned integer n as LEB128 bytes, low group first.\"\"\"\n    if n == 0:\n        return bytes([0])\n    result = []\n    while True:\n        byte = n & 0x7F\n        n >>= 7\n        if n != 0:\n            byte |= 0x80\n        result.append(byte)\n        if n == 0:\n            break\n    return bytes(result)\n",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs):\n    \"\"\"Concatenate encoded integers to bytes.\"\"\"\n    result = b''\n    for x in xs:\n        result += encode(x)\n    return result\n\ndef parse(b):\n    \"\"\"Decode bytes back to list of integers. Incomplete trailing varint raises ValueError.\"\"\"\n    result = []\n    i = 0\n    while i < len(b):\n        byte = b[i]\n        value = byte & 0x7F\n        shift = 0\n        i += 1\n        while byte & 0x80:\n            if i >= len(b):\n                raise ValueError(\"Incomplete trailing varint\")\n            byte = b[i]\n            value |= (byte & 0x7F) << shift\n            shift += 7\n            i += 1\n        result.append(value)\n    return result\n"
+  },
+  "arm": "flat",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e433435d51c6819f306e9293f1ea5ea4b8a115b6369f3d41bf1536401e0343d0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 811,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 811,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 811,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "6836cf194b64256c2eae09bd135bd5424f900c87f4acb15ff2620b06d41e49dc",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "60f493561b787c05336cec9ef5adf765e36084922d07eb1a289350197c3e508f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "2c9aa06c6090b6e76a86420c696e642d17083b3b25bed5b9b372b8991c6f80c4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "e433435d51c6819f306e9293f1ea5ea4b8a115b6369f3d41bf1536401e0343d0",
+      "unique": 4
+    }
+  ],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [],
+  "public": false,
+  "seconds": 21.644,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00335109,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 38154,
+    "tokens_in": 35454,
+    "tokens_out": 2700
+  }
+}

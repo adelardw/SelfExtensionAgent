@@ -1,0 +1,105 @@
+{
+  "admitted": 6,
+  "arm": "adaptive",
+  "case": "digits",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 20.911,
+  "sha": "86c272e9d72d4815cef371cfbb75d9f0a7052e469fbf5f04b434a2e1d68b97d2",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Train a simple classifier on (X, y) and predict labels for X_test.\n    Uses one-vs-rest logistic regression with L2 regularization.\n    Returns integer predictions in the same order as X_test rows.\n    \"\"\"\n    n_features = X.shape[1]\n    n_classes = len(np.unique(y))\n    \n    # Sort unique classes to get consistent ordering\n    classes = np.sort(np.unique(y))\n    class_to_idx = {c: i for i, c in enumerate(classes)}\n    idx_to_class = {i: c for i, c in enumerate(classes)}\n    \n    # One-hot encode targets\n    Y = np.zeros((len(y), n_classes))\n    for i, label in enumerate(y):\n        Y[i, class_to_idx[label]] = 1.0\n    \n    # Initialize weights\n    W = np.zeros((n_features, n_classes))\n    \n    # Training loop with early stopping\n    lr = 0.5\n    max_iter = 5000\n    tol = 1e-6\n    \n    W_prev = None\n    \n    for epoch in range(max_iter):\n        for c in range(n_classes):\n            # Compute predictions for class c\n            z = X @ W[:, c]\n            pred = 1.0 / (1.0 + np.exp(-z))\n            \n            # Gradient descent step\n            error = pred - Y[:, c]\n            grad = X.T @ error / len(y)\n            W[:, c] -= lr * grad\n            \n            # Learning rate decay\n            if epoch > 0 and epoch % 500 == 0:\n                lr *= 0.9\n        \n        # Check convergence\n        if W_prev is not None:\n            diff = np.sum(np.abs(W - W_prev))\n            if diff < tol:\n                break\n        W_prev = W.copy()\n    \n    # Predict on test set\n    probs = X_test @ W\n    pred_indices = np.argmax(probs, axis=1)\n    preds = np.array([idx_to_class[i] for i in pred_indices])\n    \n    return preds",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a3e0bf88f60fe52d72c15a70bbb3e42d181459959f9a2a5ac4e2337039095724",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3011,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1495,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1495,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "86c272e9d72d4815cef371cfbb75d9f0a7052e469fbf5f04b434a2e1d68b97d2",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "ad1df42acf2b2ccb7490dc363c0f888db2eb11b8d77e6ce5de935c2ac34c699a",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "cc3aaf3e8c6455b7a0cda175f7e4a5214e4a7673100b840dfdda014708a801a1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 2,
+      "replaced": true,
+      "selected": "86c272e9d72d4815cef371cfbb75d9f0a7052e469fbf5f04b434a2e1d68b97d2",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00113208,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 12749,
+    "tokens_in": 9373,
+    "tokens_out": 3376,
+    "truncated_outputs": 0
+  }
+}

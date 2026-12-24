@@ -1,0 +1,258 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": "\"\"\"Best drawdown finder.\n\nGiven a non-empty sequence x, returns [i, j] with i < j such that\nx[i] - x[j] is strictly positive and maximized.\nIf multiple pairs achieve the same maximal drop, choose the one with\nsmallest duration j - i; if still tied, choose the earliest i.\nIf no positive drop exists, return [-1, -1].\n\nThe algorithm runs in O(n) time and O(1) extra space.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef best_drawdown(x: AnyArrayLike) -> List[int]:\n    \"\"\"\n    Return [i, j] maximizing x[i] - x[j] over i < j with strictly positive drop.\n    Prefer smallest duration j - i, then earliest i.\n    Return [-1, -1] if no drop.\n\n    Parameters\n    ----------\n    x : array-like\n        Non-empty sequence of numbers (int or float).\n\n    Returns\n    -------\n    List[int]\n        Indices [i, j] of the best drawdown pair, or [-1, -1] if none.\n\n    Examples\n    --------\n    >>> best_drawdown([1, 5, 4, 0])\n    [1, 3]\n    \"\"\"\n    # Convert to a list of numbers for simple indexing and comparison.\n    # The function accepts all non-empty integer lists; we also support floats.\n    # We avoid mutating the input.\n    # Use Python list for simplicity; works for any 1-D array-like.\n    # If x is a numpy array, .tolist() works but may copy; we can use indexing.\n    # We'll use a simple loop over indices.\n    n = len(x)\n    if n < 2:\n        return [-1, -1]\n\n    # Initialize with the first element as the current maximum seen so far.\n    max_val = x[0]\n    max_idx = 0\n\n    best_i = -1\n    best_j = -1\n    best_drop = -1.0  # strictly positive drop required\n    best_dur = n + 1  # larger than any possible duration\n\n    # Iterate j from 1 to n-1\n    for j in range(1, n):\n        val_j = x[j]\n        # Check if current maximum gives a positive drop\n        if max_val > val_j:\n            drop = max_val - val_j\n            dur = j - max_idx\n            # Compare with current best using tie-breaking:\n            # 1. larger drop wins\n            # 2. if equal drop, smaller duration wins\n            # 3. if equal duration, smaller i (i.e., earlier start) wins\n            if (drop > best_drop) or \\\n               (abs(drop - best_drop) < 1e-12 and dur < best_dur) or \\\n               (abs(drop - best_drop) < 1e-12 and abs(dur - best_dur) < 1e-12 and max_idx < best_i):\n                best_i = max_idx\n                best_j = j\n                best_drop = drop\n                best_dur = dur\n\n        # Update the running maximum for future j\n        if val_j > max_val:\n            max_val = val_j\n            max_idx = j\n\n    if best_i == -1:\n        return [-1, -1]\n\n    return [best_i, best_j]",
+  "arm": "recursive",
+  "case": "draw",
+  "domain": "swe",
+  "events": [
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 38904,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "64852dad8b30f7673220895f990dd63bc4857e7c99b5689251ad23a9a8d8e181",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 29,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 25,
+      "function": "best_drawdown",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "available": true,
+      "kind": "stress-test",
+      "role": "original",
+      "signals": []
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.50667,
+        "reference": 0.78333,
+        "retain": 0.2
+      },
+      "seconds": 282,
+      "selected": "reference",
+      "stage": "stress",
+      "tokens": 34342,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.68333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 282,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 34342,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 476,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 25,
+      "differences": 4,
+      "kind": "crosscheck-compare",
+      "runtime_failures": 0,
+      "verifier": "module"
+    },
+    {
+      "actor": "mind-2",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "disputed_inputs",
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 528,
+      "effort": "medium",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "control",
+      "role": "confirmation"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "64852dad8b30f7673220895f990dd63bc4857e7c99b5689251ad23a9a8d8e181",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 272,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 32870,
+      "workers": 4
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "kind": "crosscheck-abstain",
+      "reason": "unresolved-disagreement"
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/best_drawdown.py"
+    },
+    {
+      "kind": "graph-abstain",
+      "reason": "unresolved-disagreement"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 271,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 32870,
+      "workers": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 36.795,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2368,
+    "calls": 4,
+    "cost": 0.00072075,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 4
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 940,
+    "tokens": 9797,
+    "tokens_in": 7136,
+    "tokens_out": 2661,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "\"\"\"Best drawdown finder.\n\nProvides :func:`best_drawdown` which returns the indices [i, j] maximizing\nx[i] - x[j] over i < j with strictly positive drop.\nPrefer smallest duration j - i, then earliest i.\nReturn [-1, -1] if no drop.\nLinear time.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List\n\nfrom pandas._typing import ArrayLike\n\n\ndef best_drawdown(x: ArrayLike) -> List[int]:\n    \"\"\"Return [i, j] maximizing x[i] - x[j] over i < j with strictly positive drop.\n\n    Prefer smallest duration j - i, then earliest i.\n    Return [-1, -1] if no drop.\n\n    Parameters\n    ----------\n    x : 1-D array-like of numbers\n        Nonempty input.\n\n    Returns\n    -------\n    list of int\n        Indices [i, j] with i < j and x[i] - x[j] > 0 maximizing the drop,\n        breaking ties by smallest j - i, then smallest i.\n        Returns [-1, -1] if no positive drop exists.\n\n    Examples\n    --------\n    >>> best_drawdown([1, 5, 4, 0])\n    [1, 3]\n    >>> best_drawdown([5, 4, 3, 2])\n    [-1, -1]\n    >>> best_drawdown([2, 2, 2])\n    [-1, -1]\n    >>> best_drawdown([3, 1, 2, 0])\n    [0, 3]\n    \"\"\"\n    # Convert to a sequence of numbers; allow integer/float input.\n    # Use list for indexing; works for any 1-D array-like.\n    # We'll work with a plain list of values for simplicity.\n    # Ensure we have at least two elements.\n    n = len(x)\n    if n < 2:\n        return [-1, -1]\n\n    # Convert to a list of numbers (if not already) to allow indexing.\n    # Use Python's built-in iteration; no mutation.\n    # We'll store values in a list `vals` for fast access.\n    vals = []\n    for v in x:\n        # Accept numeric types; if it's a scalar, just append.\n        # No need to convert; assume numeric.\n        vals.append(v)\n\n    # Linear scan.\n    # Keep track of the earliest index where the current maximum value occurs.\n    max_val = vals[0]\n    max_idx = 0\n    best_drop = -np.inf\n    best_i = -1\n    best_j = -1\n\n    for j in range(1, n):\n        vj = vals[j]\n        if vj < max_val:\n            drop = max_val - vj\n            if drop > best_drop:\n                best_drop = drop\n                best_i = max_idx\n                best_j = j\n            elif drop == best_drop:\n                # Tie: compare durations and then i.\n                cur_dur = j - max_idx\n                best_dur = best_j - best_i\n                if cur_dur < best_dur or (cur_dur == best_dur and max_idx < best_i):\n                    best_i = max_idx\n                    best_j = j\n        # Update max_val and max_idx (keep earliest occurrence of max).\n        if vj > max_val:\n            max_val = vj\n            max_idx = j\n        # If equal, keep the earlier index (do nothing).\n\n    if best_drop <= 0:\n        return [-1, -1]\n\n    return [best_i, best_j]",
+  "arm": "flat",
+  "case": "draw",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "64cf0924ff31a31b06736d1ca23c766b4b98735c00c40c192ca180d1042105e6",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1977,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1977,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1977,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ab093c9e7a16dab6d4d4ec219b704d63185a77993fcf2cfff9cdc0f4e0bde763",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5f8d1a1e1b7b39a52129b2d2c8ba7c070f2fbfb39233d65c8c4c09e03adc23d4",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "055119de479f3f1bea8569588a36500fe064ad9a38fd93b4c59c060351f51ff1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 2,
+      "replaced": false,
+      "selected": "64cf0924ff31a31b06736d1ca23c766b4b98735c00c40c192ca180d1042105e6",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 36.462,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1536,
+    "calls": 5,
+    "cost": 0.00091743,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 646,
+    "tokens": 11701,
+    "tokens_in": 8540,
+    "tokens_out": 3161,
+    "truncated_outputs": 0
+  }
+}

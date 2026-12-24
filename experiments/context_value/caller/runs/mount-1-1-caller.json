@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from urllib.parse import urlsplit, urlunsplit, urlparse, urljoin\nfrom starlette.types import Scope\n\nfrom starlette.datastructures import URLPath\n\ndef absolute(route: URLPath, base_url: str | URLPath | Scope) -> str:\n    \"\"\"Return absolute URL for route given base_url.\"\"\"\n    # Normalize base_url to string\n    if hasattr(base_url, 'url'):\n        base_str = base_url.url\n    elif isinstance(base_url, URLPath):\n        base_str = base_url.url\n    else:\n        base_str = str(base_url)\n    # Parse base\n    base_parsed = urlparse(base_str)\n    # Determine protocol: if route has websocket protocol override\n    # route.protocol may be empty or 'websocket'\n    route_proto = getattr(route, 'protocol', '')\n    if route_proto == 'websocket':\n        proto = 'ws'\n        if base_parsed.scheme == 'https':\n            proto = 'wss'\n    else:\n        # inherit base scheme\n        proto = base_parsed.scheme\n    # host override\n    route_host = getattr(route, 'host', '')\n    if route_host:\n        host = route_host\n    else:\n        host = base_parsed.hostname or ''\n    # path\n    path = route.path\n    # Build netloc\n    if host:\n        if ':' in host and not ('://' in host):\n            # netloc with port\n            netloc = host\n        else:\n            # host may include port\n            netloc = host\n    else:\n        netloc = base_parsed.netloc\n    # Construct absolute URL\n    # Remove query and fragment from base\n    abs_path = path\n    if not abs_path.startswith('/'):\n        abs_path = urljoin(base_str.rstrip('/') + '/', path)\n    # Build result\n    if proto == 'ws' or proto == 'wss':\n        # use ws:// or wss://\n        scheme = proto + 's' if proto == 'ws' else proto\n        # ensure netloc correct\n        result = f'{scheme}://{netloc}{abs_path}'\n    else:\n        result = f'{proto}://{netloc}{abs_path}'\n    # Remove trailing slash duplication? keep as is\n    return result\n",
+  "cost": 0.00011931,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 336,
+    "caller": true,
+    "kind": "experiment-read"
+  },
+  "seconds": 5.306,
+  "sent": false,
+  "tokens": 1294,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e66087e6c76829d442c4856ed32cdc61d298f4a60e7e8fe4f4752564f6a642de",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1332,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "f57ec0fafbeb95698923abf7aaf2e51717f3c8e7edbb82d5e22a5d150a775c8b",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

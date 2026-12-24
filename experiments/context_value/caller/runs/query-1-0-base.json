@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit\n\ndef include(url, fields):\n    \"\"\"Return a new URL with query parameters updated according to Starlette's MultiDict.update semantics.\n\n    `url` is a starlette.datastructures.URL object.\n    `fields` is a dict of query key -> value (string or list of strings).\n    Values that are lists are treated as multiple values for that key,\n    following form-encoding rules (duplicates are kept).\n    Blank values are allowed.\n    \"\"\"\n    # Parse the existing query string while keeping blank values and order\n    query_pairs = parse_qsl(url.query, keep_blank_values=True)\n    # Build a temporary MultiDict-like structure to apply update semantics:\n    # For each key in fields, replace all existing occurrences with the new value(s).\n    # If the value is a list, encode each element separately (duplicates allowed).\n    # If the value is a single string, encode that single value.\n    # Keys not in fields are left untouched.\n    # We'll collect all pairs in order: first untouched pairs, then updated pairs.\n    # However, Starlette's MultiDict.update replaces all existing entries for a key.\n    # So we need to drop any existing pairs for keys that appear in fields.\n    # Build a dict mapping key -> list of values for untouched keys.\n    untouched = {}\n    for key, val in query_pairs:\n        if key in fields:\n            # skip, will be replaced\n            continue\n        untouched[key] = untouched.get(key, []) + [val]\n    # Prepare pairs for updated keys\n    updated_pairs = []\n    for key, val in fields.items():\n        if isinstance(val, list):\n            # each element becomes a separate pair\n            for v in val:\n                updated_pairs.append((key, v))\n        else:\n            updated_pairs.append((key, str(val)))\n    # Combine: untouched first (preserving original order among untouched keys),\n    # then updated pairs (order of fields dict may be arbitrary; we follow dict order).\n    # To preserve original order of untouched keys, iterate query_pairs and collect\n    # those not in fields.\n    untouched_pairs = []\n    for key, val in query_pairs:\n        if key not in fields:\n            untouched_pairs.append((key, val))\n    # Combine untouched then updated\n    all_pairs = untouched_pairs + updated_pairs\n    # Encode with keep_blank_values=True (urlencode does not keep blanks by default,\n    # but we already have blank values in pairs; urlencode will keep them).\n    new_query = urlencode(all_pairs, doseq=True)\n    # Rebuild URL using urlsplit._replace\n    parts = urlsplit(url.raw_url)\n    new_parts = parts._replace(query=new_query)\n    new_url = new_parts.geturl()\n    # Return as starlette.datastructures.URL\n    return URL(new_url)\n",
+  "cost": 0.00014481,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 407,
+    "caller": false,
+    "kind": "experiment-read"
+  },
+  "seconds": 6.363,
+  "sent": false,
+  "tokens": 1377,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "bd3cd5dcc267db186ed6811947dc60335a0d313c07bce66c2168f7205593a407",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1332,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "cbb9cfc88a335f2a3c7fad0d7dd9d26f6b2a52d7062438b3be0a8a2950e417f2",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

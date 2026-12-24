@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import math\n\ndef unit(rows):\n    results = []\n    for a, b, m in rows:\n        if m <= 0:\n            results.append(None)\n            continue\n        g = math.gcd(a, m)\n        if b % g != 0:\n            results.append(None)\n            continue\n        a_reduced = a // g\n        b_reduced = b // g\n        m_reduced = m // g\n        try:\n            inv = pow(a_reduced, -1, m_reduced)\n        except ValueError:\n            results.append(None)\n            continue\n        x0 = (b_reduced * inv) % m_reduced\n        results.append((x0, m_reduced))\n    return results\n\ndef total(rows):\n    if not rows:\n        return 0\n    res = unit(rows)\n    if any(r is None for r in res):\n        return None\n    a1, m1 = res[0]\n    for ai, mi in res[1:]:\n        g = math.gcd(m1, mi)\n        if (ai * m1 - a1 * mi) % g != 0:\n            return None\n        lcm = m1 // g * mi\n        p = m1 // g\n        q = mi // g\n        rhs = (ai - a1) % mi\n        # We need to solve: a1*x + k*m1 = ai  =>  a1*x = ai - k*m1\n        # General solution form from CRT logic:\n        # x = a1 + t * m1\n        # a1 + t*m1 \u2261 ai (mod mi)\n        # t*m1 \u2261 ai - a1 (mod mi)\n        # Let L = m1, R = ai - a1\n        # t*L \u2261 R (mod mi)\n        # Divide by g = gcd(L, mi)\n        # (L/g)*t \u2261 (R/g) (mod mi/g)\n        L_g = m1 // g\n        R_g = ((ai - a1) // g) % (mi // g)\n        mod_g = mi // g\n        try:\n            inv = pow(L_g, -1, mod_g)\n        except ValueError:\n            return None\n        t0 = (R_g * inv) % mod_g\n        delta = t0 * m1\n        new_a = (a1 + delta) % lcm\n        m1 = lcm\n    return new_a",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010245,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1107
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 14902,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 3,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 49098,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0011288399999999999
+  },
+  "candidates": {
+    "7b11049ac4273b7970ea65ee7f8f38d723451cd34d0d9245289c49e345d81ddc": "\"\"\"Outage cost algorithms.\"\"\"\n\nimport networkx as nx\nfrom networkx.utils import not_implemented_for\n\n__all__ = [\"outage\"]\n\n\n@not_implemented_for(\"directed\")\ndef outage(G):\n    \"\"\"Return a dict mapping each edge (as frozenset of endpoints) to the number\n    of unordered pairs of distinct nodes that were connected before removing\n    just that edge and become disconnected afterwards.\n\n    Parameters\n    ----------\n    G : undirected graph\n        The input graph (possibly disconnected, with arbitrary hashable nodes,\n        no loops).\n\n    Returns\n    -------\n    dict\n        A dictionary with keys as frozenset of endpoints for each edge in G\n        and values as the outage count for that edge.\n\n    Notes\n    -----\n    The function does not modify G. It uses networkx.bridges to identify\n    candidate edges (bridges and non-bridges) and computes the exact count\n    for each edge by checking connectivity after removal.\n    \"\"\"\n    # Work on a copy to avoid modifying the original graph\n    G_copy = G.copy()\n    \n    # Get all edges as frozenset keys\n    edge_keys = {frozenset(e) for e in G.edges()}\n    \n    # Initialize result dict with zero for all edges\n    result = {key: 0 for key in edge_keys}\n    \n    # For each edge, temporarily remove it and count pairs that become disconnected\n    for u, v in G.edges():\n        key = frozenset((u, v))\n        # Remove the edge from the copy\n        G_copy.remove_edge(u, v)\n        \n        # Find all nodes that were connected to u before removal\n        # We need to consider the whole graph before removal; but we can compute\n        # the connected components in G_copy (which lacks this edge) and compare\n        # with the components in G (which has the edge).\n        # Instead, compute components in G and in G_copy for the relevant part.\n        # For efficiency, we can compute components in G (original) and in G_copy.\n        # However, we must not modify G. We already have G_copy without the edge.\n        # Compute components in G (original) and in G_copy.\n        # But we need to know which nodes were connected via this edge.\n        # The outage count for edge (u,v) is the number of unordered pairs (x,y)\n        # such that x and y are connected in G but not connected in G_copy.\n        # We can compute the set of nodes reachable from u in G_copy and from v in G_copy,\n        # and see which pairs cross the cut created by removing the edge.\n        \n        # Simpler approach: For each edge, compute the number of node pairs that\n        # are connected in G but disconnected in G_copy.\n        # We can compute connected components of G and of G_copy.\n        # Let C_G be the component(s) of G containing u and v (they are connected via the edge).\n        # Let C_copy be the component(s) of G_copy.\n        # The edge removal may split the component into two parts: A (nodes reachable from u in G_copy)\n        # and B (nodes reachable from v in G_copy). All nodes in A are connected to u without the edge,\n        # all nodes in B are connected to v without the edge.\n        # Any pair (x in A, y in B) that were connected in G via the edge (or through it) will become disconnected.\n        # However, pairs within A or within B remain connected.\n        # So the number of unordered pairs that become disconnected is |A| * |B|.\n        # But we must ensure that x and y were indeed connected in G (they are in the same component of G).\n        # Since G has the edge, the component containing u and v is the union of A and B.\n        # So all pairs with one node in A and one in B were connected in G (via the edge or through cycles)\n        # and become disconnected in G_copy if there is no alternative path.\n        # This holds exactly when the edge is a bridge in the component of G containing it.\n        # For non-bridge edges, removal does not disconnect any pair, so |A|*|B| = 0? Actually,\n        # if the edge is not a bridge, then G_copy remains connected in that component, so A and B\n        # would not be separated; i.e., from u you can reach all nodes in the component, including v,\n        # so |A| = size of component, |B| = 0? Wait, careful.\n        \n        # We compute the set of nodes reachable from u in G_copy (without the edge).\n        # Then the set of nodes reachable from v in G_copy.\n        # If the edge is a bridge, these two sets are disjoint and partition the component.\n        # If the edge is not a bridge, then from u you can reach v via some other path, so the\n        # reachable set from u includes all nodes of the component, and the reachable set from v\n        # is the same set, so |A|*|B| would be |comp|*|comp|? That's wrong.\n        \n        # Correct method: For edge e = (u,v), let S be the set of nodes that are connected to u\n        # in G_copy (i.e., without using e). Let T be the set of nodes that are connected to v\n        # in G_copy. Note that S and T may overlap if there is an alternative path between u and v.\n        # The edge e is a bridge iff S and T are disjoint and S \u222a T equals the component of G containing e.\n        # If e is not a bridge, then S and T intersect (since there is a path from u to v avoiding e),\n        # and removing e does not disconnect any pair; all pairs remain connected.\n        # Therefore, the number of unordered pairs that become disconnected is |S| * |T| if S and T are disjoint,\n        # otherwise 0. But when they intersect, |S|*|T| counts pairs that might still be connected via the intersection?\n        # Actually, if S and T intersect, then for any x in S and y in T, there is a path from x to u to ... to v to y avoiding e?\n        # Not necessarily; but if there is any node w in S \u2229 T, then x can reach w in S, and w can reach y in T, so x can reach y without e.\n        # Thus no pair becomes disconnected. So indeed, only when S and T are disjoint does removal disconnect pairs across the cut.\n        \n        # So we compute:\n        #   comp = the connected component of G that contains u (and v)\n        #   S = nodes reachable from u in G_copy (within comp)\n        #   T = nodes reachable from v in G_copy (within comp)\n        # If S and T are disjoint, then the number of unordered pairs that become disconnected is |S| * |T|.\n        # Otherwise, it is 0.\n        \n        # However, we must consider that G may be disconnected. The edge e belongs to exactly one component.\n        # So we only consider that component.\n        \n        # Find the component of G containing u (and v)\n        # Use G's connected components\n        nodes_comp = set(nx.node_connected_component(G, u))\n        # Ensure v is in the same component (it should be)\n        # Compute S: nodes reachable from u in G_copy (restricted to nodes_comp)\n        # Use BFS/DFS on G_copy\n        visited_u = set()\n        stack = [u]\n        while stack:\n            node = stack.pop()\n            if node in visited_u:\n                continue\n            visited_u.add(node)\n            for neigh in G_copy.neighbors(node):\n                if neigh in nodes_comp and neigh not in visited_u:\n                    stack.append(neigh)\n        S = visited_u\n        \n        # Compute T: nodes reachable from v in G_copy (restricted to nodes_comp)\n        visited_v = set()\n        stack = [v]\n        while stack:\n            node = stack.pop()\n            if node in visited_v:\n                continue\n            visited_v.add(node)\n            for neigh in G_copy.neighbors(node):\n                if neigh in nodes_comp and neigh not in visited_v:\n                    stack.append(neigh)\n        T = visited_v\n        \n        # Check if S and T are disjoint\n        if S.isdisjoint(T):\n            # They are disjoint; the edge is a bridge in this component\n            # The number of unordered pairs that become disconnected is |S| * |T|\n            # But note: pairs within S or within T remain connected, pairs across S and T become disconnected.\n            # So count = |S| * |T|\n            count = len(S) * len(T)\n        else:\n            # Not a bridge; no pair becomes disconnected\n            count = 0\n        \n        # Store the result for this edge key\n        result[key] = count\n        \n        # Restore the edge for the next iteration\n        G_copy.add_edge(u, v)\n    \n    return result\n"
+  },
+  "case": "outage",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "final": "7b11049ac4273b7970ea65ee7f8f38d723451cd34d0d9245289c49e345d81ddc",
+  "initial": "f3dc873721f5447ba5811de9c4b074d2516530d4b30644bc833aae3ee7a8ffe0",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "6368fc8e889280caf60867b0ac45009f1812889ff0f772036ff3d91a3d06cef5",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8298,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "fb778ef18e2ec934bc6fd16fbc405cd26f76b7712f95b63e028509844cea20a6",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 15090,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "5dd86f71fa25a13f58c6cdfcc3585fb9a9b18d353a6334820ad2123fb7611ac1",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 15090,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 3,
+      "candidate": "7b11049ac4273b7970ea65ee7f8f38d723451cd34d0d9245289c49e345d81ddc",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "7b11049ac4273b7970ea65ee7f8f38d723451cd34d0d9245289c49e345d81ddc",
+      "ok": true
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 91.7775,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3776,
+    "calls": 3,
+    "cost": 0.00112884,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 250,
+    "tokens": 14902,
+    "tokens_in": 10406,
+    "tokens_out": 4496,
+    "truncated_outputs": 1
+  }
+}

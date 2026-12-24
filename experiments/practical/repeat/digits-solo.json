@@ -1,0 +1,28 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\n\ndef transform(X, Z):\n    \"\"\"\n    Normalize each column of X and Z by dividing by the maximum absolute value in that column of X.\n    If the max abs is zero, replace with 1 to avoid division by zero.\n    Returns normalized X and normalized Z using X's column statistics.\n    \"\"\"\n    # Compute max absolute value per column from X (training data)\n    max_abs = np.abs(X).max(axis=0)\n    # Replace zeros with 1 to avoid division by zero\n    max_abs = np.where(max_abs == 0, 1, max_abs)\n    # Divide both X and Z by their respective max abs values\n    result_x = X / max_abs\n    result_z = Z / max_abs if Z is not None else None\n    return result_x, result_z\n\n\ndef predict(X, y, X_test):\n    \"\"\"\n    For each test row, find the single nearest training row by Manhattan distance.\n    Return original labels (y values) corresponding to the nearest neighbors.\n    First training row wins ties.\n    \"\"\"\n    # Transform both training and test data\n    X_norm, _ = transform(X, None)\n    X_test_norm, _ = transform(X_test, None)\n    \n    n_train = len(y)\n    n_test = len(X_test)\n    \n    # Compute Manhattan distances between all training-test pairs\n    # Shape: (n_test, n_train)\n    distances = np.zeros((n_test, n_train))\n    \n    for i in range(n_test):\n        for j in range(n_train):\n            dist = np.sum(np.abs(X_test_norm[i] - X_norm[j]))\n            distances[i, j] = dist\n    \n    # Find the index of the minimum distance for each test row\n    # argmin returns the first occurrence in case of ties\n    nearest_indices = np.argmin(distances, axis=1)\n    \n    # Return the corresponding labels\n    return y[nearest_indices]\n",
+  "arm": "solo",
+  "case": "digits",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "seconds": 19.71,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "calls": 7,
+    "cost": 0.00215687,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 23799,
+    "truncated_outputs": 0
+  }
+}

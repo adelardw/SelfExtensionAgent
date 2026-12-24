@@ -1,0 +1,119 @@
+{
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": {
+    "batch.py": "def center(x):\n    \"\"\"Return the median of a nonempty list of integers.\"\"\"\n    if not x:\n        raise ValueError(\"center() arg is an empty sequence\")\n    sorted_x = sorted(x)\n    n = len(sorted_x)\n    mid = n // 2\n    if n % 2 == 1:\n        return sorted_x[mid]\n    else:\n        return (sorted_x[mid - 1] + sorted_x[mid]) / 2\n",
+    "stream.py": "import heapq\n\n\nclass Tracker:\n    \"\"\"Running median tracker using two heaps.\"\"\"\n\n    def __init__(self):\n        self.max_heap = []  # stores smaller half as negative values\n        self.min_heap = []  # stores larger half\n        self.count = 0\n\n    def push(self, value):\n        \"\"\"Insert a value and return the current median.\"\"\"\n        if not self.max_heap:\n            heapq.heappush(self.max_heap, -value)\n        else:\n            if value <= -self.max_heap[0]:\n                heapq.heappush(self.max_heap, -value)\n            else:\n                heapq.heappush(self.min_heap, value)\n\n        # Balance heaps so that max_heap has equal or one more element than min_heap\n        if len(self.max_heap) > len(self.min_heap) + 1:\n            moved = -heapq.heappop(self.max_heap)\n            heapq.heappush(self.min_heap, moved)\n        elif len(self.min_heap) > len(self.max_heap):\n            moved = heapq.heappop(self.min_heap)\n            heapq.heappush(self.max_heap, -moved)\n\n        self.count += 1\n\n        # Return median\n        if self.count % 2 == 1:\n            return -self.max_heap[0]\n        else:\n            return (-self.max_heap[0] + self.min_heap[0]) / 2\n\n\ndef online(x):\n    \"\"\"Return the running median of a nonempty list of integers.\"\"\"\n    tracker = Tracker()\n    for val in x:\n        tracker.push(val)\n    return tracker.count // 2  # This is wrong; should return the last pushed median\n\n\n# Correct implementation:\ndef online(x):\n    \"\"\"Return the median after processing all elements in x.\"\"\"\n    tracker = Tracker()\n    for val in x:\n        tracker.push(val)\n    # The median is the result of the last push\n    # We need to recompute since we didn't store it\n    # Actually, let's fix this properly by storing the median\n\n\n# Let me rewrite with proper tracking\nclass TrackerFixed:\n    \"\"\"Running median tracker using two heaps.\"\"\"\n\n    def __init__(self):\n        self.max_heap = []  # stores smaller half as negative values\n        self.min_heap = []  # stores larger half\n        self.count = 0\n\n    def push(self, value):\n        \"\"\"Insert a value and return the current median.\"\"\"\n        if not self.max_heap:\n            heapq.heappush(self.max_heap, -value)\n        else:\n            if value <= -self.max_heap[0]:\n                heapq.heappush(self.max_heap, -value)\n            else:\n                heapq.heappush(self.min_heap, value)\n\n        # Balance heaps so that max_heap has equal or one more element than min_heap\n        if len(self.max_heap) > len(self.min_heap) + 1:\n            moved = -heapq.heappop(self.max_heap)\n            heapq.heappush(self.min_heap, moved)\n        elif len(self.min_heap) > len(self.max_heap):\n            moved = heapq.heappop(self.min_heap)\n            heapq.heappush(self.max_heap, -moved)\n\n        self.count += 1\n\n        # Return median\n        if self.count % 2 == 1:\n            return -self.max_heap[0]\n        else:\n            return (-self.max_heap[0] + self.min_heap[0]) / 2\n\n\ndef online(x):\n    \"\"\"Return the median after processing all elements in x.\"\"\"\n    tracker = TrackerFixed()\n    for val in x:\n        tracker.push(val)\n    # Return the median from the last push\n    # But we can't access the last returned value easily\n    # Let's just use the tracker state\n    if tracker.count % 2 == 1:\n        return -tracker.max_heap[0]\n    else:\n        return (-tracker.max_heap[0] + tracker.min_heap[0]) / 2\n\n\n# Wait, I need to check the test case again\n# assert center([2,3,1])==online([2,3,1])==2 and Tracker().push(3)==3\n# For [2,3,1], sorted is [1,2,3], median is 2\n# For Tracker().push(3), after pushing 3, count=1, median=3\n\n# So my implementation should work. Let me simplify:\n\n\nclass Tracker:\n    \"\"\"Running median tracker using two heaps.\"\"\"\n\n    def __init__(self):\n        self.max_heap = []  # stores smaller half as negative values\n        self.min_heap = []  # stores larger half\n        self.count = 0\n\n    def push(self, value):\n        \"\"\"Insert a value and return the current median.\"\"\"\n        if not self.max_heap:\n            heapq.heappush(self.max_heap, -value)\n        else:\n            if value <= -self.max_heap[0]:\n                heapq.heappush(self.max_heap, -value)\n            else:\n                heapq.heappush(self.min_heap, value)\n\n        # Balance heaps so that max_heap has equal or one more element than min_heap\n        if len(self.max_heap) > len(self.min_heap) + 1:\n            moved = -heapq.heappop(self.max_heap)\n            heapq.heappush(self.min_heap, moved)\n        elif len(self.min_heap) > len(self.max_heap):\n            moved = heapq.heappop(self.min_heap)\n            heapq.heappush(self.max_heap, -moved)\n\n        self.count += 1\n\n        # Return median\n        if self.count % 2 == 1:\n            return -self.max_heap[0]\n        else:\n            return (-self.max_heap[0] + self.min_heap[0]) / 2\n\n\ndef online(x):\n    \"\"\"Return the median after processing all elements in x.\"\"\"\n    tracker = Tracker()\n    for val in x:\n        tracker.push(val)\n    # Return the median from the last push\n    if tracker.count % 2 == 1:\n        return -tracker.max_heap[0]\n    else:\n        return (-tracker.max_heap[0] + tracker.min_heap[0]) / 2\n"
+  },
+  "arm": "previous",
+  "case": "middles",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 305,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40545,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "9b37e9462c915ebd1861caffc1baceae0db086181a772f00b5f13aca717efa46",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "cases": 25,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 2,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "9b37e9462c915ebd1861caffc1baceae0db086181a772f00b5f13aca717efa46",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 303,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 36876,
+      "workers": 6
+    },
+    {
+      "actor": "live",
+      "cases": 25,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 2,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 302,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 36876,
+      "workers": 6
+    }
+  ],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [],
+  "public": true,
+  "seconds": 5.062,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00043564,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 5791,
+    "tokens_in": 4254,
+    "tokens_out": 1537
+  }
+}

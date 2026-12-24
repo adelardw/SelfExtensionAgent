@@ -1,0 +1,54 @@
+--- a/src/harness/recursive.py
++++ b/src/harness/recursive.py
+@@ -293,6 +293,23 @@
+             return actors[choice.actor]
+         return fallback
+ 
++    def _partial_branch(self, node):
++        """Schedule one residual experiment. Never award credit for changed errors."""
++        if not self.flow or not self.feedback or self.left != 1 or not node.source:
++            return False
++        from .evidence_flow import public_mask
++
++        parent = self.history[0]
++        if self.parents.get(node.actor) != "main" or not parent:
++            return False
++        before = public_mask(self, parent)
++        after = public_mask(self, node)
++        if not after or not before or not after < before:
++            return False
++        if any(s in node.error for s in ("ProcessFailure", "InvalidReport")):
++            return False
++        return self.feedback.compare(parent, node) == "unknown"
++
+     def _deepen(self, node):
+         if self.flow and self.feedback and not self._addressed():
+             from .evidence_flow import offer
+@@ -649,8 +666,10 @@
+                         for x in frontier
+                         if x.actor in self.roles
+                         and self.shareable(x.actor)
+-                        and self._deepen(x)
+-                        and (self.left > 1 or self._gain(x))
++                        and (
++                            (self._deepen(x) if self.left > 1 else self._gain(x))
++                            or self._partial_branch(x)
++                        )
+                     ]
+                     if not candidates:
+                         break
+@@ -708,6 +727,14 @@
+                 elif self.exchange != "legacy":
+                     anchor = initial
+             jobs = self.plan(parent, anchor, capacity(parent))
++            if jobs and parent != "main" and self._partial_branch(anchor):
++                self.events.append({"kind": "residual-branch", "actor": parent})
++                jobs = [
++                    replace(j, instruction=j.instruction + " The draft passed more public checks, "
++                            "but a remaining failure changed. Trace the failing input through this "
++                            "draft. Preserve passing behavior and fix only the residual defect.")
++                    for j in jobs
++                ]
+             if jobs and choose:
+                 jobs = choose(parent, anchor, jobs)
+             if not jobs:

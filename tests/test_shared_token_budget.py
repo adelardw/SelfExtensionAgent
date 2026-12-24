@@ -175,3 +175,76 @@ def test_every_provider_is_rejected_before_generation_when_shared_budget_is_empt
             with pytest.raises(BudgetExceeded):await call()
             assert not posts and m.calls==0
     asyncio.run(scenario())
+
+
+def test_parent_spend_is_reserved_once_for_nested_workers(monkeypatch):
+    from src.coding.budget import worker_scope, integration_usd
+    async def scenario():
+        posts=[]
+        async def handler(request):
+            posts.append(request)
+            return response({'prompt_tokens':10,'completion_tokens':2,'cost':.0001})
+        transport(monkeypatch,handler)
+        m=cloud()
+        m.config['max_cost_usd']=.002
+        m.cost=.001
+        with token_scope(4000) as budget:
+            with worker_scope(0,usd=.0008),worker_scope(0,usd=.0006):
+                assert integration_usd()==.0008
+                with pytest.raises(BudgetExceeded,match='spend envelope'):
+                    await m(MESSAGES, Answer, 'low')
+            assert not posts and not budget.reserved and integration_usd()==0
+            assert (await m(MESSAGES,Answer,'low')).value==1
+            assert len(posts)==1
+    asyncio.run(scenario())
+
+
+def test_children_share_one_floor_for_parent_integration():
+    from src.coding.budget import worker_scope
+    with token_scope(10000) as budget:
+        with worker_scope(2000),worker_scope(1500):
+            assert budget.output_capacity(7000,3000)==1000
+            with budget.reserve(8000) as request:
+                request.sent=True
+                with pytest.raises(BudgetExceeded):
+                    budget.reserve(1)
+        with budget.reserve(2000):
+            assert budget.packet()['remaining']==0
+
+
+@pytest.mark.parametrize('cancel',[True,False])
+def test_worker_waits_for_temporary_reservation_without_double_billing(monkeypatch,cancel):
+    from types import SimpleNamespace
+    from src.coding.budget import worker_scope
+    async def scenario():
+        start, release = asyncio.Event(), asyncio.Event()
+        posts=[]
+        async def handler(request):
+            posts.append(request)
+            start.set()
+            await release.wait()
+            return response({'prompt_tokens':50,'completion_tokens':10,'cost':0})
+        transport(monkeypatch,handler)
+        with token_scope(1100) as budget:
+            engine=cloud()
+            a,b=SimpleNamespace(tokens=0),SimpleNamespace(tokens=0)
+            async def submit(node):
+                with worker_scope(0,node):
+                    return await engine(MESSAGES,Answer,'low')
+            first=asyncio.create_task(submit(a))
+            await start.wait()
+            second=asyncio.create_task(submit(b))
+            await asyncio.sleep(.01)
+            assert not second.done() and len(posts)==1
+            if cancel:
+                second.cancel()
+                with pytest.raises(asyncio.CancelledError):await second
+            release.set()
+            await first
+            if not cancel:
+                await second
+                assert engine.context_receipt['reservation_waits']==1
+            assert len(posts)==(1 if cancel else 2)
+            assert a.tokens==60 and b.tokens==(0 if cancel else 60)
+            assert budget.spent==a.tokens+b.tokens and not budget.reserved and not engine.reserved
+    asyncio.run(asyncio.wait_for(scenario(),4))

@@ -1,0 +1,208 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 5,
+    "preview": 4,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 23670,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 6,
+    "estimated": 0,
+    "limit": 48000,
+    "main_calls": 4,
+    "main_floor": 3,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 24330,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00235683
+  },
+  "candidates": {
+    "0dfab58722885508bfb3822911f1840c5a46387da479b72e9176282bbd8c34ec": "\"\"\"Outage cost calculation for undirected graphs.\"\"\"\n\nimport networkx as nx\nfrom networkx.utils import not_implemented_for\n\n\n@not_implemented_for(\"directed\")\ndef outage(G):\n    \"\"\"Calculate outage cost for each edge in an undirected graph.\n\n    Parameters\n    ----------\n    G : undirected Graph\n        A simple undirected graph (may be disconnected).\n\n    Returns\n    -------\n    dict\n        Dictionary mapping each edge (as frozenset of endpoints) to its\n        outage cost, which is the number of unordered pairs of distinct nodes\n        that were connected before removing the edge but become disconnected\n        after removing it.\n\n    Notes\n    -----\n    This function uses networkx.bridges to identify candidate edges whose\n    removal might disconnect the graph. For each such edge, we count how many\n    node pairs lose connectivity when the edge is removed.\n\n    Examples\n    --------\n    >>> G = nx.Graph([(1, 2), (2, 3), (3, 1), (3, 4)])\n    >>> outage(G)\n    {frozenset({1, 2}): 0, frozenset({2, 3}): 0, frozenset({3, 1}): 0, frozenset({3, 4}): 3}\n    \"\"\"\n    result = {}\n\n    # Get all edges in the graph\n    for u, v in G.edges():\n        edge_key = frozenset([u, v])\n        \n        # If this edge is not a bridge, removing it won't disconnect any pairs\n        if not _is_bridge(G, u, v):\n            result[edge_key] = 0\n        else:\n            # Count pairs that become disconnected when this edge is removed\n            result[edge_key] = _count_disconnected_pairs(G, u, v)\n\n    return result\n\n\ndef _is_bridge(G, u, v):\n    \"\"\"Check if edge (u, v) is a bridge using networkx.bridges.\"\"\"\n    # Use networkx.bridges to find all bridges in the graph\n    for bridge in nx.bridges(G):\n        if set(bridge) == set([u, v]):\n            return True\n    return False\n\n\ndef _count_disconnected_pairs(G, u, v):\n    \"\"\"Count unordered pairs of nodes that become disconnected when edge (u,v) is removed.\"\"\"\n    # Create a copy of the graph without the edge (u, v)\n    H = G.copy()\n    H.remove_edge(u, v)\n    \n    # Get all connected components in the modified graph\n    components = list(nx.connected_components(H))\n    \n    # Count pairs that span different components\n    # These are the pairs that were connected in G but are now disconnected\n    total_nodes = len(G.nodes())\n    disconnected_count = 0\n    \n    # For each pair of nodes in different components, they're now disconnected\n    # We need to count how many such pairs exist\n    # This equals: sum over all component pairs of (size_i * size_j)\n    # Which simplifies to: (total_nodes^2 - sum(size_i^2)) / 2\n    \n    component_sizes = [len(comp) for comp in components]\n    \n    # Calculate sum of squares of component sizes\n    sum_squares = sum(size ** 2 for size in component_sizes)\n    \n    # Total possible pairs is n*(n-1)/2\n    # Pairs within same component are still connected\n    # Pairs across different components are now disconnected\n    # Disconnected pairs = (total_pairs - pairs_within_components)\n    #                    = n*(n-1)/2 - sum(size_i*(size_i-1)/2)\n    #                    = (n*(n-1) - sum(size_i*(size_i-1))) / 2\n    #                    = (n^2 - n - sum(size_i^2 - size_i)) / 2\n    #                    = (n^2 - n - sum_squares + sum(size_i)) / 2\n    #                    = (n^2 - n - sum_squares + n) / 2\n    #                    = (n^2 - sum_squares) / 2\n    \n    disconnected_count = (total_nodes ** 2 - sum_squares) // 2\n    \n    return disconnected_count\n",
+    "53e38121911d4cae239891eb1df1c01899891c09874e3ffdde3c549cba11f617": "from collections import defaultdict\nimport networkx as nx\n\ndef outage(G):\n    \"\"\"\n    Calculate the outage cost for each edge in an undirected graph.\n    \n    The outage cost of an edge is the number of unordered pairs of distinct nodes\n    that were connected before removing the edge and become disconnected afterwards.\n    \n    Parameters\n    ----------\n    G : Graph\n        Undirected simple graph, possibly disconnected.\n        \n    Returns\n    -------\n    dict\n        Dictionary mapping frozenset(edge) to outage cost.\n    \"\"\"\n    result = {}\n    \n    # Use bridges to identify candidate edges that might disconnect components\n    # Non-bridge edges cannot increase connectivity between any pair of nodes\n    bridge_edges = set(nx.bridges(G))\n    \n    # For each edge, calculate how many node pairs lose connectivity\n    for u, v in G.edges():\n        edge_key = frozenset([u, v])\n        \n        if edge_key not in bridge_edges:\n            result[edge_key] = 0\n            continue\n        \n        # Count pairs that become disconnected when this edge is removed\n        count = 0\n        \n        # Get connected components after removing the edge\n        try:\n            components = list(nx.connected_components(G.copy()))\n        except nx.NetworkXError:\n            # If graph becomes empty or has issues, return 0\n            result[edge_key] = 0\n            continue\n        \n        # For each component, count how many nodes it contains\n        comp_sizes = [len(comp) for comp in components]\n        \n        # Calculate pairs that span across different components\n        total_nodes = sum(comp_sizes)\n        total_pairs = total_nodes * (total_nodes - 1) // 2\n        \n        # Calculate pairs within each component (these remain connected)\n        internal_pairs = sum(size * (size - 1) // 2 for size in comp_sizes)\n        \n        # Outage cost is the difference: pairs that are now disconnected\n        result[edge_key] = total_pairs - internal_pairs\n    \n    return result\n",
+    "a25b3896080082f7cd5f82591497f1ed80e87c30fc096c2f37703a06217448b5": "\"\"\"Outage cost calculation for undirected graphs.\"\"\"\n\nimport networkx as nx\nfrom networkx.utils import not_implemented_for\n\n\n@not_implemented_for(\"directed\")\ndef outage(G):\n    \"\"\"Calculate outage cost for each edge in an undirected graph.\n\n    Parameters\n    ----------\n    G : undirected Graph\n        A simple undirected graph (may be disconnected).\n\n    Returns\n    -------\n    dict\n        Dictionary mapping each edge (as frozenset of endpoints) to its\n        outage cost, which is the number of unordered pairs of distinct nodes\n        that were connected before removing the edge but become disconnected\n        after removing it.\n\n    Notes\n    -----\n    This function uses networkx.bridges to identify candidate edges whose\n    removal might disconnect the graph. For each such edge, we count how many\n    node pairs lose connectivity when the edge is removed.\n\n    Examples\n    --------\n    >>> G = nx.Graph([(1, 2), (2, 3), (3, 1), (3, 4)])\n    >>> outage(G)\n    {frozenset({1, 2}): 0, frozenset({2, 3}): 0, frozenset({3, 1}): 0, frozenset({3, 4}): 3}\n    \"\"\"\n    result = {}\n\n    # Get all edges in the graph\n    for u, v in G.edges():\n        edge_key = frozenset([u, v])\n        \n        # If this edge is not a bridge, removing it won't disconnect any pairs\n        if not _is_bridge(G, u, v):\n            result[edge_key] = 0\n        else:\n            # Count pairs that become disconnected when this edge is removed\n            result[edge_key] = _count_disconnected_pairs(G, u, v)\n\n    return result\n\n\ndef _is_bridge(G, u, v):\n    \"\"\"Check if edge (u, v) is a bridge using networkx.bridges.\"\"\"\n    # Use networkx.bridges to find all bridges in the graph\n    for bridge in nx.bridges(G):\n        if set(bridge) == set([u, v]):\n            return True\n    return False\n\n\ndef _count_disconnected_pairs(G, u, v):\n    \"\"\"Count unordered pairs of nodes that become disconnected when edge (u,v) is removed.\"\"\"\n    # Create a copy of the graph without the edge (u, v)\n    H = G.copy()\n    H.remove_edge(u, v)\n    \n    # Get all connected components in the modified graph\n    components = list(nx.connected_components(H))\n    \n    # Count pairs that span different components\n    # These are the pairs that were connected in G but are now disconnected\n    total_nodes = len(G.nodes())\n    disconnected_count = 0\n    \n    # For each pair of nodes in different components, they're now disconnected\n    # We need to count how many such pairs exist\n    # This equals: sum over all component pairs of (size_i * size_j)\n    # Which simplifies to: (total_nodes^2 - sum(size_i^2)) / 2\n    \n    component_sizes = [len(comp) for comp in components]\n    \n    # Calculate sum of squares of component sizes\n    sum_squares = sum(size ** 2 for size in component_sizes)\n    \n    # Total possible pairs is n*(n-1)/2\n    # Pairs within same component are still connected\n    # Pairs across different components are now disconnected\n    # Disconnected pairs = (total_pairs - pairs_within_components)\n    #                    = n*(n-1)/2 - sum(size_i*(size_i-1)/2)\n    #                    = (n*(n-1) - sum(size_i*(size_i-1))) / 2\n    #                    = (n^2 - n - sum(size_i^2 - size_i)) / 2\n    #                    = (n^2 - n - sum_squares + sum(size_i)) / 2\n    #                    = (n^2 - n - sum_squares + n) / 2\n    #                    = (n^2 - sum_squares) / 2\n    \n    disconnected_count = (total_nodes ** 2 - sum_squares) // 2\n    \n    return disconnected_count"
+  },
+  "case": "outage",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-checks": 1,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-return": 2,
+    "recursive-topology": 3,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 6
+  },
+  "final": "0dfab58722885508bfb3822911f1840c5a46387da479b72e9176282bbd8c34ec",
+  "initial": "f3dc873721f5447ba5811de9c4b074d2516530d4b30644bc833aae3ee7a8ffe0",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "mind-1",
+      "digest": "08a885c97ab8b8dd472e9b6dd9c65937e405650365825cba36fc24154ace625d",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 6698,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "345fb2871ea52ba81e6b309df0dff20cc53d9480b1a1df5368ebc94f63e48db2",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 2033,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "4251a2b62f61352aa78278f7aa9239d75a1c7d197e40a17c084b8fb0e065772d",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 11796,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "1eff4bb88fef83b3876cd99c5f5516de605a32b1789fe22d5bb84a5119a72ab9",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 13276,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "5cec11762b88f6500784c3c20d0567a35bd3e274b0dd74f52fb9971e1676694e",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 13276,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "8130e68121be8f390769db363f7e0baed3ac45031b73c3868b49217180d8140c",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 13059,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 0,
+      "candidate": "0dfab58722885508bfb3822911f1840c5a46387da479b72e9176282bbd8c34ec",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 1,
+      "candidate": "a25b3896080082f7cd5f82591497f1ed80e87c30fc096c2f37703a06217448b5",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 2,
+      "candidate": "53e38121911d4cae239891eb1df1c01899891c09874e3ffdde3c549cba11f617",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "0dfab58722885508bfb3822911f1840c5a46387da479b72e9176282bbd8c34ec",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 34.4074,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00235683,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3391,
+    "tokens": 23670,
+    "tokens_in": 15048,
+    "tokens_out": 8622,
+    "truncated_outputs": 1
+  }
+}

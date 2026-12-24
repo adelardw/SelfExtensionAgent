@@ -1,0 +1,171 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 24037,
+    "auxiliary_calls": 4,
+    "auxiliary_left": 4,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 39963,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 17.177,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\ndef predict(adj, labels):\n    n = len(labels)\n    adj = adj.copy()\n    labels = labels.copy()\n    \n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        return np.array([], dtype=int)\n    \n    unknown_indices = np.where(unknown_mask)[0]\n    known_labels = labels[known_mask]\n    unique_labels = np.unique(known_labels)\n    num_labels = len(unique_labels)\n    \n    label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n    idx_to_label = {idx: label for label, idx in label_to_idx.items()}\n    \n    prob = np.zeros((n, num_labels))\n    \n    for i in range(n):\n        if known_mask[i]:\n            label_idx = label_to_idx[labels[i]]\n            prob[i, label_idx] = 1.0\n    \n    degrees = np.sum(adj > 0, axis=1)\n    degrees[degrees == 0] = 1\n    D_inv_sqrt = np.diag(1.0 / np.sqrt(degrees))\n    S = D_inv_sqrt @ adj @ D_inv_sqrt\n    \n    for _ in range(100):\n        new_prob = S @ prob\n        new_prob[known_mask] = prob[known_mask]\n        diff = np.abs(new_prob - prob).max()\n        prob = new_prob\n        if diff < 1e-8:\n            break\n    \n    predictions = np.argmax(prob, axis=1)\n    final_predictions = np.array([idx_to_label[p] for p in predictions], dtype=int)\n    \n    return final_predictions[unknown_indices]",
+  "source_hash": "508799eada35a74e8e9f48eb777cf7891f5bc48d6daff5a8c990c341d563cc29",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "d9b93e6083222c113759dad3f5fa4d6487d4f491d812065b5106d8ada00b229c",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6103,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 3328,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 3328,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "c399fa4acbc3608dccf4106a57565dfec070572181e6b020fb6d521312a7e18c",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "07faae80ddcc0aa327c668b2dac4029040ca2799dad65299944499ef973d1b89",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "c523debf80e214cb2ea7ea3bb24f4a885d9e96894cc170893f857119b1531a13",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-1",
+      "checks": 0,
+      "round": 1,
+      "text": "repair-parent"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 6867,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "mind-1",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "508799eada35a74e8e9f48eb777cf7891f5bc48d6daff5a8c990c341d563cc29",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "508799eada35a74e8e9f48eb777cf7891f5bc48d6daff5a8c990c341d563cc29",
+      "text": "selection",
+      "unique": 5
+    }
+  ],
+  "usage": {
+    "cached_tokens": 2816,
+    "calls": 8,
+    "cost": 0.00225169,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3470,
+    "reasoning_usage_calls": 8,
+    "tokens": 24037,
+    "tokens_in": 18225,
+    "tokens_out": 5812,
+    "truncated_outputs": 0
+  }
+}

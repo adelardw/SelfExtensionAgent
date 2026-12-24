@@ -1,0 +1,257 @@
+{
+  "job": [
+    "ranking",
+    1,
+    false
+  ],
+  "answer": {
+    "ties": "def blocks(rows):\n    \"\"\"\n    rows is an iterable of (score, label) where label is 0 or 1.\n    Return a list of (score, positives, total) in descending score order,\n    grouping ties (equal scores).\n    \"\"\"\n    # Convert to list to allow multiple passes (one-pass requirement means we can't sort in place\n    # but we need to group ties; simplest is to sort by descending score then group).\n    # Since we cannot mutate input, we create a list.\n    rows_list = list(rows)\n    # Sort by descending score\n    rows_list.sort(key=lambda x: -x[0])\n    \n    if not rows_list:\n        return []\n    \n    blocks = []\n    current_score = rows_list[0][0]\n    current_positives = 0\n    current_total = 0\n    \n    for score, label in rows_list:\n        if score == current_score:\n            # same score group\n            current_positives += label\n            current_total += 1\n        else:\n            # new score group\n            blocks.append((current_score, current_positives, current_total))\n            current_score = score\n            current_positives = label if label == 1 else 0\n            current_total = 1\n    \n    # Append the last group\n    blocks.append((current_score, current_positives, current_total))\n    \n    return blocks\n",
+    "ranking": "from ties import blocks\n\ndef average_precision(rows):\n    \"\"\"\n    rows is an iterable of (score, label) where label is 0 or 1.\n    Return average precision computed using blocks from ties.\n    Average precision = sum over distinct score thresholds of precision * increase in recall.\n    Starting at recall 0. No positives gives 0.\n    Does not mutate input.\n    \"\"\"\n    # Get blocks in descending score order\n    blocks_list = blocks(rows)\n    \n    # If no blocks or no positives, return 0\n    total_positives = 0\n    for score, positives, total in blocks_list:\n        total_positives += positives\n    if total_positives == 0:\n        return 0.0\n    \n    # Compute average precision\n    # We need to iterate through blocks in descending score order (already descending from blocks)\n    # Keep running cumulative positives and total\n    cum_positives = 0\n    cum_total = 0\n    avg_prec = 0.0\n    \n    for score, positives, total in blocks_list:\n        cum_positives += positives\n        cum_total += total\n        \n        # Precision at this block = cum_positives / cum_total\n        precision = cum_positives / cum_total\n        \n        # Recall increase: recall before this block vs after\n        # Recall before = (cum_positives - positives) / total_positives\n        # Recall after = cum_positives / total_positives\n        # Increase in recall = recall_after - recall_before\n        # But only if positives > 0 (i.e., this block contains at least one positive)\n        if positives > 0:\n            recall_before = (cum_positives - positives) / total_positives\n            recall_after = cum_positives / total_positives\n            recall_increase = recall_after - recall_before\n            # Contribution to average precision = precision * recall_increase\n            avg_prec += precision * recall_increase\n        # If positives == 0, recall doesn't increase (no new positives), contribution is 0\n    \n    return avg_prec\n"
+  },
+  "error": "",
+  "seconds": 15.856387292034924,
+  "status": "paused",
+  "admitted": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 9,
+    "tokens_in": 28116,
+    "tokens_out": 1443,
+    "tokens": 29559,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00115245,
+    "cost_estimated": false,
+    "cached_tokens": 16688,
+    "endpoints_used": {
+      "CoreWeave": 9
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 9,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 55,
+      "reasoning_tokens": 0,
+      "visible_chars": 162,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ]
+  ],
+  "passed": [],
+  "runtime": {
+    "plan_source": "none",
+    "parts": [
+      {
+        "check": "ranking",
+        "owner": "main",
+        "outputs": [],
+        "needs": [],
+        "state": "pending",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "ties",
+        "owner": "main",
+        "outputs": [],
+        "needs": [],
+        "state": "pending",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "owner": "main",
+        "outputs": [
+          "ties.py"
+        ],
+        "state": "unmapped",
+        "check": null,
+        "origin": "plan",
+        "revision": 2
+      },
+      {
+        "owner": "main",
+        "outputs": [
+          "ranking.py"
+        ],
+        "state": "unmapped",
+        "check": null,
+        "origin": "plan",
+        "revision": 2
+      }
+    ],
+    "search": true,
+    "hierarchy": false,
+    "recovery_chain": false,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "ranking",
+          "ties"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 1
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 2,
+        "step": 3
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 2,
+        "step": 4
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 5
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 6
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 7
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 8
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 9,
+      "tokens_in": 28116,
+      "tokens_out": 1443,
+      "tokens": 29559,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00115245,
+      "cost_estimated": false,
+      "cached_tokens": 16688,
+      "endpoints_used": {
+        "CoreWeave": 9
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 9,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 55,
+        "reasoning_tokens": 0,
+        "visible_chars": 162,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 29559
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null
+    },
+    "edges": [],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "unverified",
+    "gate": "quarantine",
+    "skipped": [
+      "no_unique_topology",
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "swarm-choice",
+    "recovery-yield",
+    "swarm-choice",
+    "preview",
+    "selection",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice"
+  ]
+}

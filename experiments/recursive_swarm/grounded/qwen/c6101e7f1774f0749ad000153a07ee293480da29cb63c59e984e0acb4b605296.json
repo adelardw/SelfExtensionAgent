@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode\n\ndef overlay(url: URL, changes):\n    pairs = list(parse_qsl(url.query, keep_blank_values=True))\n    new_pairs = []\n    seen_keys = {}\n    for key, values in changes:\n        if key not in seen_keys:\n            seen_keys[key] = len(new_pairs)\n        idx = seen_keys[key]\n        if values is None or (isinstance(values, str) and not values):\n            while idx < len(pairs) and pairs[idx][0] == key:\n                pairs.pop(idx)\n                idx -= 1\n        else:\n            vals = list(values) if hasattr(values, '__iter__') else [values]\n            while idx < len(pairs) and pairs[idx][0] == key:\n                pairs.pop(idx)\n                idx -= 1\n            for v in vals:\n                new_pairs.append((key, v))\n    return URL(url._replace(query=urlencode(new_pairs, doseq=True)))",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010681,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1146
+  }
+}

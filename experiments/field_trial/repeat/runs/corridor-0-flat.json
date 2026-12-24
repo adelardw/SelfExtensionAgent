@@ -1,0 +1,127 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main"
+  ],
+  "answer": "\"\"\"\nAlgorithms for finding corridor and mandatory edges in shortest paths.\n\nThis module provides functions to identify edges and vertices that belong to\nall or some minimum-cost paths between two nodes in a directed graph.\n\"\"\"\n\nimport networkx as nx\nfrom networkx.algorithms.shortest_paths.weighted import _weight_function\n\n\n@nx._dispatchable(edge_attrs=\"cost\")\ndef corridor(G, s, t):\n    \"\"\"Returns a set of (u,v) edges belonging to at least one minimum-cost directed s to t path.\n\n    Analyzes a networkx.DiGraph G with positive integer edge cost attribute (default 1).\n    Does not enumerate paths. Nodes can be arbitrary hashables and need not be comparable.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        The graph to analyze. Must have a 'cost' attribute on edges.\n    s : node\n        The source node.\n    t : node\n        The target node.\n\n    Returns\n    -------\n    set\n        A set of tuples (u, v) representing edges that belong to at least one\n        minimum-cost directed path from s to t. If s and t are unreachable from\n        each other, returns an empty set.\n\n    Examples\n    --------\n    >>> G = nx.DiGraph([(0, 1), (0, 2), (1, 3), (2, 3)])\n    >>> G.add_edge(0, 3, cost=5)\n    >>> corridor(G, 0, 3)\n    {(0, 1), (0, 2), (1, 3), (2, 3)}\n    \"\"\"\n    # Check if both nodes exist\n    if s not in G or t not in G:\n        return set()\n\n    # Use Dijkstra's algorithm with the 'cost' attribute\n    weight_func = _weight_function(G, \"cost\")\n\n    # First traversal: compute shortest distances from s to all nodes\n    dist_s = single_source_dijkstra_path_length(G, s, weight=\"cost\")\n\n    # Check if t is reachable from s\n    if t not in dist_s:\n        return set()\n\n    # Second traversal: compute shortest distances from all nodes to t\n    # by reversing the graph and computing distances from t\n    dist_t_rev = single_source_dijkstra_path_length(G.reverse(copy=False), t, weight=\"cost\")\n\n    # An edge (u, v) is in at least one shortest path if:\n    # dist_s[u] + cost(u, v) + dist_t_rev[v] == dist_s[t]\n    min_dist = dist_s[t]\n    corridor_edges = set()\n\n    for u, v, data in G.edges(data=True):\n        cost_uv = data.get(\"cost\", 1)\n        if u in dist_s and v in dist_t_rev:\n            if dist_s[u] + cost_uv + dist_t_rev[v] == min_dist:\n                corridor_edges.add((u, v))\n\n    return corridor_edges\n\n\n@nx._dispatchable(edge_attrs=\"cost\")\ndef mandatory(G, s, t):\n    \"\"\"Returns the set of vertices in EVERY minimum-cost s to t path.\n\n    Calls corridor and returns the set of vertices that appear in every\n    minimum-cost path from s to t, including endpoints.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        The graph to analyze. Must have a 'cost' attribute on edges.\n    s : node\n        The source node.\n    t : node\n        The target node.\n\n    Returns\n    -------\n    set\n        A set of vertices that appear in every minimum-cost path from s to t.\n        If s and t are unreachable, returns an empty set.\n        When s == t, returns {s}.\n\n    Examples\n    --------\n    >>> G = nx.DiGraph([(0, 1), (0, 2), (1, 3), (2, 3)])\n    >>> G.add_edge(0, 3, cost=5)\n    >>> mandatory(G, 0, 3)\n    {0, 3}\n    \"\"\"\n    # Special case: s == t\n    if s == t:\n        return {s}\n\n    # Get all edges in at least one shortest path\n    corridor_edges = corridor(G, s, t)\n\n    if not corridor_edges:\n        return set()\n\n    # Find vertices that are part of ALL shortest paths\n    # A vertex v is in every shortest path if it lies on every edge in the corridor\n    # We check this by seeing if removing v disconnects all corridor edges\n    \n    # Alternative approach: use flow-based reasoning\n    # A vertex v is mandatory if there's no alternative path avoiding v\n    # This is equivalent to checking if v is in the intersection of all shortest paths\n    \n    # Build adjacency of corridor edges\n    corridor_vertices = set()\n    for u, v in corridor_edges:\n        corridor_vertices.add(u)\n        corridor_vertices.add(v)\n\n    # For each vertex in the corridor, check if it's essential\n    mandatory_vertices = set(corridor_vertices)\n    \n    # Remove s and t initially, then check intermediate vertices\n    # Actually, s and t are always in every path (if path exists)\n    # So we only need to check intermediate vertices\n    \n    # More efficient approach: \n    # A vertex v is in every shortest path iff:\n    # 1. v is on some shortest path (already filtered by corridor)\n    # 2. There is no shortest path from s to t that avoids v\n    \n    # To check condition 2 efficiently:\n    # Compute shortest paths in G without v, and see if any still has length equal to min_dist\n    \n    # But this could be expensive. Let's use a different characterization:\n    # v is mandatory iff all shortest paths go through v\n    # This happens when v separates s from t in the subgraph of shortest-path edges\n    \n    # Build the subgraph of corridor edges\n    H = nx.DiGraph(corridor_edges)\n    \n    # Check connectivity from s to t in H\n    # If removing v disconnects s from t in H, then v is mandatory\n    \n    # However, we need to be careful: the corridor might have multiple components\n    # but still form a valid path structure\n    \n    # Simpler approach: iterate through all vertices and test\n    # Since we're looking for polynomial time, and the number of vertices is n,\n    # doing n shortest path computations is O(n * (E + V log V)) which is acceptable\n    \n    # But wait, we can do better using the corridor structure itself\n    # In the corridor subgraph, find articulation points that separate s from t\n    \n    # Even simpler: use the fact that we already have distances\n    # v is mandatory iff:\n    # - dist_s[s_to_v] + dist_v_to_t = dist_s[t] for all shortest paths\n    # - AND there's no way to bypass v while maintaining the total distance\n    \n    # Let's implement the direct check:\n    # For each candidate vertex v, temporarily remove it and check if\n    # there's still a shortest path from s to t\n    \n    # Optimization: only check vertices that are actually in the corridor\n    candidates = list(corridor_vertices - {s, t})\n    \n    for v in candidates:\n        # Create a temporary graph without v\n        temp_G = G.copy()\n        temp_G.remove_node(v)\n        \n        # Check if there's still a shortest path\n        new_dist = single_source_dijkstra_path_length(temp_G, s, weight=\"cost\")\n        if t not in new_dist or new_dist[t] != min_dist:\n            # No shortest path exists without v, so v is mandatory\n            mandatory_vertices.add(v)\n        else:\n            # Shortest path still exists without v, so v is not mandatory\n            mandatory_vertices.discard(v)\n    \n    # Add s and t back (they're always mandatory if a path exists)\n    mandatory_vertices.add(s)\n    mandatory_vertices.add(t)\n    \n    return mandatory_vertices\n\n\n# Import necessary functions from weighted.py\nfrom networkx.algorithms.shortest_paths.weighted import (\n    single_source_dijkstra_path_length,\n)",
+  "arm": "flat",
+  "case": "corridor",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "72033b3ba7b1fa38da09163cc2e5fee4944fba41d3e7b60200e95fd5035431c1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2606,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2606,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2606,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "095c13d545c191969b96fb53d6669c59c054f343b1770ea6a53a26a36cade405",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "427a641b6b9d69409ed95cc7cc4e0a231330dfc05a1336d7e79f4c72fae852fc",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "eea5ba7fda3d3ff3814e3774ed7b7936e931772e84998386bd928cdefee97460",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "72033b3ba7b1fa38da09163cc2e5fee4944fba41d3e7b60200e95fd5035431c1",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 33.246,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 1536,
+    "calls": 7,
+    "cost": 0.00268936,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2007,
+    "tokens": 26467,
+    "tokens_in": 15149,
+    "tokens_out": 11318,
+    "truncated_outputs": 2
+  }
+}

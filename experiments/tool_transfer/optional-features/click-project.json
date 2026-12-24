@@ -1,0 +1,83 @@
+{
+  "actions": [
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    }
+  ],
+  "admissions": 8,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "click",
+  "elapsed": 7.335,
+  "exported": [],
+  "label": "project",
+  "mode": "project",
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Optional, Tuple\n\nfrom .exceptions import BadParameter\nfrom .types import ParamType\n\n\nclass Window(ParamType):\n    name = 'window'\n\n    def convert(self, value, param, ctx):\n        if not isinstance(value, str):\n            raise BadParameter(f\"Expected string, got {type(value).__name__}\", param)\n\n        value = value.strip()\n        if '..' not in value:\n            raise BadParameter(\"Window format requires '..' separator\", param)\n\n        parts = value.split('..')\n        if len(parts) != 2:\n            raise BadParameter(\"Invalid window format\", param)\n\n        low_str, high_str = parts[0].strip(), parts[1].strip()\n\n        def parse_duration(s):\n            if not s:\n                raise BadParameter(\"Duration cannot be empty\", param)\n            # Parse h,m,s with strictly descending units and no repeats\n            # Format: digits followed by unit, e.g., \"2h\", \"5m\", \"30s\"\n            match = re.match(r'^(\\d+)([hms])$', s)\n            if not match:\n                raise BadParameter(f\"Invalid duration format: {s}\", param)\n            \n            num_str, unit = match.groups()\n            num = int(num_str)\n            \n            if unit == 'h':\n                total = num * 3600\n            elif unit == 'm':\n                total = num * 60\n            else:  # unit == 's'\n                total = num\n            return total\n        \n        try:\n            low = parse_duration(low_str)\n            high = parse_duration(high_str)\n        except (ValueError, IndexError) as e:\n            raise BadParameter(f\"Invalid duration: {value}\", param) from e\n\n        if low > high:\n            raise BadParameter(\"LOW must be <= HIGH\", param)\n\n        return (low, high)\n",
+  "source_hash": "7ffb2afc041dab4be63459c5511fb87a98e2b48be74a66fd38607eb2b1a9c2f1",
+  "stage": 2,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 2432,
+    "calls": 8,
+    "cost": 0.00212882,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 8,
+    "tokens": 24754,
+    "tokens_in": 23619,
+    "tokens_out": 1135,
+    "truncated_outputs": 0
+  }
+}

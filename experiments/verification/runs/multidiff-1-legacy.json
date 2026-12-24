@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nBag difference utilities.\n\"\"\"\nfrom __future__ import annotations\n\nfrom collections import defaultdict\nfrom typing import Iterable, List, Tuple, Any\n\n\ndef unmatched(left: Iterable[Any], right: Iterable[Any]) -> Tuple[List[int], List[int]]:\n    \"\"\"\n    Compare two event logs, respecting multiplicities.\n\n    Keys are arbitrary hashable objects, including None and tuples.\n\n    Takes two single-pass iterators of keys. Match the first occurrence of a key\n    on the left with its first on the right, etc. Return a tuple\n    (unmatched_left_positions, unmatched_right_positions) of lists of\n    zero-based positions in ascending order.\n\n    Parameters\n    ----------\n    left : Iterable[Any]\n        Left iterator of keys.\n    right : Iterable[Any]\n        Right iterator of keys.\n\n    Returns\n    -------\n    Tuple[List[int], List[int]]\n        (unmatched_left_positions, unmatched_right_positions).\n\n    Notes\n    -----\n    Expected O(n + m) time where n and m are lengths of left and right.\n    \"\"\"\n    # Build queues of right positions per key\n    right_queues = defaultdict(list)\n    for idx, key in enumerate(right):\n        right_queues[key].append(idx)\n\n    left_unmatched: List[int] = []\n    for idx, key in enumerate(left):\n        if right_queues[key]:\n            # Match with the first unused right occurrence\n            right_queues[key].pop(0)\n        else:\n            left_unmatched.append(idx)\n\n    # Collect remaining right positions\n    right_unmatched: List[int] = []\n    for positions in right_queues.values():\n        right_unmatched.extend(positions)\n    right_unmatched.sort()\n\n    return left_unmatched, right_unmatched",
+  "arm": "legacy",
+  "case": "multidiff",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b91c33afd421a4f43d87c20bbf98a4ce002217a329be3bde4a2bb4e69d186ce3",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "b91c33afd421a4f43d87c20bbf98a4ce002217a329be3bde4a2bb4e69d186ce3",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/bag_diff.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 23.2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2288,
+    "calls": 2,
+    "cost": 0.000507,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 1026,
+    "tokens": 7850,
+    "tokens_in": 6306,
+    "tokens_out": 1544,
+    "truncated_outputs": 0
+  }
+}

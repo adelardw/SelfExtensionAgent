@@ -1,0 +1,63 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Corridor and mandatory vertices for minimum-cost directed paths.\n\nProvides :func:`corridor` and :func:`mandatory` for a directed graph with\npositive integer edge costs.\n\n\"\"\"\nfrom __future__ import annotations\n\nimport math\nfrom typing import Dict, Iterable, Set, Tuple\n\nimport networkx as nx\n\n__all__ = [\"corridor\", \"mandatory\"]\n\n\ndef corridor(G: nx.DiGraph, s: object, t: object) -> Set[Tuple]:\n    \"\"\"Return the set of edges that belong to at least one minimum-cost\n\n    directed path from source :param s: to target :param t:.\n\n    Parameters\n    ----------\n    G : networkx.DiGraph\n        Directed graph with positive integer edge costs. Edge cost is stored\n        under the attribute ``cost`` (default value 1).\n    s, t : hashable\n        Source and target nodes (must be in G).\n\n    Returns\n    -------\n    set of (u, v) edges\n        Edges (u, v) that appear in at least one minimum-cost directed path\n        from s to t.  If s and t are the same node, the empty set is returned\n        because a path of length zero has no edges.  If t is not reachable from\n        s, an empty set is returned.\n\n    Notes\n    -----\n    The algorithm performs two single-source shortest-distance traversals:\n    one from s forward and one from t backward (on the reversed graph).\n    An edge (u, v) belongs to some minimum-cost s-t path iff\n\n        d_s[u] + cost(u, v) + d_t[v] == d_s[t],\n\n    where d_s[x] is the shortest distance from s to x and d_t[x] is the\n    shortest distance from x to t (i.e., the shortest distance from t to x in\n    the reversed graph).  The set of such edges is returned.\n\n    \"\"\"\n    # Edge case: trivial path of length zero\n    if s == t:\n        return set()\n\n    # Ensure nodes exist\n    if s not in G or t not in G:\n        return set()\n\n    # Forward distances from s\n    d_s = nx.single_source_shortest_path_length(G, s)\n    if t not in d_s:\n        return set()\n    dist_s_t = d_s[t]\n\n    # Reverse distances from t (i.e., distances to t)\n    # Build reversed graph with same edge costs\n    H = G.reverse()\n    d_t = nx.single_source_dijkstra_path_length(H, t, weight=\"cost\")\n    if s not in d_t:\n        # Should not happen if t reachable from s, but be safe\n        return set()\n\n    # Collect edges (u, v) that satisfy the equality\n    edges = set()\n    for u in G.nodes():\n        for v in G.successors(u):\n            # Retrieve cost; default 1 if attribute missing\n            cost = G.get_edge_attribute(G[u][v], \"cost\", default=1)\n            # Check that both distances are finite\n            if d_s[u] != math.inf and d_t[v] != math.inf:\n                if d_s[u] + cost + d_t[v] == dist_s_t:\n                    edges.add((u, v))\n    return edges\n\n\ndef mandatory(G: nx.DiGraph, s: object, t: object) -> Set:\n    \"\"\"Return the set of vertices that belong to every minimum-cost\n\n    directed path from source :param s: to target :param t:.\n\n    Parameters\n    ----------\n    G : networkx.DiGraph\n        Directed graph with positive integer edge costs. Edge cost is stored\n        under the attribute ``cost`` (default value 1).\n    s, t : hashable\n        Source and target nodes (must be in G).\n\n    Returns\n    -------\n    set of vertices\n        Vertices that appear in all minimum-cost directed paths from s to t.\n        If s == t, the set {s} is returned.  If t is not reachable from s,\n        an empty set is returned.\n\n    Notes\n    -----\n    The algorithm first computes the corridor edges (edges that belong to at\n    least one minimum-cost s-t path).  It then builds the DAG induced by those\n    edges and counts, for each vertex, the number of shortest paths from s to\n    that vertex and from that vertex to t within the corridor DAG.  A vertex v\n    lies on every minimum-cost s-t path iff\n\n        (i)  d_s[v] + d_t[v] == d_s[t],\n        (ii) the number of shortest s->v paths times the number of shortest\n             v->t paths equals the total number of shortest s->t paths.\n\n    The counting uses exact integers (Python's arbitrary precision) and works\n    in polynomial time because the corridor DAG has at most |E| edges.\n\n    \"\"\"\n    if s == t:\n        return {s}\n\n    # Compute corridor edges\n    corridor_edges = corridor(G, s, t)\n    if not corridor_edges:\n        # No corridor edges means either unreachable or trivial zero-length\n        # (but s != t already handled)\n        return set()\n\n    # Build the corridor DAG (only edges that can be part of a minimum-cost\n    # s-t path)\n    D = nx.DiGraph()\n    D.add_nodes_from(G.nodes(data=False))\n    for u, v in corridor_edges:\n        # Add edge with its cost\n        cost = G.get_edge_attribute(G[u][v], \"cost\", default=1)\n        D.add_edge(u, v, cost=cost)\n\n    # Forward distances from s in the corridor DAG (recompute to be safe)\n    d_s = nx.single_source_shortest_path_length(D, s, weight=\"cost\")\n    if t not in d_s:\n        return set()\n    dist_s_t = d_s[t]\n\n    # Count number of shortest paths from s to each node in the corridor DAG\n    # Use DP in topological order (D is a DAG because all edges satisfy the\n    # equality condition and costs are positive).\n    # Get topological order\n    topo = list(nx.topological_nodes(D))\n    # Map node -> index for quick lookup\n    idx = {node: i for i, node in enumerate(topo)}\n    # Initialize counts\n    cnt_s = {node: 0 for node in D.nodes()}\n    cnt_s[s] = 1\n    for u in topo:\n        if u == s:\n            continue\n        # Sum over incoming corridor edges\n        total = 0\n        for pred in D.predecessors(u):\n            if pred in cnt_s and d_s[pred] + D[pred][u][\"cost\"] == d_s[u]:\n                total += cnt_s[pred]\n        cnt_s[u] = total\n\n    # Backward distances to t in the corridor DAG\n    d_t = nx.single_source_shortest_path_length(D.reverse(), t, weight=\"cost\")\n    # Count number of shortest paths from each node to t\n    cnt_t = {node: 0 for node in D.nodes()}\n    cnt_t[t] = 1\n    # Process nodes in reverse topological order\n    for u in reversed(topo):\n        if u == t:\n            continue\n        total = 0\n        for succ in D.successors(u):\n            if succ in cnt_t and d_t[succ] + D[u][succ][\"cost\"] == d_t[u]:\n                total += cnt_t[succ]\n        cnt_t[u] = total\n\n    total_paths = cnt_s[t]  # number of shortest s-t paths in corridor DAG\n\n    # Collect mandatory vertices\n    mandatory_vertices = set()\n    for v in D.nodes():\n        if d_s[v] != math.inf and d_t[v] != math.inf and d_s[v] + d_t[v] == dist_s_t:\n            # Check if all shortest paths go through v\n            if cnt_s[v] * cnt_t[v] == total_paths:\n                mandatory_vertices.add(v)\n\n    # Always include s and t if they satisfy the condition (they always do)\n    # but the counting already includes them; still ensure they are in set\n    if s in D.nodes() and d_s[s] + d_t[s] == dist_s_t and cnt_s[s] * cnt_t[s] == total_paths:\n        mandatory_vertices.add(s)\n    if t in D.nodes() and d_s[t] + d_t[t] == dist_s_t and cnt_s[t] * cnt_t[t] == total_paths:\n        mandatory_vertices.add(t)\n\n    return mandatory_vertices",
+  "arm": "solo",
+  "case": "corridor",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 56.893,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 11296,
+    "calls": 8,
+    "cost": 0.00199224,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3565,
+    "tokens": 32022,
+    "tokens_in": 25586,
+    "tokens_out": 6436,
+    "truncated_outputs": 1
+  }
+}

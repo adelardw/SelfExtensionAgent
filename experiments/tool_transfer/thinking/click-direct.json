@@ -1,0 +1,71 @@
+{
+  "actions": [
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    }
+  ],
+  "admissions": 8,
+  "author_tools": {},
+  "case": "click",
+  "elapsed": 12.285,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Any, Optional, Union\n\nfrom .exceptions import BadParameter\nfrom .types import ParamType\n\n\nclass Duration(ParamType):\n    \"\"\"A parameter type for unsigned durations in hours, minutes, and seconds.\"\"\"\n\n    name = 'duration'\n\n    # Pattern: optional leading/trailing whitespace stripped, then components\n    # Each component is digits followed by h/m/s, in strictly decreasing order\n    # No repeats allowed, ASCII digits only, no internal whitespace\n    _pattern = re.compile(r'^\\s*(\\d+h)?(\\d+m)?(\\d+s)?\\s*$')\n\n    def convert(self, value: Any, param: Optional['Parameter'], ctx: Optional[Any]) -> int:\n        if isinstance(value, bool):\n            raise BadParameter('Duration cannot be a boolean.')\n        \n        if isinstance(value, int) and not isinstance(value, bool):\n            return value\n        \n        if not isinstance(value, str):\n            raise BadParameter(f'Duration must be an integer or string, not {type(value).__name__}.')\n        \n        value = value.strip()\n        if not value:\n            raise BadParameter('Duration cannot be empty.')\n        \n        match = self._pattern.match(value)\n        if not match:\n            raise BadParameter(f'Invalid duration format \"{value}\". Expected format like 2h3m4s.')\n        \n        def parse_component(component):\n            if component is None:\n                return 0\n            return int(component[:-1])\n        \n        hours = parse_component(match.group(1))\n        minutes = parse_component(match.group(2))\n        seconds = parse_component(match.group(3))\n        \n        # Check strictly decreasing order: if both hours and minutes exist, hours > minutes\n        # If both minutes and seconds exist, minutes > seconds\n        # If all three exist, hours > minutes > seconds\n        if hours > 0 and minutes > 0 and hours <= minutes:\n            raise BadParameter(f'Duration components must be in strictly decreasing order. Got \"{value}\".')\n        \n        if minutes > 0 and seconds > 0 and minutes <= seconds:\n            raise BadParameter(f'Duration components must be in strictly decreasing order. Got \"{value}\".')\n        \n        total_seconds = hours * 3600 + minutes * 60 + seconds\n        return total_seconds\n",
+  "source_hash": "b07759d8ef1c5766834d5aacdb637b4bfdce2e76811d4eabea27ae2f04b8d984",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00255417,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1428,
+    "reasoning_usage_calls": 8,
+    "tokens": 27939,
+    "tokens_in": 23455,
+    "tokens_out": 4484,
+    "truncated_outputs": 0
+  }
+}

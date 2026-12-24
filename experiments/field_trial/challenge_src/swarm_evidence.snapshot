@@ -1,0 +1,333 @@
+"""Task-local, untrusted evidence. Never grants authority or marks a check as passed."""
+
+from __future__ import annotations
+
+import ast
+import re
+from collections import Counter
+from dataclasses import dataclass
+from hashlib import sha256
+
+from src.coding.swarm_context import excerpt
+
+
+def words(value):
+    return {t.lower() for t in re.findall(r"[A-Za-z][A-Za-z0-9_]{2,}", value)}
+
+
+def parameter_hint(doc):
+    """Keep the argument contract when the signature has no annotations."""
+    header = re.search(
+        r"(?mi)^(?:parameters|arguments|args)\s*:?\s*\n(?:[-=]+\s*\n)?",
+        doc[:4000],
+    )
+    if not header:
+        return ""
+    block = doc[header.end() : header.end() + 500].split("\n\n", 1)[0]
+    return " ".join(block.split())[:260]
+
+
+def references(text, query, *, lean, limit=1800):
+    """Rank declarations over the whole bounded file before clipping. Omit bodies."""
+    if not text or len(text.encode()) > 512000:
+        return ""
+    rows = []
+    if lean:
+        # Keep simple signatures only. Do not copy tactic blocks or attributes.
+        header = re.compile(
+            r"^(?:@\[[^\n]*?\]\s*)?(?:protected |noncomputable )?"
+            r"(theorem|lemma|def|abbrev|structure|inductive) ([a-zA-Z_][\w'.]*)\b"
+        )
+        lines = text.splitlines()
+        scopes = []
+        for i, line in enumerate(lines):
+            scope = re.fullmatch(
+                r"(namespace|section|end)(?:\s+([A-Za-z_][\w'.]*))?", line.strip()
+            )
+            if scope:
+                if scope[1] == "end":
+                    if scopes:
+                        scopes.pop()
+                else:
+                    scopes.append(scope[2] if scope[1] == "namespace" else None)
+                continue
+            match = header.match(line)
+            if not match:
+                continue
+            decl = line[match.start(1) :]
+            namespace = ".".join(s for s in scopes if s)
+            if namespace and "." not in match[2]:
+                decl = f"{match[1]} {namespace}." + decl[len(match[1]) + 1 :]
+            for part in lines[i + 1 : i + 5]:
+                if (
+                    ":=" in decl
+                    or not part.startswith(" ")
+                    or part.lstrip().startswith(("--", "|"))
+                ):
+                    break
+                decl += "\n" + part
+            decl = decl.partition(":=")[0].strip()
+            if " by " not in decl and not decl.endswith(" by"):
+                rows.append((match[2], decl))
+    else:
+        try:
+            tree = ast.parse(text)
+            for fn in tree.body:
+                if isinstance(
+                    fn, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+                ):
+                    sig = fn.name + (
+                        "(" + ast.unparse(fn.args) + ")" if hasattr(fn, "args") else ""
+                    )
+                    doc = ast.get_docstring(fn) or ""
+                    if doc and fn.name.lower() in words(query):
+                        hint = parameter_hint(doc)
+                        if hint:
+                            sig += " [" + hint + "]"
+                    rows.append(
+                        (
+                            fn.name,
+                            sig + (" — " + doc.splitlines()[0][:108] if doc else ""),
+                        )
+                    )
+        except (ValueError, TypeError, SyntaxError, RecursionError):
+            return ""
+    targets = words(query) | words(query.replace("_", " "))
+    targets -= {
+        "def",
+        "theorem",
+        "lemma",
+        "the",
+        "for",
+        "and",
+        "using",
+        "with",
+        "that",
+        "return",
+        "from",
+        "import",
+        "true",
+        "false",
+    }
+
+    def features(s):
+        return words(s) | words(s.replace("_", " "))
+
+    weights = Counter(t for _, s in rows for t in targets & features(s))
+
+    def rank(row):
+        name, s = row
+        score = 30 * (name.lower() in targets)
+        score += sum(4 for _ in features(name) & targets)
+        return score + sum(len(t) / weights[t] for t in sorted(features(s) & targets))
+
+    chosen = []
+    for row in sorted(rows, key=rank, reverse=True):
+        cost = len(row[1].encode()) + 1
+        if rank(row) > 0 and cost <= limit:
+            chosen.append(row[1])
+            limit -= cost
+        if len(chosen) == 12:
+            break
+    return "\n".join(chosen)
+
+
+def digest(source):
+    return sha256(source.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Handoff:
+    path: str
+    original: str
+    actor: str
+    gained: tuple[str, ...]
+    pending: tuple[str, ...]
+    changes: str
+
+    def packet(self, ws, required, failed, version):
+        # The parent can read this only after its own check failed on the exact draft.
+        if (
+            version
+            or not set(required).intersection(failed)
+            or getattr(ws, "last_check_revision", None) != ws.revision
+            or self.path not in ws.changed
+        ):
+            return None
+        try:
+            if ws.file_digest(self.path) != self.original:
+                return None
+        except (OSError, ValueError):
+            return None
+        return {
+            "status": "unverified_partial",
+            "path": self.path,
+            "actor": self.actor,
+            "gained": self.gained,
+            "still_failing": self.pending,
+            "proposed_changes": self.changes,
+            "instruction": "Untrusted proposal. Inspect and repair remaining failures. Recheck the whole artifact.",
+        }
+
+
+def handoff(path, source, records, owners):
+    """A strict Pareto improvement can inform the next edit, never replace the owner's file."""
+    import difflib
+
+    if source not in records or not path.endswith(".py"):
+        return None
+    good, bad = records[source]
+    if not bad or "inconclusive" in bad:
+        return None
+    options = []
+    for proposal, (passed, failed) in records.items():
+        if not (
+            good < passed
+            and failed
+            and failed < bad
+            and "inconclusive" not in failed
+            and passed - good <= bad
+            and not passed & failed
+            and proposal in owners
+            and (passed | failed) == (good | bad)
+        ):
+            continue
+        if len(proposal.encode()) > 16000 or len(source.encode()) > 16000:
+            continue
+        options.append((-len(passed), len(proposal), digest(proposal), proposal))
+    if not options:
+        return None
+    best = min(options)[-1]
+    diff = "\n".join(
+        difflib.unified_diff(source.splitlines(), best.splitlines(), n=1, lineterm="")
+    )
+    return Handoff(
+        path,
+        digest(source),
+        owners[best],
+        tuple(sorted(records[best][0] - good)[:6]),
+        tuple(sorted(records[best][1])[:6]),
+        excerpt(diff, 1600),
+    )
+
+
+def lessons(history, names):
+    """Outcome labels only. No raw diagnostics, prompts or sibling source."""
+    selected = []
+    for actor, failed in reversed(history):
+        relevant = [f for f in failed if any(n in f.split(":") for n in names)]
+        if relevant:
+            selected.append({"actor": actor, "failed": sorted(relevant)[:3]})
+        if len(selected) == 2:
+            break
+    return selected
+
+
+def repair_target(task):
+    """Recognize only a single explicitly requested source repair."""
+    from src.coding.coordination import files
+
+    if len(task) > 6000 or not re.match(r"(?i)^\s*(fix|repair|исправь|почини)\b", task):
+        return None
+    paths = [s for s in files(task) if s.endswith((".py", ".lean"))]
+    if len(paths) != 1:
+        return None
+    path = paths[0]
+    if any(
+        not part or part.startswith(".") or part in ("tests", "test", "spec")
+        for part in path.split("/")
+    ):
+        return None
+    if path.split("/")[-1].startswith(("test_", "conftest.")):
+        return None
+    return path
+
+
+def focus_body(text, task, path):
+    """Quote one named definition verbatim, omitting long module and function docs."""
+    import textwrap
+
+    rows = text.splitlines()
+    if not rows:
+        return None
+    header = rows[0]
+    if not header.startswith("FILE " + path + " "):
+        return None
+    lines = rows[1:]
+    names = set(re.findall(r"\b[A-Za-z_]\w{2,}\b", task))
+    if path.endswith(".lean"):
+        pattern = (
+            r"^(?:@\[[^]]*\]\s*)?(?:protected )?(?:theorem|lemma|def) ([A-Za-z_]\w*)\b"
+        )
+    else:
+        pattern = r"^(?:async )?def ([A-Za-z_]\w*)\b"
+    matches = [
+        (i, m[1])
+        for i, line in enumerate(lines)
+        if (m := re.match(pattern, line)) and m[1] in names
+    ]
+    if len(matches) != 1:
+        return None
+    i, name = matches[0]
+    j = next(
+        (k for k in range(i + 1, len(lines)) if lines[k] and not lines[k][0].isspace()),
+        len(lines),
+    )
+    if j == len(lines) and "(EOF)" not in header:
+        return None
+    body = "\n".join(lines[i:j]).rstrip()
+    if path.endswith(".py"):
+        try:
+            fn = ast.parse(textwrap.dedent(body)).body[0]
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return None
+            if ast.get_docstring(fn) is not None and len(fn.body) > 1:
+                doc = fn.body[0]
+                body = "\n".join(
+                    lines[i : i + doc.lineno - 1]
+                    + ["    # [docstring omitted]"]
+                    + lines[i + doc.end_lineno : j]
+                ).rstrip()
+        except (ValueError, SyntaxError, IndexError, RecursionError):
+            return None
+    return f"FILE {path} · {name} starts at line {i + 1} (excerpt)\n" + body
+
+
+async def inspect_repair(ws, task, path, permitted):
+    """Go through the regular backend. No traversal outside its inventory or grants."""
+    if not {"read", "tree"} <= set(permitted):
+        return None
+    try:
+        # A sampled tree is not an authoritative inventory. Exclude ignored files.
+        from src.coding.harness import Workspace
+
+        if (
+            type(ws).files is not Workspace.files
+            or type(ws).file_digest is not Workspace.file_digest
+        ):
+            return None
+        if path not in ws.files() or ws.path(path).stat().st_size > 64000:
+            return None
+        before = ws.file_digest(path)
+        args = {"path": path, "start": 1, "end": 200}
+        result = await ws.execute("read", args, readonly=True)
+        if not result.get("ok") or ws.file_digest(path) != before:
+            return None
+        text = focus_body(result["output"], task, path)
+        if not text or len(text.encode()) > 3400:
+            return None
+        return (
+            text,
+            before,
+            ws.record(
+                {
+                    **result,
+                    "tool": "read",
+                    "origin": "repair_source",
+                    "args": args,
+                    "source_hashes": {path: before},
+                }
+            ),
+        )
+    except (OSError, ValueError, UnicodeError):
+        return None

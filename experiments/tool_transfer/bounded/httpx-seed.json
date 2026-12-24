@@ -1,0 +1,118 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value (seconds or HTTP date) to integer seconds",
+        "js_body": "const re = /^(\\d+)$/;\nif (!data || typeof data !== 'string') return null;\nconst m = data.trim().match(re);\nif (!m) {\n  // Try HTTP date parsing (simplified - would need full Date.parse in real impl)\n  const d = new Date(data.trim());\n  if (isNaN(d.getTime())) return null;\n  // Check timezone-aware by assuming valid ISO-like format with offset\n  if (!/\\+[0-9]{2}:[0-9]{2}$/.test(data.trim()) && !/-[0-9]{2}:[0-9]{2}$/.test(data.trim())) return null;\n  return Math.floor(d.getTime() / 1000);\n}\nreturn parseInt(m[1], 10);",
+        "name": "parse_retry_after",
+        "tests": "[[\"12\", 12], [\"Mon, 01 Jan 2024 00:01:30 GMT\", null]]"
+      },
+      "ok": true,
+      "output": "parse_retry_after passed 2 examples twice. Call use_tool with fresh JSON input.",
+      "receipt": {
+        "action": "make_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "99032a19a2e298307edcf69afcb804bf032837f1e4ff70a78018d1e0e68b5938"
+      }
+    },
+    {
+      "action": "use_tool",
+      "args": {
+        "input": "[\"Mon, 01 Jan 2024 00:01:30 +0530\", null]",
+        "name": "parse_retry_after"
+      },
+      "ok": true,
+      "output": "null",
+      "receipt": {
+        "action": "use_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "99032a19a2e298307edcf69afcb804bf032837f1e4ff70a78018d1e0e68b5938"
+      }
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 11, in <module>\n    assert run(429,'12')==12\n           ^^^^^^^^^^^^^^^^^\nAssertionError\n"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    }
+  ],
+  "admissions": 10,
+  "author_tools": {
+    "events": [
+      {
+        "action": "make_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "99032a19a2e298307edcf69afcb804bf032837f1e4ff70a78018d1e0e68b5938"
+      },
+      {
+        "action": "use_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "99032a19a2e298307edcf69afcb804bf032837f1e4ff70a78018d1e0e68b5938"
+      }
+    ],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 16.513,
+  "exported": [],
+  "label": "seed",
+  "mode": "project",
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "\"\"\"Backoff utilities for httpx.\"\"\"\n\nfrom __future__ import annotations\n\nimport datetime\nimport email.utils\nimport re\nfrom typing import Optional\n\n\ndef retry_delay(response: \"httpx.Response\", now: datetime.datetime, cap: int) -> Optional[int]:\n    \"\"\"Calculate the delay before retrying a request based on Retry-After header.\n    \n    Args:\n        response: The HTTP response to check for Retry-After header.\n        now: Current time as an aware datetime object.\n        cap: Maximum delay in seconds (nonnegative integer).\n    \n    Returns:\n        Delay in seconds rounded up to next whole second, clamped to [0, cap],\n        or None if status is not 429 or 503, or if Retry-After is missing/malformed.\n    \"\"\"\n    # Only consider 429 and 503 status codes\n    if response.status_code not in (429, 503):\n        return None\n    \n    retry_after = response.headers.get(\"Retry-After\")\n    if retry_after is None:\n        return None\n    \n    # Parse the Retry-After value\n    parsed_seconds = _parse_retry_after(retry_after)\n    if parsed_seconds is None:\n        return None\n    \n    # Calculate delay from now\n    delay = parsed_seconds - now.timestamp()\n    \n    # Round up to next whole second if positive\n    if delay > 0:\n        delay = -(-delay // 1)  # Ceiling division for positive numbers\n    else:\n        delay = 0\n    \n    # Clamp to [0, cap]\n    delay = max(0, min(delay, cap))\n    \n    return delay\n\n\ndef _parse_retry_after(value: str) -> Optional[int]:\n    \"\"\"Parse Retry-After header value to integer seconds.\n    \n    Args:\n        value: The Retry-After header value.\n    \n    Returns:\n        Integer seconds since epoch, or None if parsing fails.\n    \"\"\"\n    if not isinstance(value, str):\n        return None\n    \n    value = value.strip()\n    if not value:\n        return None\n    \n    # Try parsing as ASCII unsigned whole seconds first\n    match = re.match(r'^(\\d+)$', value)\n    if match:\n        try:\n            seconds = int(match.group(1))\n            if seconds >= 0:\n                return seconds\n        except ValueError:\n            pass\n    \n    # Try parsing as HTTP date\n    try:\n        # Use email.utils.parsedate_to_datetime which handles HTTP dates\n        dt = email.utils.parsedate_to_datetime(value)\n        \n        # Check if timezone-aware\n        if dt.tzinfo is None:\n            return None\n        \n        # Convert to UTC timestamp\n        timestamp = dt.timestamp()\n        \n        # Return as integer seconds\n        return int(timestamp)\n    except (ValueError, TypeError, OverflowError):\n        return None\n",
+  "source_hash": "0ab7ee1970ddddafad8b2782f25e73bfc7ccc9ebc8685eaae77c8dd3693f2c67",
+  "stage": 1,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00461473,
+    "cost_estimated": true,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 28513,
+    "tokens_in": 25177,
+    "tokens_out": 3336,
+    "truncated_outputs": 0
+  }
+}

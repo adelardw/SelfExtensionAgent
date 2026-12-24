@@ -1,0 +1,99 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "code": "def parse_retry_after(value):\n    \"\"\"Parse Retry-After header value.\n    \n    Args:\n        value: Header value string\n    \n    Returns:\n        int: Seconds to wait if valid ASCII unsigned whole seconds\n        datetime: Timezone-aware datetime if valid HTTP date\n        None: If malformed, whitespace-only, timezone-naive, or non-numeric/non-date\n    \"\"\"\n    if value is None:\n        return None\n    \n    # Strip surrounding whitespace - this is valid per spec\n    value = value.strip()\n    \n    if not value:\n        return None\n    \n    # Try parsing as ASCII unsigned whole seconds first\n    # Must be digits only (no leading zeros except single 0)\n    if value.isdigit():\n        try:\n            seconds = int(value)\n            if seconds >= 0:\n                return seconds\n        except ValueError:\n            pass\n        return None\n    \n    # Try parsing as HTTP date\n    # HTTP date format: RFC 1123, RFC 850, or ANSI C\n    import re\n    from datetime import datetime, timezone\n    \n    # Common HTTP date patterns\n    patterns = [\n        # RFC 1123: Sun, 06 Nov 1994 08:49:37 GMT\n        r'^(Sun|Mon|Tue|Wed|Thu|Fri|Sat),\\s+(\\d{2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s+(\\d{4})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+([A-Z]{3,4})$',\n        # RFC 850: Sunday, 06-Nov-94 08:49:37 GMT\n        r'^(Sun|Mon|Tue|Wed|Thu|Fri|Sat),\\s+(\\w+)\\s+(\\d{2})-(\\w+)-(\\d{2})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+([A-Z]{3,4})$',\n        # ANSI C: Sun Jun  4 11:22:33 1995\n        r'^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\\s+(\\w+)\\s+(\\d{1,2})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+(\\d{4})$',\n    ]\n    \n    days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']\n    months = {'Jan':1,'Feb':2,'Mar':3,'Apr':4,'May':5,'Jun':6,'Jul':7,'Aug':8,'Sep':9,'Oct':10,'Nov':11,'Dec':12}\n    month_names = {'jan':'Jan','feb':'Feb','mar':'Mar','apr':'Apr','may':'May',\n                   'jun':'Jun','jul':'Jul','aug':'Aug','sep':'Sep','oct':'Oct',\n                   'nov':'Nov','dec':'Dec'}\n    \n    def make_aware(dt_naive):\n        \"\"\"Convert naive datetime to UTC-aware.\"\"\"\n        return dt_naive.replace(tzinfo=timezone.utc)\n    \n    # Try RFC 1123\n    m = re.match(patterns[0], value, re.IGNORECASE)\n    if m:\n        day_name, day, month, year, hour, minute, second, tz = m.groups()\n        day_num = int(day)\n        month_num = months.get(month.upper())\n        if month_num is None:\n            return None\n        try:\n            dt = datetime(int(year), month_num, day_num, int(hour), int(minute), int(second))\n            # Check timezone indicator\n            tz_str = tz.upper()\n            if tz_str in ('GMT','UTC'):\n                return make_aware(dt)\n            elif tz_str == 'EDT':\n                # EDT is UTC-4\n                from datetime import timedelta\n                offset = timedelta(hours=-4)\n                return make_aware(dt).astimezone(timezone(offset))\n            elif tz_str == 'EST':\n                # EST is UTC-5\n                from datetime import timedelta\n                offset = timedelta(hours=-5)\n                return make_aware(dt).astimezone(timezone(offset))\n            else:\n                # Other timezones - we need to handle them properly\n                # For simplicity, assume UTC for unknown timezones\n                return make_aware(dt)\n        except ValueError:\n            return None\n    \n    # Try RFC 850\n    m = re.match(patterns[1], value, re.IGNORECASE)\n    if m:\n        day_name, month, day, year, hour, minute, second, tz = m.groups()\n        day_num = int(day)\n        month_num = months.get(month.upper())\n        if month_num is None:\n            return None\n        try:\n            dt = datetime(int(year), month_num, day_num, int(hour), int(minute), int(second))\n            # Check timezone indicator\n            tz_str = tz.upper()\n            if tz_str in ('GMT','UTC'):\n                return make_aware(dt)\n            elif tz_str == 'EDT':\n                from datetime import timedelta\n                offset = timedelta(hours=-4)\n                return make_aware(dt).astimezone(timezone(offset))\n            elif tz_str == 'EST':\n                from datetime import timedelta\n                offset = timedelta(hours=-5)\n                return make_aware(dt).astimezone(timezone(offset))\n            else:\n                return make_aware(dt)\n        except ValueError:\n            return None\n    \n    # Try ANSI C\n    m = re.match(patterns[2], value, re.IGNORECASE)\n    if m:\n        day_name, month, day, hour, minute, second, year = m.groups()\n        day_num = int(day)\n        month_num = months.get(month.upper())\n        if month_num is None:\n            return None\n        try:\n            dt = datetime(int(year), month_num, day_num, int(hour), int(minute), int(second))\n            # No timezone specified in ANSI C format - treat as naive\n            # This should return None per requirements\n            return None\n        except ValueError:\n            return None\n    \n    return None",
+        "description": "Parse Retry-After header value: return seconds (int) if valid, or None for invalid/naive values",
+        "name": "parse_retry_after",
+        "tests": "[[\"12\",12],[\"  42  \",42],[\"invalid\",null],[\"abc\",null],[\"0\",0],[\"1234567890\",1234567890],[\"Mon, 01 Jan 2024 00:01:30 GMT\",null]]"
+      },
+      "ok": false,
+      "output": "Limit function solve(data) to 4096 bytes",
+      "receipt": null
+    },
+    {
+      "action": "use_tool",
+      "args": {
+        "input": "[\"Mon, 01 Jan 2024 00:01:30 GMT\"]",
+        "name": "parse_retry_after"
+      },
+      "ok": false,
+      "output": "Use an existing project function name and input as JSON text",
+      "receipt": null
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "code": "from datetime import datetime, timezone, timedelta\nimport re\n\ndef solve(data):\n    \"\"\"\n    data = [header_value, now_dt]\n    Returns int seconds to wait, or None.\n    \"\"\"\n    if not isinstance(data, list) or len(data) < 2:\n        return None\n    \n    header_value = data[0]\n    now = data[1]\n    \n    # Must be a string\n    if not isinstance(header_value, str):\n        return None\n    \n    # Strip surrounding whitespace\n    header_value = header_value.strip()\n    \n    if not header_value:\n        return None\n    \n    # Try parsing as HTTP date first (RFC 7231)\n    # Format: Sun, 06 Nov 1994 08:49:37 GMT\n    http_date_pattern = r'^([A-Z][a-z]{2},\\s+\\d{2}\\s+[A-Z][a-z]{2}\\s+\\d{4}\\s+\\d{2}:\\d{2}:\\d{2}\\s+[A-Z]{3})$'\n    \n    if re.match(http_date_pattern, header_value):\n        try:\n            dt = datetime.strptime(header_value, \"%a, %d %b %Y %H:%M:%S GMT\")\n            dt = dt.replace(tzinfo=timezone.utc)\n            \n            # Check it's in the future\n            if dt <= now:\n                return None\n            \n            delta = dt - now\n            total_seconds = delta.total_seconds()\n            \n            # Round up to next whole second\n            if total_seconds == int(total_seconds):\n                return int(total_seconds)\n            else:\n                return int(total_seconds) + 1\n        except ValueError:\n            return None\n    \n    # Try parsing as integer seconds\n    # Allow optional leading/trailing whitespace which we already stripped\n    if re.match(r'^\\d+$', header_value):\n        try:\n            seconds = int(header_value)\n            if seconds >= 0:\n                return seconds\n        except ValueError:\n            pass\n    \n    return None",
+        "description": "Parse Retry-After header value: returns seconds (int) for 'HTTP-date' or integer seconds, None otherwise",
+        "name": "parse_retry_after",
+        "tests": "[[\"Mon, 01 Jan 2024 00:01:30 GMT\",\"2024-01-01T00:00:00+00:00\",1],[\"5\",\"2024-01-01T00:00:00+00:00\",5],[\"  10  \",\"2024-01-01T00:00:00+00:00\",10],[\"invalid\",\"2024-01-01T00:00:00+00:00\",null],[\"Sat, 01 Jan 2024 00:00:00 GMT\",\"2024-01-01T00:00:00+00:00\",null],[\"Wed, 02 Jan 2024 00:00:00 GMT\",\"2024-01-01T00:00:00+00:00\",null]]"
+      },
+      "ok": false,
+      "output": "Provide 2-5 distinct input/expected pairs as JSON text [[input,expected],...]",
+      "receipt": null
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    }
+  ],
+  "admissions": 12,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 18.319,
+  "exported": [],
+  "label": "seed",
+  "mode": "project",
+  "problems": [],
+  "public": false,
+  "source": "",
+  "source_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stage": 1,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00533152,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 61415,
+    "tokens_in": 58634,
+    "tokens_out": 2781,
+    "truncated_outputs": 0
+  }
+}

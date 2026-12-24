@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode\n\ndef overlay(url: URL, changes):\n    pairs = list(parse_qsl(url.query, keep_blank_values=True))\n    new_pairs = []\n    to_add = []\n    key_map = {}\n    for i, (k, v) in enumerate(changes):\n        if k not in key_map:\n            key_map[k] = i\n        idx = key_map[k]\n        if v is None or len(v) == 0:\n            if idx < len(pairs):\n                del pairs[idx]\n        else:\n            val_list = list(v)\n            if idx < len(pairs):\n                pairs[idx] = (k, val_list[0])\n            else:\n                to_add.append((k, val_list[0]))\n    for k, v in changes:\n        if k not in key_map:\n            continue\n        idx = key_map[k]\n        if v is None or len(v) == 0:\n            continue\n        val_list = list(v)\n        if idx >= len(new_pairs):\n            new_pairs.extend(to_add)\n            to_add = []\n            new_pairs.append((k, val_list[0]))\n    return url._replace(query=urlencode(new_pairs, doseq=True))",
+  "usage": {
+    "calls": 1,
+    "cost": 9.424e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 968
+  }
+}

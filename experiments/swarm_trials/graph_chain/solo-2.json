@@ -1,0 +1,17 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "f8019010b0a9f9e587ae849632289b715e5737a18a0ceaa970d258109f453d03",
+  "problems": [],
+  "public": true,
+  "source": "from availability import gaps\n\n\ndef book(busy, start, end, durations):\n    \"\"\"Schedule consecutive requests in order, each starting as early as possible\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: Start of the window (inclusive).\n        end: End of the window (exclusive).\n        durations: Iterable of positive integer durations for each request.\n        \n    Returns:\n        List of (start, end) tuples or None per request.\n        \n    Raises:\n        ValueError: If any duration is nonpositive.\n    \"\"\"\n    # Validate durations before processing\n    durations_list = list(durations)\n    for d in durations_list:\n        if d <= 0:\n            raise ValueError(\"nonpositive duration\")\n    \n    # Get free windows\n    free_windows = gaps(busy, start, end)\n    \n    result = []\n    current_window_idx = 0\n    current_pos = start\n    \n    for duration in durations_list:\n        placed = False\n        \n        # Reset window index for each request to search from beginning\n        current_window_idx = 0\n        \n        while current_window_idx < len(free_windows):\n            w_start, w_end = free_windows[current_window_idx]\n            \n            # Skip past any completed windows\n            if current_pos >= w_end:\n                current_window_idx += 1\n                continue\n            \n            # Adjust to window start if needed\n            if current_pos < w_start:\n                current_pos = w_start\n            \n            # Check if this window can fit the duration\n            if w_end - current_pos >= duration:\n                # Place the request here\n                result.append((current_pos, current_pos + duration))\n                current_pos += duration\n                placed = True\n                break\n            else:\n                # Move to next window\n                current_window_idx += 1\n        \n        if not placed:\n            result.append(None)\n    \n    return result\n",
+  "status": "done",
+  "usage": {
+    "calls": 10,
+    "cost": 0.00303578,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 34131
+  },
+  "workers": 0
+}

@@ -1,0 +1,110 @@
+{
+  "arm": "pool",
+  "case": "f1",
+  "checks": 1,
+  "events": [
+    {
+      "actor": "node-1",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "implement",
+      "targets": [
+        "counts",
+        "fbeta",
+        "aggregate"
+      ],
+      "units": {
+        "aggregate": "7a2bf0f9eb8d769888f3c4af91e6105869987d89a2c3979d892861d928dd2203",
+        "counts": "abeca1d0b21441db8bfd088d00e799bc8daff79f95441565304c5d18c41ca354",
+        "fbeta": "92edad64a5221f964c91c57793cfa62fe8f940205f62d251157f19295787e5f6"
+      }
+    },
+    {
+      "actor": "node-2",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "reason",
+      "targets": [
+        "counts",
+        "fbeta",
+        "aggregate"
+      ],
+      "units": {
+        "aggregate": "70002a16fd6f5d8fc103064cb5e74d14ddb039ac7c6bde8f4b6a510d75e1038b",
+        "counts": "eefd7c7cb34ba1622199e9bb4a07e82e23cdf7b195bdb220ba280b76b38793d7",
+        "fbeta": "d75da83190d701e6dd56c49a63255612d70381b3a33f52b164f1684a19f64ec7"
+      }
+    },
+    {
+      "actor": "node-3",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "boundary",
+      "targets": [
+        "counts",
+        "fbeta",
+        "aggregate"
+      ],
+      "units": {
+        "aggregate": "108e195fe30bcd1a318d47e5b3f1913d71acd292f525439095249dceb16dd88b",
+        "counts": "47a685064fdc3686412dcf1c28fbe9946302db4307ae2cdafc4b34b07fe706fb",
+        "fbeta": "f6159c325ddae76e4bd949872972c1f7fdaa4b4ae7101423b2be26c59ea32957"
+      }
+    },
+    {
+      "actor": "node-4",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "independent",
+      "targets": [
+        "counts",
+        "fbeta",
+        "aggregate"
+      ],
+      "units": {
+        "aggregate": "255c479b5b251dd74fdd97391996a28806c1bb155977b171d75c3e47e3b890c6",
+        "counts": "dc549018f90c364a1ed33c0456cd0e965152cd5e77105a4241625b23f6269aca",
+        "fbeta": "6ee117348431337d7a028f4ad6fb2ca4d1a955a9ea2f7c849fbc33d511841b2b"
+      }
+    },
+    {
+      "bindings": {
+        "aggregate": "7a2bf0f9eb8d769888f3c4af91e6105869987d89a2c3979d892861d928dd2203",
+        "counts": "abeca1d0b21441db8bfd088d00e799bc8daff79f95441565304c5d18c41ca354",
+        "fbeta": "92edad64a5221f964c91c57793cfa62fe8f940205f62d251157f19295787e5f6"
+      },
+      "check": "*",
+      "kind": "verify",
+      "ok": true
+    },
+    {
+      "actors": {
+        "aggregate": "node-1",
+        "counts": "node-1",
+        "fbeta": "node-1"
+      },
+      "bindings": {
+        "aggregate": "7a2bf0f9eb8d769888f3c4af91e6105869987d89a2c3979d892861d928dd2203",
+        "counts": "abeca1d0b21441db8bfd088d00e799bc8daff79f95441565304c5d18c41ca354",
+        "fbeta": "92edad64a5221f964c91c57793cfa62fe8f940205f62d251157f19295787e5f6"
+      },
+      "kind": "return"
+    }
+  ],
+  "invalid": false,
+  "source": "def counts(pairs):\n    from collections import defaultdict\n    d = defaultdict(lambda: [0, 0, 0])\n    for true_, pred in pairs:\n        if true_ == pred:\n            d[true_][0] += 1\n        elif pred != '':\n            d[true_][2] += 1\n            d[pred][1] += 1\n        else:\n            d[true_][2] += 1\n    return {k: tuple(v) for k, v in d.items()}\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError('beta must be positive')\n    precision = tp / (tp + fp) if tp + fp > 0 else 0.0\n    recall = tp / (tp + fn) if tp + fn > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    r = (1 + beta ** 2) * precision * recall\n    denom = beta ** 2 * precision + recall\n    if denom == 0:\n        return 0.0\n    return r / denom\n\ndef aggregate(pairs, beta):\n    if not hasattr(pairs, '__iter__') or isinstance(pairs, str):\n        pairs_iter = iter(pairs)\n    else:\n        pairs_iter = pairs\n    d = {}\n    for true_, pred in pairs_iter:\n        if true_ not in d:\n            d[true_] = [0, 0, 0]\n        if true_ == pred:\n            d[true_][0] += 1\n        elif pred != '':\n            d[true_][2] += 1\n            if pred not in d:\n                d[pred] = [0, 0, 0]\n            d[pred][1] += 1\n    total_tp = sum((c[0] for c in d.values()))\n    total_fp = sum((c[1] for c in d.values()))\n    total_fn = sum((c[2] for c in d.values()))\n    micro_fb = fbeta(total_tp, total_fp, total_fn, beta)\n    if len(d) == 0:\n        macro_fb = 0.0\n    else:\n        macros = []\n        for c in d.values():\n            fb = fbeta(c[0], c[1], c[2], beta)\n            macros.append(fb)\n        macro_fb = sum(macros) / len(macros)\n    return (micro_fb, macro_fb)\n",
+  "used": [
+    "f1-implement",
+    "f1-reason",
+    "f1-boundary",
+    "f1-independent"
+  ]
+}

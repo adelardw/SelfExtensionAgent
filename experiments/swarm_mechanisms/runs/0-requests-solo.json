@@ -1,0 +1,30 @@
+{
+  "admitted": 12,
+  "arm": "solo",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 0,
+  "seconds": 31.544,
+  "sha": "b1f716b30b145d7d51b867d326d08198deb4ff96397e66aa21f88b10a69e661a",
+  "source": "\"\"\"Diff and apply utilities for CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterable, List, Tuple\n\n\ndef diff(before: Any, after: Any) -> List[Tuple[str, Any]]:\n    \"\"\"Compute differences between two CaseInsensitiveDicts.\n    \n    Returns a list of (name, value) edits where:\n    - Removed fields appear first in their original order with value None\n    - New or changed fields appear next with their new name and value\n    \n    Field comparison is case-insensitive per CaseInsensitiveDict semantics.\n    Reordering alone does not constitute a change.\n    \"\"\"\n    from requests import structures\n    \n    if not isinstance(before, structures.CaseInsensitiveDict):\n        before = structures.CaseInsensitiveDict(before)\n    if not isinstance(after, structures.CaseInsensitiveDict):\n        after = structures.CaseInsensitiveDict(after)\n    \n    # Build lowercase mappings for efficient lookup\n    before_lower = {k.lower(): k for k in before._store.keys()}\n    after_lower = {k.lower(): k for k in after._store.keys()}\n    \n    # Track which keys exist in each dict\n    before_keys = set(before_lower.keys())\n    after_keys = set(after_lower.keys())\n    \n    # Find removed keys (in before but not in after)\n    removed_keys = before_keys - after_keys\n    \n    # Find added keys (in after but not in before)\n    added_keys = after_keys - before_keys\n    \n    # Common keys for checking changes\n    common_keys = before_keys & after_keys\n    \n    # Build edit list\n    edits = []\n    \n    # First, add removed fields in before order\n    for lower_key in before_lower:\n        if lower_key in removed_keys:\n            cased_key = before_lower[lower_key]\n            value = before[cased_key]\n            edits.append((cased_key, None))\n    \n    # Then, add new or changed fields in after order\n    for lower_key in after_lower:\n        if lower_key in added_keys:\n            cased_key = after_lower[lower_key]\n            value = after[cased_key]\n            edits.append((cased_key, value))\n        elif lower_key in common_keys:\n            # Check if value changed or spelling changed\n            before_cased = before_lower[lower_key]\n            after_cased = after_lower[lower_key]\n            \n            if before_cased != after_cased or before[efore_cased] != after[after_cased]:\n                edits.append((after_cased, after[after_cased]))\n    \n    return edits\n\n\ndef apply(before: Any, edits: Iterable[Tuple[str, Any]]) -> Any:\n    \"\"\"Apply edits to a CaseInsensitiveDict.\n    \n    Consumes a one-shot iterable of edits once and returns a fresh CaseInsensitiveDict.\n    - Set values including empty strings\n    - Delete with None\n    - Ignore deletion of absent names\n    - An update keeps its old position with the latest spelling\n    - A removal then addition moves the field to the end\n    \"\"\"\n    from requests import structures\n    \n    if not isinstance(before, structures.CaseInsensitiveDict):\n        before = structures.CaseInsensitiveDict(before)\n    \n    result = before.copy()\n    \n    for name, value in edits:\n        if value is None:\n            # Deletion - ignore if absent\n            if name in result:\n                del result[name]\n        else:\n            # Set/update - this maintains position and updates spelling\n            result[name] = value\n    \n    return result\n",
+  "status": "paused",
+  "stop": "turn_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00387716,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 45740,
+    "tokens_in": 38613,
+    "tokens_out": 7127,
+    "truncated_outputs": 0
+  }
+}

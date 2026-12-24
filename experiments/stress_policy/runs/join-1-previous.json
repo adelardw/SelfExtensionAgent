@@ -1,0 +1,154 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Utilities for merging batches of sorted integer streams.\n\nProvides lazy pack and intersect functions that work on single-pass sorted\nstreams of integers (possibly infinite), where each equal-value run is finite.\nUses constant extra storage and yields results without mutating inputs.\n\"\"\"\n\nfrom sympy.utilities.iterables import *\n\n\ndef pack(stream):\n    \"\"\"Yield (value, multiplicity) for each run in the sorted stream.\n\n    Parameters\n    ----------\n    stream : iterable of int\n        A sorted stream of integers (single-pass, possibly infinite). Each\n        equal-value run is finite.\n\n    Yields\n    ------\n    (int, int)\n        A tuple (value, multiplicity) for each maximal run of equal values\n        in the stream.\n\n    Notes\n    -----\n    Consumes at most one element beyond a run before emitting it.\n    Uses constant extra storage.\n    \"\"\"\n    it = iter(stream)\n    try:\n        first = next(it)\n    except StopIteration:\n        return\n\n    cur_val = first\n    cur_mult = 1\n\n    # Peek at the next element if it exists; we need to look ahead at most\n    # one element to decide when a run ends.\n    try:\n        nxt = next(it)\n    except StopIteration:\n        # Only one element seen; yield it and finish.\n        yield (cur_val, cur_mult)\n        return\n\n    # If the next element equals the current value, we are still in the same run.\n    if nxt == cur_val:\n        cur_mult += 1\n        # Continue loop; the next iteration will try to get another element\n        # and compare with cur_val.\n    else:\n        # The run ended at the previous element. Yield the run.\n        yield (cur_val, cur_mult)\n        cur_val = nxt\n        cur_mult = 1\n\n    # Main loop: consume elements one by one, counting the current run.\n    while True:\n        # Look at the next element (if any) to see if it continues the run.\n        try:\n            nxt = next(it)\n        except StopIteration:\n            # No more elements; yield the last run and finish.\n            yield (cur_val, cur_mult)\n            return\n\n        if nxt == cur_val:\n            cur_mult += 1\n        else:\n            # Run ended; yield it and start a new run with nxt.\n            yield (cur_val, cur_mult)\n            cur_val = nxt\n            cur_mult = 1\n\n\ndef intersect(left, right):\n    \"\"\"Yield the sorted multiset intersection as individual integers.\n\n    Parameters\n    ----------\n    left, right : iterable of int\n        Sorted streams of integers (single-pass, possibly infinite). Each\n        equal-value run is finite.\n\n    Yields\n    ------\n    int\n        Elements that appear in both streams, respecting multiplicities.\n        The yielded integers are in sorted order (non-decreasing).\n\n    Notes\n    -----\n    Uses pack on each stream and merges lazily with constant extra storage.\n    \"\"\"\n    # Pack both streams lazily.\n    left_pack = pack(left)\n    right_pack = pack(right)\n\n    # Merge the two packed runs lazily.\n    left_it = iter(left_pack)\n    right_it = iter(right_pack)\n\n    try:\n        left_run = next(left_it)\n    except StopIteration:\n        # left is empty\n        return\n\n    try:\n        right_run = next(right_it)\n    except StopIteration:\n        # right is empty\n        return\n\n    # left_run = (l_val, l_mult), right_run = (r_val, r_mult)\n    l_val, l_mult = left_run\n    r_val, r_mult = right_run\n\n    while True:\n        if l_val < r_val:\n            # All left elements are smaller; advance left.\n            try:\n                left_run = next(left_it)\n            except StopIteration:\n                return\n            l_val, l_mult = left_run\n        elif l_val > r_val:\n            # All right elements are smaller; advance right.\n            try:\n                right_run = next(right_it)\n            except StopIteration:\n                return\n            r_val, r_mult = right_run\n        else:\n            # Equal values: intersect with min multiplicity.\n            common_mult = min(l_mult, r_mult)\n            for _ in range(common_mult):\n                yield l_val\n            # Advance the stream that has the smaller multiplicity (or both if equal)\n            if l_mult <= r_mult:\n                try:\n                    left_run = next(left_it)\n                except StopIteration:\n                    return\n                l_val, l_mult = left_run\n            if r_mult <= l_mult:\n                try:\n                    right_run = next(right_it)\n                except StopIteration:\n                    return\n                r_val, r_mult = right_run\n            # Note: when equal multiplicities, both streams advance; the loop\n            # continues with the next runs from both sides.",
+  "arm": "previous",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "bytes": 259,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 259,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40315,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "41d984b875c37f964ab336c18030c0c200ba9579228e99be38a336192a10c55c",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 2,
+      "families": [
+        "fixture_unchanged",
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "41d984b875c37f964ab336c18030c0c200ba9579228e99be38a336192a10c55c",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 289,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 37053,
+      "workers": 6
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/merge_batches.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 288,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 37053,
+      "workers": 6
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 20.276,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2464,
+    "calls": 2,
+    "cost": 0.00034458,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 19,
+    "tokens": 5614,
+    "tokens_in": 4296,
+    "tokens_out": 1318,
+    "truncated_outputs": 0
+  }
+}

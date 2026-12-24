@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "answer": "from sklearn.model_selection import LeaveOneGroupOut\nfrom sklearn.base import clone\nimport numpy as np\n\ndef aligned(estimator, X, classes):\n    \"\"\"\n    Returns probabilities in the requested class order with zero columns for absent classes.\n    \"\"\"\n    if not hasattr(estimator, 'classes_'):\n        raise ValueError(\"Estimator must be fitted to use aligned.\")\n    proba = estimator.predict_proba(X)\n    n_classes = len(classes)\n    result = np.zeros((proba.shape[0], n_classes), dtype=proba.dtype)\n    for i, c in enumerate(classes):\n        if c in estimator.classes_:\n            idx = list(estimator.classes_).index(c)\n            result[:, i] = proba[:, idx]\n    return result\n\ndef out_of_fold(estimator, X, y, groups):\n    \"\"\"\n    Uses LeaveOneGroupOut to perform out-of-fold predictions.\n    Fits a fresh clone per fold and returns predictions in original row order and sorted global label order.\n    \"\"\"\n    loo = LeaveOneGroupOut()\n    folds = list(loo.split(X, y, groups))\n    all_train_indices = []\n    all_test_indices = []\n    for train_idx, test_idx in folds:\n        all_train_indices.append(train_idx)\n        all_test_indices.append(test_idx)\n    \n    # Collect predictions for each test fold\n    oof_predictions = np.zeros((len(y), len(np.unique(y))), dtype=float)\n    \n    for train_idx, test_idx in zip(all_train_indices, all_test_indices):\n        est = clone(estimator)\n        X_train, y_train = X[train_idx], y[train_idx]\n        est.fit(X_train, y_train)\n        \n        # Get predictions for the test set\n        proba = est.predict_proba(X[test_idx])\n        \n        # Align with global sorted classes\n        global_classes = np.sort(np.unique(y))\n        oof_predictions[test_idx] = aligned(est, X[test_idx], global_classes)\n    \n    return oof_predictions",
+  "arm": "flat",
+  "case": "oof",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "05f4d18f5756cada2aa6b0a5b86bbc07a2dbe06bf975e34576180c2f394eebf1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2614,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2614,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2614,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e274c9051d6392b37fffde465a9dc446590c5ecb40485add841bc338a89b7ad1",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "dd6ca8f0e3dea0aa309e4db0431bda91ce6f738a5497125613c02ff2b03338f5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "636aa9f25b7ce181f36480233b47ab9d2c630ccd6a49e204bbe44cf7236efd53",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "e274c9051d6392b37fffde465a9dc446590c5ecb40485add841bc338a89b7ad1",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 20.813,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 7,
+    "cost": 0.00143764,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1720,
+    "tokens": 17259,
+    "tokens_in": 13142,
+    "tokens_out": 4117,
+    "truncated_outputs": 0
+  }
+}

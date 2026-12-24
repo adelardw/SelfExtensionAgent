@@ -1,0 +1,178 @@
+\documentclass{article}
+\usepackage{iclr2027_conference,times}
+\usepackage{amsmath,booktabs,xcolor,etoolbox,hyperref}
+\definecolor{ink}{HTML}{075D67}
+\definecolor{rust}{HTML}{9B4128}
+\hypersetup{colorlinks=true,urlcolor=ink,citecolor=ink,linkcolor=ink,
+pdftitle={When a Passing Draft Never Reaches the User},pdfauthor={Anonymous working draft}}
+% Accurate draft status. Check the workshop header before submission.
+\makeatletter
+\patchcmd{\@maketitle}{Paper under double-blind review}{Research note in preparation}{}{\errmessage{Check author block}}
+\patchcmd{\@maketitle}{Under review as a conference paper at ICLR 2027}{Working draft \quad / \quad Agent evaluation \quad / \quad Not submitted}{}{\errmessage{Check draft header}}
+\makeatother
+\newcommand{\preprint}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{When a Passing Draft Never Reaches the User\\[3pt]
+{\large An audit of verification stops in tool-using agents}}
+\author{Anonymous}
+\begin{document}
+\maketitle
+\lhead{\small\textcolor{ink}{Working draft \quad / \quad Agent evaluation \quad / \quad Not submitted}}
+\begin{abstract}
+A failed agent run may contain an answer that already satisfies a finite checker. We examine 68 logged runs on 18 mathematical and algorithmic instances. In 48 runs a proposed answer passed the checker, but only 27 runs ended in successful delivery. Of the 21 remaining runs, 17 paused, three errored and one delivered a failing answer. We ask how much of this gap a better draft cache could address. A recency policy retains a passing proposal in 47 of 48 runs with just three pointers. Twelve of the 17 pauses report an interrupted verification step. We therefore implement a recovery path that resubmits an unchanged draft to fresh checks. On 31 paired fault injections with scripted model responses, this path skips one actor dispatch per resume while preserving all finite verdicts. The archive is a development sample. Effects on live model quality and cost remain open.
+\end{abstract}
+
+\section{Where is the failure?}
+
+Consider an agent that computes the right fraction, proposes a structured answer, and runs out of review calls. A user sees a pause. A developer inspecting only final accuracy might spend the next inference budget on another solver. A developer inspecting only the fraction might remove a necessary review. The log supports a third question. Can the next run continue verification from the exact candidate that was interrupted?
+
+Prior work measures reliability over repeated interactions \citep{yao}, identifies problems with unassisted revision \citep{huang}, and studies reasoning beyond the first correct prefix \citep{caldarella}. Executable restarts can help distinguish symptoms from causes \citep{shen}. Our unit is an explicit \code{finish} action in a tool loop. It can be rejected, blocked or interrupted after generation. No hidden reasoning trace is required.
+
+\paragraph{Observables.}
+For run $i$, let $h_{it}$ be the host checker outcome on proposal $t$. Let $H_i=\max_t h_{it}$ with empty maximum zero. $D_i=1$ requires a reported \code{done}, a passing final answer and a passing process check. The observed loss is $L_i=H_i(1-D_i)$. A successful delivery outside the proposal log contributes $O_i=(1-H_i)D_i$. Hence
+\[
+  \overline H-\overline D = \overline L-\overline O .
+\]
+This distinction matters when the host transforms a draft before delivery. We find $O_i=0$ throughout the logged sample. $H_i$ uses hindsight. It measures the presence of a candidate and cannot serve as a stopping rule. A pause can be justified even when $h_{it}=1$.
+
+\paragraph{Scope.}
+A retrospective audit locates the discrepancy. Fixed-stream replay measures which pointers could be displayed. A separate controlled experiment measures the dispatches needed to resume verification. Only the last intervention executes the new recovery code. We developed these mechanisms after inspecting the archive, so all results are exploratory.
+
+\newpage
+\section{Audit of an evolving harness}
+
+The collection rule includes every top-level JSON report carrying the parameterized quality-ladder scenario in a frozen local archive. We found 159 executions across 78 reports. We excluded 75 software runs because their checkers evaluate a mutable workspace. A \code{finish} string alone cannot reconstruct that state. Of 84 remaining runs, 16 lack decision logs. All 16 report zero proposals and zero successful deliveries. We exclude these from the primary analysis. Including their recorded outcomes as zeros changes the loss fraction from $21/68$ to $21/84$.
+
+The 68 logs span 37 reports, 29 recorded harness fingerprints and 18 distinct problem instances. Four model labels occur in these logs, with 40, 15, 12 and one run respectively. Configuration, model, task and time co-vary. This sample supports within-stream comparisons. It cannot rank models. The same task instance may appear in several development runs.
+
+\paragraph{Reconstruction.}
+We replay 195 root proposals in order. The original task, including its field annotations, determines format matching. In 55 logged runs those annotations differ from the current ones. We require identical problem statements up to two enumerated annotation changes. We also check the recorded absence of steering, changes to the workspace revision and registered checks. Exact string equality within a run defines proposal identity. We recompute each run's number of unique proposals, any-hit flag and final answer grade and reject any mismatch with the saved report.
+
+\begin{table}[h]
+\centering
+\caption{Logged runs by family. Proposed counts runs with a finish action. A false completion reports done despite failing the host criterion. Rows include repeated problem instances.}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Family & Runs & Proposed & Hit & Delivered & Lost & False done\\
+\midrule
+Conditional expectation &22&15&14&8&6&0\\
+Markov hitting time &10&9&7&4&3&1\\
+Minimum vertex cover &10&10&7&5&2&0\\
+Shortest paths in a DAG &15&13&11&4&7&3\\
+Constrained assignment &9&8&7&5&2&0\\
+Network reliability &2&2&2&1&1&0\\
+\midrule
+Total &68&57&48&27&21&4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What passes?}
+The checker compares exact numbers, verifies witnesses where requested and requires specified text fields to be nonempty strings. It does not certify proofs or explanations. The process flag records task-specific requirements such as tool use and absence of project files. A separate implementation rechecks all 126 format-matching events from finite fields and text-presence flags. Examples include a birth--death recurrence instead of Gaussian elimination, and maximum matching instead of cover enumeration. The two implementations agree on all 126. The public projection omits raw prose and preserves the other 69 format classifications as recorded. This limits external auditing of parsing and process labels, a concern in oracle evaluation \citep{chen}.
+
+\paragraph{Sensitivity.}
+Among 60 logged runs with neither terminal error nor reported failed request, 44 contain a hit and 27 succeed. Removing each family in turn leaves a run-level loss fraction of 26.4--32.8\%. Giving each instance equal weight yields 31.5\% loss. Resampling the 18 whole instances 10,000 times gives a central 95\% percentile range of 19.2--44.9\%. Related builds and task families can still induce dependence. The range describes sensitivity to the observed problem mixture.
+\newpage
+\section{A bounded cache and a small effect}
+
+We simulate a queue of eight admitted pointers. Each new proposal enters unless the exact same text is already in the queue. Repeats do not refresh position. Across the logs, 121 of 195 proposals enter. This replay treats each recorded finish as a proposal, including attempts a live progress gate might have blocked. We vary the number $k$ of visible pointers. A run is covered if at least one visible proposal passes. A selector sees only a within-run ID and observable format flags. It cannot read a checker result or the expected values.
+
+\paragraph{Policy.}
+Let $F$ be the format predicate derived from the request. It checks JSON object form, required keys and recognized types or fraction constraints, allowing extra keys. Let $B_k$ denote the last $k$ admitted pointers. If none matches $F$ but an earlier match exists, replace the oldest visible entry with the latest admitted match. Otherwise display $B_k$. A separate overflow pointer preserves this match beyond the queue, so duplicate suppression is unchanged. The reference implementation reads the stream. The runtime keeps at most nine pointers and exposes at most three. The underlying archive remains on disk.
+
+\paragraph{Conditional guarantee.}
+Fix an admission stream and $1\le k\le 8$. Let $C_F$ and $C_B$ be coverage under the protected and recency rules. If every passing proposal matches $F$, then $C_F\ge C_B$. Indeed, whenever $C_B=1$, the visible set contains a match and cannot change. If the implication fails, a loss requires at least one passing proposal wrongly excluded by $F$. Thus
+\[
+  \Pr(C_B=1,C_F=0)\ \le\ \Pr(\exists t:\ h_t=1,\ F_t=0).
+\]
+The right side concerns the particular parser and task. A correct answer with duplicate JSON keys accepted by a permissive checker could violate the premise. Even with perfect recall of passing formats, an incorrect well-formed proposal can displace an earlier correct one in both policies. No claim follows about which answer an agent will choose.
+
+\begin{table}[h]
+\centering
+\caption{Runs with any passing pointer among 68 logged runs. First takes the earliest $k$ admissions. Object protects the latest JSON object regardless of fields. The last column excludes errors and failed requests.}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Policy & $k=1$ & $k=2$ & $k=3$ & $k=8$ & $k=3$ on 60\\
+\midrule
+First &27&46&48&48&44\\
+Recent &45&47&47&47&44\\
+Object &46&48&48&48&44\\
+Requested format &48&48&48&48&44\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Interpretation.}
+At three pointers, recency misses a hit only on a network-reliability run ending in error. The first three admissions and the object rule both tie the proposed policy. All three one-pointer gains come from a single model label. Across the 18 instances, the mean paired gain at three pointers is 2.8 percentage points, with a resampled range of 0--8.3 points. Nine runs expose only failing candidates under the format policy, and 11 have no proposal. The checker remains necessary.
+
+\paragraph{The one changed outcome at $k=3$.}
+The network run emits 14 proposals. One passing JSON object is repeated four times in succession and admitted once. Nine distinct nonmatching proposals follow. The final visible IDs change from $(8,9,10)$ to $(1,9,10)$. The extra pointer matters even with an eight-entry queue. The original run still ends in error.
+
+\paragraph{Implementation check.} We enumerate 9,840 streams of lengths one to eight over three states (invalid format, matching failure, matching success), each event with a fresh ID. At $k=3$ there are 179 gains and zero losses. These are exhaustive counts under the premise, without a distributional interpretation.
+
+\newpage
+\section{Retrying a verification step}
+
+Of the 21 losses, 17 runs pause, three end in error and one returns a failing answer. Among the 17 pauses, eight report an exhausted active verification budget, one an exhausted assessment budget and three an unavailable assessment. The remaining five report spending limits (three), a token limit (one) or invalid actions (one). Across \emph{all} 14 verification pauses, only 11 final proposals pass. One earlier hit is followed by a nonmatching candidate and two runs never hit. Blindly accepting the last proposal would therefore deliver three failures. These are literal host message categories. They cannot establish why a run would have succeeded with a different budget.
+
+\paragraph{Intervention.}
+For tasks with an explicit JSON answer and active verification enabled, the runtime records which candidate was awaiting review when the verifier became unavailable. On an explicit resume, an eligible draft can replace one actor generation with a fresh finish proposal. Eligibility requires an unchanged task and contract scope, matching steering and archive checksums, machine-checkable fields, a mathematical or algorithmic contract, and an empty workspace apart from runtime state. An edit, a pending question or a registered check disqualifies this shortcut. The default configuration leaves semantic review off.
+
+A retry consumes a step. It passes through the current action schema and completion gates. A new successful executable observation must cover the machine fields and bind to the exact candidate digest. A fresh review must also approve delivery. Missing evidence, a rejected proposal or an unavailable verifier cannot confer success. Repeated interruption requires another explicit resume. The per-invocation budget remains fixed. Successive invocations can incur additional cost.
+
+\paragraph{Paired fault injection.}
+We select every distinct pair of problem and projected answer with a matching format and nonempty required text. This yields 31 pairs on 16 instances. We drop prose and build finite-only tasks for a controlled test. The actor always returns the same given fields. A scripted reviewer approves every answer reaching it. A family-specific program computes the answer or checks the witness from problem inputs inside the harness sandbox. The initial two-call review budget covers contract extraction but leaves too little room for both probe and review. For each arm we recreate this interruption in a fresh directory. On resume the cached contract allows both checks. The control deletes only the pending verification pointer.
+
+\begin{table}[h]
+\centering
+\caption{Dispatches and outcomes after the induced interruption. All calls are scripted. Probes execute real arithmetic in isolation. Initial calls are excluded equally.}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Resume path & Actor & Probe plan & Review & Delivered & Paused\\
+\midrule
+Regenerate the same fields &31&31&18&18&13\\
+Retry verification &0&31&18&18&13\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Limitations and implications.}
+The 31 avoided actor dispatches follow from the intervention. Agreement of all verdicts tests the wiring under controlled responses. A live actor could revise an answer, and a model-written verifier can be wrong. The study measures neither token savings nor an improvement in live task success. Policy design used these same logs. The next comparison should randomize resume paths on new task instances with a fixed model, an identical total budget across interruptions and independent grading. Cost and false completions must accompany success rates \citep{kapoor}. For this archive, expanding the visible cache beyond three pointers leaves little headroom. Interruptions deserve separate measurement before adding more parallel search.
+
+\newpage
+\section*{AI disclosure for this working draft}
+An AI coding assistant proposed this retrospective analysis, searched for related literature, wrote the initial code and tests, ran the experiments, derived the conditional argument and drafted this document. The underlying historical runs used language models. The paired intervention used scripted model responses. Human review of the study design, implementation, claims, references and writing remains outstanding. This file is preparation material and has not been submitted.
+
+\begin{thebibliography}{6}
+\bibitem[Caldarella et~al.(2026)]{caldarella}
+Simone Caldarella, Davide Talon, Rahaf Aljundi, Elisa Ricci, and Massimiliano Mancini.
+Thinking Past the Answer: Evaluating Harmful Overthinking in Large Reasoning Models.
+\preprint{2606.02835}, 2026.
+
+\bibitem[Chen(2026)]{chen}
+Junjie Chen.
+When Agent Evaluation Becomes Unreliable: An Empirical Study of Oracle Failures and Configuration-Dependent Measurement in an LLM Agent Benchmark.
+\preprint{2610.16067}, 2026.
+
+\bibitem[Huang et~al.(2024)]{huang}
+Jie Huang, Xinyun Chen, Swaroop Mishra, Huaixiu Steven Zheng, Adams Wei Yu, Xinying Song, and Denny Zhou.
+Large Language Models Cannot Self-Correct Reasoning Yet.
+ICLR, 2024. \preprint{2310.01798}.
+
+\bibitem[Kapoor et~al.(2024)]{kapoor}
+Sayash Kapoor, Benedikt Stroebl, Zachary S. Siegel, Nitya Nadgir, and Arvind Narayanan.
+AI Agents That Matter. \preprint{2407.01502}, 2024.
+
+\bibitem[Shen et~al.(2026)]{shen}
+Bingyu Shen, Jiaqi Tang, Lan Wei, Yi Sheng, J. Jenny Li, and Boyang Li.
+Executable Prefix Values for Locating Agent Failures. \preprint{2610.17633}, 2026.
+
+\bibitem[Yao et~al.(2024)]{yao}
+Shunyu Yao, Noah Shinn, Pedram Razavi, and Karthik Narasimhan.
+$\tau$-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains.
+\preprint{2406.12045}, 2024.
+\end{thebibliography}
+\end{document}

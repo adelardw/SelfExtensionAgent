@@ -1,0 +1,340 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 9,
+    "preview": 7,
+    "read": 10,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import networkx as nx\nfrom collections import deque\nfrom itertools import chain\n\n\ndef rebuild(nodes, edges, changed):\n    \"\"\"\n    Schedule incremental rebuilds by scheduling exactly the changed nodes and all their descendants.\n    Nodes are processed in priority order, and cycles in the affected subgraph are ignored.\n    \n    Parameters\n    ----------\n    nodes : iterable of str\n        Nodes in priority order. All nodes must be distinct.\n    edges : iterable of tuple (u, v)\n        Edges where u precedes v. Repeated edges are allowed.\n    changed : iterable of str\n        Nodes that have changed; their descendants must be scheduled.\n\n    Returns\n    -------\n    list of list of str\n        A list of lists, where each sublist represents a batch of nodes scheduled\n        in topological order at each step.\n\n    Raises\n    ------\n    ValueError\n        If there are cycles in the affected subgraph or if any node is unknown.\n    \"\"\"\n    # Validate nodes and edges\n    node_set = set(nodes)\n    for u, v in edges:\n        if u not in node_set or v not in node_set:\n            raise ValueError(f\"Unknown node in edge: {u} or {v}\")\n    \n    # Build the graph and validate for cycles in the affected subgraph\n    G = nx.DiGraph()\n    for u, v in edges:\n        G.add_edge(u, v)\n    \n    # Check for cycles in the affected subgraph (nodes and edges provided)\n    affected_nodes = set(changed) | set(chain.from_iterable(nx.descendants(G, node) for node in changed))\n    if nx.is_directed_acyclic_graph(G.subgraph(affected_nodes)) is False:\n        raise ValueError(\"Cycle detected in the affected subgraph.\")\n    \n    # Initialize scheduling\n    remaining_nodes = set(changed)\n    scheduled_batches = []\n    \n    # Process nodes in priority order\n    for node in nodes:\n        if node in remaining_nodes:\n            # Schedule all descendants of the current node\n            descendants_to_schedule = set(nx.descendants(G, node))\n            remaining_nodes -= descendants_to_schedule\n            scheduled_batches.append(list(descendants_to_schedule))\n    \n    # Re-schedule remaining nodes with no remaining predecessors\n    while remaining_nodes:\n        # Find nodes with no remaining predecessors\n        predecessors = set()\n        for u, v in edges:\n            if v in remaining_nodes:\n                predecessors.add(u)\n        \n        candidates = [node for node in remaining_nodes if node not in predecessors]\n        if not candidates:\n            raise ValueError(\"Cycle detected in the affected subgraph.\")\n        \n        scheduled_batch = candidates.copy()\n        remaining_nodes -= set(candidates)\n        scheduled_batches.append(scheduled_batch)\n    \n    return scheduled_batches",
+  "arm": "recursive",
+  "case": "frontier",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "361f4d708e319ca137a64c91b07e3d3a82b59b1ec9e6836624610818d3b89dc1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 36869,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 7,
+      "context_bytes": 1191,
+      "kind": "reference",
+      "path": "networkx/algorithms/dag.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5499
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2400
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5499,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2400,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "46add519a78cddd99ad4752f6f591c03d5a9ce7c6575720d03cc1c929510e9cc",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5a178c1fcd9a0eebd425bb0b6e436aa3a9def2ca292b776df7b220e45d171250",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 33707,
+      "evidence_weight": 2,
+      "expected_tokens": 1581,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 3162,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 5041
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2400
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 5041,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [],
+      "context_bytes": 2400,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "f52b01f8dfd5c04118ce131596b6ecad73bfca8d8067e9a7f2b932925342d543",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "932aa452d98e73bc54fd158ad4d257370f4b7b11ca9b21290b6429513dff472d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 30624,
+      "evidence_weight": 2,
+      "expected_tokens": 1542,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 3083,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-2",
+      "payload_bytes": 4653
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4653,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "11be81c2703161701b7f266743722ba40d7aabef0c4ede37680bbe8198224861",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 28914,
+      "evidence_weight": 2,
+      "expected_tokens": 1710,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1710,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 1,
+      "stalls": 3,
+      "workers": 1
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "mind-2",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 1,
+      "level": 2,
+      "parent": "mind-2",
+      "peer": true,
+      "peer_actor": "mind-1",
+      "roles": [
+        "repair"
+      ],
+      "source": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "361f4d708e319ca137a64c91b07e3d3a82b59b1ec9e6836624610818d3b89dc1",
+      "unique": 6
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 66.179,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 11876,
+    "calls": 12,
+    "cost": 0.00292106,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 12
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 39899,
+    "tokens_in": 25963,
+    "tokens_out": 13936,
+    "truncated_outputs": 0
+  }
+}

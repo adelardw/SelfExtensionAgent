@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\nclass Predictor:\n    def __init__(self):\n        self.mean_pixels = None\n        self.std_pixels = None\n        self.mean_noise = None\n        self.std_noise = None\n        self.mean_const = None\n        self.scale_const = None\n\n    def fit(self, X, y):\n        X = X.copy()\n        X[:, 64:72] = (X[:, 64:72] - self.mean_noise) / self.std_noise\n        X[:, 72:80] = (X[:, 72:80] - self.mean_const) / self.scale_const\n\n    def predict(self, X_test, y):\n        X_test = X_test.copy()\n        X_test[:, 64:72] = (X_test[:, 64:72] - self.mean_noise) / self.std_noise\n        X_test[:, 72:80] = (X_test[:, 72:80] - self.mean_const) / self.scale_const\n\n        X_test[:, 64:80] = X_test[:, 64:80] / np.sqrt(X_test[:, 64:80].var(axis=0))\n        X_test[:, 64:80] = X_test[:, 64:80] / np.sqrt(X_test[:, 64:80].var(axis=0))\n\n        dists = np.sum((X_test[:, None, :] - self.X_train[None, :, :])**2, axis=2)\n        nearest = np.argmin(dists, axis=1)\n        return y[nearest]\n\n\n# Initialize predictor\npredictor = Predictor()\n\n# Fit and predict function\ndef predict(X, y, X_test):\n    predictor.mean_pixels = X[:, :64].mean(axis=0)\n    predictor.std_pixels = X[:, :64].std(axis=0)\n    predictor.mean_noise = X[:, 64:72].mean(axis=0)\n    predictor.std_noise = X[:, 64:72].std(axis=0)\n    predictor.mean_const = X[:, 72:80].mean(axis=0)\n    predictor.scale_const = X[:, 72:80].std(axis=0)\n    predictor.X_train = X\n    \n    predictor.fit(X, y)\n    return predictor.predict(X_test, y)\n\n",
+  "usage": {
+    "calls": 1,
+    "cost": 9.8e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 980
+  }
+}

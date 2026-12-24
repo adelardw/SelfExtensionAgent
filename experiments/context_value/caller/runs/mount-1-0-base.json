@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from starlette.datastructures import URLPath\nfrom urllib.parse import urlsplit, urlunsplit, urlparse\n\ndef absolute(route, base_url):\n    \"\"\"\n    Return an absolute URL given a route (URLPath) and a base_url string or URL.\n    Follows Starlette scheme, route protocol, route host override and mount path semantics.\n    No query or fragment.\n    \"\"\"\n    # Normalize base_url if it's a URLPath? route may have protocol and host.\n    # route is URLPath with possible protocol and host.\n    # base_url may be string or URL.\n    # We need to extract scheme, netloc from base_url, and path.\n    # If route has protocol (e.g., 'websocket'), use that scheme.\n    # If route has host override, use that host.\n    # Mount path semantics: route.path is the path relative to mount.\n    # Combine base path and route path.\n    # Use route.path if exists else empty.\n    # For URLPath we assume attributes: path, protocol, host.\n    # Minimal implementation:\n    if hasattr(route, 'protocol') and route.protocol:\n        scheme = route.protocol.lower()\n        if scheme == 'websocket':\n            # websocket URLs use ws:// or wss://\n            if base_url.startswith('https:'):\n                scheme = 'wss'\n            else:\n                scheme = 'ws'\n        else:\n            # fallback to route.protocol as scheme\n            scheme = route.protocol.lower()\n    else:\n        # parse base_url to get scheme\n        parsed = urlparse(base_url)\n        scheme = parsed.scheme.lower()\n        if scheme == '':\n            # default http\n            scheme = 'http'\n        # if base_url has no scheme, assume http\n    # Determine host\n    if hasattr(route, 'host') and route.host:\n        host = route.host\n    else:\n        parsed = urlparse(base_url)\n        host = parsed.netloc if parsed.netloc else ''\n        # if no netloc, default to empty (relative)\n    # Path: combine base path (without query/fragment) and route path\n    parsed_base = urlparse(base_url)\n    base_path = parsed_base.path\n    # Ensure trailing slash? route.path may start with '/'\n    route_path = getattr(route, 'path', '')\n    # Remove leading slash duplication? base_path may end with '/'\n    # Simple concatenation: if base_path ends with '/' or route_path starts with '/', join\n    if base_path.endswith('/') or route_path.startswith('/'):\n        full_path = base_path + route_path\n    else:\n        full_path = base_path + '/' + route_path\n    # Build URL without query/fragment\n    # Use urlunsplit with empty query and fragment\n    result = urlunsplit((scheme, host, full_path, '', ''))\n    # If host empty and scheme absolute? keep as relative? return as is\n    return result\n",
+  "cost": 0.00014289,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 237,
+    "caller": false,
+    "kind": "experiment-read"
+  },
+  "seconds": 6.283,
+  "sent": false,
+  "tokens": 1351,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "3ea6ef8707e826ac1bbbdc06b3b4309ddaded4a5e583d7fa2682aed0e6843cba",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1236,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "6806214a2f138b27af5f7d021ea297efc9b2ff681b7b547a1d7640186a2f1403",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

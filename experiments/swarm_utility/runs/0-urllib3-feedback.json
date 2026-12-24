@@ -1,0 +1,56 @@
+{
+  "admitted": 4,
+  "arm": "feedback",
+  "case": "urllib3",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 11.213,
+  "sha": "04475d2958aab56a90d67cdfceed5d849a739fadadb4661e4cd29d02be2e6c22",
+  "source": "from typing import Tuple, Optional\n\nfrom ._collections import HTTPHeaderDict\n\n\ndef vary_key(request: HTTPHeaderDict, response: HTTPHeaderDict) -> Optional[Tuple[str, Tuple[str, ...]]]:\n    \"\"\"\n    Extract Vary header information from response and match against request headers.\n\n    :param request: HTTPHeaderDict containing request headers\n    :param response: HTTPHeaderDict containing response headers\n    :return: Tuple of (lowercase_name, tuple_of_values) if Vary header is present and valid,\n             None if Vary contains '*' or is invalid, empty tuple if no Vary header.\n    \"\"\"\n    # Get the Vary header from response\n    vary_header = response.get(\"Vary\")\n    \n    if not vary_header:\n        return ()\n    \n    # Parse Vary header - split on commas, strip spaces and tabs, ignore empty names, lowercase\n    vary_names = []\n    for part in vary_header.split(\",\"):\n        name = part.strip().strip(\"\\t\").lower()\n        if name:  # ignore empty names\n            vary_names.append(name)\n    \n    # Check for '*' which means not cacheable\n    if \"*\" in vary_names:\n        return None\n    \n    # Deduplicate while preserving order, then sort\n    seen = set()\n    unique_names = []\n    for name in vary_names:\n        if name not in seen:\n            seen.add(name)\n            unique_names.append(name)\n    \n    sorted_names = sorted(unique_names)\n    \n    # For each name in sorted order, get the corresponding values from request\n    result = []\n    for name in sorted_names:\n        # Get values from request header, preserve order, strip only spaces/tabs\n        values = request.getlist(name)\n        stripped_values = tuple(v.strip(\" \\t\") for v in values)\n        result.append((name, stripped_values))\n    \n    return tuple(result)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "04475d2958aab56a90d67cdfceed5d849a739fadadb4661e4cd29d02be2e6c22",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "04475d2958aab56a90d67cdfceed5d849a739fadadb4661e4cd29d02be2e6c22",
+      "unique": 1
+    },
+    {
+      "checks": 2,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00117745,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 13702,
+    "tokens_in": 12813,
+    "tokens_out": 889,
+    "truncated_outputs": 0
+  }
+}

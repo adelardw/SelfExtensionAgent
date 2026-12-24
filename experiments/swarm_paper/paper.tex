@@ -1,0 +1,125 @@
+\documentclass[11pt]{article}
+\usepackage{amssymb,booktabs,xcolor,graphicx,hyperref,times}
+\usepackage[cmex10]{amsmath}
+\DeclareFontShape{OMX}{cmex}{m}{n}{<->cmex10}{}
+\definecolor{ink}{HTML}{153149}
+\definecolor{teal}{HTML}{006A66}
+\definecolor{muted}{HTML}{475F72}
+\definecolor{panel}{HTML}{E7F4F0}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,pdftitle={When Does a Swarm Lead Survive Stronger Tests?},pdfauthor={}}
+\setlength{\textwidth}{450pt}\setlength{\oddsidemargin}{9pt}
+\setlength{\topmargin}{-30pt}\setlength{\textheight}{655pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{14pt}
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\newcommand{\head}[1]{\par{\color{teal}\sffamily\bfseries\large #1}\par}
+\newcommand{\kicker}[1]{{\sffamily\color{muted}\small FOUNDATIONAL HARNESS \hfill #1}\par\vspace{3pt}{\color{teal}\hrule}\vspace{7pt}}
+\newcommand{\page}[2]{\newpage\kicker{#1}{\color{ink}\bfseries\LARGE #2\par}\vspace{3pt}}
+\newcommand{\pre}[2]{\href{https://arxiv.org/abs/#1}{#2}}
+\newcommand{\note}[1]{{\small\color{muted}#1\par}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\panel}[1]{\par\begingroup\setlength{\fboxsep}{9pt}\colorbox{panel}{\parbox{431pt}{#1}}\par\endgroup}
+\newcommand{\refitem}[2]{\par\noindent\hangindent=24pt\makebox[24pt][l]{[#1]}#2\par}
+\begin{document}
+\kicker{RESEARCH MANUSCRIPT \quad / \quad ANONYMOUS}
+{\fontsize{25}{28}\selectfont\color{ink}\bfseries When Does a Swarm Lead Survive\\Stronger Tests?\par}
+{\large\color{muted}Auditing budgeted agent search with a fixed 9B model\par}
+\head{Abstract}
+\input{abstract.tex}
+\head{1\quad A tie can hide the most consequential failure}
+Consider two controllers that each pass a land classification task twice. The labels happen to be positive integers. One controller produces two programs that assume nonnegative labels. The other produces programs that pass a check with negative codes. The first test gives this task zero weight in their score difference. A change to the coding of the labels can move the difference by two, enough to reverse a narrow lead on the entire suite.
+
+This happened in our pilot. The example raises two distinct questions for agent design. Can a controller spend fewer calls on redundant proposals while preserving useful ones? How much confidence should we put in its apparent wins when its workers and selector rely on a shared, incomplete check? Prompting additional agents can change both the quality of the proposed programs and the kinds of errors that escape that check.
+
+We study a bounded version of the problem. A parent generates a file, an optional set of workers proposes alternatives, and the harness executes public checks. We freeze the submission before evaluating it in a fresh project. The training signal, final grade and later diagnostic checks remain separate. This separation makes it possible to measure a ranking change with the model outputs held fixed.
+
+\panel{\textbf{Contributions.} We give a task-level audit that accounts for repeated identical submissions, prove its worst-case criterion in Lean, and exhibit an executable ranking reversal. We then evaluate four controllers on new tasks under common ceilings. An offline ablation tests which parts of the scheduling algorithm change its decisions.}
+\note{The two cohorts have different tasks and controller versions. We report them separately. The accompanying replication packet reconstructs numerical results from 120 trial records without a model key.}
+
+\page{METHOD}{2\quad What the controller learns}
+\includegraphics[width=\linewidth]{flow.pdf}
+\note{\textbf{Figure 1.} Control path for an assisted draft. The parent can revise the file across steps. A worker cannot publish its own output. The solo arm skips worker search.}
+\textbf{Four controllers.} Solo uses the parent alone. Flat requests up to three independent implementations when search runs, including on passing drafts if capacity permits. Adaptive uses the public result, draft size, task family, static warnings and remaining capacity to decide whether to branch. Repair receives a draft and diagnostic, reasoning can receive warnings, and implementation starts without the failed draft. Search evaluates distinct files, can compose proposals, and retains a single candidate for the parent.
+
+Evolved adds a fitted schedule after failure and specialized context and repair rules. In software it tries repair, implementation and reasoning sequentially. In prediction it requests repair and reasoning together. In proofs its fitted worker list is empty. The parent can continue, and local procedures can try proof terms against the library. Successful previews may stop expansion. A local repair or parent success therefore contributes to the arm's score even when no worker contributed code. The comparison estimates the effect of this bundle.
+
+\head{2.1\quad Fitting a portfolio from logged previews}
+We use 32 historical trials in 11 groups identified by stage and task. Eligibility requires the same model, no recorded problem, a failed parent preview and all three first-wave roles. Let $H$ be the set of roles whose observed candidate passed the public check. With $v(S)=\mathbf 1\{S\cap H\ne\varnothing\}$ the Shapley credit [1] is $\mathbf 1\{i\in H\}/|H|$ for nonempty $H$, zero otherwise. The first member of $H$ in a random ordering is pivotal, and all its members are equally likely to be first. This credits redundant hits symmetrically. No interaction from composing two failed files is represented.
+
+For a fixed trace, execute waves through the first hit or exhaustion. Let $W,N,B$ be waves, workers and context bytes consumed. Our pre-existing training utility is
+\[
+ U = \mathbf 1\{\text{hit}\} - 0.028 W - 0.036 N - B/250000.
+\]
+We average within groups, then across groups in a family. The penalties are engineering choices in utility units. There is no conversion to dollars. A permutation, prefix length and two cut bits give $6\cdot4\cdot4=96$ encodings with duplicates. Twelve generations use selection, crossover and mutation. Credit initializes an order and breaks utility ties. The code also scores the entire small grid, so we can audit the search exactly.
+
+\page{THEORY}{3\quad An exact audit of a fixed archive}
+Let $t$ index tasks and $h$ index distinct submitted files within a task. We use SHA-256 as an identifier and assume a deterministic evaluator with identical inputs for identical files. Hold eligibility (completed session and public pass) fixed. Among eligible files accepted by the current evaluator, count multiplicities $m_{Ath}$ and $m_{Bth}$, including repeated runs. Write
+\[
+ d_{th}=m_{Ath}-m_{Bth},\qquad D=\sum_{t,h}d_{th},\qquad
+ e_t^+=\sum_h [d_{th}]_+,\quad e_t^-=\sum_h [-d_{th}]_+,
+\]
+where $[x]_+=\max(x,0)$. A refinement may open at most $k$ tasks and reject any subset of accepted files within each. A file receives the same verdict across arms and repeats. It cannot turn a previous failure into a pass. Changing the generator or letting a worker see the new tests would violate the fixed archive assumption.
+
+\panel{\textbf{Proposition 1 (sharp endpoints).} Sort the two exposure vectors separately in decreasing order and pad with zeros. Every attainable refined margin $D'$ satisfies
+\[
+ D-\sum_{j=1}^k e^+_{(j)}\ \leq\ D'\ \leq\ D+\sum_{j=1}^k e^-_{(j)}.
+\]
+Both endpoints are attainable in this model. A strict lead survives every such refinement exactly when the lower endpoint is positive.}
+
+\textbf{Proof.} On task $t$, deleting file set $R$ decreases the margin by $\sum_{h\in R}d_{th}$. The largest possible decrease is $e_t^+$, attained by deleting precisely the files with positive difference. The task choices are independent and cost one unit each. Exchanging a chosen task for one with larger exposure can only increase the decrease. Select the largest $k$ exposures and apply the within-task construction. Interchanging the arms proves the upper endpoint. The lower endpoint and its witness give the equivalence. \hfill$\square$
+
+\textbf{Formal scope.} For rows $T$ of integer differences, the Lean development uses $F(\varnothing,k)=F(T,0)=0$ and
+\[
+ F(t::T,k+1)=\max\{F(T,k+1),\ e_t^++F(T,k)\}.
+\]
+It proves the row bound and its witness, the bound and attainment for this recurrence, and the strict-lead equivalence. The sorting argument above connects the recurrence to our linear scan after sorting. Lean does not certify the Python extractor, the grader, or that a meaningful executable test realizes every abstract rejection set.
+
+\textbf{Why file identity matters.} Two passes each on one task give $e_t^+=0$ if the files coincide in pairs and $e_t^+=2$ for disjoint files. The task averages are identical. A task-level difference alone loses the information needed to distinguish these cases.
+
+\page{DIAGNOSTIC STUDY}{4\quad A real reversal on the same files}
+The pilot comprised six tasks, four controllers and two fresh runs per cell. Tasks were a package version selector, a Jinja2 grouping feature, height regression, land classification, and two Lean goals about resource accounting and selection. Its frozen grade required completion, a passing public check in the submitted workspace, and acceptance of the file in a fresh project. We subsequently challenged accepted files with extra edge cases. These additional checks were designed after inspecting outputs.
+
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Controller & Done + public & Frozen & Extra checks & Tokens & Workers\\\midrule
+Solo & 3 & 2 & 2 & 354,508 & 0\\
+Flat & 5 & 4 & 3 & 337,971 & 36\\
+Adaptive & 3 & 2 & 1 & 436,455 & 51\\
+Evolved & 6 & 5 & 2 & 305,501 & 16\\\bottomrule
+\end{tabular}
+\end{center}
+\note{\textbf{Table 1.} Pilot counts out of 12 per controller. Columns are nested. The extra audit leaves files without an applicable extra check at their frozen grade. Model problems remain in the denominator.}
+
+\head{4.1\quad A constructive witness}
+Of 13 passes, five fail the extra checks. The version task probes local identifiers, post-releases, pre-releases and equivalent spellings. It removes one pass each from Evolved and Flat. Their aggregate difference is unchanged by that task. On the land task the specification permits arbitrary integer codes. Recode the lower training label as $-41$ and the other as $9$. Check output shape, integer type and recovery of both codes on the fixed test matrix. Both Evolved passes disappear while both Flat passes remain. The test checks a necessary behavior for this data set and does not establish accuracy on all relabelings.
+
+Both failing Evolved classifiers count votes with \code{numpy.bincount} applied to the original codes. Negative labels violate this operation's domain. The original Evolved minus Flat margin was $+1$. Sorted positive exposures were $(2,2,1,0,0,0)$. At $k=1$ the lower endpoint is $-1$. Applying only the land check attains it. With the full audit, Evolved and Flat score two and three. No additional inference was needed. This witness demonstrates fragility of this ranking. The post hoc exercise cannot estimate a population rate of verifier errors.
+
+The pilot Evolved versus Flat comparison has one task win, five ties and no losses. Its raw one-sided sign probability is .50. Neither the initial ordering nor its reversal establishes superiority.
+
+\head{4.2\quad What was excluded from the comparison}
+A later Evolved-only run scored 8/12 after tool changes, including four proof successes from deterministic term search. The proof goals had already been seen. Six additional targeted Jinja2 runs yielded no strict passes. We exclude these 18 trials from both comparisons. The follow-up motivated testing transfer with fresh goals and making the source of a pass visible in the logs. Comparing its score with the original baselines would confound controller changes with repeated exposure to the same tasks.
+
+\page{PROSPECTIVE STUDY}{5\quad Transfer to nine new tasks}
+Before generation we locked the project inputs, prompts, tests, harness fingerprint, order, ceilings and outcome rule in a local manifest. The same investigators designed both cohorts. The lock is a reproducibility record with no independent timestamp or external preregistration. The nine tasks differ from the pilot and training cases. Reuse of domains, local libraries and solution patterns remains possible.
+
+\textbf{Software.} We copy Python sources from installed packages into clean workspaces. In Requests 2.34.2 the agent must implement ordered case-insensitive header changes with deletion, validation and input preservation. In MarkupSafe 3.0.3 it must join a one-shot iterable while preserving trusted HTML and escaping other content. In idna 3.11 it must normalize and deduplicate Unicode hostnames. Fresh tests extend public examples with boundary cases such as repeated separators, embedded newlines and custom HTML conversion. Each task adds a single module.
+
+\textbf{Prediction.} The agent writes one NumPy function. We permute rows with seed 2721 for the public split and 6217, 11027, 35461 and 88741 for fresh evaluation. Each split uses the first $\lfloor0.75n\rfloor$ rows for training. Classification labels are permuted codes $17j+7$ with 31 subtracted on hidden splits. The prompt explicitly permits negative codes. All five thresholds must hold. The splits share data and count as one task.
+\begin{center}
+\begin{tabular}{@{}lrrrrl@{}}\toprule
+Data set & Rows & Features & Train & Test & Required per split\\\midrule
+Digits [12] & 1,797 & 64 & 1,347 & 450 & Accuracy $\geq .91$\\
+Penguins [13] & 342 & 4 & 256 & 86 & Accuracy $\geq .88$\\
+Auto MPG [14] & 392 & 6 & 294 & 98 & MAE $\leq 3.25$\\\bottomrule
+\end{tabular}
+\end{center}
+\note{\textbf{Table 2.} Complete cases for the selected columns. MPG predicts fuel economy. Only training targets are supplied to the function. Fixed split performance does not measure distribution shift.}
+
+\textbf{Proof.} Workers submit a Lean tactic body for validity of two ancestors in a graph, preservation of lineage under publication and admission, or a cost bound after erasure from a trace. The evaluator rebuilds the goal with the supplied library and checks axioms with Lean 4.33.1. The statement is visible and fixed. Recompilation tests the submitted proof of that statement, with no second theorem.
+
+\textbf{Resource contract.} Every trial uses Qwen3.5 9B via OpenRouter on the PrimeIntellect BF16 route, temperature 0.2, automatic reasoning effort and a fresh session. Across parent and workers the ceilings are 16 requests, 64,000 tokens, US\$0.009 and 420 seconds, with 12 parent steps and 4,096 output tokens per call. Two lanes share a two-request concurrency limit. We rotate controller order by task and reverse it on repeat. There are no replacement trials. Local computation and waiting time are absent from API cost.
+\input{transfer.tex}
+\input{analysis.tex}
+\input{references.tex}
+\end{document}

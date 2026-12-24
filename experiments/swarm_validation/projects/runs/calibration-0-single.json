@@ -1,0 +1,108 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 6746,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 57254,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00062137
+  },
+  "candidates": {
+    "dbf2303b32612ddf9488c66b081ff2ef923bb76a6391f559c64054fae8a70cd3": "\"\"\"Group Expected Calibration Error metrics.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef calibration(y, p, g, bins):\n    \"\"\"Compute group expected calibration error.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n\n    p : array-like of shape (n_samples,)\n        Probabilities in [0, 1].\n\n    g : array-like of shape (n_samples,)\n        Integer group ids.\n\n    bins : int\n        Number of equal-width bins.\n\n    Returns\n    -------\n    float\n        Unweighted mean ECE across all groups. Returns 0.0 on empty arrays.\n    \"\"\"\n    y = np.asarray(y)\n    p = np.asarray(p)\n    g = np.asarray(g)\n\n    if y.size == 0:\n        return 0.0\n\n    # Ensure consistent shapes\n    n_samples = len(y)\n    if len(p) != n_samples or len(g) != n_samples:\n        raise ValueError(\"Input arrays must have the same length\")\n\n    unique_groups = np.unique(g)\n    total_ece = 0.0\n\n    for group_id in unique_groups:\n        mask = g == group_id\n        group_y = y[mask]\n        group_p = p[mask]\n        group_size = len(group_y)\n\n        if group_size == 0:\n            continue\n\n        # Compute bin indices\n        bin_indices = np.minimum(np.floor(group_p * bins).astype(int), bins - 1)\n\n        # Aggregate by bin\n        bin_counts = {}\n        bin_labels_sum = {}\n        bin_probs_sum = {}\n\n        for i, (bin_idx, label, prob) in enumerate(zip(bin_indices, group_y, group_p)):\n            if bin_idx not in bin_counts:\n                bin_counts[bin_idx] = 0\n                bin_labels_sum[bin_idx] = 0.0\n                bin_probs_sum[bin_idx] = 0.0\n            bin_counts[bin_idx] += 1\n            bin_labels_sum[bin_idx] += label\n            bin_probs_sum[bin_idx] += prob\n\n        # Compute ECE for this group\n        group_ece = 0.0\n        for bin_idx in bin_counts:\n            count = bin_counts[bin_idx]\n            fraction = count / group_size\n            mean_label = bin_labels_sum[bin_idx] / count\n            mean_prob = bin_probs_sum[bin_idx] / count\n            group_ece += abs(mean_label - mean_prob) * fraction\n\n        total_ece += group_ece\n\n    return total_ece / len(unique_groups)\n"
+  },
+  "case": "calibration",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "contract-final": 1,
+    "dispatch": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 3,
+    "verification-plan": 1
+  },
+  "final": "dbf2303b32612ddf9488c66b081ff2ef923bb76a6391f559c64054fae8a70cd3",
+  "initial": "a520cae249a2e4adbce7ff28b92ab8fac9675d09d2f576dd40baee90019ece3e",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "322c4fabf6f57bd7db5413f203d3ece1730188eb2b1b88fe9c480954f857bfa7",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7821,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "be7c000104f5189016ea3d1230a2453dd1d4cb39525360628893a97b75cd6c0d",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14221,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "dbf2303b32612ddf9488c66b081ff2ef923bb76a6391f559c64054fae8a70cd3",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "dbf2303b32612ddf9488c66b081ff2ef923bb76a6391f559c64054fae8a70cd3",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 6.9853,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00062137,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 346,
+    "tokens": 6746,
+    "tokens_in": 5547,
+    "tokens_out": 1199,
+    "truncated_outputs": 0
+  }
+}

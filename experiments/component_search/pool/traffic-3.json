@@ -1,0 +1,18 @@
+{
+  "case": "traffic",
+  "error": "",
+  "problems": [],
+  "role": 3,
+  "sha": "d821da8342133c43d24dfd043cb323f1a439ee6b48cf14db11df73302041fd0d",
+  "source": "def parse(s):\n    if not isinstance(s, str):\n        raise ValueError(\"Input must be a string\")\n    s = s.strip()\n    if not s:\n        raise ValueError(\"Empty string\")\n    if len(s) > 1 and s[0] == '0':\n        raise ValueError(\"Leading zeros not allowed\")\n    if '.' in s:\n        parts = s.split('.')\n        if len(parts) != 2:\n            raise ValueError(\"Invalid decimal format\")\n        int_part, frac_part = parts\n        if len(int_part) > 1 and int_part[0] == '0':\n            raise ValueError(\"Leading zeros in integer part of decimal\")\n        if not (int_part.isdigit() or frac_part.isdigit()):\n            raise ValueError(\"Non-digit characters in decimal\")\n        if frac_part.startswith('0') and len(frac_part) > 1:\n            # Check for leading zero in fractional part only if it's not just \"0\"\n            if frac_part != '0' and frac_part[0] == '0':\n                raise ValueError(\"Leading zeros in fractional part\")\n        if not (int_part.isdigit() and frac_part.isdigit()):\n            raise ValueError(\"Non-digit characters in decimal\")\n        try:\n            val = float(s)\n        except ValueError:\n            raise ValueError(\"Invalid number\")\n        if val < 0:\n            raise ValueError(\"Negative value\")\n        return int(val * 1000)\n    elif s.endswith('ms'):\n        num_str = s[:-2]\n        if not num_str:\n            raise ValueError(\"Empty numeric part\")\n        if len(num_str) > 1 and num_str[0] == '0':\n            raise ValueError(\"Leading zeros not allowed\")\n        if not num_str.isdigit():\n            raise ValueError(\"Non-digit characters\")\n        val = int(num_str)\n        if val < 0:\n            raise ValueError(\"Negative value\")\n        return val\n    elif s.endswith('s'):\n        num_str = s[:-1]\n        if not num_str:\n            raise ValueError(\"Empty numeric part\")\n        if len(num_str) > 1 and num_str[0] == '0':\n            raise ValueError(\"Leading zeros not allowed\")\n        if not num_str.isdigit():\n            raise ValueError(\"Non-digit characters\")\n        val = int(num_str)\n        if val < 0:\n            raise ValueError(\"Negative value\")\n        return val * 1000\n    else:\n        raise ValueError(\"String must end with 'ms' or 's'\")\n\ndef retry(attempt, base, cap):\n    if attempt >= 63:\n        return cap\n    result = base << attempt\n    if result > cap:\n        return cap\n    return result\n\ndef schedule(start, delays, cap):\n    result = []\n    current_time = start\n    for delay_str in delays:\n        delay_ms = parse(delay_str)\n        next_attempt = 0\n        while True:\n            wait_time = retry(next_attempt, 1, cap)\n            if wait_time >= delay_ms:\n                break\n            next_attempt += 1\n            if next_attempt > 10**12:\n                raise ValueError(\"Too many retries\")\n        deadline = current_time + delay_ms\n        result.append(deadline)\n        current_time = deadline\n    return result",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00012114,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1060,
+    "tokens_in": 284,
+    "tokens_out": 776
+  }
+}

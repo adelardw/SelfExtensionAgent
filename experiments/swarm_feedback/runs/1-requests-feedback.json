@@ -1,0 +1,239 @@
+{
+  "admitted": 14,
+  "arm": "feedback",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 39.502,
+  "sha": "1b44309717d99bf4f3e8f8569b6bc73dcddcec4ab30c4055ef8c71061aa2c1c1",
+  "source": "\"\"\"Diff and apply utilities for requests.structures.CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterable, Tuple\n\n\ndef diff(before: \"CaseInsensitiveDict[str]\", after: \"CaseInsensitiveDict[str]\") -> list[Tuple[str, Any]]:\n    \"\"\"Return a list of (name, value) edits comparing before and after dicts.\n    \n    First lists removed fields in before order using old spelling and None.\n    Then lists new fields or fields whose value or exact key spelling changed,\n    using the new name and value. Reordering alone is not a change.\n    \"\"\"\n    edits: list[Tuple[str, Any]] = []\n    \n    # Build mappings for efficient lookup\n    before_lower_to_cased = {k.lower(): k for k in before._store.keys()}\n    before_lower_to_value = {k.lower(): before._store[k][1] for k in before._store.keys()}\n    after_lower_to_cased = {k.lower(): k for k in after._store.keys()}\n    after_lower_to_value = {k.lower(): after._store[k][1] for k in after._store.keys()}\n    \n    # Track which keys have been processed\n    processed_before = set()\n    processed_after = set()\n    \n    # First pass: find removed fields (in before order)\n    for lower_key, cased_key in before._store.items():\n        if lower_key not in after_lower_to_cased:\n            edits.append((cased_key, None))\n        else:\n            processed_before.add(lower_key)\n            processed_after.add(lower_key)\n    \n    # Second pass: find added or changed fields (in after order)\n    for lower_key, cased_key in after._store.items():\n        if lower_key not in before_lower_to_cased:\n            edits.append((cased_key, after_lower_to_value[lower_key]))\n        elif before_lower_to_value[lower_key] != after_lower_to_value[lower_key]:\n            edits.append((cased_key, after_lower_to_value[lower_key]))\n    \n    return edits\n\n\ndef apply(before: \"CaseInsensitiveDict[str]\", edits: Iterable[Tuple[str, Any]]) -> \"CaseInsensitiveDict[str]\":\n    \"\"\"Apply edits to a copy of before and return a fresh CaseInsensitiveDict.\n    \n    Consumes a one-shot iterable of edits once.\n    Set values including empty strings, delete with None, ignore deletion of absent names.\n    An update keeps its old position with the latest spelling.\n    A removal then addition moves the field to the end.\n    Neither function may mutate its inputs.\n    \"\"\"\n    result = before.copy()\n    \n    # Convert to list to consume the iterator once\n    edit_list = list(edits)\n    \n    # Process deletions first (None values)\n    for name, value in edit_list:\n        if value is None:\n            try:\n                del result[name]\n            except KeyError:\n                # Ignore deletion of absent names\n                pass\n    \n    # Process additions/updates (non-None values)\n    for name, value in edit_list:\n        if value is not None:\n            result[name] = value\n    \n    return result\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "1b44309717d99bf4f3e8f8569b6bc73dcddcec4ab30c4055ef8c71061aa2c1c1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "context_bytes": 178,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        124
+      ],
+      "kind": "dispatch",
+      "net": [
+        10
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "main",
+      "tokens_available": 28732,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1520
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "target_function"
+      ],
+      "context_bytes": 1520,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        8
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "main",
+      "tokens_available": 27823,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1586
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1586,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "d440d29e4d24ab706a95f77ae85e72d9dba286573ac0cc7b6fa9d80a8cb3115e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        6
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "main",
+      "tokens_available": 26565,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1396
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1396,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "f674440df0ca48aaba5b1f6104a97312abfcd7f082a78327d48ac8ee375b1533",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-3",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-3",
+      "kind": "crossover",
+      "parent": "mind-2",
+      "transfer_bytes": 238,
+      "unit": "apply"
+    },
+    {
+      "actor": "mix-3",
+      "check": "public",
+      "digest": "686d39cd40974024af5a53248396729488df49b1004f7446feb64dcfa9cf81ce",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-4",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-3",
+      "kind": "crossover",
+      "parent": "mind-2",
+      "transfer_bytes": 1071,
+      "unit": "diff"
+    },
+    {
+      "actor": "mix-4",
+      "check": "public",
+      "digest": "4ef42484a1772efe31f8b0f6cb0abcbc68dc80d8bfe2b08d9ea315f09f0086d6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "saturated",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "1b44309717d99bf4f3e8f8569b6bc73dcddcec4ab30c4055ef8c71061aa2c1c1",
+      "unique": 5
+    }
+  ],
+  "usage": {
+    "cached_tokens": 7424,
+    "calls": 14,
+    "cost": 0.00434506,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 48589,
+    "tokens_in": 36641,
+    "tokens_out": 11948,
+    "truncated_outputs": 1
+  }
+}

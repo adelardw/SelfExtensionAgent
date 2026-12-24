@@ -1,0 +1,157 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 16,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1"
+  ],
+  "answer": "from __future__ import annotations\n\nimport numpy as np\n\n\ndef probabilities(x: np.ndarray, mask: np.ndarray) -> np.ndarray:\n    \"\"\"\n    Compute masked probabilities from a 2D real NumPy matrix and a boolean mask.\n\n    Parameters\n    ----------\n    x : np.ndarray\n        A 2D real NumPy array (float or integer). Shape (n_samples, n_features).\n    mask : np.ndarray\n        A boolean mask broadcastable to `x`. True entries participate in the\n        probability computation; False entries are ignored.\n\n    Returns\n    -------\n    probs : np.ndarray\n        A floating array of the same shape as `x`. Only True entries participate.\n        Rows with no eligible entries produce zero rows. NaNs and negative\n        infinity are ignored. If any participating entries are positive infinity,\n        unit mass is uniformly distributed among those entries only. Otherwise,\n        a numerically stable row-wise softmax is applied to finite participating\n        entries.\n\n    Notes\n    -----\n    - The function does not mutate the input arrays.\n    - It supports empty dimensions (e.g., shape (0, n) or (n, 0)).\n    - No global NumPy error settings are changed.\n    \"\"\"\n    # Ensure mask is boolean and broadcastable\n    mask = mask.astype(bool, copy=False)\n    \n    # Broadcast mask to match x's shape if needed\n    if mask.shape != x.shape:\n        x_bc, mask_bc = np.broadcast_arrays(x, mask)\n        mask = mask_bc\n        x = x_bc\n    \n    # Eligible entries: mask True AND not NaN AND not -inf\n    eligible = mask & ~(np.isnan(x)) & ~(np.isneginf(x))\n    \n    # Positive infinity among eligible entries\n    pos_inf_eligible = eligible & np.isposinf(x)\n    \n    # Initialize output with zeros\n    probs = np.zeros_like(x, dtype=float)\n    \n    # Process rows with eligible entries\n    eligible_counts = eligible.sum(axis=1, keepdims=True)\n    no_eligible = eligible_counts == 0\n    \n    # Rows that have any positive infinity among eligible entries\n    rows_with_pos_inf = pos_inf_eligible.any(axis=1, keepdims=True)\n    \n    # For rows without pos-inf eligible, do softmax on finite eligible entries\n    # For rows with pos-inf eligible, do uniform distribution among pos-inf eligible entries\n    for i in range(x.shape[0]):\n        if no_eligible[i]:\n            continue  # already zeros\n        \n        row_eligible = eligible[i]\n        row_pos_inf = pos_inf_eligible[i]\n        \n        if np.any(row_pos_inf):\n            # Uniform distribution among pos-inf eligible entries only\n            pos_inf_count = row_pos_inf.sum()\n            if pos_inf_count > 0:\n                probs[i, row_pos_inf] = 1.0 / pos_inf_count\n            # Other entries remain zero (including finite eligible)\n        else:\n            # No pos-inf eligible: softmax on finite eligible entries\n            # Extract finite eligible values (mask & not NaN & not -inf & not +inf)\n            finite_vals = np.where(row_eligible & ~np.isposinf(x[i]), x[i], 0.0)\n            # Only consider finite values among eligible (exclude NaN/-inf already handled)\n            finite_mask = row_eligible & ~np.isposinf(x[i])\n            finite_vals_eligible = np.where(finite_mask, x[i], 0.0)\n            \n            # Count finite eligible entries\n            finite_count = finite_mask.sum()\n            if finite_count == 0:\n                continue  # no finite eligible entries\n            \n            # Numerically stable softmax: subtract max, exp, normalize\n            # Only use finite eligible values\n            finite_vals_list = finite_vals_eligible[finite_mask]\n            if len(finite_vals_list) == 0:\n                continue\n            max_val = np.max(finite_vals_list)\n            exp_vals = np.exp(finite_vals_list - max_val)\n            softmax_sum = np.sum(exp_vals)\n            if softmax_sum > 0:\n                probs[i, row_eligible] = np.exp(finite_vals_list - max_val) / softmax_sum\n            # else all -inf or NaN already excluded, result stays zero\n    \n    return probs\n",
+  "arm": "cold",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "dc1f1cc145ede906ab18e4f06a3d085045d9164747c96b527e14fa98616e1e79",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 14,
+      "context_bytes": 1527,
+      "kind": "reference",
+      "path": "sklearn/metrics/pairwise.py"
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6966
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6966,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "0ab70e7352728e5ce95b3930491fe858f7a6f5bbb044691298f4163b27d3db19",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "0ab70e7352728e5ce95b3930491fe858f7a6f5bbb044691298f4163b27d3db19",
+      "unique": 2
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/masked_probabilities.py"
+    },
+    {
+      "action": "repair",
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 3235,
+      "won": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 10.912,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2080,
+    "calls": 1,
+    "cost": 0.00020409,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 1
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 0,
+    "tokens": 3235,
+    "tokens_in": 2084,
+    "tokens_out": 1151,
+    "truncated_outputs": 0
+  }
+}

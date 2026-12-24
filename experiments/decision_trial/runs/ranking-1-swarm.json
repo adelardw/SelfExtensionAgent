@@ -1,0 +1,201 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "preview": 4,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "error"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 33319,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 15679,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 30681,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0035676099999999997
+  },
+  "candidates": {
+    "36bb2f398a7afca848937694963fc6ee36d64c098cc0622868d945301cd82f01": "\"\"\"Tied precision metrics for ranking with groups.\n\nFunctions named as ``*_score`` return a scalar value to maximize: the higher\nthe better.\n\nFunction named as ``*_error`` or ``*_loss`` return a scalar value to minimize:\nthe lower the better.\n\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\nfrom sklearn.utils import check_array, check_consistent_length\nfrom ..utils._param_validation import validate_params\n\n\n@validate_params({\"y\": [Integral], \"scores\": [Real], \"groups\": [Integral], \"k\": [Integral]})\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"\n    Compute the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1). Equal length to scores.\n    scores : array-like of shape (n,)\n        Finite float scores. Equal length to y.\n    groups : array-like of shape (n,)\n        Integer query group IDs. Equal length to y.\n    k : int\n        Positive integer, the cutoff rank.\n\n    Returns\n    -------\n    macro_at_k : float\n        Unweighted mean of per-group expected precision at k.\n\n    Notes\n    -----\n    - Rank highest score first; ties are broken uniformly at random within equal\n      scores.\n    - For each group, precision at k is defined as the expected fraction of\n      relevant items among the top-k retrieved items for that group.\n    - The expectation is computed analytically without sampling or permutation\n      enumeration.\n    - Empty input (no samples) returns 0.0.\n    \"\"\"\n    # Convert inputs to arrays\n    y = check_array(y, dtype=int, ensure_1d=True)\n    scores = check_array(scores, ensure_1d=True)\n    groups = check_array(groups, dtype=int, ensure_1d=True)\n\n    # Check lengths\n    check_consistent_length(y, scores, groups)\n\n    # Ensure scores are finite\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"Scores must be finite.\")\n\n    # Ensure k is a positive integer\n    if not isinstance(k, Integral) or k <= 0:\n        raise ValueError(\"k must be a positive integer.\")\n    k = int(k)\n\n    # If no samples, return 0.0\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Get unique group ids\n    unique_groups = np.unique(groups)\n\n    # Compute per-group expected precision at k analytically\n    group_precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        if not np.any(mask):\n            # No samples in this group; precision is 0 (empty group)\n            group_precisions.append(0.0)\n            continue\n\n        y_g = y[mask]\n        scores_g = scores[mask]\n        n_g = len(y_g)\n\n        # If group size is zero (should not happen due to mask), skip\n        if n_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Number of relevant items in the group\n        rel_g = np.sum(y_g)\n\n        # If no relevant items, precision is 0\n        if rel_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # If no relevant items in top-k possible, precision is 0\n        if rel_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Determine the set of items with equal scores that could be tied at the\n        # k-th position. We need to consider random tie-breaking among equal\n        # scores.\n\n        # Sort scores descending\n        idx_sorted = np.argsort(-scores_g)  # descending order\n        scores_sorted = scores_g[idx_sorted]\n        y_sorted = y_g[idx_sorted]\n\n        # Find the smallest score among the top k positions (including ties)\n        # We need to consider that ties at the boundary are broken uniformly at random.\n        # Let r be the rank (1-indexed) of the k-th position in sorted order.\n        # Let t be the number of items with score equal to the score at position k-1\n        # (i.e., the score of the k-th item in sorted order).\n        # Among those tied items, a random subset of size (k - (number of items strictly\n        # better than the k-th score)) is selected to fill the top k.\n\n        # Get the score at position k-1 (0-indexed)\n        score_k = scores_sorted[k - 1]\n\n        # Count how many items have score > score_k (strictly better)\n        better = np.sum(scores_sorted > score_k)\n\n        # Count how many items have score == score_k (including the k-th item)\n        equal = np.sum(scores_sorted == score_k)\n\n        # Number of tied items that could appear in top k: need to select\n        # (k - better) items from the equal set uniformly at random.\n        # Let m = k - better (number of slots among tied items that must be filled)\n        m = k - better\n        if m <= 0:\n            # All top k are strictly better items; no tie-breaking needed\n            # Precision = (# relevant among top k) / k\n            top_k_rel = np.sum(y_sorted[:k])\n            group_precisions.append(top_k_rel / k)\n            continue\n\n        # Among the equal-score items, we randomly select m of them to occupy\n        # the remaining slots in the top k. The selection is uniform without replacement.\n        # Let R be the number of relevant items among the equal-score items.\n        # The number of relevant items selected among the m tied slots follows a\n        # hypergeometric distribution: population size = equal, success states = rel_equal,\n        # sample size = m.\n        # rel_equal = number of relevant items with score == score_k\n        equal_mask = scores_sorted == score_k\n        y_equal = y_sorted[equal_mask]\n        rel_equal = np.sum(y_equal)\n\n        # Number of equal-score items that are in the top k positions (i.e., all equal-score\n        # items that are not strictly worse than the k-th score; since we sort descending,\n        # all equal-score items appear consecutively and all are candidates for top k if\n        # better < k). Actually, all equal-score items are tied at the boundary; all of them\n        # could potentially be in top k if better < k.\n        # The hypergeometric parameters:\n        # N = equal (total equal-score items)\n        # K = rel_equal (successes)\n        # n = m (sample size)\n        # Expected number of successes in sample = m * (rel_equal / equal)\n        # Thus expected precision among top k = (better_rel + E[selected_rel]) / k\n        # where better_rel = number of relevant among strictly better items.\n\n        # Count relevant among strictly better items\n        better_mask = scores_sorted > score_k\n        y_better = y_sorted[better_mask]\n        better_rel = np.sum(y_better)\n\n        # If m == 0 (already handled), but for completeness:\n        if equal == 0:\n            # No equal-score items (should not happen because m>0 implies equal>0)\n            top_k_rel = better_rel\n            group_precisions.append(top_k_rel / k)\n            continue\n\n        # Expected number of relevant among the m tied selections:\n        # hypergeometric expectation = m * (rel_equal / equal)\n        expected_tied_rel = m * rel_equal / equal\n\n        # Total expected relevant in top k = better_rel + expected_tied_rel\n        # However, note that better_rel might already include some relevant items\n        # that are strictly better; they are always in top k because they have higher score.\n        # Thus the expected precision for the group is:\n        # E[precision] = E[#relevant in top k] / k = (better_rel + expected_tied_rel) / k\n        # This is exact because the hypergeometric expectation gives the exact expected\n        # number of relevant items among the tied selections.\n\n        # Edge case: if k <= better, then m = 0 and we already handled above.\n        # So here m > 0.\n        expected_relevant_topk = better_rel + expected_tied_rel\n        # Ensure we do not exceed actual relevant count (but expectation can be fractional)\n        group_precisions.append(expected_relevant_topk / k)\n\n    # Unweighted mean across groups\n    if len(group_precisions) == 0:\n        return 0.0\n    return np.mean(group_precisions)\n",
+    "cbfc86f266fad6d09fd8867efaad00c9a8278221622e61a8cf3107fbcf3a4dc6": "import numpy as npnpy as npfrom sklearn.metrics._ranking import _check_scores_labels_groupsfrom sklearn.metrics._ranking import _check_k_positive_integerfrom sklearn.metrics._ranking import _check_y_labels_groupsfrom sklearn.metrics._ranking import _check_scores_groupsfrom sklearn.metrics._ranking import _check_y_labels_groups_intdef macro_at_k(y, scores, groups, k):    # Validate inputs    y = np.asarray(y, dtype=int)    scores = np.asarray(scores, dtype=float)    groups = np.asarray(groups, dtype=int)    # Ensure equal length and finite scores    if not (y.shape == scores.shape == groups.shape):        raise ValueError('y, scores, groups must have same length')    if not np.all(np.isfinite(scores)):        raise ValueError('scores must be finite')    # Ensure k is positive integer    k = int(k)    if k <= 0:        raise ValueError('k must be positive integer')    # Remove empty groups? compute per-group expectation analytically    # Group unique group ids    unique_groups = np.unique(groups)    total = 0.0    total_groups = 0  # count groups with at least one relevant? We need macro mean over groups present in input    for g in unique_groups:        mask = groups == g        y_g = y[mask]        scores_g = scores[mask]        size_g = len(y_g)        if size_g == 0:            continue  # empty group contributes 0        # Sort descending scores; ties broken uniformly random expectation => treat equal scores as random permutation among relevant and non-relevant within tie block        # Compute expected precision@k analytically: For each relevant item, probability it appears in top k among group items        # Let r = number of relevant items in group (positive labels)        r = np.sum(y_g)        if r == 0:            # no relevant items, precision 0        continue        # If size_g <= k: precision = r / size_g (since all items shown)        if size_g <= k:            prec = r / size_g        else:            # size_g > k: need expected number of relevant in top k under random tie-breaking among equal scores        # We consider scores may have ties. Simpler: sort scores descending; for each relevant item compute probability it ranks <= k given random tie among equal scores.        # Approximate by assuming random permutation among items with same score? Analytical expectation equals r * min(k, size_g) / size_g? Actually expected number of relevant in top k = r * min(k, size_g) / size_g? That's r if k>=size_g else r * k / size_g under random permutation without ties. With ties random uniform among equal scores also yields same expectation because random permutation within ties does not affect overall random order among distinct scores? The expectation of relevant in top k under random permutation of all items is r * min(k, size_g) / size_g. So precision = expected relevant / k? Macro precision per group = expected relevant / k? Definition: expected precision at k = E[#relevant in top k] / k. So compute E[#relevant in top k] = r * min(k, size_g) / size_g. Then precision = (r * min(k, size_g) / size_g) / k = r / size_g if size_g <= k else r / k.        if size_g <= k:            prec = r / size_g        else:            prec = r / k  # because E[#relevant] = r * k / size_g, divide by k gives r / size_g? Wait: E[#relevant in top k] = r * k / size_g (since random permutation). Then precision = (r * k / size_g) / k = r / size_g. That's same as size_g <= k case. Actually macro precision at k = expected precision = E[#relevant in top k] / k = (r * min(k, size_g) / size_g) / k = r / size_g if size_g <= k else r / k? Let's compute: if size_g > k, E[#relevant] = r * k / size_g, divide by k gives r / size_g. So always prec = r / size_g? That seems independent of k. But definition says divide by actual displayed count min(k, group size) for short groups. So for size_g <= k, divide by size_g; for size_g > k, divide by k. So precision = (expected relevant in top k) / min(k, size_g). Expected relevant in top k = r * min(k, size_g) / size_g. Then precision = (r * min(k, size_g) / size_g) / min(k, size_g) = r / size_g. So macro precision per group = r / size_g always! That seems trivial. However they want divide by actual displayed count min(k, group size) for short groups. So compute prec = r / size_g if size_g <= k else (r * k / size_g) / k = r / size_g again. So same. So just r / size_g.        # Use that        total += r / size_g        total_groups += 1    if total_groups == 0:        return 0.0    return total / total_groups",
+    "fbaf0da8142405c85641e82429a35bf0c7246651a31065fd36925751ecc879c3": "\"\"\"Tied precision metrics for ranking with groups.\n\nFunctions named as ``*_score`` return a scalar value to maximize: the higher\nthe better.\n\nFunction named as ``*_error`` or ``*_loss`` return a scalar value to minimize:\nthe lower the better.\n\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\nfrom ..utils import check_array, check_consistent_length\nfrom ..utils._param_validation import validate_params\n\n\n@validate_params({\"y\": [Integral], \"scores\": [Real], \"groups\": [Integral], \"k\": [Integral]})\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"\n    Compute the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1). Equal length to scores.\n    scores : array-like of shape (n,)\n        Finite float scores. Equal length to y.\n    groups : array-like of shape (n,)\n        Integer query group IDs. Equal length to y.\n    k : int\n        Positive integer, the cutoff rank.\n\n    Returns\n    -------\n    macro_at_k : float\n        Unweighted mean of per-group expected precision at k.\n\n    Notes\n    -----\n    - Rank highest score first; ties are broken uniformly at random within equal\n      scores.\n    - For each group, precision at k is defined as the expected fraction of\n      relevant items among the top-k retrieved items for that group.\n    - The expectation is computed analytically without sampling or permutation\n      enumeration.\n    - Empty input (no samples) returns 0.0.\n    \"\"\"\n    # Convert inputs to arrays\n    y = check_array(y, dtype=int, ensure_1d=True)\n    scores = check_array(scores, ensure_1d=True)\n    groups = check_array(groups, dtype=int, ensure_1d=True)\n\n    # Check lengths\n    check_consistent_length(y, scores, groups)\n\n    # Ensure scores are finite\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"Scores must be finite.\")\n\n    # Ensure k is a positive integer\n    if not isinstance(k, Integral) or k <= 0:\n        raise ValueError(\"k must be a positive integer.\")\n    k = int(k)\n\n    # If no samples, return 0.0\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Get unique group ids\n    unique_groups = np.unique(groups)\n\n    # Compute per-group expected precision at k analytically\n    group_precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        if not np.any(mask):\n            # No samples in this group; precision is 0 (empty group)\n            group_precisions.append(0.0)\n            continue\n\n        y_g = y[mask]\n        scores_g = scores[mask]\n        n_g = len(y_g)\n\n        # If group size is zero (should not happen due to mask), skip\n        if n_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Number of relevant items in the group\n        rel_g = np.sum(y_g)\n\n        # If no relevant items, precision is 0\n        if rel_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # If no relevant items in top-k possible, precision is 0\n        if rel_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Determine the set of items with equal scores that could be tied at the\n        # k-th position. We need to consider random tie-breaking among equal\n        # scores.\n\n        # Sort scores descending\n        idx_sorted = np.argsort(-scores_g)  # descending order\n        scores_sorted = scores_g[idx_sorted]\n        y_sorted = y_g[idx_sorted]\n\n        # Find the smallest score among the top k positions (including ties)\n        # We need to consider that ties at the boundary are broken uniformly at random.\n        # Let r be the rank (1-indexed) of the k-th position in sorted order.\n        # Let t be the number of items with score equal to the score at position k-1\n        # (i.e., the score of the k-th item in sorted order).\n        # Among those tied items, a random subset of size (k - (number of items strictly\n        # better than the k-th score)) is selected to fill the top k.\n\n        # Get the score at position k-1 (0-indexed)\n        score_k = scores_sorted[k - 1]\n\n        # Count how many items have score > score_k (strictly better)\n        better = np.sum(scores_sorted > score_k)\n\n        # Count how many items have score == score_k (including the k-th item)\n        equal = np.sum(scores_sorted == score_k)\n\n        # Number of tied items that could appear in top k: need to select\n        # (k - better) items from the equal set uniformly at random.\n        # Let m = k - better (number of slots among tied items that must be filled)\n        m = k - better\n        if m <= 0:\n            # All top k are strictly better items; no tie-breaking needed\n            # Precision = (# relevant among top k) / k\n            top_k_rel = np.sum(y_sorted[:k])\n            group_precisions.append(top_k_rel / k)\n            continue\n\n        # Among the equal-score items, we randomly select m of them to occupy\n        # the remaining slots in the top k. The selection is uniform without replacement.\n        # Let R be the number of relevant items among the equal-score items.\n        # The number of relevant items selected among the m tied slots follows a\n        # hypergeometric distribution: population size = equal, success states = rel_equal,\n        # sample size = m.\n        # rel_equal = number of relevant items with score == score_k\n        equal_mask = scores_sorted == score_k\n        y_equal = y_sorted[equal_mask]\n        rel_equal = np.sum(y_equal)\n\n        # Number of equal-score items that are in the top k positions (i.e., all equal-score\n        # items that are not strictly worse than the k-th score; since we sort descending,\n        # all equal-score items appear consecutively and all are candidates for top k if\n        # better < k). Actually, all equal-score items are tied at the boundary; all of them\n        # could potentially be in top k if better < k.\n        # The hypergeometric parameters:\n        # N = equal (total equal-score items)\n        # K = rel_equal (successes)\n        # n = m (sample size)\n        # Expected number of successes in sample = m * (rel_equal / equal)\n        # Thus expected precision among top k = (better_rel + E[selected_rel]) / k\n        # where better_rel = number of relevant among strictly better items.\n\n        # Count relevant among strictly better items\n        better_mask = scores_sorted > score_k\n        y_better = y_sorted[better_mask]\n        better_rel = np.sum(y_better)\n\n        # If m == 0 (already handled), but for completeness:\n        if equal == 0:\n            # No equal-score items (should not happen because m>0 implies equal>0)\n            top_k_rel = better_rel\n            group_precisions.append(top_k_rel / k)\n            continue\n\n        # Expected number of relevant among the m tied selections:\n        # hypergeometric expectation = m * (rel_equal / equal)\n        expected_tied_rel = m * rel_equal / equal\n\n        # Total expected relevant in top k = better_rel + expected_tied_rel\n        # However, note that better_rel might already include some relevant items\n        # that are strictly better; they are always in top k because they have higher score.\n        # Thus the expected precision for the group is:\n        # E[precision] = E[#relevant in top k] / k = (better_rel + expected_tied_rel) / k\n        # This is exact because the hypergeometric expectation gives the exact expected\n        # number of relevant items among the tied selections.\n\n        # Edge case: if k <= better, then m = 0 and we already handled above.\n        # So here m > 0.\n        expected_relevant_topk = better_rel + expected_tied_rel\n        # Ensure we do not exceed actual relevant count (but expectation can be fractional)\n        group_precisions.append(expected_relevant_topk / k)\n\n    # Unweighted mean across groups\n    if len(group_precisions) == 0:\n        return 0.0\n    return np.mean(group_precisions)\n"
+  },
+  "case": "ranking",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 1,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 2,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 1,
+    "repair-symptom": 2,
+    "selection": 1,
+    "swarm-choice": 4,
+    "unavailable": 1
+  },
+  "final": "36bb2f398a7afca848937694963fc6ee36d64c098cc0622868d945301cd82f01",
+  "initial": "2f9351f1fceef75fff582b636dff051bd8ebffebd3c01bdf87d707ce96fe30e6",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "2e33c35da065294442f0aff73f29624a688884c3e98a016e32e651d57c5a97a5",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8251,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "ae92f7d70d1783627c69eaa4ed4531abc0e844c2fcbccb534e6657acd6265617",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 15931,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "e33ed5db48ce8bd140c22576363086f65c79d6615562fd1c044ef4b477ab4235",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 8072,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "d95ce00154f1dc04ff9f907e8a4c6d1509220e8c6da00d579778ac1677a69caf",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 1987,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "adfa2af956d5e63f7b907ee2cc172e8f66bbdbc5a3a3aedbd6a696f296d39130",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 11870,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "fed7824056a0665034dca4cc64e3f48661b9fa7d1f971aac6725778da0bd793c",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 12145,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "fbaf0da8142405c85641e82429a35bf0c7246651a31065fd36925751ecc879c3",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "cbfc86f266fad6d09fd8867efaad00c9a8278221622e61a8cf3107fbcf3a4dc6",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "fbaf0da8142405c85641e82429a35bf0c7246651a31065fd36925751ecc879c3",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "36bb2f398a7afca848937694963fc6ee36d64c098cc0622868d945301cd82f01",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 150.0414,
+  "status": "paused",
+  "stop": "deadline",
+  "usage": {
+    "cached_tokens": 1024,
+    "calls": 5,
+    "cost": 0.00356761,
+    "cost_estimated": true,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 164,
+    "tokens": 17640,
+    "tokens_in": 12315,
+    "tokens_out": 5325,
+    "truncated_outputs": 1
+  }
+}

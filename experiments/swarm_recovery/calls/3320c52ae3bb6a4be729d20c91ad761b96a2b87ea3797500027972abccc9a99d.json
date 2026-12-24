@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    if not rows:\n        return (None, None)\n    lower = -float('inf')\n    upper = float('inf')\n    for a, b in rows:\n        if a == 0:\n            if b < 0:\n                return None\n            continue\n        if a > 0:\n            x_max = b // a\n            if x_max < upper:\n                upper = x_max\n        else:\n            # a < 0: a*x <= b  =>  x >= ceil(b/a) = floor((b+1)/a) ? No.\n            # Divide by negative flips inequality: x >= b/a. Since integer x, x >= ceil(b/a).\n            # ceil(b/a) for integers can be computed as (b + (-a) - 1) // (-a) if we want positive divisor? \n            # Simpler: use math.ceil logic with integer arithmetic or just adjust division.\n            # We need smallest integer x such that x >= b/a. That is ceil(b/a).\n            # In Python integer division // floors. So b//a is floor(b/a). If b%a != 0, we need to add 1.\n            # But a is negative here. Let's rewrite condition: a*x <= b. Let a' = -a > 0. Then -a'*x <= b => a'*x >= -b => x >= ceil(-b/a').\n            # So x_min = ceil(-b / |a|). Using integer arithmetic: (-b + |a| - 1) // |a| if -b > 0? \n            # General formula for ceil(n/d) where d>0 is (n + d - 1) // d.\n            # Here n = -b, d = -a (since a<0, -a>0).\n            val = -b\n            div = -a\n            x_min = (val + div - 1) // div if val > 0 else val // div\n            # Wait, the formula (n + d - 1) // d works for any integer n if we handle negatives carefully? \n            # Actually standard trick: ceil(a/b) = -((-a)//b) for b>0.\n            # Let's use that: x_min = -((-(-b)) // (-a)) = -(b // -a). But wait, -a is positive.\n            # Let d = -a (positive). We want ceil(-b / d). Formula: -((-(-b)) // d) = -(b // d)? No.\n            # Correct identity: ceil(x/y) = -((-x)//y) for y>0.\n            # So ceil(-b / d) = -((-(-b)) // d) = -(b // d). This seems wrong because if b=-5, d=2, -b=5, 5/2=2.5 -> ceil=3. -( -5 // 2 ) = -(-3) = 3. Correct.\n            # If b=5, d=2, -b=-5, -5/2=-2.5 -> ceil=-2. -( 5 // 2 ) = -(2) = -2. Correct.\n            # So x_min = -(b // (-a)).\n            x_min = -(b // (-a))\n            if x_min > lower:\n                lower = x_min\n    if lower == -float('inf'):\n        lower = None\n    if upper == float('inf'):\n        upper = None\n    if lower is not None and upper is not None and (lower > upper):\n        return None\n    return (lower, upper)\n\ndef total(rows):\n    lo, hi = unit(rows)\n    if lo is None and hi is None:\n        return None\n    if lo is None or hi is None:\n        return None\n    if lo > hi:\n        return 0\n    return hi - lo + 1",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00013981,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1390
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "admitted": 5,
+  "arm": "solo",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 18.999,
+  "sha": "73d2935c502e911438ee4c4faf0d299038368e21ebf34ecacf7161d7e707e3e1",
+  "source": "\"\"\"Patch headers functionality.\"\"\"\n\nfrom __future__ import annotations\n\nimport re\nfrom typing import Any\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef _validate_field(name: str, value: str | None) -> None:\n    \"\"\"Validate field name and value don't contain CR or LF.\"\"\"\n    if name is not None and (chr(13) in name or chr(10) in name):\n        raise ValueError(f\"Field name contains invalid character\")\n    if value is not None and (chr(13) in value or chr(10) in value):\n        raise ValueError(f\"Field value contains invalid character\")\n\n\ndef patch(headers: CaseInsensitiveDict[str], changes: Iterable[tuple[str, str | None]]) -> CaseInsensitiveDict[str]:\n    \"\"\"Extend headers with patch(changes).\n    \n    Args:\n        headers: A CaseInsensitiveDict of string fields.\n        changes: A single-pass iterable of (name, value) pairs.\n        \n    Returns:\n        A new CaseInsensitiveDict with patches applied.\n        \n    Raises:\n        ValueError: If a name or string value contains CR or LF.\n    \"\"\"\n    # Create a copy to avoid modifying input\n    result = CaseInsensitiveDict(headers)\n    \n    # Track which keys were originally in the input (to preserve their position)\n    original_keys = set(headers.keys())\n    \n    # Track which keys from changes have been seen (for re-addition logic)\n    changed_keys_seen: dict[str, int] = {}  # lowercase_name -> index\n    \n    # Process changes in order\n    for idx, (name, value) in enumerate(changes):\n        # Validate before processing\n        _validate_field(name, value)\n        \n        # Normalize name for comparison\n        if name is not None:\n            lower_name = name.lower()\n        else:\n            lower_name = None\n        \n        if lower_name is None:\n            continue\n        \n        # Check if this key was in original headers\n        was_original = lower_name in original_keys\n        \n        if value is None:\n            # Deletion: remove the key if present\n            if lower_name in result._store:\n                del result._store[lower_name]\n        else:\n            # Update or add\n            # If this is a re-addition (was deleted and now being added again),\n            # it moves to the end. Otherwise, it keeps its original position.\n            \n            # Check if we've seen this key in changes before\n            if lower_name in changed_keys_seen:\n                # This is a re-addition, move to end\n                # Remove from current position if exists\n                if lower_name in result._store:\n                    del result._store[lower_name]\n                # Add to end\n                result._store[lower_name] = (name, value)\n            else:\n                # First occurrence in changes\n                changed_keys_seen[lower_name] = idx\n                \n                if was_original:\n                    # Keep original position - just update the value\n                    result._store[lower_name] = (name, value)\n                else:\n                    # New key, add to end\n                    result._store[lower_name] = (name, value)\n    \n    return result\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00153901,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 18173,
+    "tokens_in": 15380,
+    "tokens_out": 2793,
+    "truncated_outputs": 0
+  }
+}

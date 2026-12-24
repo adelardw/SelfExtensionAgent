@@ -1,0 +1,6 @@
+# Recursive v1
+
+Freeze before generation. Two extensions of pinned packages, two transformed ML datasets with one public and four additional splits each, two Lean statements over local libraries. No selection by model outcomes. No training. Primary endpoint is a complete pass in an independent workspace. Require all five split thresholds, additional SWE assertions, or kernel acceptance of the original statement. No test feedback except the registered public check. No hidden test for Lean. Treat a missing candidate as failure. No second sampling after rejection.
+
+Three policies share the first draw and exact duplicate prompts within each model and case.
+All retire on the first successful public wave. Solo revises serially, flat samples four independent peers after a failure and can buy one final merge. Recursive allocates the remaining five calls to bounded dynamic waves including one root integration slot. Up to 6 inference requests and 10 public previews per policy, 1400 output / 12500 total tokens and USD 0.002 per request. At most 288 distinct calls and USD 0.576 for the matrix. Wall time and actual tokens can differ. Cache keys include call ordinal and effort. Report all wins, losses, depth, checks and spend. No inference to arbitrary models.

@@ -55,6 +55,8 @@ class ContextNavigator:
         self.cache = {}
 
     def inventory(self):
+        if getattr(getattr(self.ws,'context_owner',None),'context',None) == 'isolated':
+            return []
         from .context import memory_items
         entries = []
         self.ws.board.items=memory_items(self.ws.board.path)
@@ -71,9 +73,9 @@ class ContextNavigator:
             for x in project.notes:
                 if project.valid(x): entries.append({**x, 'source': 'project'})
         if self.experience:
-            self.experience.items=memory_items(self.experience.path)
-            for x in self.experience.items:
-                if self.experience.valid(x): entries.append({**x, 'source': 'experience'})
+            for x in self.experience.current():
+                entries.append({k: v for k, v in x.items() if k not in {"contract", "verified_tree"}}
+                               | {"source": "experience"})
         return entries[:130]
 
     async def select(self, query, action=None):

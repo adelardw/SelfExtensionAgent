@@ -1,0 +1,17 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "7ad95e05ae38487b98dad0370114dadfe1294b12e3bca1c47f2ad64c193ed5c9",
+  "problems": [],
+  "public": true,
+  "source": "def book(busy, start, end, durations):\n    \"\"\"Schedule consecutive requests in order, each starting as early as possible inside [start, end).\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: Start of the window (inclusive).\n        end: End of the window (exclusive).\n        durations: Iterable of positive integer durations for each request.\n        \n    Returns:\n        List of (start, end) tuples or None per request. Requests that don't fit are recorded as None.\n        \n    Raises:\n        ValueError: If any duration is nonpositive.\n    \"\"\"\n    # Validate durations first - reject nonpositive durations\n    durations_list = []\n    for d in durations:\n        if d <= 0:\n            raise ValueError(f\"Nonpositive duration: {d}\")\n        durations_list.append(d)\n    \n    # Get free windows using the existing gaps function from availability\n    from availability import gaps\n    free_windows = gaps(busy, start, end)\n    \n    result = []\n    current_time = start\n    \n    for duration in durations_list:\n        # Find the earliest position where this request can fit\n        scheduled = False\n        \n        for window_start, window_end in free_windows:\n            # Check if the request fits in this window\n            if window_end - current_time >= duration:\n                # Schedule the request\n                scheduled_start = max(current_time, window_start)\n                scheduled_end = scheduled_start + duration\n                \n                result.append((scheduled_start, scheduled_end))\n                current_time = scheduled_end\n                scheduled = True\n                break\n            \n            # Move current_time past this window if we're at or before it\n            if current_time < window_start:\n                current_time = window_start\n        \n        if not scheduled:\n            result.append(None)\n    \n    return result\n",
+  "status": "done",
+  "usage": {
+    "calls": 4,
+    "cost": 0.00087885,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 10308
+  },
+  "workers": 0
+}

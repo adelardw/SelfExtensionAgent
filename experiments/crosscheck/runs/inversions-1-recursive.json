@@ -1,0 +1,436 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 6,
+    "read": 20,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5"
+  ],
+  "answer": "\"\"\"Count weak inversions in a list.\n\nA weak inversion is a pair (i, j) with i < j and x[i] >= x[j].\n\nThe function weak_inversions(x) returns the exact integer count.\nIt works for any nonempty integer list and runs in O(n log n) time.\n\nExamples\n========\n>>> from sympy.utilities.weak_inversions import weak_inversions\n>>> weak_inversions([4, 1, 3, 2])\n4\n>>> weak_inversions([1, 2, 3])\n0\n>>> weak_inversions([3, 2, 1])\n3\n>>> weak_inversions([2, 2, 2])\n3\n\"\"\"\nimport bisect\n\ndef weak_inversions(x):\n    \"\"\"Return the number of weak inversions in the list x.\n\n    A weak inversion is a pair (i, j) with i < j and x[i] >= x[j].\n\n    Parameters\n    ==========\n    x : list of int\n        A nonempty list of integers.\n\n    Returns\n    =======\n    int\n        The exact count of weak inversions.\n\n    Notes\n    =====\n    The algorithm uses coordinate compression and a Fenwick tree\n    (Binary Indexed Tree) to count, for each element from left to right,\n    the number of previous elements that are greater than or equal to it.\n    This yields O(n log n) time and O(n) space.\n\n    The implementation does not modify the input list.\n    \"\"\"\n    if not x:\n        raise ValueError(\"Input list must be nonempty\")\n    for val in x:\n        if not isinstance(val, int):\n            raise TypeError(\"All elements must be integers\")\n\n    # Coordinate compression: map each distinct value to its rank.\n    # We need ranks such that if a <= b then rank(a) <= rank(b).\n    uniq = []\n    seen = set()\n    for val in x:\n        if val not in seen:\n            uniq.append(val)\n            seen.add(val)\n    sorted_uniq = sorted(uniq)\n    rank = {v: i + 1 for i, v in enumerate(sorted_uniq)}  # 1-based\n\n    n = len(x)\n    size = len(sorted_uniq)\n    bit = [0] * (size + 1)   # 1-indexed, index 0 unused\n\n    def bit_add(i, delta):\n        \"\"\"Add delta at position i (1-based).\"\"\"\n        while i <= size:\n            bit[i] += delta\n            i += i & -i\n\n    def bit_sum(i):\n        \"\"\"Return prefix sum 1..i (inclusive).\"\"\"\n        s = 0\n        while i > 0:\n            s += bit[i]\n            i -= i & -i\n        return s\n\n    total = 0\n    prev_count = 0\n    for val in x:\n        r = rank[val]\n        less = bit_sum(r - 1)\n        ge = prev_count - less\n        total += ge\n        bit_add(r, 1)\n        prev_count += 1\n\n    return total\n",
+  "arm": "recursive",
+  "case": "inversions",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "d2485dcdc6644116c5e2b2b40cb7c978abbde981db2423dfee2e006236e294da",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 37494,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 1039,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5833
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5833,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ff7312367d587ce84a9c9ba894a6dcd73c36797e15c6f9ac073f6397e12067e9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 34815,
+      "evidence_weight": 2,
+      "expected_tokens": 2679,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2679,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 4459
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4459,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "2677235ae35bba280df0f498e3ba9897c64f770161c4acfd7b5a34c049b9b86b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 31768,
+      "evidence_weight": 1,
+      "expected_tokens": 3047,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 3047,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 4,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "action": "pair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.5
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5928
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1706
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 5928,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [],
+      "context_bytes": 1706,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "1f19a65e9ae077f45660b4bbfb0d54eaef97ad37b337a7d788aef0b4fef2d80f",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "mind-3",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "actor": "mind-3",
+      "count": 1,
+      "kind": "lint"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "07dd388fdbc2c9700aad7b531d50e6692d7d91ddfc5f93f0659a2111181ca008",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 1,
+      "parent": "main",
+      "peer": true,
+      "peer_actor": "mind-1",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 27912,
+      "evidence_weight": 5,
+      "expected_tokens": 1928,
+      "gain": 1,
+      "kind": "marginal",
+      "limit": 2,
+      "measured_tokens": 3856,
+      "new_checks": 1,
+      "new_diagnostics": 1,
+      "slots": 2,
+      "stalls": 0,
+      "workers": 2
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 13,
+      "function": "weak_inversions",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 584,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "cases": 13,
+      "differences": 0,
+      "kind": "crosscheck-compare"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "1f19a65e9ae077f45660b4bbfb0d54eaef97ad37b337a7d788aef0b4fef2d80f",
+      "unique": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "additional": 0,
+      "attempted": 2,
+      "checks": 1,
+      "detected": 1,
+      "kind": "verification-sensitivity",
+      "recovered": 0,
+      "unavailable": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/weak_inversions.py"
+    },
+    {
+      "action": "repair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 2679,
+      "won": false
+    },
+    {
+      "action": "pair",
+      "eligible": false,
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 3856,
+      "won": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 79.51,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3056,
+    "calls": 7,
+    "cost": 0.00126258,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 7
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 34,
+    "tokens": 15589,
+    "tokens_in": 10425,
+    "tokens_out": 5164,
+    "truncated_outputs": 0
+  }
+}

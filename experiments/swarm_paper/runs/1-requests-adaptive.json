@@ -1,0 +1,51 @@
+{
+  "admitted": 4,
+  "arm": "adaptive",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 8.39,
+  "sha": "e1d96a34ecd04c5c6bc1b93c08302234966e36670cf0bcdb1f7cd7cb11791363",
+  "source": "\"\"\"Field patching utilities for CaseInsensitiveDict.\"\"\"\n\nfrom __future__ import annotations\n\nimport re\nfrom typing import Any, Iterable, Iterator, Mapping, TypeVar\n\nfrom .structures import CaseInsensitiveDict\n\n_VT = TypeVar(\"_VT\")\n\n\ndef _validate_key_or_value(key: str | None, value: Any) -> None:\n    \"\"\"Validate that key/value don't contain CR or LF characters.\"\"\"\n    if key is not None:\n        if \"\\r\" in key or \"\\n\" in key:\n            raise ValueError(\"Key contains CR or LF character\")\n    if value is not None:\n        if isinstance(value, str) and (\"\\r\" in value or \"\\n\" in value):\n            raise ValueError(\"Value contains CR or LF character\")\n\n\ndef patch(\n    headers: Mapping[str, str],\n    changes: Iterable[tuple[str, str | None]],\n) -> CaseInsensitiveDict[str]:\n    \"\"\"Extend headers with patch(changes). Return a new CaseInsensitiveDict.\n\n    Args:\n        headers: A CaseInsensitiveDict of string fields.\n        changes: A single-pass iterable of (name, value) pairs.\n\n    Returns:\n        A new CaseInsensitiveDict with patches applied.\n\n    Raises:\n        ValueError: If a name contains CR or LF, or a string value contains CR or LF.\n    \"\"\"\n    # Convert to list to allow multiple passes while preserving order\n    change_list = list(changes)\n\n    # Validate all keys and values first\n    for name, value in change_list:\n        _validate_key_or_value(name, value)\n\n    # Build result from headers copy\n    result: CaseInsensitiveDict[str] = CaseInsensitiveDict(headers)\n\n    # Track which keys have been modified to maintain position\n    modified_keys: set[str] = set()\n\n    # Apply changes in order\n    for name, value in change_list:\n        lower_name = name.lower()\n\n        if value is None:\n            # Delete the key if present\n            if lower_name in result._store:\n                del result._store[lower_name]\n                modified_keys.add(lower_name)\n        else:\n            # Check if this key was already modified (to preserve position)\n            if lower_name in modified_keys:\n                # Update existing key - keep its position\n                result._store[lower_name] = (name, value)\n            else:\n                # New key - add to end\n                result._store[lower_name] = (name, value)\n            modified_keys.add(lower_name)\n\n    return result",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e1d96a34ecd04c5c6bc1b93c08302234966e36670cf0bcdb1f7cd7cb11791363",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "e1d96a34ecd04c5c6bc1b93c08302234966e36670cf0bcdb1f7cd7cb11791363",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00106474,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 13037,
+    "tokens_in": 12096,
+    "tokens_out": 941,
+    "truncated_outputs": 0
+  }
+}

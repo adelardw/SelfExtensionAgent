@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    from collections import defaultdict\n    grouped = defaultdict(lambda: [0, 0])\n    for score, label in rows:\n        grouped[score][label] += 1\n    result = []\n    for score in sorted(grouped.keys()):\n        pos, neg = grouped[score]\n        result.append((score, pos, neg))\n    return result\n\ndef total(rows):\n    if not rows:\n        return None\n    unit_rows = unit(rows)\n    scores = [s for s, p, n in unit_rows]\n    positives = sum(p for s, p, n in unit_rows)\n    negatives = sum(n for s, p, n in unit_rows)\n    if positives == 0 or negatives == 0:\n        return None\n    \n    # Compute ROC AUC with half credit for ties\n    # Sort by score ascending\n    sorted_scores = sorted(scores)\n    \n    # Count true positives at each score level\n    tp_at_score = {}\n    for i, (s, p, n) in enumerate(unit_rows):\n        tp_at_score[s] = p\n    \n    # Calculate area under the curve using trapezoidal rule with tie handling\n    auc = 0.0\n    prev_tp = 0\n    prev_fp = 0\n    \n    # We need to process all unique scores\n    unique_scores = sorted(set(scores))\n    \n    for i, score in enumerate(unique_scores):\n        current_tp = tp_at_score.get(score, 0)\n        current_n = next((n for s, p, n in unit_rows if s == score), 0)\n        \n        # Number of false positives before this score\n        fp_before = sum(n for s, p, n in unit_rows if s < score)\n        \n        # Number of true positives before this score\n        tp_before = sum(p for s, p, n in unit_rows if s < score)\n        \n        # Add area for the interval from previous score to current score\n        if i > 0:\n            prev_score = unique_scores[i-1]\n            prev_fp = sum(n for s, p, n in unit_rows if s <= prev_score)\n            prev_tp = sum(p for s, p, n in unit_rows if s <= prev_score)\n            \n            # Trapezoidal rule with tie correction\n            # For ties, we use the average of the two points\n            width = score - prev_score\n            height = (prev_tp + current_tp) / 2.0\n            auc += width * height\n    \n    # Normalize by total possible pairs\n    total_pairs = positives * negatives\n    if total_pairs == 0:\n        return None\n    \n    return auc / total_pairs",
+  "usage": {
+    "calls": 1,
+    "cost": 9.143e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 888
+  }
+}

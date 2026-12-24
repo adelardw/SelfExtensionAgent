@@ -1,0 +1,365 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 2,
+    "preview": 7,
+    "read": 12,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nGrouped backward nearest-time join.\n\nProvides `indexer` that for each row in left picks the same key with greatest\ntime <= left time from right, breaking ties by last original right position.\nIf tolerance is provided, accept gaps at most that nonnegative integer.\n\"\"\"\nfrom __future__ import annotations\n\nimport bisect\nfrom typing import List, Tuple, Any\n\nimport numpy as np\n\nfrom pandas._typing import Hashable\n\n\ndef indexer(\n    left: List[Tuple[Hashable, int]],\n    right: List[Tuple[Hashable, int]],\n    tolerance: int | None = None,\n) -> List[int]:\n    \"\"\"\n    Return a list of right positions in left input order.\n\n    For each row pick the same key with greatest time <= left time,\n    breaking ties by LAST original right position. Missing gives -1.\n    If tolerance is provided accept gaps at most that nonnegative integer.\n\n    Parameters\n    ----------\n    left : list of (key, time) pairs, unsorted\n    right : list of (key, time) pairs, unsorted\n    tolerance : int or None, default None\n        If provided, accept gaps at most this nonnegative integer.\n        i.e., right time <= left time + tolerance\n\n    Returns\n    -------\n    list[int]\n        Positions in right (0-based) matching the rule, or -1 if no match.\n    \"\"\"\n    # Build per-key lists of (time, original_position) for right\n    right_by_key = {}\n    for pos, (key, time) in enumerate(right):\n        if key not in right_by_key:\n            right_by_key[key] = []\n        right_by_key[key].append((time, pos))\n\n    # For each key, sort by time ascending, and keep only the best candidate\n    # for each time? Actually we need greatest time <= left time with tie-break\n    # by last original right position (i.e., highest pos among equal times).\n    # So for each key we sort by time ascending, and for equal times keep the\n    # largest pos. Then we can binary search on time.\n    for key in right_by_key:\n        lst = right_by_key[key]\n        # sort by time ascending, then by pos descending (so that for equal times\n        # the last original position comes first in the sorted list for that time)\n        lst.sort(key=lambda x: (x[0], -x[1]))\n        # filter to keep only the best candidate for each time:\n    for key in right_by_key:\n        lst = right_by_key[key]\n        # sort by time ascending, then by pos descending (so that for equal times\n        # the last original position comes first in the sorted list for that time)\n        lst.sort(key=lambda x: (x[0], -x[1]))\n        # filter to keep only the best candidate for each time:\n        # after sorting, for equal times the largest pos is first; we keep only\n        # the first occurrence of each time (since later times with same time\n        # would have smaller pos and are worse for tie-breaking)\n        unique_times = []\n        last_time = None\n        for time, pos in lst:\n            if time != last_time:\n                unique_times.append((time, pos))\n                last_time = time\n        right_by_key[key] = unique_times\n\n    # Now for each left row, find the match\n    result = []\n    for key, left_time in left:\n        if key not in right_by_key:\n            result.append(-1)\n            continue\n        \n        # Get the list of (time, pos) for this key, already sorted by time ascending\n        # and with unique times (keeping the largest pos for each time)\n        times_pos = right_by_key[key]\n        \n        # Binary search for the greatest time <= left_time (with tolerance)\n        # We need to find the rightmost time <= left_time (or left_time + tolerance if tolerance is provided)\n        # times_pos is sorted by time ascending\n        \n        # Find the largest time <= left_time (or left_time + tolerance)\n        # We'll use bisect_left to find the insertion point\n        # If tolerance is provided, we accept right time <= left_time + tolerance\n        # So we search in times_pos for the greatest time <= left_time + tolerance\n        \n        # First, get the effective upper bound\n        upper_bound = left_time + (tolerance if tolerance is not None else 0)\n        \n        # Find the rightmost index where time <= upper_bound\n        # Use bisect_right to find the insertion point after the last valid element\n        # bisect_right returns the insertion point to maintain sorted order\n        # So all elements before idx are <= upper_bound\n        idx = bisect.bisect_right([t for t, _ in times_pos], upper_bound) - 1\n        \n        if idx < 0:\n            # No right time <= upper_bound\n            result.append(-1)\n            continue\n        \n        # Among all times <= upper_bound, we need the greatest time <= left_time\n        # Actually, we need the greatest time <= left_time (not left_time + tolerance)\n        # because tolerance only allows accepting gaps, not matching times > left_time\n        # The spec says: \"greatest time <= left time, breaking ties by LAST original right position\"\n        # and \"If tolerance is provided accept gaps at most that nonnegative integer\"\n        # So tolerance means we accept right time <= left time + tolerance\n        \n        # We already filtered to unique times (keeping largest pos for each time)\n        # Now we need to find the greatest time <= left_time among those <= upper_bound\n        # Since times_pos is sorted by time ascending, we can iterate backwards from idx\n        # to find the greatest time <= left_time\n        \n        # Start from idx and go backwards to find the first time <= left_time\n        found_pos = -1\n        for i in range(idx, -1, -1):\n            t, pos = times_pos[i]\n            if t <= left_time:\n                # This is a valid match (t <= left_time)\n                # Since we kept only one entry per time (the one with largest pos),\n                # this is the best candidate for this time\n                found_pos = pos\n                break\n        \n        if found_pos == -1:\n            # No time <= left_time among those <= upper_bound\n            result.append(-1)\n        else:\n            result.append(found_pos)\n    \n    return result\n        # after sorting by time ascending and pos descending, for equal times\n        # the first entry has the largest pos, so we keep it and drop subsequent\n        # equal-time entries\n        filtered = []\n        prev_time = None\n        for time, pos in lst:\n            if prev_time is None or time != prev_time:\n                filtered.append((time, pos))\n                prev_time = time\n            # if time == prev_time, we already have the largest pos (since sorted\n            # by -pos), so skip\n        right_by_key[key] = filtered\n\n    # Process left in order\n    result = []\n    for left_key, left_time in left:\n        if left_key not in right_by_key:\n            result.append(-1)\n            continue\n\n        lst = right_by_key[left_key]\n        # lst is sorted by time ascending\n        # find greatest time <= left_time (with tolerance)\n        # tolerance means right_time <= left_time + tolerance\n        # equivalently, we need right_time <= left_time + tolerance\n        # but also right_time <= left_time (since we want <= left_time)\n        # Actually tolerance relaxes the <= condition: accept gaps at most tolerance\n        # i.e., if right_time <= left_time + tolerance, it's acceptable.\n        # However we still want the greatest time <= left_time + tolerance?\n        # The spec: \"accept gaps at most that nonnegative integer\" and \"greatest time <= left time\"\n        # with tolerance means we allow right_time to be up to left_time + tolerance.\n        # So we search for greatest time <= left_time + tolerance.\n        target = left_time + (tolerance if tolerance is not None else 0)\n        # binary search for rightmost time <= target\n        lo, hi = 0, len(lst)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if lst[mid][0] <= target:\n                lo = mid + 1\n            else:\n                hi = mid\n        # lo is first index where time > target, so candidate index is lo-1\n        idx = lo - 1\n        if idx < 0:\n            result.append(-1)\n        else:\n            # idx points to the greatest time <= target\n            # tie-break by LAST original right position is already ensured by\n            # keeping only the largest pos for each time during filtering\n            result.append(lst[idx][1])\n\n    return result\n        # we need the greatest time <= left time. So we need all times,\n        # but for equal times we want the largest pos. Since we sorted by\n        # time ascending and pos descending, the first occurrence of a given\n        # time will have the largest pos among that time. Subsequent same-time\n        # entries have smaller or equal pos and are dominated (since time equal\n        # and pos smaller), so they can be dropped.\n        filtered = []\n        last_time = None\n        for time, pos in lst:\n            if time == last_time:\n                # same time, pos is <= previous pos (because we sorted pos desc),\n                # so skip\n                continue\n            filtered.append((time, pos))\n            last_time = time\n        right_by_key[key] = filtered\n\n    # For each key, extract sorted times and corresponding positions\n    # (positions are already in order of increasing time due to filtering)\n    key_times = {}\n    key_positions = {}\n    for key in right_by_key:\n        lst = right_by_key[key]\n        times = [t for t, _ in lst]\n        positions = [p for _, p in lst]\n        key_times[key] = times\n        key_positions[key] = positions\n\n    # Process left in order\n    result = []\n    for key_l, time_l in left:\n        if key_l not in key_times:\n            result.append(-1)\n            continue\n\n        times = key_times[key_l]\n        positions = key_positions[key_l]\n\n        # Find greatest time <= time_l (with tolerance)\n        # tolerance: accept gaps at most tolerance, i.e., right time <= left time + tolerance\n        # So we need greatest time <= time_l + tolerance\n        target = time_l + (tolerance if tolerance is not None else 0)\n\n        # binary search for rightmost time <= target\n        lo, hi = 0, len(times)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if times[mid] <= target:\n                lo = mid + 1\n            else:\n                hi = mid\n        # lo is first index where times[lo] > target, so candidate index is lo-1\n        idx = lo - 1\n        if idx < 0:\n            result.append(-1)\n            continue\n\n        # Among all times <= target, we need greatest time <= time_l (without tolerance)\n        # Actually tolerance allows right time up to time_l + tolerance, but we still\n        # need greatest time <= time_l? The spec: \"accept gaps at most that nonnegative integer.\"\n        # Means if tolerance is provided, we accept right time <= left time + tolerance.\n        # So we should find greatest time <= time_l + tolerance, but also ensure time <= time_l?\n        # The phrase \"greatest time <= left time\" with tolerance means we allow right time\n        # to be up to left time + tolerance? Let's read: \"If tolerance is provided accept gaps\n        # at most that nonnegative integer.\" Typically a tolerance in time joins allows right\n        # time to be within tolerance after left time? But \"backward nearest-time join\" suggests\n        # picking right with greatest time <= left time, but tolerance relaxes the <= to <= left time + tolerance.\n        # So we find greatest time <= time_l + tolerance.\n        # However tie-breaking by last original right position already handled by filtering.\n        # So we use target = time_l + tolerance.\n        # Already computed idx as greatest index with times[idx] <= target.\n        # But we must ensure times[idx] <= time_l? No, tolerance allows up to time_l + tolerance.\n        # So idx is correct.\n\n        # However we must also ensure that among equal times we pick the last original position.\n        # Our filtering kept only the largest pos for each time, so positions[idx] is the last pos for that time.\n        # That satisfies tie-breaking.\n\n        result.append(positions[idx])\n\n    return result",
+  "arm": "cold",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "c5746e51059136aa40d6f62b5eaac6246eb313be3470b28b7821eeb2867f1d59",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 9,
+      "context_bytes": 1654,
+      "kind": "reference",
+      "path": "pandas/core/algorithms.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6399
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6399,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e4a4b0c7604fd2967c4efa963fb9c3f2e85ceb0f8088ec076f6376105825adc3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 39772,
+      "evidence_weight": 2,
+      "expected_tokens": 2895,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2895,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "action": "pair",
+      "category": "counterexample",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 6370
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2709
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6370,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2709,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "789f75a2f51a6ad4065bb573a935e0f9b1533963386579b97298d6c00dd13209",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "258c68d85b373c3662d1533ed047d2a56b4b1a3ff6fc7422fd58cc55c759dddf",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 34876,
+      "evidence_weight": 2,
+      "expected_tokens": 2448,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 4896,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2709
+    },
+    {
+      "actor": "mind-4",
+      "channels": [],
+      "context_bytes": 2709,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "f1090ff3d4cee4aea45503a65387b788ae1ea215095fb44f10002b16e2c2b8f2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 32659,
+      "evidence_weight": 2,
+      "expected_tokens": 2217,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 2217,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 2,
+      "stalls": 3,
+      "workers": 1
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 3,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason"
+      ],
+      "source": "mind-2"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "c5746e51059136aa40d6f62b5eaac6246eb313be3470b28b7821eeb2867f1d59",
+      "unique": 5
+    },
+    {
+      "action": "pair",
+      "kind": "repair-feedback",
+      "scope": "ab5f9e82b4abcc2c855a0ef33f6e2ccea8abff37d34a753ca71e3ac24fa57269",
+      "tokens": 4896,
+      "won": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 82.536,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 22752,
+    "calls": 12,
+    "cost": 0.00244959,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3044,
+    "tokens": 42877,
+    "tokens_in": 32868,
+    "tokens_out": 10009,
+    "truncated_outputs": 1
+  }
+}

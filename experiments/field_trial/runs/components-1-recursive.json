@@ -1,0 +1,625 @@
+{
+  "activity": {
+    "preview": 9,
+    "read": 18,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "mind-6",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency execution layers.\n\nProvides blocks and layers for a directed graph of string vertices.\n\nPublic API:\n    blocks(vertices, edges) -> list of list of vertices (strongly connected components)\n    layers(vertices, edges) -> list of list of list of vertices (waves of components)\n\"\"\"\n\nfrom sympy.utilities.iterables import strongly_connected_components\n\n\ndef blocks(vertices, edges):\n    \"\"\"Return a list of strongly connected components (lists) for the graph.\n\n    Parameters\n    ----------\n    vertices : iterable of distinct strings\n        The vertex identifiers.\n    edges : iterable of (u, v) pairs\n        Directed edges where u must precede v.\n\n    Returns\n    -------\n    list of list of strings\n        Each component is a list of vertices that are mutually reachable.\n        Components are sorted internally and the list of components is sorted\n        by the position of the first vertex in the input ``vertices`` list.\n\n    Raises\n    ------\n    ValueError\n        If an edge references a vertex not in ``vertices``.\n    \"\"\"\n    # Validate vertices\n    vertex_set = set(vertices)\n    # edges may be any iterable; iterate once to collect and validate\n    edge_list = []\n    for e in edges:\n        if len(e) != 2:\n            raise ValueError(\"Edge must be a pair (u, v)\")\n        u, v = e\n        if u not in vertex_set:\n            raise ValueError(f\"Unknown vertex in edge start: {u}\")\n        if v not in vertex_set:\n            raise ValueError(f\"Unknown vertex in edge end: {v}\")\n        edge_list.append((u, v))\n\n    # Build graph as (vertices, edges) tuple expected by strongly_connected_components\n    V = list(vertices)  # keep original order for sorting later\n    E = edge_list\n\n    # strongly_connected_components returns components in some order;\n    # we need to sort each component internally and sort components by\n    # the position of the first vertex in V.\n    comps = strongly_connected_components((V, E))\n\n    # Sort each component (list of strings) lexicographically? The spec says\n    # \"Sort within components\". Likely lexicographic order.\n    for comp in comps:\n        comp.sort()\n\n    # Sort components by first input vertex position.\n    # Map vertex -> index in V\n    pos = {v: i for i, v in enumerate(V)}\n    # For each component, find the minimum position among its vertices\n    def first_pos(comp):\n        return min(pos[v] for v in comp)\n\n    comps.sort(key=first_pos)\n\n    return comps\n\n\ndef layers(vertices, edges):\n    \"\"\"Return a list of waves of components.\n\n    A wave removes ALL currently predecessor-free components together.\n    Order each wave by first vertex position.\n\n    Parameters\n    ----------\n    vertices : iterable of distinct strings\n        The vertex identifiers.\n    edges : iterable of (u, v) pairs\n        Directed edges where u must precede v.\n\n    Returns\n    -------\n    list of list of list of strings\n        Each inner list is a component (list of vertices) that can be executed\n        in the same wave. Waves are ordered by the first vertex position of\n        their components.\n\n    Raises\n    ------\n    ValueError\n        If an edge references a vertex not in ``vertices``.\n    \"\"\"\n    # Validate vertices and collect edges\n    vertex_set = set(vertices)\n    edge_list = []\n    for e in edges:\n        if len(e) != 2:\n            raise ValueError(\"Edge must be a pair (u, v)\")\n        u, v = e\n        if u not in vertex_set:\n            raise ValueError(f\"Unknown vertex in edge start: {u}\")\n        if v not in vertex_set:\n            raise ValueError(f\"Unknown vertex in edge end: {v}\")\n        edge_list.append((u, v))\n\n    # Get blocks (strongly connected components)\n    blocks_list = blocks(vertices, edge_list)\n\n    # Build a mapping from component to its vertices\n    # Each component is a list of vertices\n    comps_vertices = blocks_list  # already list of lists\n\n    # Map vertex -> component index\n    vert_to_comp = {}\n    for idx, comp in enumerate(comps_vertices):\n        for v in comp:\n            vert_to_comp[v] = idx\n\n    # Build predecessor count per component (only considering edges between components)\n    # First, map edge (u,v) to component indices\n    def comp_of(v):\n        return vert_to_comp[v]\n\n    # Count incoming edges from other components\n    pred_count = [0] * len(comps_vertices)\n    # Also need adjacency from components to components\n    # We'll iterate edges and if u and v are in different components,\n    # increment pred_count of v's component\n    for u, v in edge_list:\n        cu = comp_of(u)\n        cv = comp_of(v)\n        if cu != cv:\n            pred_count[cv] += 1\n\n    # Initial set of components with zero predecessors\n    zero_pred = [i for i, cnt in enumerate(pred_count) if cnt == 0]\n\n    # Order zero_pred by first vertex position in the original vertices list\n    V = list(vertices)\n    pos = {v: i for i, v in enumerate(V)}\n    def first_pos_comp(idx):\n        comp = comps_vertices[idx]\n        return min(pos[v] for v in comp)\n\n    zero_pred.sort(key=first_pos_comp)\n\n    layers_result = []\n\n    # While there are components with zero predecessors\n    remaining = set(range(len(comps_vertices)))\n    while zero_pred:\n        # Take all currently zero-pred components (they form a wave)\n        wave_comps = []\n        # Remove them in order of first_pos_comp\n        zero_pred.sort(key=first_pos_comp)\n        for idx in zero_pred:\n            if idx in remaining:\n                wave_comps.append(comps_vertices[idx])\n                remaining.remove(idx)\n                # Decrease predecessor count of successors\n                # Re-evaluate pred_count for remaining components? We'll recompute\n                # after removing these components. Simpler: after removing wave,\n                # recompute pred_count for remaining components based on edges\n                # that go from removed to remaining.\n        # Add wave (list of components) to layers_result\n        layers_result.append(wave_comps)\n\n        # Recompute predecessor counts for remaining components\n        # Only consider edges where source component is removed and target is remaining\n        # or edges between remaining components (but those already accounted)\n        # We'll recompute from scratch for remaining components\n        # Build mapping for remaining components\n        remaining_indices = list(remaining)\n        # Map remaining component index -> new local index? Not needed.\n        # We'll keep original indices and recompute pred_count only for remaining.\n        # Reset pred_count for remaining to zero\n        for i in remaining:\n            pred_count[i] = 0\n        # For each edge (u,v), if cu is removed and cv is remaining, increment pred_count[cv]\n        # Determine which components are removed in this wave\n        removed_set = set(wave_comps_indices)  # need indices of wave components\n        # wave_comps_indices are the original indices we removed\n        wave_indices = [idx for idx in zero_pred if idx in remaining]  # actually zero_pred already filtered\n        # Actually zero_pred contained only remaining indices at start of loop\n        # So wave_indices = zero_pred (filtered)\n        wave_indices = [idx for idx in zero_pred if idx in remaining]  # same\n        # But we already removed them from remaining, so we can use the list we collected\n        # Let's store wave_indices list\n        # We'll recompute pred_count for remaining components by scanning all edges\n        # and counting incoming from removed components\n        for u, v in edge_list:\n            cu = comp_of(u)\n            cv = comp_of(v)\n            if cu in wave_indices and cv in remaining:\n                pred_count[cv] += 1\n            # edges from remaining to remaining already accounted in previous pred_count?\n            # But we reset pred_count for remaining to zero, so we need to count all incoming\n            # from any component that is not removed (i.e., from remaining or removed)\n            # Actually after removing a wave, the predecessors of remaining components\n            # are only those from remaining components (since removed components have no\n            # outgoing edges to remaining? They could have outgoing edges to remaining,\n            # which should increase pred_count). So we need to count all incoming edges\n            # from components that are still present (i.e., remaining) plus from removed?\n            # No: a component that is removed cannot be a predecessor of a remaining component\n            # because if there was an edge from removed to remaining, that edge would have\n            # contributed to pred_count before removal, and after removal that edge no longer\n            # constrains the remaining component (since the predecessor is already executed).\n            # Therefore we should NOT count edges from removed to remaining.\n            # Only edges from remaining to remaining matter.\n            # So we only need to consider edges where both cu and cv are in remaining.\n            # Let's do that simpler approach:\n        # Let's restart simpler: after removing wave, recompute pred_count for remaining\n        # by counting incoming edges from remaining only.\n        # We'll do that cleanly:\n        # Reset pred_count for remaining to zero\n        for i in remaining:\n            pred_count[i] = 0\n        # For each edge (u,v), if cu in remaining and cv in remaining, increment pred_count[cv]\n        for u, v in edge_list:\n            cu = comp_of(u)\n            cv = comp_of(v)\n            if cu in remaining and cv in remaining:\n                pred_count[cv] += 1\n\n        # Find new zero-pred components among remaining\n        zero_pred = [i for i in remaining if pred_count[i] == 0]\n        # Sort by first vertex position\n        zero_pred.sort(key=first_pos_comp)\n\n    # Any remaining components (should be none if graph is acyclic after SCC condensation)\n    # but if there is a cycle among remaining? blocks already condensed SCCs, so\n    # the condensation graph is acyclic. So remaining should be empty.\n    # However, if we missed some due to bug, add as final wave? According to spec,\n    # layers should return waves until all components are placed.\n    # Add remaining as final wave if any\n    if remaining:\n        # collect remaining components in order\n        wave_comps = [comps_vertices[i] for i in sorted(remaining, key=first_pos_comp)]\n        layers_result.append(wave_comps)\n\n    return layers_result",
+  "arm": "recursive",
+  "case": "components",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "3539e032cc18a267bcb20c5cb5e3e354564f1996433b13adf873f78b4b392b00",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 1057,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1678
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1740
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 1678,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 1740,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "1cd3a09e854564729c5b309fe1eb5efc3049ba6983d623e1c67acddee1a65ff6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "a604894ce4802f2f723e97289dd20a85c7708132ad45fb2631a1a47984b11924",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "d13aada823dac7c2fcfce5c5fdb88f90524f12947fdf3de96ce8aeca1a4ebd6e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2844
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 2906
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2844,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2906,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "a8b2ec3b5068839f0b9dbf1b36674ec8345d1f3412482da0a80a997f08ead629",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "e501f5da9ef78848fd527c41ce0508061599469f4ba0b529f4bee1f9cd206e30",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "33f0c87834fa5299d452b730e58115355543d5f55def98ae8a338d75550ee618",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2452
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2452,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "f83bd3848ef497c43cc84a87f2d6b15b29e6ea362a1ce05a90c4b898f6a1c499",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2452
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2452,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "9b75773285936667f3806cee43a6af93f530579e31c18a93d3f3958a82aac433",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "blocks"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "blocks",
+        "layers"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "blocks",
+        "layers"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "blocks",
+        "layers"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "blocks"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "layers"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "bee0200aeb7d672a2e8f7a4edb2ab42d23bceccb3a3a28d49ee24028f69b0517",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "d9166151473e71d5c55368055ec55c1c4142485e67892966d91683535ac86db1",
+      "digest": "bee0200aeb7d672a2e8f7a4edb2ab42d23bceccb3a3a28d49ee24028f69b0517",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "d9166151473e71d5c55368055ec55c1c4142485e67892966d91683535ac86db1",
+      "digest": "f0d6a149b08ca77a9d0b438c544b54742febf23e591d5334570bf58629ef04fa",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "d9166151473e71d5c55368055ec55c1c4142485e67892966d91683535ac86db1",
+      "digest": "1d201428c9f195da9a358b8e739911808a4a711f17cbfd3cc3ad233ecf189c63",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1,
+        "implement/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "bee0200aeb7d672a2e8f7a4edb2ab42d23bceccb3a3a28d49ee24028f69b0517",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 24,
+      "slots": 2,
+      "targets": [
+        "blocks",
+        "layers"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1",
+        "mind-2"
+      ],
+      "roles": [
+        "reason",
+        "reason"
+      ],
+      "units": [
+        "blocks",
+        "layers"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "blocks"
+    },
+    {
+      "actor": "mind-4",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "reason",
+      "target": "layers"
+    },
+    {
+      "actors": [
+        "mind-3",
+        "mind-4"
+      ],
+      "digest": "0f2e1d868821fb8720549189c7b44d5a7730ed959d358bc57cfbbefe21096c11",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-4",
+      "base": "bee0200aeb7d672a2e8f7a4edb2ab42d23bceccb3a3a28d49ee24028f69b0517",
+      "digest": "0f2e1d868821fb8720549189c7b44d5a7730ed959d358bc57cfbbefe21096c11",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "bee0200aeb7d672a2e8f7a4edb2ab42d23bceccb3a3a28d49ee24028f69b0517",
+      "digest": "c410be5183e79ec3aa20f3a6bf205002456e8a564b9ea872faf6ff10a4fd89b5",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "base": "bee0200aeb7d672a2e8f7a4edb2ab42d23bceccb3a3a28d49ee24028f69b0517",
+      "digest": "c53e85d7d44709a6c0d649ffa0318add598d631c46f2975b85bcf0b627b538bc",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/low": -1,
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "0f2e1d868821fb8720549189c7b44d5a7730ed959d358bc57cfbbefe21096c11",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 1,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "base": "0f2e1d868821fb8720549189c7b44d5a7730ed959d358bc57cfbbefe21096c11",
+      "digest": "63f575a004777ce8d2a83f8a66776d4c6df444b68f411fab971258d2704c04d9",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "checks": [],
+      "digest": "63f575a004777ce8d2a83f8a66776d4c6df444b68f411fab971258d2704c04d9",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-6",
+      "base": "63f575a004777ce8d2a83f8a66776d4c6df444b68f411fab971258d2704c04d9",
+      "digest": "69c525432a86b72f40ec9a580276aaddac223e4ccddab7aea807d26276ba5a07",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-6",
+      "checks": [],
+      "digest": "69c525432a86b72f40ec9a580276aaddac223e4ccddab7aea807d26276ba5a07",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "3539e032cc18a267bcb20c5cb5e3e354564f1996433b13adf873f78b4b392b00",
+      "unique": 9
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 68.296,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 7536,
+    "calls": 11,
+    "cost": 0.00205152,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 11
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 63,
+    "tokens": 26824,
+    "tokens_in": 18144,
+    "tokens_out": 8680,
+    "truncated_outputs": 0
+  }
+}

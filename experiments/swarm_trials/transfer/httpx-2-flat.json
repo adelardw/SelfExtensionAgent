@@ -1,0 +1,134 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 18041,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 45959,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 10.584,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport re\nfrom datetime import datetime, timezone\nfrom typing import Iterable, Optional, Tuple\n\nfrom httpx._models import Response\n\n\ndef retry_window(responses: Iterable[Response], now: datetime, cap: int) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Process a finite one-pass iterable of httpx.Response objects and return\n    (earliest, latest) valid wait seconds or None if none.\n    \n    Only statuses 429 and 503 qualify. A single Retry-After header (case insensitive)\n    is valid if ASCII unsigned whole seconds or a timezone-aware HTTP date.\n    Strip outer whitespace. Round positive date differences from aware datetime now up\n    and clamp each wait to [0, cap] for nonnegative integer cap.\n    Skip duplicates, malformed and naive values.\n    Do not mutate inputs.\n    \"\"\"\n    seen = set()\n    waits = []\n    \n    for response in responses:\n        # Check status code\n        if response.status_code not in (429, 503):\n            continue\n        \n        # Get Retry-After header (case insensitive)\n        retry_after = response.headers.get(\"Retry-After\", \"\")\n        if not retry_after:\n            continue\n        \n        # Strip outer whitespace\n        retry_after = retry_after.strip()\n        if not retry_after:\n            continue\n        \n        # Parse the header value\n        wait = _parse_retry_after(retry_after, now)\n        if wait is None:\n            continue\n        \n        # Skip duplicates\n        if wait in seen:\n            continue\n        \n        # Clamp to [0, cap]\n        wait = max(0, min(wait, cap))\n        \n        seen.add(wait)\n        waits.append(wait)\n    \n    if not waits:\n        return None\n    \n    return (min(waits), max(waits))\n\n\ndef _parse_retry_after(value: str, now: datetime) -> Optional[int]:\n    \"\"\"\n    Parse a Retry-After header value.\n    \n    Returns the wait time in seconds as an integer, or None if invalid.\n    \"\"\"\n    # Try parsing as ASCII unsigned whole seconds\n    if re.match(r'^\\d+$', value):\n        try:\n            seconds = int(value)\n            if seconds >= 0:\n                return seconds\n        except ValueError:\n            pass\n        return None\n    \n    # Try parsing as HTTP date (timezone-aware)\n    # RFC 7231 format: Day, DD Mon YYYY HH:MM:SS GMT\n    # Common formats include various timezone offsets\n    date_pattern = r'^(\\w{3}),\\s*(\\d{2})\\s+(\\w{3})\\s+(\\d{4})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s*([+-]\\d{2}:?\\d{2}|Z)?$'\n    match = re.match(date_pattern, value, re.IGNORECASE)\n    if match:\n        try:\n            day, month, year, hour, minute, second, tz_str = match.groups()\n            \n            # Map month name to number\n            months = {\n                'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,\n                'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12\n            }\n            month_num = months.get(month.lower())\n            if month_num is None:\n                return None\n            \n            # Parse timezone\n            if tz_str == 'Z':\n                tz_offset = 0\n            else:\n                # Handle +HH:MM or +HHMM format\n                tz_sign = 1 if tz_str[0] == '+' else -1\n                tz_hours = int(tz_str[1:3])\n                tz_minutes = int(tz_str[4:6]) if len(tz_str) > 4 else 0\n                tz_offset = tz_sign * (tz_hours * 3600 + tz_minutes * 60)\n            \n            # Create datetime with timezone info\n            dt = datetime(year, month_num, int(day), int(hour), int(minute), int(second))\n            from datetime import timedelta\n            dt = dt.replace(tzinfo=timezone.utc)\n            dt = dt + timedelta(seconds=tz_offset)\n            \n            # Calculate difference from now\n            diff = dt - now\n            total_seconds = diff.total_seconds()\n            \n            # Must be positive (or zero)\n            if total_seconds <= 0:\n                return None\n            \n            # Round up\n            return int(total_seconds) + (1 if total_seconds != int(total_seconds) else 0)\n        except (ValueError, OverflowError):\n            return None\n    \n    return None\n",
+  "source_hash": "0d123015f112e011b5c00211aa2bc4042f22278cbd8e5af8e02abe1508902e66",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "0d123015f112e011b5c00211aa2bc4042f22278cbd8e5af8e02abe1508902e66",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "initial_pass": true,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2535,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2535,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2535,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "05232dafa6223d6cb635f564c725b4aad372218d7d710329db53dccfe751bd1d",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "8e3c14e6f988304dbf538aeae5fd86ededccf0c55c7dece992f559913f565a72",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "text": "skip-draft"
+    },
+    {
+      "operation": "write",
+      "passed": 2,
+      "replaced": false,
+      "selected": "0d123015f112e011b5c00211aa2bc4042f22278cbd8e5af8e02abe1508902e66",
+      "text": "selection",
+      "unique": 3
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1536,
+    "calls": 7,
+    "cost": 0.00165039,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 978,
+    "reasoning_usage_calls": 7,
+    "tokens": 18041,
+    "tokens_in": 14792,
+    "tokens_out": 3249,
+    "truncated_outputs": 0
+  }
+}

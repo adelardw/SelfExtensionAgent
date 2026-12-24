@@ -43,6 +43,10 @@ def _db() -> sqlite3.Connection:
               summary    TEXT NOT NULL DEFAULT '',
               msg_count  INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS thread_jobs (
+              thread_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+              revision INTEGER NOT NULL, payload TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS messages (
               id        INTEGER PRIMARY KEY AUTOINCREMENT,
               thread_id TEXT NOT NULL,
@@ -66,6 +70,14 @@ def _title_from(text: str, limit: int = 60) -> str:
 def record_turn(thread_id: str, user_id: str, user_msg: str, assistant_msg: str) -> None:
     """Сохранить один обмен (реплика юзера + ответ) в лог треда; первый обмен задаёт
     заголовок. Дёшево, без LLM. Не роняет CLI при сбое БД (best-effort)."""
+    record_messages(thread_id, user_id, [("user", user_msg), ("assistant", assistant_msg)])
+
+
+def record_messages(thread_id: str, user_id: str, rows: list[tuple[str, str]]) -> None:
+    """Append a partial or complete turn in chronological order."""
+    if not rows:
+        return
+    user_msg = rows[0][1]
     if not thread_id:
         return
     now = time.time()
@@ -82,11 +94,11 @@ def record_turn(thread_id: str, user_id: str, user_msg: str, assistant_msg: str)
             elif not (row[0] or "").strip():
                 db.execute("UPDATE threads SET title=? WHERE thread_id=?",
                            (_title_from(user_msg), thread_id))
-            for role, content in (("user", user_msg), ("assistant", assistant_msg)):
+            for role, content in rows:
                 db.execute("INSERT INTO messages(thread_id,role,content,ts) VALUES(?,?,?,?)",
                            (thread_id, role, content or "", now))
-            db.execute("UPDATE threads SET updated_at=?, msg_count=msg_count+2 WHERE thread_id=?",
-                       (now, thread_id))
+            db.execute("UPDATE threads SET updated_at=?, msg_count=msg_count+? WHERE thread_id=?",
+                       (now, len(rows), thread_id))
             db.commit()
     except Exception as e:  # noqa: BLE001
         print(f"[chat_store] record_turn: {type(e).__name__}: {e}")
@@ -182,6 +194,7 @@ def set_summary(thread_id: str, summary: str) -> None:
 def delete_thread(thread_id: str) -> None:
     with _lock:
         db = _db()
+        db.execute("DELETE FROM thread_jobs WHERE thread_id=?", (thread_id,))
         db.execute("DELETE FROM messages WHERE thread_id=?", (thread_id,))
         db.execute("DELETE FROM threads WHERE thread_id=?", (thread_id,))
         db.commit()
@@ -198,3 +211,31 @@ def ensure_thread(thread_id: str, user_id: str = "local") -> None:
             db.commit()
     except Exception:  # noqa: BLE001
         pass
+
+
+def load_jobs(tid, uid):
+    with _lock:
+        db = _db()
+        row = db.execute("SELECT user_id, revision, payload FROM thread_jobs WHERE thread_id=?", (tid,)).fetchone()
+        if row is None:
+            return 0, None
+        if row[0] != uid:
+            raise ValueError("Недоступная очередь.")
+        return row[1], json.loads(row[2])
+
+
+def save_jobs(tid, uid, revision, state):
+    """CAS also fences off late completions from a previous run."""
+    with _lock:
+        db = _db()
+        with db:
+            args = (json.dumps(state, ensure_ascii=False), tid, uid)
+            if revision:
+                result = db.execute("UPDATE thread_jobs SET payload=?, revision=revision+1 "
+                                    "WHERE thread_id=? AND user_id=? AND revision=?", (*args, revision))
+            else:
+                result = db.execute("INSERT OR IGNORE INTO thread_jobs(payload,thread_id,user_id,revision) "
+                                    "VALUES(?,?,?,1)", args)
+            if result.rowcount != 1:
+                raise ValueError("Очередь уже изменилась.")
+    return revision + 1

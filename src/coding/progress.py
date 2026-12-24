@@ -31,12 +31,26 @@ class FailureFocus:
             raise ValueError('Invalid failure-focus owner')
         self.path = ws.directory / f'failure-focus-{owner}.json'
         self.state = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.keep_check = False
 
     def observe(self, ws, tool, args, result, evidence_id, steering_version, files=()):
         from .obligations import digest
         from .harness import _atomic
         operation = digest([tool, args])
-        if result.get('ok') is False:
+        # A nonmatching edit changes no source. Keep the actual failed check
+        # and a bounded reference to the edit error, never its proposed text.
+        blocked = self.state.get('blocked_edit')
+        if (self.keep_check and tool == 'edit' and result.get('ok') is False
+                and not (result.get('denied') or result.get('changed_paths'))
+                and result.get('output') == 'old snippet must occur exactly once; read current lines'
+                and self.state.get('tool') == 'check' and isinstance(args.get('path'), str)
+                and args['path'] in self.state.get('source_hashes', {})
+                and self.packet(ws, steering_version).get('status') == 'observed_failure'):
+            self.state['blocked_edit'] = {'path': args['path'], 'evidence_id': str(evidence_id)}
+        elif (self.keep_check and blocked and tool == 'read' and result.get('ok') is True
+              and args.get('path') == blocked['path'] and self.state['steering_version'] == steering_version):
+            del self.state['blocked_edit']
+        elif result.get('ok') is False:
             hashes = {}
             for name in sorted(set(files) | ws.changed)[:16]:
                 try: hashes[name] = ws.file_digest(name)
@@ -59,6 +73,8 @@ class FailureFocus:
             try: stale |= ws.file_digest(name) != expected
             except (OSError, ValueError): stale = True
         return {k:self.state[k] for k in ('tool','args','evidence_id','output')} | {
+            **({'blocked_edit': self.state['blocked_edit']} if self.keep_check and not stale
+               and self.state.get('blocked_edit') else {}),
             'source_changed_since_failure': stale,
             'status': 'historical_failure_requires_recheck' if stale else 'observed_failure',
             'next_step': ('Source changed: run the relevant check after the correction.' if stale else
@@ -157,6 +173,8 @@ class ActionFrontier:
 
     def note(self,turn):
         value=(turn.tool,turn.args) if turn.action=='tool' else turn.summary if turn.action=='finish' else turn.task if turn.action=='delegate' else 'plan'
+        if turn.action=='delegate' and getattr(turn,'branches',None):
+            value=(turn.role,turn.task,[b.model_dump() for b in turn.branches])
         key=json.dumps([turn.action,value],sort_keys=True,ensure_ascii=False)
         self.counts[key]+=1
         if self.counts[key]>=2:

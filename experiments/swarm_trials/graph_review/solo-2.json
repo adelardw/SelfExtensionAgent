@@ -1,0 +1,23 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "7da82163a5019bc268aebc8a3d8b56e2ab90d7ce26119e5a9a067c4b24c8eb24",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from availability import gaps\n\n\ndef book(busy, start, end, durations):\n    \"\"\"Schedule consecutive requests in order, each starting as early as possible.\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: Start of the window (inclusive).\n        end: End of the window (exclusive).\n        durations: Iterable of positive integer durations for each request.\n        \n    Returns:\n        List of (start, end) tuples or None per request. None indicates the request\n        could not be scheduled due to insufficient time.\n        \n    Raises:\n        ValueError: If any duration is nonpositive.\n    \"\"\"\n    # Validate durations first\n    for d in durations:\n        if d <= 0:\n            raise ValueError(\"nonpositive duration\")\n    \n    # Convert busy to list for repeated access\n    busy_list = list(busy)\n    \n    result = []\n    current_busy = list(busy_list)\n    \n    for duration in durations:\n        # Get current free windows\n        free_windows = gaps(current_busy, start, end)\n        \n        # Find the first window that can fit this duration\n        scheduled = False\n        for ws, we in free_windows:\n            if we - ws >= duration:\n                # Schedule here\n                new_start = ws\n                new_end = ws + duration\n                \n                # Add this new busy interval to current_busy\n                current_busy.append((new_start, new_end))\n                \n                result.append((new_start, new_end))\n                scheduled = True\n                break\n        \n        if not scheduled:\n            result.append(None)\n    \n    return result\n",
+  "status": "paused",
+  "usage": {
+    "calls": 11,
+    "cost": 0.00414797,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 45219
+  },
+  "workers": 0
+}

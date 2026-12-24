@@ -1,0 +1,295 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 3,
+    "read": 15,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "main"
+  ],
+  "answer": "\"\"\"Euclidean projection onto the probability simplex.\n\nThe probability simplex consists of all nonnegative vectors whose elements\nsum to 1. This module provides functions to compute the Euclidean projection\nof any vector onto this simplex.\n\"\"\"\n\nimport numpy as np\n\n\ndef clip_mass(x):\n    \"\"\"Compute the Euclidean projection of x onto the probability simplex.\n\n    The probability simplex is defined as Delta = {z | z_i >= 0, sum(z) = 1}.\n    This function returns the point in Delta that minimizes ||x - z||_2.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input vector. Must be nonempty.\n\n    Returns\n    -------\n    result : ndarray of shape (n,)\n        The Euclidean projection of x onto the probability simplex.\n        All elements are nonnegative and sum to 1.\n\n    Notes\n    -----\n    The algorithm runs in O(n log n) time due to sorting. It is numerically\n    stable for large common offsets by first subtracting the mean.\n\n    References\n    ----------\n    Duchi, J., Shalev-Shwartz, S., Singer, Y., & Chandra, T. (2008).\n    Efficient Projections onto the l1-Ball for Learning in High Dimensions.\n    ICML 2008.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics.clip_mass import clip_mass\n    >>> clip_mass(np.array([2., 0.]))\n    array([1., 0.])\n    >>> clip_mass(np.array([1., 1., 1.]))\n    array([0.33333333, 0.33333333, 0.33333333])\n    \"\"\"\n    x = np.asarray(x, dtype=np.float64)\n\n    if x.size == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    # Subtract mean for numerical stability with large common offsets\n    x_shifted = x - np.mean(x)\n\n    # Sort in descending order\n    sorted_x = np.sort(x_shifted)[::-1]\n\n    # Compute cumulative sums\n    cumsum = np.cumsum(sorted_x)\n\n    # Find rho: the largest index where cumsum[rho-1] > 1 + sorted_x[rho-1] * rho\n    # We search for the first position where the condition fails\n    n = len(sorted_x)\n    cond = cumsum > 1 + sorted_x * np.arange(1, n + 1)\n    rho = int(np.argmax(cond[::-1])) + 1 if np.any(cond) else 1\n    rho = min(max(rho, 1), n)\n\n    # Compute theta\n    theta = (cumsum[rho - 1] - 1) / rho\n\n    # Project: z_i = max(0, x_i - theta)\n    result = np.maximum(x_shifted - theta, 0)\n\n    return result",
+  "arm": "recursive",
+  "case": "projection",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 466,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 466,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40402,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b173f63310ba06b511fe057fad382b6475ddd71866d05b04e0cce141cd7b9c31",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35167,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1485,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.69667,
+        "return": 0.0
+      },
+      "seconds": 295,
+      "selected": "repair",
+      "stage": "repair",
+      "tokens": 35167,
+      "workers": 6
+    },
+    {
+      "action": "repair",
+      "category": "types",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "local",
+      "signal": "types"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4981
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4981,
+      "effort": "low",
+      "examples": 0,
+      "harness": "local",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "interrupted"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "b173f63310ba06b511fe057fad382b6475ddd71866d05b04e0cce141cd7b9c31",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 292,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 32898,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 292,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 32898,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 288,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 29074,
+      "workers": 5
+    },
+    {
+      "cases": 17,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/clip_mass.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 287,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 29074,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 21.182,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00111601,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1509,
+    "tokens": 13593,
+    "tokens_in": 10354,
+    "tokens_out": 3239,
+    "truncated_outputs": 0
+  }
+}

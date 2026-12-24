@@ -1,0 +1,54 @@
+{
+  "admitted": 8,
+  "arm": "solo",
+  "case": "digits",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 68.875,
+  "sha": "fb3c6445ec0fcbe0a919d35ea528d0327e661dfe646cc1e5adf9ceb871ebc369",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Classify handwritten digits using logistic regression with one-vs-rest.\n    \n    Args:\n        X: Training features (n_samples, n_features)\n        y: Training labels (n_samples,)\n        X_test: Test features (m_samples, n_features)\n    \n    Returns:\n        Predictions (m_samples,)\n    \"\"\"\n    # Feature normalization (fit on training data only)\n    X_mean = np.mean(X, axis=0)\n    X_std = np.std(X, axis=0)\n    X_std[X_std < 1e-8] = 1e-8  # Avoid division by zero\n    X_norm = (X - X_mean) / X_std\n    X_test_norm = (X_test - X_mean) / X_std\n    \n    # Add bias term\n    X_b = np.column_stack([np.ones(X_norm.shape[0]), X_norm])\n    X_test_b = np.column_stack([np.ones(X_test_norm.shape[0]), X_test_norm])\n    \n    # Number of classes\n    n_classes = len(np.unique(y))\n    \n    # Initialize weights\n    weights = np.zeros((X_b.shape[1], n_classes))\n    \n    # Learning rate and iterations\n    lr = 0.1\n    iterations = 50000\n    \n    # Gradient descent for each class\n    for _ in range(iterations):\n        for c in range(n_classes):\n            # Forward pass for this class\n            z = X_b @ weights[:, c]\n            # Sigmoid with numerical stability\n            sig_z = 1.0 / (1.0 + np.exp(-z))\n            \n            # Compute gradients\n            error = sig_z - (y == c).astype(float)\n            dw = (X_b.T @ error) / len(y)\n            \n            # Update weights\n            weights[:, c] -= lr * dw\n    \n    # Predict on test set\n    z_test = X_test_b @ weights\n    sig_z_test = 1.0 / (1.0 + np.exp(-z_test))\n    \n    # Get predicted class\n    predictions = np.argmax(sig_z_test, axis=1)\n    \n    return predictions\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "checks": 4,
+      "contexts": {
+        "main": {
+          "archived_observations_removed": 0,
+          "archived_sources": 0,
+          "over_target_calls": 0,
+          "packet_bytes_after": 55662,
+          "packet_bytes_before": 55194,
+          "peak_packet_bytes": 6850,
+          "policy": "adaptive",
+          "prepared_calls": 9
+        }
+      },
+      "kind": "replay",
+      "sha": "3b784da60361e1e82bfc65ddba80d4c34ef1dec033177e3fbc00f84c910b56ce"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00260139,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29828,
+    "tokens_in": 22202,
+    "tokens_out": 7626,
+    "truncated_outputs": 1
+  }
+}

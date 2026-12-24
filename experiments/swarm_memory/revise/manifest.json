@@ -1,0 +1,149 @@
+{
+  "config": {
+    "action_protocol": "tools",
+    "adaptive_tools": true,
+    "allow_web": false,
+    "backend": "openrouter",
+    "checks": {
+      "public": [
+        "public"
+      ]
+    },
+    "cloud_context_tokens": 49152,
+    "context_target_bytes": 8500,
+    "learn": false,
+    "max_cost_usd": 0.0015,
+    "max_failed_checks": 4,
+    "max_input_usd_per_million": 0.12,
+    "max_output_tokens": 1400,
+    "max_output_usd_per_million": 0.2,
+    "max_total_tokens": 9000,
+    "max_turns": 16,
+    "max_wall_seconds": 86400,
+    "model": "qwen/qwen3.5-9b",
+    "navigation": {
+      "backend": "lexical"
+    },
+    "planning": "adaptive",
+    "provider_only": [
+      "primeintellect/bf16"
+    ],
+    "provider_retries": 0,
+    "required_checks": [
+      "public"
+    ],
+    "source_prefetch_bytes": 3000,
+    "stall_turns": 7,
+    "structured_output": "auto",
+    "supervisor_review": false,
+    "temperature": 0.2,
+    "timeout_seconds": 70,
+    "trajectory_logging": false
+  },
+  "contracts": {
+    "changes": {
+      "contract": "unit(rows) takes one-shot pairs (integer time, integer value) in arbitrary order. Last input wins at duplicate times. Return sorted list of (time,value), removing consecutive repeated values after sorting. Always keep first.",
+      "facts": [
+        "one-pass",
+        "last-write",
+        "deduplicate"
+      ],
+      "probes": [
+        "unit(iter([(2,1),(3,2),(1,1),(3,1)]))==[(1,1)]",
+        "unit(iter([(5,4),(1,2),(3,3),(2,2)]))==[(1,2),(3,3),(5,4)]",
+        "unit(iter([]))==[]"
+      ],
+      "tasks": {
+        "area": [
+          "Integrate the piecewise constant signal over the interval from first retained time to last retained time, using the left value for each interval. Empty gives zero.",
+          "total(iter([(0,3),(4,1),(7,0)]))==15"
+        ],
+        "fall": [
+          "Return list of times when value strictly decreased from previous retained value.",
+          "total(iter([(0,3),(3,1),(1,4),(7,0)]))==[3,7]"
+        ],
+        "jump": [
+          "Return time of largest absolute change from previous retained value, tie earliest; None without change.",
+          "total(iter([(2,5),(3,1),(4,5)]))==3"
+        ],
+        "last": [
+          "Return final value or None.",
+          "total(iter([(0,3),(1,1)]))==1"
+        ]
+      }
+    },
+    "residues": {
+      "contract": "unit(rows) takes one-shot pairs (integer x, positive integer m). Return sorted unique pairs (m, r) where r is x modulo m centered in the half-open interval [-m/2, m/2). Use exact integer arithmetic for arbitrarily large integers.",
+      "facts": [
+        "centered",
+        "lower-inclusive",
+        "exact"
+      ],
+      "probes": [
+        "unit(iter([(2,4),(-2,4),(3,5),(2,5)]))==[(4,-2),(5,-2),(5,2)]",
+        "unit(iter([(0,1),(-1,2),(5,7)]))==[(1,0),(2,-1),(7,-2)]",
+        "unit(iter([]))==[]"
+      ],
+      "tasks": {
+        "balanced": [
+          "Return sorted unique moduli whose associated centered remainders sum to zero.",
+          "total(iter([(1,3),(2,3),(1,4)]))==[3]"
+        ],
+        "count": [
+          "Return the number of unique pairs.",
+          "total([(2,4)])==1"
+        ],
+        "pos": [
+          "Return number of distinct pairs with positive remainder.",
+          "total(iter([(2,5),(2,4)]))==1"
+        ],
+        "weight": [
+          "Return sum of products m*r across distinct pairs.",
+          "total(iter([(2,4),(2,5)]))==2"
+        ]
+      }
+    },
+    "votes": {
+      "contract": "unit(rows) takes one-shot (integer group, integer class, positive integer votes) triples. Sum votes by class per group. Return dict mapping group to tuple (winning class, winner's summed votes, total votes in group). Ties to smallest class.",
+      "facts": [
+        "one-pass",
+        "weighted",
+        "smallest-tie"
+      ],
+      "probes": [
+        "unit(iter([(0,1,1),(0,2,2),(0,1,1)]))=={0:(1,2,4)}",
+        "unit(iter([(2,1,1),(3,0,4),(2,2,5)]))=={2:(2,5,6),3:(0,4,4)}",
+        "unit(iter([]))=={}"
+      ],
+      "tasks": {
+        "majority": [
+          "Return sorted list of group IDs with strict majority of votes for winner.",
+          "total(iter([(1,1,1),(1,2,1),(3,4,2)]))==[3]"
+        ],
+        "size": [
+          "Return number of groups.",
+          "total([(1,0,2)])==1"
+        ],
+        "sum": [
+          "Return total number of losing votes across groups.",
+          "total(iter([(1,1,1),(1,2,1),(3,4,2)]))==1"
+        ],
+        "weakest": [
+          "Return group id with minimum winning fraction, ties to smallest group. None if empty.",
+          "total(iter([(1,1,1),(1,2,1),(3,4,2)]))==1"
+        ]
+      }
+    }
+  },
+  "files": {
+    "experiments/swarm_memory/revise/diagnose.py": "4e3af25a496afcd5dd55c4263b309b0877fe393734311a1ad622c94f4927dff6",
+    "experiments/swarm_memory/revise/hidden.py": "a52810d8ec20211ebbf59bd124428c8323ea3ddfd70490dddaf5fdcaac4caa09",
+    "experiments/swarm_memory/revise/protocol.md": "237ad34596d2b576c640052f2526e6d368fe55e2f13fddecf6da905c4171d5ca",
+    "experiments/swarm_memory/revise/run.py": "0e778a5e6a974306f6d733a209a5cafae6217806254993a07923a3c8d74b8977",
+    "experiments/swarm_memory/revise/tasks.py": "a2c18d48d810d4ac3b364a4522c57d74781e59d4a59deceb08cdda49caba14d4",
+    "experiments/swarm_recovery/run.py": "cbfaae7e890039cc35d2663484f1b8d65eb2a92e8efa22cbaf41aba755d68cdd",
+    "src/harness/memory.py": "05f9d95666c39fd0c41920349585d89b70d2a88ccbdd7c8d6902197073d5256d",
+    "src/harness/recovery.py": "fab5d6451a8df489ba19f45e085f58e15bc9c1f321532da37e1b8eae5911d6ad",
+    "src/harness/swarm.py": "2fe685348cc87aaae7aaf9026ff0459b432bcebb2aa016eba422ea006de59bc8"
+  }
+}

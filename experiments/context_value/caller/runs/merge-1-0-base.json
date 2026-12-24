@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "import urllib.parse\nfrom typing import Any, Dict, Iterable, List, Union\n\nfrom httpx._models import QueryParams\n\n\ndef merge_query(query: QueryParams,\n                 params: Union[Dict[str, Any], List[str], None]) -> QueryParams:\n    \"\"\"\n    Return a new QueryParams merging `params` into `query`.\n    `params` can be:\n      - dict with primitive values (str, int, float, bool) or lists of primitives,\n      - raw query string (str),\n      - None (no change).\n    All values of updated keys are replaced using HTTPX ordering,\n    duplicates and primitive conversions.\n    The original `query` is not modified.\n    \"\"\"\n    if params is None:\n        return query.copy()\n\n    # Normalize params to a list of (key, value) pairs respecting order\n    pairs: List[tuple[str, str]] = []\n\n    if isinstance(params, str):\n        # parse raw query string preserving order and duplicates\n        pairs = urllib.parse.parse_qsl(params, keep_blank_values=True)\n    elif isinstance(params, dict):\n        # dict may contain primitive values or lists\n        for key, val in params.items():\n            if isinstance(val, list):\n                # list of primitives; each becomes a separate pair\n                for item in val:\n                    # convert primitive to string using str()\n                    pairs.append((key, str(item)))\n            else:\n                # primitive value; convert to string\n                pairs.append((key, str(val)))\n    else:\n        # unexpected type; ignore\n        raise TypeError(f\"Unsupported params type: {type(params)}\")\n\n    # Build new multi-dict: start with query pairs, then override/add from params\n    # HTTPX ordering: params pairs are inserted after existing query pairs for same key?\n    # According to HTTPX merge behavior: replace all values of updated keys.\n    # Duplicates from params should replace all previous occurrences of that key.\n    # So we first collect all keys from params, then for each key take the last occurrence from params?\n    # Simpler: iterate query pairs, but when a key appears in params, skip query pairs for that key.\n    # Then append all param pairs.\n    # This matches \"replacing all values of updated keys\".\n    param_keys = {k for k, _ in pairs}\n\n    # Filter out query pairs whose key is in param_keys\n    filtered_query_pairs = [(k, v) for (k, v) in query._pairs if k not in param_keys]\n\n    # Combine: filtered query pairs + all param pairs (preserving param order)\n    all_pairs = filtered_query_pairs + pairs\n\n    # Create new QueryParams from the pair list\n    return QueryParams(all_pairs)\n",
+  "cost": 0.00011421,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 160,
+    "caller": false,
+    "kind": "experiment-read"
+  },
+  "seconds": 6.279,
+  "sent": false,
+  "tokens": 1317,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "cdd599d31ce3c9824f5648bd34fe534ca78dc254d1acd6021e95d4be4f230426",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1222,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "e824e90bb9c09c594a0670870719e6d72a2b689fd8225deb183e52de0c3601ae",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

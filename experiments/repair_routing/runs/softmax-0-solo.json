@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Masked probability computation module.\"\"\"\n\nimport numpy as np\n\n\ndef probabilities(x, mask):\n    \"\"\"Compute masked probabilities from a 2D array.\n\n    Parameters\n    ----------\n    x : ndarray of shape (n_samples, n_features)\n        Input array.\n    mask : ndarray of bool, shape broadcastable to x\n        Boolean mask indicating which entries to consider.\n\n    Returns\n    -------\n    result : ndarray of float, same shape as x\n        Probabilities where True entries in mask contribute to softmax.\n        Entries with False in mask or invalid values return 0.\n    \"\"\"\n    # Ensure inputs are numpy arrays\n    x = np.asarray(x, dtype=float)\n    mask = np.asarray(mask, dtype=bool)\n\n    # Broadcast mask to match x's shape\n    mask = np.broadcast_to(mask, x.shape).copy()\n\n    # Identify valid entries: True in mask AND finite (not NaN, not inf)\n    is_valid = mask & np.isfinite(x)\n\n    # Initialize output with zeros\n    result = np.zeros_like(x, dtype=float)\n\n    # Find rows with at least one valid entry\n    has_valid = is_valid.any(axis=1)\n\n    if not has_valid.any():\n        return result\n\n    # Process each row\n    for i in range(x.shape[0]):\n        if has_valid[i]:\n            row = x[i]\n            valid_mask = is_valid[i]\n\n            # Extract valid values\n            valid_values = row[valid_mask]\n\n            # Check for positive infinity\n            if np.any(valid_values == np.inf):\n                # Distribute unit mass uniformly among infinite values\n                num_inf = np.sum(valid_values == np.inf)\n                result[i, valid_mask] = 1.0 / num_inf\n            else:\n                # Apply numerically stable softmax\n                max_val = np.max(valid_values)\n                exp_shifted = np.exp(valid_values - max_val)\n                sum_exp = np.sum(exp_shifted)\n                result[i, valid_mask] = exp_shifted / sum_exp\n\n    return result\n",
+  "arm": "solo",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 10.23,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.0005398,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 832,
+    "tokens": 6712,
+    "tokens_in": 5444,
+    "tokens_out": 1268,
+    "truncated_outputs": 0
+  }
+}

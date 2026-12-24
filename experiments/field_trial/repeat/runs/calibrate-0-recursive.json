@@ -1,0 +1,639 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 3,
+    "preview": 11,
+    "read": 21,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "mind-6",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Threshold curve computation for binary classification.\n\nThis module provides functions to compute threshold curves and optimal cutoffs\nfor binary classification with sample weights.\n\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\n\nimport numpy as np\n\n\ndef _check_sample_weight(sample_weight, y_true):\n    \"\"\"Check sample weight validity.\"\"\"\n    if sample_weight is None:\n        return\n    sample_weight = np.asarray(sample_weight)\n    if sample_weight.ndim != 1 or len(sample_weight) != len(y_true):\n        raise ValueError(\"Sample weights must be 1D array with same length as y_true\")\n    if np.any(sample_weight < 0):\n        raise ValueError(\"Sample weights must be non-negative\")\n\n\ndef _weighted_f1(y_true, y_pred, weights):\n    \"\"\"Compute weighted F1 score.\n    \n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        Ground truth labels (binary).\n    y_pred : array-like of shape (n_samples,)\n        Predictions (binary).\n    weights : array-like of shape (n_samples,) or None\n        Sample weights.\n    \n    Returns\n    -------\n    f1 : float\n        Weighted F1 score.\n    \"\"\"\n    tp = np.sum((y_true == 1) & (y_pred == 1))\n    fp = np.sum((y_true == 0) & (y_pred == 1))\n    fn = np.sum((y_true == 1) & (y_pred == 0))\n    \n    if weights is not None:\n        w_tp = np.sum(weights[(y_true == 1) & (y_pred == 1)])\n        w_fp = np.sum(weights[(y_true == 0) & (y_pred == 1)])\n        w_fn = np.sum(weights[(y_true == 1) & (y_pred == 0)])\n        precision = w_tp / (w_tp + w_fp) if (w_tp + w_fp) > 0 else 0.0\n        recall = w_tp / (w_tp + w_fn) if (w_tp + w_fn) > 0 else 0.0\n    else:\n        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    \n    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0\n    return f1\n\n\ndef curve(y_true, y_scores, sample_weight=None):\n    \"\"\"Compute threshold curve for binary classification.\n    \n    This function computes the distinct scores in decreasing order and the\n    corresponding weighted F1 scores for each threshold.\n    \n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        Ground truth labels (binary integers).\n    \n    y_scores : array-like of shape (n_samples,)\n        Prediction scores.\n    \n    sample_weight : array-like of shape (n_samples,) or None\n        Sample weights.\n    \n    Returns\n    -------\n    thresholds : ndarray of shape (n_unique_scores,)\n        Distinct scores in decreasing order.\n    \n    f1_scores : ndarray of shape (n_unique_scores,)\n        Corresponding weighted F1 scores.\n    \"\"\"\n    y_true = np.asarray(y_true)\n    y_scores = np.asarray(y_scores)\n    \n    n_samples = len(y_true)\n    _check_sample_weight(sample_weight, y_true)\n    \n    # Sort by score descending, keeping track of original indices\n    sorted_indices = np.argsort(-y_scores)\n    sorted_y_true = y_true[sorted_indices]\n    sorted_weights = sample_weight[sorted_indices] if sample_weight is not None else None\n    \n    # Compute prefix sums for true positives and total weights\n    cumsum_pos = np.cumsum(sorted_y_true)\n    cumsum_weights = np.cumsum(sorted_weights) if sorted_weights is not None else None\n    \n    # Count total positives and total weight\n    total_pos = cumsum_pos[-1]\n    total_weight = cumsum_weights[-1] if sorted_weights is not None else n_samples\n    \n    # Compute F1 at each threshold (after each sample when sorted by score desc)\n    # At threshold just above score[i], all samples 0..i are predicted positive\n    f1_scores = []\n    for i in range(n_samples):\n        # Samples 0..i are predicted positive\n        tp = cumsum_pos[i]\n        fp = i - tp\n        fn = total_pos - tp\n        \n        if sorted_weights is not None:\n            w_tp = cumsum_weights[i]\n            w_fp = i * sorted_weights.mean() - w_tp  # Approximation, need exact\n            w_fn = total_weight - w_tp\n            # Actually compute exactly\n            w_fp = np.sum(sorted_weights[:i+1][sorted_y_true == 0])\n            w_fn = np.sum(sorted_weights[:i+1][sorted_y_true == 1])\n            precision = w_tp / (w_tp + w_fp) if (w_tp + w_fp) > 0 else 0.0\n            recall = w_tp / (w_tp + w_fn) if (w_tp + w_fn) > 0 else 0.0\n        else:\n            precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n            recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n        \n        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0\n        f1_scores.append(f1)\n    \n    # Get unique thresholds (distinct scores) in decreasing order\n    unique_thresholds, inverse_indices = np.unique(y_scores, return_inverse=True)\n    unique_thresholds = unique_thresholds[::-1]  # Decreasing order\n    \n    # Map back to F1 scores\n    f1_result = np.zeros(len(unique_thresholds))\n    for j, idx in enumerate(inverse_indices):\n        f1_result[j] = f1_scores[idx]\n    \n    return unique_thresholds, f1_result\n\n\ndef cutoff(y_true, y_scores, sample_weight=None):\n    \"\"\"Find the largest observed score attaining maximal F1.\n    \n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        Ground truth labels (binary integers).\n    \n    y_scores : array-like of shape (n_samples,)\n        Prediction scores.\n    \n    sample_weight : array-like of shape (n_samples,) or None\n        Sample weights.\n    \n    Returns\n    -------\n    cutoff : float\n        Largest observed score attaining maximal F1.\n    \"\"\"\n    thresholds, f1_scores = curve(y_true, y_scores, sample_weight)\n    max_f1 = np.max(f1_scores)\n    # Find all indices where F1 equals max (within tolerance)\n    mask = np.abs(f1_scores - max_f1) <= 1e-12\n    best_indices = np.where(mask)[0]\n    # Return the largest threshold among those with max F1\n    return thresholds[best_indices[-1]]\n    \"\"\"Compute threshold curve for binary classification.\n    \n    This function computes the distinct scores in decreasing order and the\n    corresponding weighted F1 scores for each threshold.\n    \n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        Ground truth labels (binary integers).\n    \n    y_scores : array-like of shape (n_samples,)\n        Prediction scores for each sample.\n    \n    sample_weight : array-like of shape (n_samples,), default=None\n        Sample weights. Must be non-negative.\n    \n    Returns\n    -------\n    thresholds : ndarray of shape (n_unique_scores,)\n        Distinct scores in decreasing order.\n    \n    f1_scores : ndarray of shape (n_unique_scores,)\n        Weighted F1 scores corresponding to each threshold.\n    \"\"\"\n    y_true = np.asarray(y_true)\n    y_scores = np.asarray(y_scores)\n    \n    if sample_weight is not None:\n        sample_weight = np.asarray(sample_weight)\n        _check_sample_weight(sample_weight, y_true)\n    else:\n        sample_weight = np.ones(len(y_true), dtype=np.float64)\n    \n    n_samples = len(y_true)\n    \n    # Sort indices by scores in descending order\n    sorted_indices = np.argsort(-y_scores)\n    sorted_y_true = y_true[sorted_indices]\n    sorted_weights = sample_weight[sorted_indices]\n    \n    # Compute cumulative counts using bincount\n    # Positive class count\n    pos_count = _bincount(sorted_y_true, minlength=n_samples + 1)[:-1]\n    # Negative class count\n    neg_count = n_samples - pos_count\n    \n    # Cumulative sums for weighted counts\n    cum_pos_weight = np.cumsum(sorted_weights * (sorted_y_true == 1))\n    cum_neg_weight = np.cumsum(sorted_weights * (sorted_y_true == 0))\n    \n    # Total weight\n    total_weight = cum_pos_weight[-1] + cum_neg_weight[-1]\n    \n    # Compute F1 scores at each unique threshold\n    # We process tied scores as blocks\n    unique_scores = []\n    f1_scores = []\n    \n    prev_score = None\n    i = 0\n    while i < n_samples:\n        # Find all samples with the same score (tied scores)\n        current_score = y_scores[sorted_indices[i]]\n        \n        # Find the end of this block of tied scores\n        j = i\n        while j < n_samples and np.isclose(y_scores[sorted_indices[j]], current_score, atol=1e-12):\n            j += 1\n        \n        # Add this block's contribution\n        block_pos_weight = cum_pos_weight[j] - cum_pos_weight[i]\n        block_neg_weight = cum_neg_weight[j] - cum_neg_weight[i]\n        \n        # Update cumulative counts\n        new_pos_count = pos_count[i] + block_pos_weight\n        new_neg_count = neg_count[i] + block_neg_weight\n        \n        # Compute precision and recall\n        if new_pos_count > 0 and new_neg_count > 0:\n            precision = new_pos_weight / (new_pos_weight + new_neg_count)\n            recall = new_pos_weight / new_pos_count\n            \n            if precision > 0 and recall > 0:\n                f1 = 2 * precision * recall / (precision + recall)\n            else:\n                f1 = 0.0\n        elif new_pos_count > 0:\n            # All positives predicted, no negatives\n            precision = 1.0\n            recall = 1.0\n            f1 = 1.0\n        elif new_neg_count > 0:\n            # No positives predicted\n            precision = 0.0\n            recall = 0.0\n            f1 = 0.0\n        else:\n            # Edge case: no samples\n            f1 = 0.0\n        \n        unique_scores.append(current_score)\n        f1_scores.append(f1)\n        \n        # Move to next block\n        i = j\n    \n    return np.array(unique_scores), np.array(f1_scores)\n\n\ndef cutoff(y_true, y_scores, sample_weight=None):\n    \"\"\"Find the optimal threshold for maximizing weighted F1 score.\n    \n    This function finds the largest observed score that attains the maximal\n    F1 score. Scores within absolute difference <= 1e-12 from the maximum\n    are treated as ties.\n    \n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        Ground truth labels (binary integers).\n    \n    y_scores : array-like of shape (n_samples,)\n        Prediction scores for each sample.\n    \n    sample_weight : array-like of shape (n_samples,), default=None\n        Sample weights. Must be non-negative.\n    \n    Returns\n    -------\n    cutoff : float\n        The largest observed score attaining maximal F1.\n    \"\"\"\n    thresholds, f1_scores = curve(y_true, y_scores, sample_weight)\n    \n    # Find the maximum F1 score\n    max_f1 = np.max(f1_scores)\n    \n    # Find all indices where F1 equals max (within tolerance)\n    tolerance = 1e-12\n    best_indices = np.where(np.abs(f1_scores - max_f1) <= tolerance)[0]\n    \n    # Return the largest score among those achieving max F1\n    # Since thresholds are in decreasing order, the last index gives us\n    # the smallest score, but we want the largest score\n    # Actually, since thresholds are decreasing, the first occurrence\n    # of max_f1 has the largest score\n    if len(best_indices) > 0:\n        # First index corresponds to largest score (decreasing order)\n        return thresholds[best_indices[0]]\n    else:\n        # Should not happen, but return max score as fallback\n        return np.max(thresholds)\n",
+  "arm": "recursive",
+  "case": "calibrate",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "7e8c84bab53a0ef2f05a3d8773e7e96861cf53b3aea6a223a7174fad93e897ef",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "blocks": 18,
+      "context_bytes": 1754,
+      "kind": "reference",
+      "path": "sklearn/metrics/_classification.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4731
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4841
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 4731,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 4841,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "aa8294d5e9bac42583e29f9c16a7112b1ed64ea022e0a02c65803727bb0f343f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "2205be8e47a5a5f96adf3936b5fbd0e5e1fed45df41b732603284d01632b068c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "8989d42b7939caeff68a2651202bdcd9b15d10628fbfac5c359ba3b75d7399d2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3509
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 3593
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "mind-2",
+      "payload_bytes": 2676
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3509,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3593,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2676,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "f894392e2966bd8eb0467dcb073fc655b1f3a11ec8dab005d9f8dd14c1b8727a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "a8278fe01d4b1cc497ba0d25e2c8203303c08ff4df05e1cd15f77bded65c5696",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "e6aa599cad8be004f770c1399e34c70a9c457410da9f3ee1538b9b1066307c1d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 3068
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 3068,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "b5a44c9b10a7d0b2ff732f666338e440efd79f1205a0676d1b8354af9025b9c8",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        [],
+        [
+          "curve"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "_compute_f1_at_threshold",
+        "curve",
+        "cutoff"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "curve",
+        "cutoff"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "repair",
+        "repair"
+      ],
+      "units": [
+        "curve",
+        "cutoff"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "curve"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "cutoff"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "556e75ddeff23e7acefaf3b2b6851bf43e6271a37effcd11a449d216e52eb742",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "8a127dc9c46f8984ccd5f966d9ac3d4752184e12c7d9fe6dcf3e28adebaab907",
+      "digest": "556e75ddeff23e7acefaf3b2b6851bf43e6271a37effcd11a449d216e52eb742",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def curve(y, scores, weights)",
+        "interface:def cutoff(y, scores, weights)",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "8a127dc9c46f8984ccd5f966d9ac3d4752184e12c7d9fe6dcf3e28adebaab907",
+      "digest": "adf369efa510f797d80935b58e6ceaab6704284a340fed71dd82f273dc128b34",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def curve(y, scores, weights)",
+        "interface:def cutoff(y, scores, weights)",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "8a127dc9c46f8984ccd5f966d9ac3d4752184e12c7d9fe6dcf3e28adebaab907",
+      "digest": "7dde643aab75d30a62f4786aee8661837ddc209d369cee4920dbb2bb897f2f40",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def curve(y, scores, weights)",
+        "interface:def cutoff(y, scores, weights)",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "repair/low": -1,
+        "repair/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "556e75ddeff23e7acefaf3b2b6851bf43e6271a37effcd11a449d216e52eb742",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 41,
+      "slots": 3,
+      "targets": [
+        "curve",
+        "cutoff",
+        "_compute_f1_at_threshold"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "low",
+        "low",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 1,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1",
+        "mind-2",
+        "mind-2"
+      ],
+      "roles": [
+        "reason",
+        "reason",
+        "implement"
+      ],
+      "units": [
+        "curve",
+        "cutoff",
+        "_compute_f1_at_threshold"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "curve"
+    },
+    {
+      "actor": "mind-4",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "reason",
+      "target": "cutoff"
+    },
+    {
+      "actor": "mind-5",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "implement",
+      "target": "_compute_f1_at_threshold"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "contract-rejected_patch",
+      "unit": "cutoff"
+    },
+    {
+      "actors": [
+        "mind-3",
+        "mind-5"
+      ],
+      "digest": "8bc781dab65cb6ba9b4e635a0b544dccabb376b44ffd1240885f6d176719c917",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-5",
+      "base": "556e75ddeff23e7acefaf3b2b6851bf43e6271a37effcd11a449d216e52eb742",
+      "digest": "8bc781dab65cb6ba9b4e635a0b544dccabb376b44ffd1240885f6d176719c917",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def curve(y, scores, weights)",
+        "interface:def cutoff(y, scores, weights)",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "556e75ddeff23e7acefaf3b2b6851bf43e6271a37effcd11a449d216e52eb742",
+      "digest": "4002244b2bb5c5245021a8ca57fa33bb67c8bb71caf05152f088f922cd9c259c",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def curve(y, scores, weights)",
+        "interface:def cutoff(y, scores, weights)",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "base": "556e75ddeff23e7acefaf3b2b6851bf43e6271a37effcd11a449d216e52eb742",
+      "digest": "be3f6823fd0eb6da6f9da17102ebe12ee0c971737e41f23ea3c3fb51e77c3b0c",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def curve(y, scores, weights)",
+        "interface:def cutoff(y, scores, weights)",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1,
+        "reason/low": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-5",
+      "checks": [],
+      "digest": "8bc781dab65cb6ba9b4e635a0b544dccabb376b44ffd1240885f6d176719c917",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-6",
+      "base": "8bc781dab65cb6ba9b4e635a0b544dccabb376b44ffd1240885f6d176719c917",
+      "digest": "43bf412110842e27bee9992e93dbeaba489945b6ae663badeef960c418eaed5e",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-6",
+      "checks": [],
+      "digest": "43bf412110842e27bee9992e93dbeaba489945b6ae663badeef960c418eaed5e",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "7e8c84bab53a0ef2f05a3d8773e7e96861cf53b3aea6a223a7174fad93e897ef",
+      "unique": 8
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 36.834,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00369274,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2812,
+    "tokens": 37692,
+    "tokens_in": 25469,
+    "tokens_out": 12223,
+    "truncated_outputs": 0
+  }
+}

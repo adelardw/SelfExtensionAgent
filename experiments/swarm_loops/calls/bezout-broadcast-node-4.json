@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "b11e32458e7a9ad2ef84f9d2c598807e8f91f8cec741390b429e6b02d5316299",
+  "source": "def bezout(a, b):\n    if a == 0 and b == 0:\n        return (0, 0, 0)\n    \n    x0, y0 = 1, 0\n    x1, y1 = 0, 1\n    \n    while b != 0:\n        q = a // b\n        r = a % b\n        a, b = b, r\n        x0, x1 = x1, x0 - q * x1\n        y0, y1 = y1, y0 - q * y1\n    \n    g = a\n    # At this point, a is the gcd, and x0, y0 satisfy ax + by = old_gcd\n    # But we need to ensure g >= 0. Since a starts as input and only becomes remainders, it's non-negative.\n    # However, if inputs were negative, Euclidean algorithm handles signs such that final 'a' is positive gcd.\n    # Let's verify: bezout(-12, 8) -> gcd(12, 8) = 4. \n    # We need ax + by = g. Here original a=-12, b=8. So -12*x + 8*y = 4.\n    # The variables x0, y0 correspond to the coefficients of the ORIGINAL a and b.\n    \n    return (g, x0, y0)\n\ndef solve(a, b, c):\n    if a == 0 and b == 0:\n        if c == 0:\n            return (0, 0)\n        else:\n            return None\n    \n    g, x0, y0 = bezout(a, b)\n    \n    if c % g != 0:\n        return None\n    \n    # Particular solution\n    factor = c // g\n    x = x0 * factor\n    y = y0 * factor\n    \n    # General solution: x = x_part + k*(b/g), y = y_part - k*(a/g)\n    # We want 0 <= x < abs(b)/g when b != 0\n    \n    if b != 0:\n        step = abs(b) // g\n        # Adjust x to be in [0, step)\n        # x_new = x mod step, but python % can return negative for negative operands\n        # We want mathematical modulo result in [0, step)\n        x = ((x % step) + step) % step\n        # Recalculate y corresponding to this new x\n        # x = x0*factor + k*(b/g)\n        # y = y0*factor - k*(a/g)\n        # k = (x - x0*factor) / (b/g) = (x - x) / (b/g) ? No.\n        # Let's derive k from the adjusted x.\n        # current_x = x0*factor + k*(b/g)\n        # k = (current_x - x0*factor) / (b/g)\n        # But we don't have current_x explicitly stored before adjustment, we have the adjusted x.\n        # Actually, simpler: once x is fixed in range, y is determined by ax+by=c\n        # by = c - ax => y = (c - ax) / b\n        # Since we know a solution exists, this division will be exact integer.\n        y = (c - a * x) // b\n    else:\n        # b == 0, then a must be non-zero (handled above). Equation: ax = c\n        # Solution x = c/a. y can be anything, problem says choose y=0.\n        # Also check divisibility: c % a == 0 (guaranteed by c%g==0 since g=|a| or similar) wait g=gcd(a,0)=|a|\n        # If a > 0, x = c/a. If a < 0, x = c/a. \n        # Problem says: For b=0 choose y=0 and x=0 if both coefficients are zero. (Handled at start)\n        # What if a!=0? Then x is unique. y=0.\n        x = c // a\n        y = 0\n    \n    return (x, y)\n\ndef count(rows):\n    total_solvable = 0\n    sum_x = 0\n    \n    for row in rows:\n        a, b, c = row\n        res = solve(a, b, c)\n        if res is not None:\n            total_solvable += 1\n            sum_x += res[0]\n    \n    return (total_solvable, sum_x)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00016672,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1501
+  }
+}

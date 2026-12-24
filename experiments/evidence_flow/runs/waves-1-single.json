@@ -1,0 +1,149 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 4,
+    "preview": 5,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 14749,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 2,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 49251,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00117538
+  },
+  "candidates": {
+    "2f51ac52f7f8fc735403bdaadb434eb7ccfb3447fb098de34ce832969395db88": "import networkx as nx\n\ndef schedule(G):\n    if not G.nodes:\n        return {}\n\n    # Check for cycles\n    if not nx.is_directed_acyclic_graph(G):\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Get node costs (default to 1 if not specified)\n    costs = {node: G.nodes[node].get('cost', 1) for node in G.nodes()}\n\n    # Compute earliest start times (ES) and earliest finish times (EF)\n    ES = {node: 0 for node in G.nodes()}\n    EF = {node: costs[node] for node in G.nodes()}\n\n    # Topological sort to process nodes in order\n    topo_order = list(nx.topological_sort(G))\n\n    for node in topo_order:\n        for predecessor in G.predecessors(node):\n            EF[node] = max(EF[node], ES[predecessor] + costs[predecessor])\n        ES[node] = EF[node] - costs[node]\n\n    # Compute latest finish time (LF) of the entire graph\n    LF = max(EF.values())\n\n    # Compute latest start times (LS) for each node\n    LS = {node: LF - EF[node] for node in G.nodes()}\n\n    return {node: (ES[node], LS[node]) for node in G.nodes()}",
+    "307ef4e97ff106c9d716c2fb843e206aa97fb05408794440bf31567f5c6a8466": "import networkx as nx\n\ndef schedule(G):\n    if not G.nodes:\n        return {}\n\n    # Check for cycles\n    if not nx.is_directed_acyclic_graph(G):\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Get node costs (default to 1 if not specified)\n    costs = {node: G.nodes[node].get('cost', 1) for node in G.nodes()}\n\n    # Compute earliest start times (ES) and earliest finish times (EF)\n    ES = {node: 0 for node in G.nodes()}\n    EF = {node: costs[node] for node in G.nodes()}\n\n    # Topological sort to process nodes in order\n    topo_order = list(nx.topological_sort(G))\n\n    for node in topo_order:\n        for predecessor in G.predecessors(node):\n            EF[node] = max(EF[node], ES[predecessor] + costs[predecessor])\n        ES[node] = EF[node] - costs[node]\n\n    # Compute latest finish time (LF) of the entire graph\n    LF = max(EF.values())\n\n    # Compute latest start times (LS) for each node\n    LS = {node: min(LF - EF[node], ES[node]) for node in G.nodes()}\n\n    return {node: (ES[node], LS[node]) for node in G.nodes()}",
+    "916170673da7b733e5557b54f7d4f5af91c2fc180497bf521cb26e0b9f539f52": "import networkx as nx\n\ndef schedule(G):\n    if not G.nodes:\n        return {}\n\n    # Check for cycles\n    if not nx.is_directed_acyclic_graph(G):\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Get node costs (default to 1 if not specified)\n    costs = {node: G.nodes[node].get('cost', 1) for node in G.nodes()}\n\n    # Compute earliest start times (ES) and earliest finish times (EF)\n    ES = {node: 0 for node in G.nodes()}\n    EF = {node: costs[node] for node in G.nodes()}\n\n    # Topological sort to process nodes in order\n    topo_order = list(nx.topological_sort(G))\n\n    for node in topo_order:\n        for predecessor in G.predecessors(node):\n            EF[node] = max(EF[node], ES[predecessor] + costs[predecessor])\n        ES[node] = EF[node] - costs[node]\n\n    # Compute latest finish time (LF) of the entire graph\n    LF = max(EF.values())\n\n    # Compute latest start times (LS) for each node\n    LS = {node: ES[node] for node in G.nodes()}\n\n    return {node: (ES[node], LS[node]) for node in G.nodes()}",
+    "a9529f829f0e252c98945ddb98b709137c8b31c64e393cc91fb4f8840fbf20d4": "import networkx as nx\nimport numpy as np\n\ndef schedule(G):\n    if not G.nodes:\n        return {}\n\n    # Check for cycles\n    if nx.has_cycle(G):\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Get node costs (default to 1 if not specified)\n    costs = {node: 1 for node in G.nodes()}\n    for node in G.nodes():\n        if G.get_node_attributes('cost'):\n            costs[node] = G.nodes[node]['cost']\n\n    # Compute earliest start times (ES) and earliest finish times (EF)\n    ES = {node: 0 for node in G.nodes()}\n    EF = {node: costs[node] for node in G.nodes()}\n\n    # Topological sort to process nodes in order\n    topo_order = list(nx.topological_sort(G))\n\n    for node in topo_order:\n        for predecessor in G.predecessors(node):\n            EF[node] = max(EF[node], ES[predecessor] + costs[predecessor])\n        ES[node] = EF[node] - costs[node]\n\n    # Compute latest finish time (LF) of the entire graph\n    LF = max(EF.values())\n\n    # Compute latest start times (LS) for each node\n    LS = {node: LF - EF[node] for node in G.nodes()}\n\n    # Ensure LS does not exceed ES for any node\n    for node in G.nodes():\n        if LS[node] > ES[node]:\n            raise ValueError(\"Invalid schedule: latest start exceeds earliest start\")\n\n    # Return the result\n    return {node: (ES[node], LS[node]) for node in G.nodes()}"
+  },
+  "case": "waves",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "marginal": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "final": "916170673da7b733e5557b54f7d4f5af91c2fc180497bf521cb26e0b9f539f52",
+  "initial": "1c33cf3c4cc25baad7b621c39354532fba3550e779efc870c4735cdd1a0c59c9",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "be6ca633d644f2f1a92757dabefeef0607c5f6d76013b2d5ce0602267a6b12a1",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7708,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "2f8c374114e322a35b821be341192672606f2d2bba7d973a10e0f68ac4b868ff",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 11896,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "d7780e027c4f8c005eb1684d0c59464333f67595393012ac4ae0f51b81d7c714",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 12139,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "7267faaf11e6b03433b66eb1ec37e2cfd5811ff544d16a1e2926ff56b45981e0",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 10703,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 1,
+      "candidate": "a9529f829f0e252c98945ddb98b709137c8b31c64e393cc91fb4f8840fbf20d4",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 1,
+      "candidate": "a9529f829f0e252c98945ddb98b709137c8b31c64e393cc91fb4f8840fbf20d4",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "2f51ac52f7f8fc735403bdaadb434eb7ccfb3447fb098de34ce832969395db88",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "307ef4e97ff106c9d716c2fb843e206aa97fb05408794440bf31567f5c6a8466",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "916170673da7b733e5557b54f7d4f5af91c2fc180497bf521cb26e0b9f539f52",
+      "ok": false
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 26.0254,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 3328,
+    "calls": 4,
+    "cost": 0.00117538,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 4
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 14749,
+    "tokens_in": 11072,
+    "tokens_out": 3677,
+    "truncated_outputs": 0
+  }
+}

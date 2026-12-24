@@ -1,0 +1,167 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 15,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 15546,
+    "auxiliary_calls": 1,
+    "auxiliary_left": 2,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 48454,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00149149
+  },
+  "candidates": {
+    "14c05861c59678aff249903edaa8c982f9b5f9fa6959da3e97947288bffef7af": "\"\"\"Module for computing macro-averaged expected precision at k with tied scores.\n\nThis module provides the `macro_at_k` function which computes the unweighted mean\nof per-group expected precision at k, handling ties in scores by breaking them\nuniformly at random within equal scores.\n\"\"\"\n\nimport numpy as np\n\n\ndef macro_at_k(y: np.ndarray, scores: np.ndarray, groups: np.ndarray, k: int) -> float:\n    \"\"\"Compute the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1).\n    scores : array-like of shape (n,)\n        Finite float scores for each sample.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer specifying the top-k samples to consider.\n\n    Returns\n    -------\n    float\n        The unweighted mean of per-group expected precision at k.\n        For short groups, divides by actual displayed count min(k, group size).\n        Empty input returns 0.0.\n\n    Notes\n    -----\n    Ties in scores are broken uniformly at random within equal scores.\n    The expectation is calculated analytically without sampling or permutation enumeration.\n    \"\"\"\n    if len(y) == 0:\n        return 0.0\n\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    groups = np.asarray(groups)\n\n    if not (y.shape[0] == scores.shape[0] == groups.shape[0]):\n        raise ValueError(\"Input arrays must have the same length\")\n\n    unique_groups = np.unique(groups)\n    total_expected_precision = 0.0\n    num_groups = len(unique_groups)\n\n    for g in unique_groups:\n        group_mask = groups == g\n        group_indices = np.where(group_mask)[0]\n        group_size = len(group_indices)\n\n        if group_size == 0:\n            continue\n\n        group_y = y[group_indices]\n        group_scores = scores[group_indices]\n\n        n_pos = np.sum(group_y)\n\n        if n_pos == 0:\n            continue\n\n        sorted_indices = np.argsort(-group_scores, kind='stable')\n        sorted_labels = group_y[sorted_indices]\n\n        effective_k = min(k, group_size)\n        numerator = 0.0\n        denominator = 0.0\n\n        current_idx = 0\n        for score_val in np.unique(group_scores):\n            mask = group_scores == score_val\n            score_indices = np.where(mask)[0]\n            score_count = len(score_indices)\n\n            remaining_slots = max(0, effective_k - current_idx)\n            samples_to_take = min(score_count, remaining_slots)\n\n            pos_in_group = np.sum(sorted_labels[current_idx:current_idx + score_count])\n            pos_taken = min(pos_in_group, samples_to_take)\n\n            numerator += pos_taken * (effective_k - current_idx)\n            denominator += (effective_k - current_idx)\n\n            current_idx += score_count\n\n            if current_idx >= effective_k:\n                break\n\n        if denominator > 0:\n            total_expected_precision += numerator / denominator\n\n    return total_expected_precision / num_groups",
+    "3ee484f4ff3d992173532506fb37725f427967180c848d996791a9b6df66800f": "\"\"\"Module for computing macro-averaged expected precision at k with tied scores.\n\nThis module provides the `macro_at_k` function which computes the unweighted mean\nof per-group expected precision at k, handling ties in scores by breaking them\nuniformly at random within equal scores.\n\"\"\"\n\nimport numpy as np\n\n\ndef macro_at_k(y: np.ndarray, scores: np.ndarray, groups: np.ndarray, k: int) -> float:\n    \"\"\"Compute the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1).\n    scores : array-like of shape (n,)\n        Finite float scores for each sample.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer specifying the top-k samples to consider.\n\n    Returns\n    -------\n    float\n        The unweighted mean of per-group expected precision at k.\n        For short groups, divides by actual displayed count min(k, group size).\n        Empty input returns 0.0.\n\n    Notes\n    -----\n    Ties in scores are broken uniformly at random within equal scores.\n    The expectation is calculated analytically without sampling or permutation enumeration.\n    \"\"\"\n    # Handle empty input\n    if len(y) == 0:\n        return 0.0\n\n    # Convert inputs to numpy arrays\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    groups = np.asarray(groups)\n\n    # Check consistent lengths\n    if not (y.shape[0] == scores.shape[0] == groups.shape[0]):\n        raise ValueError(\"Input arrays must have the same length\")\n\n    # Get unique groups and their indices\n    unique_groups = np.unique(groups)\n    \n    # Calculate the overall mean of expected precision across all groups\n    total_expected_precision = 0.0\n    num_groups = len(unique_groups)\n    \n    for g in unique_groups:\n        # Get indices for this group\n        group_mask = groups == g\n        group_indices = np.where(group_mask)[0]\n        group_size = len(group_indices)\n        \n        if group_size == 0:\n            continue\n        \n        # Get labels and scores for this group\n        group_y = y[group_indices]\n        group_scores = scores[group_indices]\n        \n        # Count positive samples in this group\n        n_pos = np.sum(group_y)\n        \n        # If no positive samples, expected precision is 0\n        if n_pos == 0:\n            continue\n        \n        # Sort scores in descending order, keeping track of original positions\n        # We need to handle ties by considering all permutations equally likely\n        sorted_indices = np.argsort(-group_scores, kind='stable')\n        sorted_labels = group_y[sorted_indices]\n        \n        # For each position i from 0 to k-1, calculate the probability that\n        # the sample at that position is a positive class sample\n        # This accounts for ties by considering all possible orderings\n        \n        # Group samples by score value\n        unique_scores = np.unique(group_scores)\n        expected_precision_sum = 0.0\n        \n        # Process each unique score level\n        current_idx = 0\n        for score_val in unique_scores:\n            # Find all samples with this score\n            mask = group_scores == score_val\n            score_indices = np.where(mask)[0]\n            score_count = len(score_indices)\n            \n            # Determine how many of these we can include in top-k\n            remaining_slots = max(0, k - current_idx)\n            samples_to_take = min(score_count, remaining_slots)\n            \n            # Number of positive samples among those with this score\n            pos_in_score_group = np.sum(group_y[score_indices])\n            \n            # Probability that exactly j out of samples_to_take are positive\n            # follows hypergeometric distribution\n            # Population: score_count samples, pos_in_score_group positives\n            # Sample: samples_to_take items\n            \n            # Expected number of positives in the next samples_to_take positions\n            # given we're taking from score_count items with pos_in_score_group positives\n            if score_count > 0:\n                # The expected fraction of positives is pos_in_score_group / score_count\n                # So expected positives in samples_to_take is samples_to_take * (pos_in_score_group / score_count)\n                expected_positives = samples_to_take * (pos_in_score_group / score_count)\n                \n                # Add to cumulative expected positives\n                expected_precision_sum += expected_positives\n            \n            current_idx += samples_to_take\n        \n        # Expected precision is expected number of positives in top k divided by effective k\n        # Effective k is min(k, group_size)\n        effective_k = min(k, group_size)\n        \n        if effective_k == 0:\n            continue\n        \n        expected_precision = expected_precision_sum / effective_k\n        total_expected_precision += expected_precision\n    \n    # Return unweighted mean across groups\n    if num_groups == 0:\n        return 0.0\n    \n    return total_expected_precision / num_groups\n"
+  },
+  "case": "ranking",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 1,
+    "branch-return": 1,
+    "contract-final": 1,
+    "delivery": 1,
+    "diverse-plan": 1,
+    "evolution-choice": 1,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 2,
+    "marginal": 1,
+    "preview": 2,
+    "profile-start": 1,
+    "recovery-choice": 1,
+    "recovery-result": 1,
+    "recursive-group": 1,
+    "recursive-lattice": 1,
+    "recursive-lattice-result": 1,
+    "recursive-topology": 1,
+    "reference": 1,
+    "repair-delta": 1,
+    "repair-feedback": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 4,
+    "verification-plan": 1
+  },
+  "final": "14c05861c59678aff249903edaa8c982f9b5f9fa6959da3e97947288bffef7af",
+  "initial": "2f9351f1fceef75fff582b636dff051bd8ebffebd3c01bdf87d707ce96fe30e6",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "2e33c35da065294442f0aff73f29624a688884c3e98a016e32e651d57c5a97a5",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8251,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "4cc3b9ea774e1e2ce198f02ff27c2e4317c20cc9ed25b966a72da0064bd7a94d",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14511,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "68fe809839d787a4960c880b8a5d3e2ec2fd061db21a2d4be3b428e122172cda",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 14511,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "2cddf60598c774c35878a122bc3cd931ed4a0567dca7779e8e7a026ff209173f",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 8058,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 3,
+      "candidate": "3ee484f4ff3d992173532506fb37725f427967180c848d996791a9b6df66800f",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 4,
+      "candidate": "14c05861c59678aff249903edaa8c982f9b5f9fa6959da3e97947288bffef7af",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "14c05861c59678aff249903edaa8c982f9b5f9fa6959da3e97947288bffef7af",
+      "ok": true
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 15.9863,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00149149,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2925,
+    "tokens": 15546,
+    "tokens_in": 11294,
+    "tokens_out": 4252,
+    "truncated_outputs": 1
+  }
+}

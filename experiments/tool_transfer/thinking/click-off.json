@@ -1,0 +1,72 @@
+{
+  "actions": [
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    }
+  ],
+  "admissions": 9,
+  "author_tools": {},
+  "case": "click",
+  "elapsed": 33.412,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Optional, Tuple, Union\n\nfrom .exceptions import BadParameter\nfrom .types import ParamType\n\n\nclass Window(ParamType):\n    \"\"\"Convert a string LOW..HIGH to an inclusive pair of integer seconds.\"\"\"\n\n    name = 'window'\n\n    _duration_pattern = re.compile(r'^(\\d+(?:\\.\\d+)?)\\s*(h|m|s)$')\n    _full_duration_pattern = re.compile(r'^(\\d+(?:\\.\\d+)?)\\s*(h)?(\\d+(?:\\.\\d+)?)\\s*(m)?(\\d+(?:\\.\\d+)?)\\s*(s)?$')\n\n    def convert(self, value: str, param: Optional['click.Parameter'], ctx: Optional['click.Context']) -> Tuple[int, int]:\n        try:\n            return self._convert(value)\n        except ValueError as e:\n            raise BadParameter(f'Invalid window value: {value!r}. {str(e)}', ctx=ctx) from e\n\n    def _convert(self, value: str) -> Tuple[int, int]:\n        # Validate type\n        if not isinstance(value, str):\n            raise ValueError(f'Expected string, got {type(value).__name__}')\n\n        # Strip whitespace from the whole string\n        value = value.strip()\n\n        if '..' not in value:\n            raise ValueError('Missing \"..\" separator')\n\n        parts = value.split('..')\n        if len(parts) != 2:\n            raise ValueError('Exactly one \"..\" separator expected')\n\n        low_str, high_str = parts[0].strip(), parts[1].strip()\n\n        if not low_str or not high_str:\n            raise ValueError('Both sides must be nonempty')\n\n        low_seconds = self._parse_duration(low_str)\n        high_seconds = self._parse_duration(high_str)\n\n        if low_seconds > high_seconds:\n            raise ValueError('LOW must be <= HIGH')\n\n        return (int(low_seconds), int(high_seconds))\n\n    def _parse_duration(self, duration_str: str) -> float:\n        # Parse duration like \"1h30m5s\" with units strictly descending (h > m > s)\n        # No repeats allowed\n        duration_str = duration_str.strip()\n\n        if not duration_str:\n            raise ValueError('Duration cannot be empty')\n\n        # Check for ASCII digits only (no other characters)\n        if not duration_str.isascii():\n            raise ValueError('Only ASCII characters allowed')\n\n        # Extract all numbers and their units\n        matches = list(re.finditer(r'(\\d+)\\s*(h|m|s)', duration_str))\n\n        if not matches:\n            raise ValueError('No valid duration found')\n\n        # Check for repeats\n        seen_units = set()\n        parsed_parts = []\n\n        for match in matches:\n            num = int(match.group(1))\n            unit = match.group(2)\n            if unit in seen_units:\n                raise ValueError(f'Repeated unit {unit}')\n            seen_units.add(unit)\n            parsed_parts.append((num, unit))\n\n        # Check units are strictly descending (h > m > s)\n        unit_order = {'h': 0, 'm': 1, 's': 2}\n        for i in range(len(parsed_parts) - 1):\n            if unit_order[parsed_parts[i][1]] >= unit_order[parsed_parts[i + 1][1]]:\n                raise ValueError('Units must be strictly descending')\n\n        # Calculate total seconds\n        total = 0.0\n        for num, unit in parsed_parts:\n            if unit == 'h':\n                total += num * 3600\n            elif unit == 'm':\n                total += num * 60\n            elif unit == 's':\n                total += num\n\n        return total\n",
+  "source_hash": "666fa1b4d954f4ee0b9a62c7307336c8c202c14a212ab91cf602bb9f49b57453",
+  "stage": 2,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00415478,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2636,
+    "reasoning_usage_calls": 9,
+    "tokens": 41907,
+    "tokens_in": 27090,
+    "tokens_out": 14817,
+    "truncated_outputs": 0
+  }
+}

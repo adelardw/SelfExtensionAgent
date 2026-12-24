@@ -1,0 +1,188 @@
+{
+  "actors": [
+    "main",
+    "mind-1"
+  ],
+  "answer": {
+    "ordering.py": "from bisect import bisect_right\n\ndef brute(x):\n    \"\"\"Count pairs (i, j) with i < j and x[i] > 2*x[j].\"\"\"\n    n = len(x)\n    count = 0\n    for i in range(n):\n        for j in range(i + 1, n):\n            if x[i] > 2 * x[j]:\n                count += 1\n    return count\n\ndef fast(x):\n    \"\"\"Count pairs (i, j) with i < j and x[i] > 2*x[j] in O(n log n).\"\"\"\n    n = len(x)\n    if n <= 1:\n        return 0\n    \n    # Create sorted list of values with their original indices\n    # We need to process elements by index order, but use sorted structure for counting\n    # Strategy: For each element at index i, count how many elements at index j > i satisfy x[i] > 2*x[j]\n    # This is equivalent to: for each j, count how many i < j have x[i] > 2*x[j]\n    \n    # We'll use a Fenwick tree / BIT approach or merge sort based approach\n    # Since we need to handle negative numbers and the condition is x[i] > 2*x[j],\n    # let's use a coordinate compression + BIT approach\n    \n    # First, collect all values that will be used as thresholds (2*x[j])\n    # Actually, we need to count for each position j, how many i < j have x[i] > 2*x[j]\n    \n    # Let's use a different approach: \n    # Process from left to right. For each new element x[j], we want to count\n    # how many previous elements x[i] (i < j) satisfy x[i] > 2*x[j].\n    \n    # We can maintain a sorted list of seen values and use binary search\n    # But insertion into sorted list is O(n), making total O(n^2)\n    # Instead, we use a balanced BST simulation or coordinate compression + BIT\n    \n    # Coordinate compression approach:\n    # Collect all unique values of x[i] and 2*x[j] for coordinate compression\n    # Then use BIT to count efficiently\n    \n    # Values we need to track: x[i] for comparison against 2*x[j]\n    # For each j, we query: count of i < j where x[i] > 2*x[j]\n    \n    # Let's collect all relevant values for coordinate compression\n    all_vals = set()\n    for val in x:\n        all_vals.add(val)\n        all_vals.add(2 * val)\n    \n    sorted_vals = sorted(all_vals)\n    val_to_idx = {v: i + 1 for i, v in enumerate(sorted_vals)}  # 1-indexed for BIT\n    m = len(sorted_vals)\n    \n    # BIT implementation\n    bit = [0] * (m + 1)\n    \n    def update(idx, delta):\n        while idx <= m:\n            bit[idx] += delta\n            idx += idx & (-idx)\n    \n    def query(idx):\n        \"\"\"Sum from 1 to idx\"\"\"\n        s = 0\n        while idx > 0:\n            s += bit[idx]\n            idx -= idx & (-idx)\n        return s\n    \n    def query_range(l, r):\n        \"\"\"Sum from l to r (inclusive, 1-indexed)\"\"\"\n        if l > r:\n            return 0\n        return query(r) - query(l - 1)\n    \n    count = 0\n    for j in range(n):\n        threshold = 2 * x[j]\n        # We want count of i < j where x[i] > threshold\n        # Find the smallest value >= threshold+1 (since we're dealing with integers)\n        # Actually, x[i] > threshold means x[i] >= threshold + 1 for integers\n        \n        # Find index in sorted_vals for values > threshold\n        # Use bisect_right to find first value > threshold\n        idx = bisect_right(sorted_vals, threshold)\n        \n        # All values from idx onwards are > threshold\n        # Convert to 1-indexed BIT indices\n        start_idx = idx + 1  # 1-indexed\n        end_idx = m  # 1-indexed\n        \n        if start_idx <= end_idx:\n            count += query_range(start_idx, end_idx)\n        \n        # Add current x[j] to BIT\n        val_idx = val_to_idx[x[j]]\n        update(val_idx, 1)\n    \n    return count\n"
+  },
+  "arm": "previous",
+  "case": "reverse_pairs",
+  "domain": "algorithms",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "2a32c4249db2e0972034f91dccfd1f8c4a462a1aef60ceeb4eb62fefc5689f46",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "enumerate": 0.73667,
+        "retain": 0.3
+      },
+      "seconds": 302,
+      "selected": "enumerate",
+      "stage": "independent-reference",
+      "tokens": 39676,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "function",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 436,
+      "effort": "low",
+      "examples": 3,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 14,
+      "controls": 3,
+      "kind": "reference-built"
+    },
+    {
+      "actor": "main",
+      "cases": 14,
+      "escalated": 0,
+      "failed": 0,
+      "kind": "reference-check",
+      "method": "independent",
+      "precision": 0,
+      "shared": 0,
+      "skipped": 0,
+      "unknown": 0
+    },
+    {
+      "actor": "main",
+      "cases": 26,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 1,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 1,
+      "digest": "2a32c4249db2e0972034f91dccfd1f8c4a462a1aef60ceeb4eb62fefc5689f46",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "2a32c4249db2e0972034f91dccfd1f8c4a462a1aef60ceeb4eb62fefc5689f46",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 298,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 38410,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "cases": 14,
+      "escalated": 0,
+      "failed": 0,
+      "kind": "reference-check",
+      "method": "independent",
+      "precision": 0,
+      "shared": 0,
+      "skipped": 0,
+      "unknown": 0
+    },
+    {
+      "actor": "live",
+      "cases": 26,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 1,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "ordering.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 298,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 38410,
+      "workers": 5
+    }
+  ],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [],
+  "public": true,
+  "seconds": 9.766,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00044469,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 4257,
+    "tokens_in": 2186,
+    "tokens_out": 2071
+  }
+}

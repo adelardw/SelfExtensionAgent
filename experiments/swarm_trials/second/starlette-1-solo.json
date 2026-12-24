@@ -1,0 +1,105 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 45328,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 1,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 12,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 18672,
+    "reserved": 0
+  },
+  "case": "starlette",
+  "domain": "swe",
+  "elapsed": 17.897,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nfrom collections import OrderedDict\nfrom typing import Any, Mapping\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: Mapping[str, list[str] | None]) -> URL:\n    \"\"\"\n    Patch the query parameters of a URL.\n\n    Args:\n        url: The original URL (must be a starlette.datastructures.URL).\n        updates: An insertion-ordered mapping from parameter name to a list of values\n                  or None. None or an empty list removes the parameter; otherwise,\n                  replaces all occurrences with the provided values.\n\n    Returns:\n        A new URL with the patched query string. The original URL is not mutated.\n    \"\"\"\n    if not isinstance(updates, Mapping):\n        raise TypeError(\"updates must be a Mapping\")\n\n    # Build the new query components in order:\n    # 1. Original pairs that are NOT being updated\n    # 2. Updated pairs in the order they appear in `updates`\n    new_query_items: list[tuple[str, str]] = []\n\n    # Track which keys we've already handled (either kept or updated)\n    handled_keys: set[str] = set()\n\n    # First pass: collect original items that should be kept\n    for key, value in url.query.multi_items():\n        if key not in updates:\n            new_query_items.append((key, value))\n            handled_keys.add(key)\n\n    # Second pass: add updated items in the order specified by `updates`\n    for key, values in updates.items():\n        if key in handled_keys:\n            continue\n        if values is None or len(values) == 0:\n            # Remove this key entirely\n            continue\n        # Convert each value to string and append as separate items\n        for val in values:\n            new_query_items.append((str(key), str(val)))\n        handled_keys.add(key)\n\n    # Reconstruct the query string preserving escaping semantics\n    query_string = \"&\".join(f\"{k}={v}\" for k, v in new_query_items)\n\n    # Return a new URL with the modified query string\n    return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, query=query_string)\n    \"\"\"\n    Patch the query parameters of a URL.\n\n    Args:\n        url: The original URL (must be a starlette.datastructures.URL).\n        updates: An insertion-ordered mapping from parameter name to a list of values\n                  or None. None or an empty list removes the parameter; otherwise,\n                  replaces all occurrences with the provided values.\n\n    Returns:\n        A new URL with the patched query string. The original URL is not mutated.\n    \"\"\"\n    if not isinstance(updates, Mapping):\n        raise TypeError(\"updates must be a Mapping\")\n\n    # Build the new query components in order:\n    # 1. Original pairs that are NOT being updated\n    # 2. Updated pairs in the order they appear in `updates`\n    new_query_items: list[tuple[str, str]] = []\n\n    # Track which keys we've already handled (either kept or updated)\n    handled_keys: set[str] = set()\n\n    # First pass: collect original items that should be kept\n    for key, value in url.query_params.multi_items():\n        if key not in updates:\n            new_query_items.append((key, value))\n            handled_keys.add(key)\n\n    # Second pass: add updated items in the order specified by `updates`\n    for key, values in updates.items():\n        if key in handled_keys:\n            continue\n        if values is None or len(values) == 0:\n            # Remove this key entirely\n            continue\n        # Convert each value to string and append as separate items\n        for val in values:\n            new_query_items.append((str(key), str(val)))\n        handled_keys.add(key)\n\n    # Reconstruct the query string preserving escaping semantics\n    query_string = \"&\".join(f\"{k}={v}\" for k, v in new_query_items)\n\n    # Return a new URL with the modified query string\n    return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, query=query_string)\n",
+  "source_hash": "c64841df40abc3d4a2b40540e57dbbde61cfb4cfbefec20e2e0bbd82540a91d3",
+  "stage": 1,
+  "status": "paused",
+  "stop": "turn_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00405308,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 12,
+    "tokens": 45328,
+    "tokens_in": 40323,
+    "tokens_out": 5005,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import re\nfrom datetime import datetime, timezone\nfrom httpx import Response\n\nRETRY_AFTER_PATTERN = re.compile(r'^[0-9]+$')\n\ndef schedule(responses, now, cap, total):\n    delays = []\n    for response in responses:\n        if response.status_code not in (429, 503):\n            return delays\n        retry_after = response.headers.get('Retry-After', '').lower().strip()\n        if not retry_after:\n            continue\n        try:\n            if RETRY_AFTER_PATTERN.fullmatch(retry_after):\n                delay = int(retry_after)\n            else:\n                dt = datetime.strptime(retry_after, '%a, %d %b %Y %H:%M:%S GMT').replace(tzinfo=timezone.utc)\n                delay = int((dt - now).total_seconds())\n            delay = max(0, min(delay, cap))\n            delays.append(delay)\n            total -= delay\n            if total <= 0:\n                break\n        except ValueError:\n            continue\n    return delays",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001588,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1588
+  }
+}

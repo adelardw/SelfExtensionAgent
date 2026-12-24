@@ -1,0 +1,111 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 49377,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 1,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 12,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 14623,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 33.848,
+  "peak": 1,
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Any, TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from .core import Context, Parameter\n\n\nclass Duration(click.ParamType):\n    \"\"\"A parameter type that converts duration strings to integer seconds.\"\"\"\n\n    name = \"duration\"\n\n    def convert(\n        self, value: Any, param: Parameter | None, ctx: Context | None\n    ) -> int:\n        # Reject bool explicitly\n        if isinstance(value, bool):\n            raise click.BadParameter(\"duration does not accept boolean values\")\n\n        # Accept non-negative int unchanged\n        if isinstance(value, int) and not isinstance(value, bool):\n            return value\n\n        # Must be a string\n        if not isinstance(value, str):\n            raise click.BadParameter(f\"duration expects a string or integer, got {type(value).__name__}\")\n\n        # Strip outer whitespace\n        value = value.strip()\n\n        if not value:\n            raise click.BadParameter(\"duration cannot be empty\")\n\n        # Parse the duration string\n        try:\n            return self._parse_duration(value)\n        except ValueError as e:\n            raise click.BadParameter(str(e))\n\n    def _parse_duration(self, value: str) -> int:\n        \"\"\"Parse a duration string like '2h3m4s' into seconds.\"\"\"\n        # Pattern: digits followed by optional h, m, s suffixes in decreasing order\n        # Format: [digits]h[digits]m[digits]s where each component is optional\n        # Components must be in strictly decreasing order (h > m > s)\n        \n        # Match: optional hours part, optional minutes part, optional seconds part\n        match = re.match(r\"^(\\d+)(?:h(\\d+))?m?(?:s(\\d+))?$\", value)\n        if not match:\n            raise ValueError(f\"invalid duration format: {value!r}\")\n\n        hours_str = match.group(1)\n        minutes_str = match.group(2)\n        seconds_str = match.group(3)\n\n        hours = int(hours_str)\n        minutes = int(minutes_str) if minutes_str else 0\n        seconds = int(seconds_str) if seconds_str else 0\n\n        total_seconds = hours * 3600 + minutes * 60 + seconds\n        return total_secondsnt, hours must be greater than minutes\n        if hours_str and minutes_str and hours <= minutes:\n            raise ValueError(f\"hours must be greater than minutes: {value!r}\")\n        # If both minutes and seconds are present, minutes must be greater than seconds\n        if minutes_str and seconds_str and minutes <= seconds:\n            raise ValueError(f\"minutes must be greater than seconds: {value!r}\")\n        # If all three are present, hours must be greater than seconds\n        if hours_str and seconds_str and hours <= seconds:\n            raise ValueError(f\"hours must be greater than seconds: {value!r}\")\n\n        total_seconds = hours * 3600 + minutes * 60 + seconds\n        return total_secondss and proper ordering\n        # Hours only: valid\n        # Minutes only: valid (no hours)\n        # Seconds only: valid (no hours, no minutes)\n        # Hours + minutes: valid\n        # Hours + seconds: valid\n        # Minutes + seconds: valid\n        # All three: valid\n        \n        total_seconds = hours * 3600 + minutes * 60 + seconds\n        return total_secondsours being present\n        # The pattern ensures h comes before m, m before s\n        \n        # Validate: if minutes are specified but no hours, it's invalid\n        # Actually, looking at the spec more carefully:\n        # \"components h,m,s in strictly decreasing order with no repeats\"\n        # This means we can have: h only, m only, s only, hm, hs, ms, hms\n        # But NOT: mh, sm, etc. (wrong order)\n        # And NOT: hh, mm, ss (repeats)\n        \n        # Let's validate the order properly\n        has_hours = hours > 0\n        has_minutes = minutes > 0\n        has_seconds = seconds > 0\n\n        # Check for repeats\n        if has_hours and has_minutes and has_minutes and has_seconds:\n            pass  # This is handled by the regex pattern\n        \n        # Re-parse with proper validation\n        # The regex allows: \\d+h\\d+m\\d+s which could mean all three\n        # We need to ensure no repeats of same unit\n        \n        # Better approach: parse character by character\n        result = self._parse_char_by_char(value)\n        return result\n\n    def _parse_char_by_char(self, value: str) -> int:\n        \"\"\"Parse duration by examining characters one at a time.\"\"\"\n        total_seconds = 0\n        i = 0\n        n = len(value)\n        \n        while i < n:\n            # Skip leading zeros\n            if value[i] == '0':\n                i += 1\n                continue\n            \n            # Collect digits\n            num_start = i\n            while i < n and value[i].isdigit():\n                i += 1\n            \n            num_str = value[num_start:i]\n            num = int(num_str)\n            \n            if i >= n:\n                raise ValueError(f\"invalid duration format: {value!r}\")\n            \n            unit = value[i]\n            i += 1\n            \n            if unit == 'h':\n                total_seconds += num * 3600\n            elif unit == 'm':\n                total_seconds += num * 60\n            elif unit == 's':\n                total_seconds += num\n            else:\n                raise ValueError(f\"invalid duration format: {value!r}\")\n        \n        return total_seconds\n\n    def fail(\n        self, message: str, param: Parameter | None, ctx: Context | None\n    ) -> None:\n        from .exceptions import BadParameter\n        BadParameter(message).fail(message, param, ctx)\n\n    def __repr__(self) -> str:\n        return \"DURATION\"\n",
+  "source_hash": "172170801efc81f31b2f64832e4c7081821518031592ebbfbdcc6fc675022e3a",
+  "stage": 1,
+  "status": "paused",
+  "stop": "turn_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00475197,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 5106,
+    "reasoning_usage_calls": 12,
+    "tokens": 49377,
+    "tokens_in": 35504,
+    "tokens_out": 13873,
+    "truncated_outputs": 1
+  }
+}

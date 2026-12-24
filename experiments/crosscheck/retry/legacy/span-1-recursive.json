@@ -1,0 +1,118 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1"
+  ],
+  "answer": "\"\"\"\nBalanced span utilities.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Union\n\nfrom pandas._typing import ArrayLike\n\n\ndef balanced_span(x: ArrayLike) -> int:\n    \"\"\"\n    Return the length of the longest contiguous region containing equally many\n    strictly positive and strictly negative entries. Zeros count toward length\n    only. Return zero if no nonempty region qualifies.\n\n    Parameters\n    ----------\n    x : array-like\n        Nonempty integer list.\n\n    Returns\n    -------\n    int\n        Length of longest contiguous region with equal numbers of positive\n        and negative entries (zeros are ignored for the equality condition\n        but counted in length).\n\n    Examples\n    --------\n    >>> balanced_span([2, -1, 3])\n    2\n    >>> balanced_span([1, -1, 0, 1, -1])\n    5\n    >>> balanced_span([1, 2, 3])\n    0\n    \"\"\"\n    # Ensure we work with a 1-D array of integers\n    if hasattr(x, \"flatten\"):\n        arr = x.flatten()\n    else:\n        # Assume list-like\n        arr = np.asarray(x, dtype=int)\n    if arr.ndim != 1:\n        arr = arr.ravel()\n\n    # Map to signs: +1 for >0, -1 for <0, 0 for zero\n    # Use integer array for speed\n    signs = np.where(arr > 0, 1, np.where(arr < 0, -1, 0))\n\n    # Prefix sum of signs\n    pref = np.cumsum(signs)\n    # Start with prefix 0 at index 0 before the first element\n    # Use a dict to store first occurrence of each prefix value\n    first_idx = {0: 0}\n    max_len = 0\n    # Iterate over prefix values from index 1..n\n    for i in range(1, len(pref) + 1):\n        # pref[i-1] is the prefix sum up to element i-1 (0-index)\n        # Actually pref[i-1] corresponds to sum of signs[0:i]\n        # We need prefix sum up to current position (including current)\n        # Let's compute running prefix sum manually to avoid confusion\n        pass\n\n    # Simpler linear scan with hashmap of first occurrence of running sum\n    running = 0\n    first_occurrence = {0: 0}\n    max_len = 0\n    for i, s in enumerate(signs, start=1):\n        running += s\n        if running in first_occurrence:\n            length = i - first_occurrence[running]\n            if length > max_len:\n                max_len = length\n        else:\n            first_occurrence[running] = i\n\n    return max_len",
+  "arm": "recursive",
+  "case": "span",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e7f326930b82142d93995c825443e86a95510ebdea155caaa28f35bfce83b448",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 13,
+      "function": "balanced_span",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 667,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 13,
+      "differences": 0,
+      "kind": "crosscheck-compare"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "e7f326930b82142d93995c825443e86a95510ebdea155caaa28f35bfce83b448",
+      "unique": 1
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/balanced_span.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 11.03,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 144,
+    "calls": 1,
+    "cost": 9.741e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 1
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 0,
+    "tokens": 881,
+    "tokens_in": 314,
+    "tokens_out": 567,
+    "truncated_outputs": 0
+  }
+}

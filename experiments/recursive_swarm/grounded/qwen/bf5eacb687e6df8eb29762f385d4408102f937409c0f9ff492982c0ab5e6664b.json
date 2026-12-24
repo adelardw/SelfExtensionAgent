@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode\n\ndef overlay(url: URL, changes):\n    pairs = list(parse_qsl(url.query, keep_blank_values=True))\n    new_pairs = []\n    to_remove = set()\n    to_add = {}\n    for key, value in changes:\n        if value is None or (isinstance(value, str) and not value.strip()):\n            to_remove.add(key)\n        else:\n            if key not in to_add:\n                to_add[key] = []\n            if isinstance(value, str):\n                to_add[key].append(value)\n            else:\n                to_add[key].extend(value)\n    i = 0\n    while i < len(pairs):\n        k, v = pairs[i]\n        if k in to_remove:\n            to_remove.discard(k)\n            i += 1\n            continue\n        if k in to_add:\n            new_pairs.extend(to_add.pop(k))\n            to_remove.discard(k)\n        else:\n            new_pairs.append((k, v))\n        i += 1\n    for k, vs in sorted(to_add.items(), key=lambda x: next(i for i, (kk, _) in enumerate(pairs) if kk == k), reverse=True):\n        new_pairs.extend([(k, v) for v in vs])\n    return url.replace(query=urlencode(new_pairs, doseq=True))",
+  "usage": {
+    "calls": 1,
+    "cost": 9.248e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1000
+  }
+}

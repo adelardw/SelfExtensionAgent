@@ -1,0 +1,57 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 4,
+    "preview": 3,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Leak-free multiclass out-of-fold predictions.\"\"\"\n\nimport numpy as np\nfrom sklearn.base import clone\nfrom sklearn.model_selection import LeaveOneGroupOut\n\n\ndef aligned(estimator, X, classes):\n    \"\"\"Return probabilities in the requested class order with zero columns for absent classes.\n\n    Parameters\n    ----------\n    estimator : estimator\n        Fitted estimator with classes_ attribute.\n    X : array-like of shape (n_samples, n_features)\n        Input samples.\n    classes : array-like of shape (n_classes,)\n        Target classes in desired order.\n\n    Returns\n    -------\n    proba : ndarray of shape (n_samples, len(classes))\n        Predicted probabilities for each sample in the requested class order.\n        Columns corresponding to absent classes are filled with zeros.\n    \"\"\"\n    if not hasattr(estimator, \"classes_\"):\n        raise ValueError(\"Estimator must be fitted and have classes_ attribute.\")\n\n    est_classes = np.asarray(estimator.classes_)\n    proba = estimator.predict_proba(X)\n\n    # Build a mapping from class value to its index in est_classes\n    class_to_idx = {cls: idx for idx, cls in enumerate(est_classes)}\n\n    # Initialize result with zeros for all requested classes\n    result = np.zeros((len(proba), len(classes)), dtype=proba.dtype)\n\n    # Fill in probabilities for classes that exist in the estimator\n    for i, cls in enumerate(classes):\n        if cls in class_to_idx:\n            result[:, i] = proba[:, class_to_idx[cls]]\n\n    return result\n\n\ndef out_of_fold(estimator, X, y, groups):\n    \"\"\"Perform out-of-fold predictions using LeaveOneGroupOut cross-validation.\n\n    Fits a fresh clone of the estimator on each fold, predicts on the held-out\n    group, and aggregates results into a matrix in original row order and sorted\n    global label order.\n\n    Parameters\n    ----------\n    estimator : estimator\n        Unfitted estimator implementing fit, classes_, predict_proba.\n    X : array-like of shape (n_samples, n_features)\n        Training samples.\n    y : array-like of shape (n_samples,)\n        Target values (arbitrary integers).\n    groups : array-like of shape (n_samples,)\n        Group labels for each sample.\n\n    Returns\n    -------\n    proba : ndarray of shape (n_samples, n_classes)\n        Out-of-fold predicted probabilities for each sample in original row order\n        and sorted global label order.\n    \"\"\"\n    X = np.asarray(X)\n    y = np.asarray(y)\n    groups = np.asarray(groups)\n\n    if len(groups) < 2:\n        raise ValueError(\"At least two groups are required.\")\n\n    # Get unique groups and sort them\n    unique_groups = np.unique(groups)\n    if len(unique_groups) < 2:\n        raise ValueError(\"At least two distinct groups are required.\")\n\n    # Collect all unique labels globally\n    unique_labels = np.unique(y)\n\n    # Initialize result array\n    n_samples = len(X)\n    n_classes = len(unique_labels)\n    proba_matrix = np.zeros((n_samples, n_classes))\n\n    # Track which samples were used in training for each fold\n    # We'll accumulate predictions only from OOF samples\n    oof_predictions = {}  # sample_idx -> prediction vector\n\n    loo = LeaveOneGroupOut()\n\n    for train_idx, test_idx in loo.split(X, y, groups):\n        X_train, X_test = X[train_idx], X[test_idx]\n        y_train, y_test = y[train_idx], y[test_idx]\n        groups_train, groups_test = groups[train_idx], groups[test_idx]\n\n        # Clone and fit estimator\n        estimator_clone = clone(estimator)\n        estimator_clone.fit(X_train, y_train)\n\n        # Get predictions for test samples\n        test_proba = estimator_clone.predict_proba(X_test)\n\n        # Store predictions for test samples\n        for i, idx in enumerate(test_idx):\n            if idx not in oof_predictions:\n                oof_predictions[idx] = np.zeros(n_classes)\n            oof_predictions[idx] += test_proba[i]\n\n    # Normalize predictions (average over folds)\n    for idx in oof_predictions:\n        oof_predictions[idx] /= len(oof_predictions[idx].nonzero()[0]) if np.any(\n            oof_predictions[idx] != 0\n        ) else 1\n\n    # Build final matrix in original row order\n    for idx in range(n_samples):\n        if idx in oof_predictions:\n            proba_matrix[idx] = oof_predictions[idx]\n\n    # Sort by global label order\n    label_order = np.argsort(unique_labels)\n    sorted_proba = np.zeros_like(proba_matrix)\n    for orig_idx, label_idx in enumerate(label_order):\n        sorted_proba[:, label_idx] = proba_matrix[:, orig_idx]\n\n    return sorted_proba\n",
+  "arm": "solo",
+  "case": "oof",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 45.951,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00425561,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 5038,
+    "tokens": 45595,
+    "tokens_in": 36094,
+    "tokens_out": 9501,
+    "truncated_outputs": 1
+  }
+}

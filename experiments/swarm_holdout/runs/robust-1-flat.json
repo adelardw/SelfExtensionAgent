@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from numpy import nanmean, nanpercentile, nanmedian, interp, array\nimport numpy as np\n\ndef fit(X):\n    \"\"\"Return (median, scale) per column ignoring NaNs.\n\n    Parameters\n    ----------\n    X : array-like, shape (n_samples, n_features)\n        Training data.\n\n    Returns\n    -------\n    median : ndarray, shape (n_features,)\n        Median per column ignoring NaNs.\n    scale : ndarray, shape (n_features,),\n        Interpolated 75th minus 25th percentile per column.\n        Missing scale defaults to 1.\n    \"\"\"\n    X = np.asarray(X, dtype=float)\n    n_samples, n_features = X.shape\n    if n_samples == 0:\n        return np.zeros(n_features), np.ones(n_features)\n    \n    medians = np.empty(n_features)\n    scales = np.empty(n_features)\n    \n    for j in range(n_features):\n        col = X[:, j]\n        # ignore NaNs\n        mask = ~np.isnan(col)\n        if not np.any(mask):\n            medians[j] = 0.0\n            scales[j] = 1.0\n            continue\n        col_clean = col[mask]\n        medians[j] = float(np.nanmedian(col_clean))\n        # compute 25th and 75th percentiles ignoring NaNs\n        q25 = float(np.nanpercentile(col_clean, 25))\n        q75 = float(np.nanpercentile(col_clean, 75))\n        # linear interpolation between observed quantiles\n        # use indices of clean values\n        idx = np.arange(len(col_clean))\n        # map back to original column indices\n        # find positions where mask is True\n        pos = np.where(mask)[0]\n        # interpolate 25th and 75th at all positions\n        # if only one clean value, scale = 0 -> set to 1\n        if len(col_clean) == 1:\n            scales[j] = 1.0\n        else:\n            # linear interpolation of quantiles across the column\n            # use interp to get value at each original index\n            # we need 25th and 75th at all positions\n            # simpler: use percentile of clean values and set scale = q75 - q25\n            # if scale <= 0, set to 1\n            scale_val = q75 - q25\n            if scale_val <= 0:\n                scales[j] = 1.0\n            else:\n                scales[j] = scale_val\n    # ensure no zero or negative scale -> replace <=0 with 1\n    scales = np.where(scales <= 0, 1.0, scales)\n    return medians, scales\n\ndef transform(X, Z):\n    \"\"\"Transform query rows Z using training X.\n\n    Parameters\n    ----------\n    X : array-like, shape (n_train, n_features)\n        Training data.\n    Z : array-like, shape (n_query, n_features)\n        Query data.\n\n    Returns\n    -------\n    ndarray, shape (n_query, n_features)\n        Transformed values clipped to [-3, 3].\n    \"\"\"\n    X = np.asarray(X, dtype=float)\n    Z = np.asarray(Z, dtype=float)\n    medians, scales = fit(X)\n    n_train, n_features = X.shape\n    n_query, n_features_z = Z.shape\n    if n_features_z != n_features:\n        raise ValueError('X and Z must have same number of features')\n    \n    # fill missing Z entries with training centers (medians)\n    # but Z may have NaNs; replace with medians\n    Z_filled = Z.copy()\n    for j in range(n_features):\n        mask_z = np.isnan(Z_filled[:, j])\n        if np.any(mask_z):\n            Z_filled[mask_z, j] = medians[j]\n    \n    # center and divide\n    transformed = (Z_filled - medians) / scales\n    # clip to [-3, 3]\n    transformed = np.clip(transformed, -3.0, 3.0)\n    return transformed.astype(float)\n",
+  "arm": "flat",
+  "case": "robust",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "d01f42c784847d2f5de48784ce937dba504ceab6331dd8b3bd2badc84e8492f3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1257,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1257,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1257,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "c548f2013e0852b1e1f484dc9d0fd3bd396deb1abae06285f3779c2571cca5fd",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "73edd0e455aed0eb68d3a74628f9924e72b4c74b2a0f16e38dbb7dd0f6607e8f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "d8d5c4f10754ca9867cf65df92d60f186e9f75c1c4ff2da3c74b53bbd5efbe7c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "c548f2013e0852b1e1f484dc9d0fd3bd396deb1abae06285f3779c2571cca5fd",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 29.61,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1744,
+    "calls": 5,
+    "cost": 0.00092442,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 26,
+    "tokens": 10238,
+    "tokens_in": 5920,
+    "tokens_out": 4318,
+    "truncated_outputs": 0
+  }
+}

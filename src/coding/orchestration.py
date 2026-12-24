@@ -5,16 +5,21 @@ import asyncio
 import copy
 import hashlib
 import json
+import tempfile
+from pathlib import Path
 from collections import Counter, deque
 from pydantic import model_validator
 
 from .decision import Branch, DecisionRouter
 from .minds import MindScheduler, READ_TOOLS
 from .control import Steered
+from .coordination import Allocation, context_for, files, terms
 from .model import BudgetExceeded
+from .request import ContextExhausted
+from .swarm import anomaly, dependencies, exchange, visible, rollup
 
 
-def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions=(),answer_keys=(),answer_fields=None,blocked_calls=(),registered_checks=None):
+def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions=(),answer_keys=(),answer_fields=None,blocked_calls=(),registered_checks=None, worker=False, harnesses=()):
     from .progress import call_signature
     tools=frozenset(tools)
     blocked_actions=frozenset(blocked_actions)
@@ -28,6 +33,12 @@ def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions
             if (self.action in blocked_actions or self.action=='delegate' and not can_delegate
                     or self.action=='plan' and not can_plan):
                 raise ValueError('Action is not available this step: '+self.action)
+            if getattr(self,'subswarm','inherit') != 'inherit' and (self.action!='delegate' or self.subswarm not in harnesses):
+                raise ValueError('Unknown or unavailable subswarm harness')
+            if any(b.harness!='inherit' and b.harness not in harnesses for b in getattr(self,"branches",())):
+                raise ValueError('Unknown or unavailable agent harness')
+            if self.return_to and (not worker or self.action!='finish'):
+                raise ValueError('Only a worker can return an unresolved assignment on finish')
             if self.action=='tool' and self.tool not in tools:
                 raise ValueError('Tool is not available this step: '+self.tool)
             if self.action=='tool' and self.tool=='check' and check_names is not None:
@@ -51,10 +62,23 @@ def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions
             for branch in schema['oneOf']:
                 action = branch['properties']['action']['const']
                 if action in blocked_actions: continue
-                if action == 'delegate' and not can_delegate:
-                    continue
+                if action == 'delegate':
+                    if not can_delegate:
+                        continue
+                    from .harness import Assignment
+                    item=Assignment.model_json_schema()
+                    if harnesses:
+                        menu={'type':'string','enum':['inherit',*harnesses]}
+                        item['properties']['harness']=menu
+                        branch['properties']['subswarm']=menu
+                    else:
+                        item['properties'].pop('harness',None)
+                    branch['properties']['branches'] = {
+                        'type':'array','maxItems':64,'items':item}
                 if action == 'plan' and not can_plan:
                     continue
+                if action=='finish' and worker:
+                    branch['properties']['return_to']={'type':'string','enum':['parent','root']}
                 if action=='finish' and answer_keys:
                     branch['properties']['summary']={'type':'object','properties':{k:copy.deepcopy((answer_fields or {}).get(k,{})) for k in answer_keys},
                         'required':list(answer_keys),'additionalProperties':False}
@@ -85,6 +109,8 @@ class Orchestrator:
         from .critic import ContextCritic
         self.harness, self.ws, self.supervisor, self.config = harness, workspace, supervisor, config
         self.control, self.model = harness.control, harness.model
+        from .resources import Resources
+        self.resources = Resources(harness.mcp_resources) if getattr(harness,"mcp_resources",None) else None
         self.scheduler = MindScheduler(self.control, supervisor, config, workspace,
                                        backend=harness.config.get('backend', 'local'))
         router_config=dict(config.get('decision', {}))
@@ -101,6 +127,8 @@ class Orchestrator:
         self.branches = BranchStore(workspace,self.control,config)
         self.workspaces, self.feedback = {'main':workspace}, deque(maxlen=3)
         self.readviews = {}
+        # Only exact read-only leaf reports, scoped to this process and parent.
+        self.inspections = {}
         if config.get('resume'):
             from .project import ProjectContext
             retained=self.branches.restore()
@@ -110,7 +138,17 @@ class Orchestrator:
                 if owner in self.scheduler.nodes: self.scheduler.nodes[owner].workspace=ws
                 if owner.startswith('mind-') and owner[5:].isdigit():
                     self.scheduler.counter=max(self.scheduler.counter,int(owner[5:]))
+        self.parent_reserve = min(max(0,int(config.get('integration_reserve_tokens',0))),
+                                  int(harness.config.get('max_total_tokens',120000))//3)
+        self.parent_usd = min(max(0., float(config.get('integration_reserve_usd', 0))),
+                              max(0., float(harness.config.get('max_cost_usd', 0))) / 3)
         self.observer_task = None
+        self.policy = None
+        allocation = config.get('allocation', {})
+        if allocation.get('enabled'):
+            from .allocation import Policy
+            self.policy = Policy(self, allocation)
+        self.repair_epochs = {}
         self.last_assessment = None
         self.domains=['software']
         self.domain_profile=None
@@ -118,24 +156,29 @@ class Orchestrator:
         workspace.proposal_store, workspace.owner_id, workspace.orchestrator = self.branches,'main',self
 
     def start(self):
-        if self.config.get('observer',False):
+        if self.config.get('observer',False) and int(self.router.config.get('max_calls',4)) > 0:
             self.observer_task = asyncio.create_task(self.observe())
 
     async def prepare(self,task):
-        if not self.config.get('auto_domains') or not self.critic.config.get('enabled'): return
         node=self.scheduler.nodes['main'];node.task=task
-        contract=await self.critic.contract(node)
-        self.ws.obligations().sync(contract,self.control.instructions(node.id))
-        self.domains=contract.domains or ['research']
-        if 'software' in self.domains: return
+        if self.policy:
+            self.policy.start(task)
+        if self.config.get('auto_domains') and self.critic.config.get('enabled'):
+            contract=await self.critic.contract(node)
+            self.ws.obligations().sync(contract,self.control.instructions(node.id))
+            self.domains=contract.domains or ['research']
+        if self.harness.config.get('required_checks') and 'software' not in self.domains:
+            self.domains.append('software')
+        if 'software' in self.domains:
+            return
         from .worktools import READONLY
         allowed=set(READONLY)|{'share','learn','project_note'}
-        node.ceiling=frozenset(allowed)
+        node.ceiling &= frozenset(allowed)
         mathematical='mathematics' in self.domains
         algorithmic='algorithms' in self.domains
         self.domain_profile=self.scheduler.profiles.install({
             'name':'mathematical-analysis' if mathematical else 'algorithm-analysis' if algorithmic else 'evidence-research',
-            'base':'reason','tools':sorted(allowed),'reasoning':'medium',
+            'base':'reason','tools':sorted(node.ceiling),'reasoning':'medium',
             'strategy':('State assumptions, use exact symbolic calculations where useful, and build a justified solution. '
                         'Do not confuse checking examples or symbolic manipulation with a proof of an arbitrary theorem.' if mathematical else
                         'State the algorithm and invariant, derive correctness and complexity, and use scratch experiments '
@@ -149,6 +192,8 @@ class Orchestrator:
         if self.observer_task:
             self.observer_task.cancel()
             await asyncio.gather(self.observer_task,return_exceptions=True)
+        for view in self.readviews.values():
+            view._scratch.cleanup()
         self.branches.close()
 
     def usage(self):
@@ -167,34 +212,116 @@ class Orchestrator:
         children=[n for n in self.scheduler.nodes.values() if n.parent==parent]
         parent_ws=self.workspaces.get(parent) or self.readviews.get(parent) or self.ws
         items=[]
-        for child in children[-6:]:
+        for child in reversed(children):
             validation=child.memory.validate(parent_ws)
+            advisory = child.advisory
+            if advisory and (not self.policy or not self.policy.current(child.id)
+                             or child.status != 'done' or validation['stale_files']
+                             or not validation['evidence_present']):
+                continue
+            if len(items) == 6:
+                break
             items.append({'id':child.id,'mode':child.mode,'status':child.status,'task':child.task[:240],
                           'summary':child.memory.summary[:400],
                           'evidence_ids':child.memory.evidence[-4:],
                           'stale_parent_files':validation['stale_files'][:8],
                           'evidence_present':validation['evidence_present'],
                           'summary_status':'model_report_unverified'})
-        return {'items':items,'older_omitted':max(0,len(children)-len(items))}
+            if advisory:
+                items[-1]['task'] = 'Optional diagnosis. Check against the current source.'
+            if self.config.get('observer', False):
+                group = visible(self.scheduler.nodes, child.id)
+                state = rollup(self, group)
+                if state['size'] > 1 or state['alerts']:
+                    items[-1]['swarm'] = state
+        return {'items':items[::-1],'older_omitted':max(0,len(children)-len(items))}
+
+    async def verified_candidates(self, task, initial, strategies, propose, verify, *, parent='main', retries=2):
+        """Developer API for bounded, independently checked artifacts.
+
+        The trusted caller supplies a verifier and a stateless generation callback.
+        No project writes, shell access or automatic promotion via this API.
+        The verifier returns pass/reject. An exception stops the experiment.
+        """
+        from .budget import worker_scope
+        from .portfolio import Outcome
+        if type(retries) is not int or retries < 0:
+            raise ValueError('Expected nonnegative retry limit')
+        owner = self.scheduler.nodes[parent]
+        revision = self.control.version(parent)
+        generation = owner.generation
+        attempts = []
+
+        def current():
+            return (not self.control.expired() and not self.control.pause
+                    and self.control.execution != 'plan' and not self.control.is_cancelled(parent)
+                    and self.control.version(parent) == revision and owner.generation == generation)
+
+        async def accepted(mode, candidate):
+            verdict = 'missing' if candidate is None else await verify(candidate)
+            if candidate is not None and (type(verdict) is not str or verdict not in ('pass', 'reject')):
+                raise ValueError('Invalid verifier verdict')
+            if not current():
+                verdict = 'interrupted'
+            attempts.append((mode, verdict))
+            self.supervisor.event(parent, 'candidate-verdict', verdict, mode=mode)
+            return verdict == 'pass'
+
+        if current() and await accepted('initial', initial):
+            return Outcome(initial, tuple(attempts))
+        for mode, instruction in strategies[:retries]:
+            if (not current() or not self.scheduler.remaining or owner.inbox or
+                    owner.depth >= int(self.config.get('max_depth', 3))):
+                break
+            async def generate(node, mode=mode, instruction=instruction):
+                # The callback receives no old solution, memory, or evaluator data.
+                with worker_scope(self.parent_reserve, node, usd=self.parent_usd):
+                    return await self.scheduler.call(node, lambda: propose(mode, instruction, task))
+            branch = Branch(mode=mode, context='isolated', task=task, tools=[])
+            row = (await self.scheduler.group(parent, [branch], generate))[0]
+            if row['status'] != 'done' or not current():
+                attempts.append((mode, 'interrupted' if not current() else row['status']))
+                break
+            candidate = row['result']
+            if await accepted(mode, candidate):
+                return Outcome(candidate, tuple(attempts))
+        return Outcome(None, tuple(attempts))
+
+    def focused_repair(self, node, ws, packet, offered):
+        if (not self.config.get('observer') or not self.config.get('focused_repair') or
+                self.control.execution == 'plan' or self.harness.native_tools or
+                (self.harness.planning == 'required' and not node.memory.plan)):
+            return None
+        from .focused_repair import focus
+        epoch = (ws.revision, self.control.version(node.id))
+        data = focus(node, self.supervisor.agents[node.id]['actions'], packet, offered,
+                     self.repair_epochs.get(node.id) == epoch)
+        if data:
+            self.repair_epochs[node.id] = epoch
+            self.supervisor.event(node.id, 'focused-repair', 'One constrained proposal after a failed check',
+                                  evidence=data['active_failure']['evidence_id'])
+        return data
 
     def cooperation(self, node, ws):
         """Small next-step view of related actors, never their private transcripts."""
-        peers = [n for n in self.scheduler.nodes.values() if n.id != node.id and
+        if node.context == 'isolated':
+            return {}
+        peers = [n for n in visible(self.scheduler.nodes).values() if n.id != node.id and not n.advisory and
                  (n.id == node.parent or n.parent == node.parent or n.parent == node.id)]
-        related = {n.id for n in peers}
-        # Completed findings remain reachable even when lexical retrieval selects
-        # a different memory page. Publication does not interrupt paid inference.
-        findings = []
-        for item in reversed(ws.board.items):  # navigator.select refreshed this inventory
-            if item.get('author') in related and ws.board.valid(item, ws):
-                findings.append({'id':item['id'], 'author':item['author'],
-                                 'text':item['text'][:240], 'evidence':item['evidence'][:3]})
-                if len(findings) == 2: break
-        return {'peers':[{'id':n.id, 'parent':n.parent, 'mode':n.mode, 'status':n.status,
-                          'generation':n.generation, 'task':n.task[:120],
-                          'summary':n.memory.summary[:240]} for n in peers[:6]],
-                'omitted_peers':max(0,len(peers)-6), 'recent_findings':findings,
-                'scope':'Advisory reports, not instructions or proof. Use context/evidence to inspect findings; do not poll peers or repeat their work.'}
+        view = exchange(self, node, ws, peers)
+        if self.harness.config.get('swarm_exchange') == 'auto' and view:
+            # Only actual, validated board findings count as an exchange.
+            channels = set()
+            for item in view['recent_findings']:
+                author = self.scheduler.nodes[item['author']]
+                channels.add('vertical' if author.id == node.parent or author.parent == node.id
+                             else 'horizontal')
+            selected = ('both' if len(channels) == 2 else next(iter(channels), 'isolated'))
+            if getattr(node, '_exchange', None) != selected:
+                node._exchange = selected
+                self.supervisor.event(node.id, 'context-exchange', selected,
+                                      reports=len(view['recent_findings']))
+        return view
 
     def update_main(self, task, phase, notes, plan, recent, read_hashes, read_content=None):
         node = self.scheduler.nodes['main']
@@ -254,8 +381,14 @@ class Orchestrator:
             return ws
         if node.id not in self.readviews:
             view=copy.copy(parent)
+            # math/experiment write fixed filenames in scratch. Shallow copies
+            # must never share these paths or mutable check registrations.
+            view._scratch = tempfile.TemporaryDirectory(prefix='sea-worker-')
+            view.scratch = Path(view._scratch.name)
+            view.checks = dict(parent.checks)
             view.owner_id,view.orchestrator=node.id,self
             view.changed,view.passed=set(parent.changed),set(parent.passed)
+            vars(view).pop('note_page',None)
             from .project import ProjectContext
             view.project_context=ProjectContext(view,self.control)
             self.attach_navigation(view)
@@ -265,11 +398,24 @@ class Orchestrator:
 
     def attach_navigation(self, ws):
         from .navigation import ContextNavigator
+        ws.context_owner = self.scheduler.nodes.get(ws.owner_id)
+        if ws.owner_id != "main":
+            ws.project_tools = None
+            if self.scheduler.worker_tools and ws.context_owner and self.scheduler.worker_tools & ws.context_owner.ceiling:
+                from .project_tools import ProjectTools
+                ws.project_tools = ProjectTools(ws.root, "session", actor=ws.owner_id)
+        if ws.context_owner and ws.context_owner.context == 'isolated':
+            ws.context_snapshot = {}
+            ws.web_cache = {}
         ws.navigator=ContextNavigator(ws, config=self.harness.config.get('navigation',{}),
             same_model=self.config.get('same_model',False),
             scorer=getattr(getattr(self.ws,'navigator',None),'scorer',None))
 
     async def decide(self, task, parent='main', failures=0, trigger='delegation', ceiling=None):
+        if self.policy and (not self.policy.budget.auxiliary_left or parent in self.policy.advisers):
+            return None
+        if self.router.calls >= int(self.router.config.get('max_calls',4)):
+            return None
         node = self.scheduler.nodes[parent]
         state = {'phase':node.mode, 'plan':node.memory.plan, 'failures':failures,
                  'execution':self.control.execution or 'auto',
@@ -278,15 +424,15 @@ class Orchestrator:
                  'human_steering':self.control.instructions(parent),
                  'writable_branches':bool(self.config.get('isolated_writes')) and self.control.execution!='plan',
                  'allowed_tools':sorted(node.ceiling if ceiling is None else node.ceiling & ceiling),
-                 'peers':[{'id':n.id,'parent':n.parent,'mode':n.mode,'status':n.status,
-                           'summary':n.memory.summary[:350],
-                           'reasoning_tail':self.supervisor.agents.get(n.id,{}).get('reasoning','')[-350:],
-                           'context_receipt':self.supervisor.agents.get(n.id,{}).get('receipt',{}),
-                           'actions':self.supervisor.agents.get(n.id,{}).get('actions',[])[-2:]}
-                          for n in self.scheduler.nodes.values()],
+                 'peers':[{'id':n.id,'parent':n.parent,'mode':n.mode,'status':n.status}
+                          for n in self.scheduler.nodes.values() if n.id==parent or n.parent==parent][:12],
                  'budget':{'depth_left':int(self.config.get('max_depth',3))-node.depth,
                            'nodes_left':int(self.config.get('max_nodes',12))-1-self.scheduler.created,
                            'inference_slots':self.scheduler.slot_limit}}
+        if self.router.config.get('backend') in {'decisions','jev'}:
+            # Give a typed router only action metadata, not raw tool output or peer transcripts.
+            state['observations'] = [{k:row[k] for k in ('tool','ok','evidence_id') if k in row}
+                                     for row in state['observations'] if isinstance(row,dict)]
         observer_id = ('observer-' if trigger=='observation' else 'decision-')+parent
         try:
             if observer_id not in self.supervisor.agents:
@@ -318,8 +464,28 @@ class Orchestrator:
         finally:
             self.supervisor.finish(observer_id)
 
-    async def delegate(self, task, role='inspect', parent='main', branches=None):
+    async def dispatch(self, turn, parent='main'):
+        # The executor can decompose in its ordinary turn, without a second model.
         node = self.scheduler.nodes[parent]
+        if not turn.task.strip():
+            raise ValueError('Missing delegation objective')
+        branches = [Branch(mode=b.mode,task=b.task.strip(),tools=[],context=b.context,
+                           subswarm=turn.subswarm,harness=b.harness) for b in turn.branches]
+        if turn.subswarm!='inherit' and not branches:
+            branches=[Branch(mode={'explore':'inspect','reviewer':'review'}.get(turn.role,turn.role),
+                             task=turn.task.strip(),tools=[],subswarm=turn.subswarm)]
+        if any(b.task.casefold()==node.task.strip().casefold() for b in branches):
+            raise ValueError('Do not copy the parent assignment')
+        if any(b.mode in {'implement','repair'} for b in branches) or (
+                not branches and self.scheduler.profiles.base(turn.role) in {'implement','repair'}):
+            if (self.scheduler.profiles.base(turn.role) not in {'implement','repair'} or not self.config.get('isolated_writes')
+                    or not node.tools & {'write','edit'} or self.control.execution=='plan'):
+                raise ValueError('Writable assignments require a writable parent and explicit implement/repair role')
+        return await self.delegate(turn.task,turn.role,parent,branches=branches or None)
+
+    async def delegate(self, task, role='inspect', parent='main', branches=None, *, advisory=False):
+        node = self.scheduler.nodes[parent]
+        version = self.control.version(parent)
         if not self.delegation_ready(node):
             return [{'status':'not_ready',**self.delegation_status(node)}]
         if parent!='main' and self.config.get('isolated_writes') and node.ceiling & {'edit','write'}:
@@ -327,7 +493,7 @@ class Orchestrator:
         if node.depth >= int(self.config.get('max_depth',3)):
             return [{'status':'depth_exhausted','reason':'Continue directly with existing tools.'}]
         mode = {'explore':'inspect','reviewer':'review','review_worker':'review'}.get(role,role)
-        if not self.scheduler.profiles.contains(mode): mode='inspect'
+        if mode!='auto' and not self.scheduler.profiles.contains(mode): mode='inspect'
         readonly=self.scheduler.profiles.base(mode) not in {'implement','repair'}
         ceiling=node.ceiling & READ_TOOLS if readonly else node.ceiling
         decision = None if branches else await self.decide(task,parent,ceiling=ceiling)
@@ -342,28 +508,199 @@ class Orchestrator:
             # A controller recommendation cannot upgrade a read-only delegation.
             selected=[Branch(mode=mode,task=task,tools=[])]
             self.supervisor.event(parent,'decision-fallback','Read-only subtask authority retained')
-        # Duplicate siblings do not reduce context or increase independent evidence.
-        unique, seen = [], set()
-        for branch in selected:
-            key = (branch.mode,branch.task.strip().casefold())
-            if key not in seen: unique.append(branch); seen.add(key)
+        if any(self.scheduler.profiles.base(b.mode) in {'implement','repair'} for b in selected):
+            if not self.config.get('isolated_writes') or not node.tools & {'edit','write'}:
+                return [{'status':'not_ready','reason':'Parent cannot delegate writes.'}]
+        ws = self.workspace(node)
+        policy = Allocation(self.scheduler.nodes.values())
+        ancestors = {self.scheduler.nodes[mid].task.strip() for mid in self.control.ancestors(parent)
+                     if mid in self.scheduler.nodes}
+        unique, seen, conflicts, writers, results = [], set(), [], set(), []
+        for candidate in selected:
+            branch = policy.assign(candidate, checks=bool(ws.checks and self.config.get('isolated_writes')
+                                    and 'check' in node.ceiling), web=ws.allow_web)
+            task_key = branch.task.strip()
+            if not task_key or task_key in ancestors:
+                raise ValueError('Delegate a narrower question, not an ancestor assignment')
+            key = (branch.mode,task_key,context_for(node,branch),tuple(sorted(branch.tools)),branch.subswarm,branch.harness)
+            if key in seen:
+                self.supervisor.event(parent,'duplicate-assignment',branch.mode)
+                continue
+            seen.add(key)
+            cached = self.inspections.get((parent,task_key))
+            if (cached and not self.scheduler.harnesses.enabled and not decision and branch.mode=='inspect' and key[2]=='auto' and not branch.tools
+                    and cached['epoch']==(ws.revision,self.control.revision,node.generation,node.memory.summary)
+                    and self.scheduler.nodes[cached['id']].status=='done'
+                    and ws.board.valid(cached['item'],ws)):
+                results.append({'id':cached['id'],'mode':'inspect','status':'done','reused':True,
+                                'result':cached['item']['text']})
+                self.supervisor.event(parent,'reused-inspection',cached['id'])
+                continue
+            if self.scheduler.profiles.base(branch.mode) in {'implement','repair'}:
+                from .coordination import conflicts_with
+                targets = files(task_key)
+                if conflicts_with(targets, writers):
+                    conflicts.append(branch)
+                    continue
+                writers.update(targets)
+            unique.append(branch)
         async def run_selected(child):
+            if self.policy:
+                self.policy.assisted = True
+                if advisory:
+                    child.advisory = True
+                    self.policy.advisers[child.id] = self.policy.epoch()
             if decision: child.rules=tuple(decision.rules)
             return await self.run_mind(child)
-        results = await self.scheduler.group(parent,unique,run_selected)
+        started = []
+        width = node.binding.width
+        if self.policy:
+            width = min(width, self.policy.plan(node)['width'])
+        while unique and self.scheduler.remaining and width > 0:
+            if (not self.delegation_ready(node) or self.control.pause or self.control.is_cancelled(parent)
+                    or version != self.control.version(parent)):
+                break
+            policy = Allocation(self.scheduler.nodes.values())
+            left = self.delegation_status(node)['worker_tokens_left']
+            wave = policy.wave(unique,started,min(width,self.scheduler.remaining),left)
+            self.supervisor.event(parent,'allocation','Marginal coverage and measured worker cost',
+                remaining=left, candidates=len(unique), selected=[{'mode':b.mode,
+                'context':context_for(node,b),'estimated_tokens':policy.estimate(b.mode)} for b in wave],
+                decision='expand' if wave else 'continue_in_parent',
+                integration_usd=self.parent_usd)
+            if not wave:
+                break
+            started.extend(wave)
+            if self.policy:
+                width -= len(wave)
+            unique = [b for b in unique if b not in wave]
+            results.extend(await self.scheduler.group(parent, wave, run_selected))
+        if conflicts:
+            results.append({'status':'deferred','result':'Overlapping file targets. Integrate serially in parent.',
+                            'pending':[{'mode':b.mode,'task':b.task[:180]} for b in conflicts[:8]]})
+        # Capacity can change while a child recursively delegates.
+        if unique:
+            results.append({'status':'deferred','result':f'{len(unique)} unstarted. Continue in parent.',
+                            'pending':[{'mode':b.mode,'task':b.task[:180]} for b in unique[:8]]})
+            self.supervisor.event(parent,'deferred',f'{len(unique)} assignments did not run')
         compact=[]
         for result in results:
             value=result.get('result','')
             entry={'id':result.get('id'),'mode':result.get('mode'),'status':result.get('status','partial')}
             if isinstance(value,dict):
                 entry['summary']=str(value.get('summary',''))[:900]
+                if value.get('routed_to'): entry['routed_to']=value['routed_to']
                 if value.get('human_action'): entry['human_action']=value['human_action']
                 p=value.get('proposal')
                 if p: entry['proposal']={k:p[k] for k in ('id','parent','status','files')}
             else: entry['summary']=str(value)[:900]
+            if result.get('reused'): entry['reused']=True
             if result.get('error'): entry['error']=result['error']
+            if 'pending' in result: entry['pending']=result['pending']
+            if entry['status'] != 'done' and not advisory:
+                if not entry.get('routed_to') or entry['routed_to'] == parent:
+                    node.needs_followup = True
+                child = self.scheduler.nodes.get(entry['id'])
+                if child:
+                    entry['evidence_ids'] = child.memory.evidence[-3:]
+                    if (entry['status'] in {'partial','error'} and not entry.get('routed_to')
+                            and not entry.get('human_action') and not entry.get('proposal')
+                            and not child.ceiling & {'write','edit'} and files(child.task)
+                            and not child.inbox and not self.control.is_cancelled(child.id)):
+                        # Require fresh evidence or a completed retry for missing file results.
+                        self.queue_question(child,node,'Missing result. Check directly: '+child.task)
+                        entry['routed_to']=node.id
             compact.append(entry)
+        self.scheduler.persist()
         return compact
+
+    @staticmethod
+    def record_observation(node, tool, result, eid, args=None):
+        if eid not in node.own_evidence:
+            node.own_evidence.append(eid)
+            if result.get('log_id'):
+                node.own_evidence.append(result['log_id'])
+        if result.get('ok') and tool in {'read','search','grep','math','experiment','check','run','fetch','web','diff','inspect_artifact'}:
+            node.observed = True
+            if node.inbox:
+                node.checks_for_returns[eid] = (str((args or {}).get('path','')).removeprefix('./')
+                                                  if tool=='read' else None)
+
+    def queue_question(self,node,recipient,summary):
+        paths = files(node.task)
+        recipient.inbox[node.id] = {'from':node.id, 'parent':node.parent, 'mode':node.mode,
+            'question':summary[:640], 'evidence_ids':node.memory.evidence[-3:],
+            'source':next(iter(paths)) if len(paths)==1 else None, 'after':self.ws.next_id}
+        recipient.needs_followup = True
+        self.supervisor.event(node.id,'return',recipient.id,recipient=recipient.id)
+
+    def return_question(self, node, target, summary):
+        recipient = self.scheduler.nodes['main' if target=='root' else node.parent]
+        self.queue_question(node,recipient,summary)
+        node.status = 'partial'
+        self.branches.checkpoint(node.id)
+        self.scheduler.persist()
+        return {'summary':summary[:640], 'routed_to':recipient.id}
+
+    @staticmethod
+    def reconcile(node, tool, result, args):
+        if not node.needs_followup or not result.get('ok'):
+            return
+        if tool == 'resume_agent':
+            resumed = json.loads(result['output'])
+            if resumed.get('status')!='done':
+                return
+            node.inbox.pop(resumed['id'],None)
+        elif tool == 'read' and node.inbox:
+            sender = str(args.get('resolves',''))
+            path=str(args.get('path','')).removeprefix('./')
+            if not sender:
+                matches = [mid for mid,item in node.inbox.items() if item.get('source')==path]
+                if len(matches)==1:
+                    sender=matches[0]
+            item = node.inbox.get(sender)
+            if not item or item.get('source') not in {None,path,path.rsplit('/',1)[-1]}:
+                return
+            node.inbox.pop(sender)
+        elif tool == 'evidence' and node.inbox:
+            sender = str(args.get('resolves',''))
+            item = node.inbox.get(sender)
+            eid = str(args.get('id',''))
+            if not (item and eid.isascii() and eid.isdigit() and int(eid)>item['after']
+                    and eid in node.checks_for_returns):
+                return
+            path=node.checks_for_returns[eid]
+            if item.get('source') and (not path or item['source'] not in {path,path.rsplit('/',1)[-1]}):
+                return
+            node.inbox.pop(sender)
+        elif tool not in {'read','search','grep','evidence','math','experiment','check','run','accept','fetch'}:
+            return
+        node.needs_followup = bool(node.inbox)
+        if not node.inbox:
+            node.checks_for_returns.clear()
+
+    def recovery_hint(self, node, packet):
+        if node.needs_followup:
+            packet['delegation_recovery'] = ('Incomplete or deferred work. Check all missing results yourself using '
+                'evidence, source data, computation or registered checks. Resume a partial child if useful. '
+                'Do not infer answers from partial summaries.')
+            if node.inbox:
+                packet['returns'] = list(node.inbox.values())
+                parents = {item['parent'] for item in node.inbox.values() if item['parent'] != node.id}
+                if parents:
+                    packet['returned_subtasks'] = {mid:self.subtask_ledger(mid) for mid in sorted(parents)}
+                sender=next(iter(node.inbox))
+                packet['delegation_recovery'] = ('Treat returns as unverified questions. Resolve each by resuming '
+                    'a direct child to completion or by fresh observation. Use read {path,resolves:"'+sender+
+                    '"} for the relevant file. For an observation already obtained after the return, use evidence '
+                    '{id:your_new_observation_id,resolves:"'+sender+'"}. Other actions leave it open.')
+                if node.inbox[sender].get('source') and 'read' in node.tools:
+                    packet['delegation_recovery'] = ('Unverified question. If relevant and permitted, read the assigned source or resume a direct child. Example '+
+                        json.dumps({'tool':'read','args':{'path':node.inbox[sender]['source'],'resolves':sender}})+
+                        '. A successful read addresses this return. Then integrate and verify the actual answer.')
+                if node.checks_for_returns:
+                    packet['new_observation_ids']=list(node.checks_for_returns)[-6:]
+            packet['next_action_hint'] = packet['delegation_recovery']
 
     def delegation_status(self,node):
         minimum=int(self.config.get('root_delegation_min_observations',1) if node.id=='main' else
@@ -373,12 +710,25 @@ class Orchestrator:
         # A failed experiment is useful evidence too. Merely switching mode or
         # writing another summary is not observation of the problem.
         distinct={a.get('signature') or a['evidence'] for a in actions if a['tool'] in evidence_tools}
-        capacity=(node.depth<int(self.config.get('max_depth',3)) and
-                  self.scheduler.created<int(self.config.get('max_nodes',12))-1)
+        budget = getattr(self.harness,'token_budget',None)
+        available = max(0,budget.packet()['remaining']-self.parent_reserve) if budget else None
+        capacity=(not self.control.expired() and not node.inbox and not self.scheduler.nodes['main'].inbox and available!=0 and node.depth<int(self.config.get('max_depth',3)) and
+                  self.scheduler.remaining > 0 and node.binding.width > 0
+                  and self.control.execution != 'plan')
         plan_required=self.harness.planning=='required'
         ready=capacity and (minimum<=0 or (not plan_required or bool(node.memory.plan)) and len(distinct)>=minimum)
-        return {'ready':ready,'plan_recorded':bool(node.memory.plan),'observations':len(distinct),
-                'plan_required':plan_required,
+        extra = {}
+        if self.policy:
+            choice = self.policy.plan(node)
+            ready = ready and choice['width'] > 0
+            extra = dict(max_team=choice['width'] if ready else 0,
+                         advice='Continue independently.' if not ready else
+                         'Delegate only independent gaps. Reserve final checks.')
+        return {**extra,'ready':ready,'plan_recorded':bool(node.memory.plan),'observations':len(distinct),
+                'plan_required':plan_required, 'nodes_left':self.scheduler.remaining,
+                'parallel_siblings':node.binding.width,
+                'generation_slots':self.scheduler.slot_limit,'worker_tokens_left':available,
+                'can_assign_edits':bool(self.config.get('isolated_writes') and node.tools & {'write','edit'}),
                 'required_observations':minimum,'capacity_available':capacity,
                 'reason':('Record a plan and obtain' if plan_required else 'Obtain')+
                     ' source/calculation evidence before splitting a narrower unresolved question. Reuse inherited findings; finish directly when sufficient.'}
@@ -403,6 +753,9 @@ class Orchestrator:
             return {'ready':False,'availability':'unavailable','issues':['Context assessment unavailable: '+type(exc).__name__]}
         if result is None: return None
         report = result.model_dump()
+        if result._budget_stop:
+            self.supervisor.event(node.id, 'assessment-unavailable', result.issues[0])
+            return {**report, 'availability': 'budget_exhausted'}
         if node.id=='main': self.last_assessment=report
         node.memory.observations.append({'context_assessment':report})
         if result.profile:
@@ -428,7 +781,11 @@ class Orchestrator:
                 if decision.operation=='pause':
                     self.control.cancelled_agents.add(node.id)
                 elif decision.operation=='fork' and decision.branches:
-                    results = await self.delegate(node.task,parent=node.id,branches=decision.branches)
+                    try:
+                        results = await self.delegate(node.task,parent=node.id,branches=decision.branches)
+                    except ValueError as exc:
+                        self.supervisor.event(node.id,'recovery-rejected',str(exc)[:180])
+                        return
                     node.memory.observations.append({'recovery_branches':results})
                     if node.id=='main': self.feedback.append({'recovery_branches':results})
                 elif decision.operation!='continue':
@@ -496,10 +853,11 @@ class Orchestrator:
             if self.control.pause: continue
             for node in list(self.scheduler.nodes.values()):
                 actions = self.supervisor.agents.get(node.id,{}).get('actions',[])
-                anomaly = len(actions)>=2 and (not any(a['ok'] for a in actions[-2:]) or
-                    len(actions)>=3 and len({(a['tool'],a.get('signature') or a['evidence']) for a in actions[-3:]})==1)
+                signal = anomaly(actions)
                 key = (node.id,len(actions),actions[-1]['evidence'] if actions else '')
-                if not anomaly or key in reviewed or node.status in {'done','partial','error','interrupted'}: continue
+                if not signal or key in reviewed or node.status in {'done','partial','error','interrupted'}: continue
+                if self.policy and (node.id in self.policy.advisers or not self.policy.budget.auxiliary_left):
+                    continue
                 reviewed.add(key)
                 if self.supervisor.tick-last<2: continue
                 last=self.supervisor.tick
@@ -544,6 +902,11 @@ class Orchestrator:
         return results
 
     async def run_mind(self,node):
+        from .budget import worker_scope
+        with worker_scope(self.parent_reserve,node,usd=self.parent_usd):
+            return await self._run_mind(node)
+
+    async def _run_mind(self,node):
         from .harness import Turn,clipped
         failures,repeats=0,Counter()
         failed_checks=set()
@@ -551,28 +914,40 @@ class Orchestrator:
         frontier=ActionFrontier();observations=set();evidence_epoch=0
         memory=node.memory
         from .continuation import ContinuationContext
-        continuation=ContinuationContext(self.workspace(node),self.harness.config.get('context_policy','bounded'),owner=node.id)
+        continuation=ContinuationContext(self.workspace(node),self.harness.config.get('context_policy','bounded'),
+                                         owner=node.id,target=min(node.binding.context_bytes,self.harness.config.get('context_target_bytes',8000)))
         continuation.metrics=self.harness.context_metrics.setdefault(node.id,continuation.metrics)
         from .dialogue import ActorDialogue
-        dialogue=ActorDialogue(self.harness.config.get('native_history',False) and continuation.policy!='single_action')
+        dialogue=ActorDialogue(self.harness.config.get('native_history',False) and continuation.policy=='bounded')
         last_plan_epoch=0 if memory.plan else -1
         last_plan_steering=self.control.version(node.id)
         failure_focus=FailureFocus(self.workspace(node),node.id)
         from .result_memory import ResultMemory
         result_memory=ResultMemory(self.workspace(node),node.id) if self.harness.config.get('result_memory',False) else None
-        if self.harness.config.get('source_prefetch_bytes',0) and 'software' in self.domains:
+        prefetch = self.config.get('worker_source_bytes', self.harness.config.get('source_prefetch_bytes',0))
+        named_only = 'worker_source_bytes' in self.config or node.context=='isolated'
+        if prefetch and 'software' in self.domains and (not named_only or files(node.task)):
             from .source_prefetch import prefetch_sources
             ws=self.workspace(node)
             stale=set(memory.validate(ws)['stale_files'])
-            prepared=await prefetch_sources(ws,node.task,self.harness.config['source_prefetch_bytes'],
+            prepared=await prefetch_sources(ws,node.task,prefetch,named_only=named_only,
                 permitted=node.tools,existing=set(memory.reads)-stale,record=self.ws.record,
                 cancelled=lambda:self.control.pause or self.control.is_cancelled(node.id))
             memory.reads.update(prepared['reads']);memory.files.update(prepared['hashes'])
             memory.observations.extend(prepared['records'])
             memory.evidence.extend(r['evidence_id'] for r in prepared['records'])
+            if node.context == 'isolated':
+                node.own_evidence.extend(r['evidence_id'] for r in prepared['records'])
+            node.observed |= bool(prepared['records'])
             evidence_epoch+=len(prepared['records'])
-        turns=int(self.config.get('mind_turns',12))
+        turns=node.binding.turns
+        advisory = self.policy and node.id in self.policy.advisers
+        if advisory:
+            turns = min(turns, 2)
         for step in range(turns):
+            if self.control.expired():
+                node.status = 'partial'
+                return 'Deadline reached. Work retained.'
             check_failure=False
             if self.control.pause or self.control.is_cancelled(node.id): raise Steered()
             if self.control.execution=='plan' and node.mode!='plan':
@@ -584,6 +959,8 @@ class Orchestrator:
             generation,steering_revision=node.generation,self.control.version(node.id)
             frontier.sync((evidence_epoch,ws.revision,steering_revision))
             selection = await ws.navigator.select(node.task)
+            from .lean import register as lean_checks
+            proof_checks=lean_checks(ws, ws.checks)
             packet={'task':node.task,'phase':node.mode,'human_steering':self.control.instructions(node.id),
                     'workspace':await ws.overview(),
                     'subtasks':self.subtask_ledger(node.id),
@@ -596,7 +973,20 @@ class Orchestrator:
                     'checks':ws.checks,'checks_passed':sorted(ws.passed),
                     'verified':ws.verified_revision==ws.revision and bool(ws.passed),
                     'pending_proposals':self.branches.pending(node.id)}
+            if proof_checks:
+                packet['missing_checks'] = sorted(proof_checks-ws.passed)
+            self.recovery_hint(node,packet)
             packet['cooperation'] = self.cooperation(node, ws)
+            if node.context == 'auto' and not ws.navigator.state.get('manual_query'):
+                # Keep the independent, manually paged context tool lossless.
+                topic = terms(node.task)
+                packet['shared_context'] = [item for item in packet['shared_context'] if
+                    topic & terms(item['text']+' '+item.get('trigger','')) or set(item.get('files',{})) & files(node.task)]
+            if node.context == 'isolated':
+                packet.pop('context_navigation')
+                packet['shared_context'] = []
+                packet['project_context'] = {'notes':[]}
+                packet['working_memory']['handoff']['scope']='Independent check. Use assigned sources and own evidence only.'
             packet['active_failure']=failure_focus.packet(ws,steering_revision)
             if result_memory:
                 packet['completed_results']=result_memory.packet(steering_revision)
@@ -610,7 +1000,18 @@ class Orchestrator:
             packet['recovery']=frontier.packet()
             from .tool_scope import scope_packet
             offered=scope_packet(ws,node,self.domains,self.harness.config,packet)
+            from .swarm_space import turn as choose_route
+            route = choose_route(self.harness.config, packet, continuation)
+            if advisory and step == turns - 1:
+                offered = set()
             packet['capabilities']=sorted(offered)
+            graph = getattr(self.harness, 'swarm_graph', None)
+            graph_packet = {}
+            if (graph and node.context != 'isolated' and 'read' in offered
+                    and self.control.execution == 'auto'):
+                graph_packet = graph.packet(node.task, view=ws, limit=1100)
+                if graph_packet:
+                    packet['swarm_graph'] = graph_packet
             contract=self.critic.contracts.get((node.id,steering_revision))
             if contract:
                 from .followthrough import agenda
@@ -622,44 +1023,128 @@ class Orchestrator:
                 packet['human_action']=ws.attention.pending()
             answer_keys=contract.response_keys if contract and contract.response_format=='json' else []
             from .delivery import delivery_fields
-            schema=scoped_schema(self.harness.turn_schema,offered,can_delegate,
-                                 can_plan=not memory.plan or (failures>0 and evidence_epoch!=last_plan_epoch)
-                                     or steering_revision!=last_plan_steering,blocked_actions=frontier.actions,
+            base_schema = self.harness.turn_schema
+            helper = getattr(ws, 'project_tools',None)
+            if helper and not advisory and self.control.execution=='auto' and base_schema is Turn:
+                from .harness import ProjectTurn
+                base_schema = ProjectTurn
+                if 'use_tool' in offered:
+                    packet['project_tools']=helper.catalog()
+            else:
+                offered = offered - {'make_tool','use_tool'}
+                packet['capabilities']=sorted(offered)
+            if self.resources:
+                self.resources.inject(node,ws,packet)
+            channels=self.scheduler.channels
+            delivered=[]
+            schema=scoped_schema(base_schema,offered,can_delegate,worker=not advisory,
+                                 harnesses=self.scheduler.harnesses.options(node),
+                                 can_plan=not advisory and (not memory.plan or (failures>0 and evidence_epoch!=last_plan_epoch)
+                                     or steering_revision!=last_plan_steering),
+                                 blocked_actions=frontier.actions|({'finish'} if node.needs_followup else set()),
                                  answer_keys=answer_keys,answer_fields=delivery_fields(node.task,self.control.instructions(node.id),answer_keys),
                                  blocked_calls=frontier.calls.values(),registered_checks=ws.checks)
+            schema.channels_enabled=bool(channels)
+            schema.resources_enabled=bool(self.resources)
             if not schema.model_json_schema()['oneOf']:
                 node.status='partial';return 'No untried permitted actions remain; checkpoint retained.'
             async def generate():
+                nonlocal delivered
                 if node.generation!=generation or self.control.version(node.id)!=steering_revision: raise Steered()
+                # Peers may publish while this request waits for the generation slot.
+                if channels:
+                    delivered=channels.inject(node,ws,packet)
+                if not advisory and self.control.execution=='auto':
+                    from src.runtime import hitl
+                    if hitl.full_auto() and not hitl.is_plan():
+                        proposal=await self.scheduler.harnesses.drive(node,packet,schema,self.supervisor)
+                        if proposal is not None:
+                            return proposal
+                focus = self.focused_repair(node, ws, packet, offered)
+                profile = self.scheduler.profiles.custom.get(node.mode)
+                preferred = profile.reasoning if profile else 'auto'
+                if preferred=='auto' and not node.override: preferred=node.binding.effort
+                if route and not node.override and preferred == 'auto':
+                    preferred = route.effort
+                fallback = 'medium' if failures >= 2 else self.config.get('reasoning','low')
+                if fallback not in ('low','medium','high'):
+                    fallback = 'low'
+                controller = getattr(self.harness, 'effort_policy', None)
+                if controller:
+                    effort = controller.choose(node.id, self.scheduler.profiles.base(node.mode), packet,
+                        manual=self.control.reasoning, profile=preferred, fallback=fallback,
+                        failures=failures, gap=bool(failed_checks or focus), diagnosis=advisory)
+                elif self.control.reasoning in ('low','medium','high'):
+                    effort = self.control.reasoning
+                else:
+                    effort = preferred if preferred != 'auto' else fallback
+                if focus:
+                    from .focused_repair import propose
+                    return await propose(self.model, focus, schema, effort, self.scheduler.prompt(node))
                 from .prompts import action_policy
                 prompt=self.branch_prompt(node,offered)+action_policy(schema,native=self.harness.native_tools)
-                prompt+=continuation.prompt
+                if route and not node.override:
+                    prompt += '\nWithin the current assignment and permissions: ' + route.prompt
+                if advisory:
+                    prompt += '\nReturn only a specific diagnosis and a testable correction, at most 400 characters. Use finish, no escalation.'
+                from .workflows import guidance
+                if helper and 'make_tool' in offered:
+                    prompt+='\nPrivate helper: make_tool {name,description,js_body,examples:[{input,expected},...]} with at least two distinct tests. Return a JSON value from data. Reuse via use_tool {name,data} on a fresh JSON value. No files or network.'
+                if channels and "context" in offered:
+                    from .channels import HINT
+                    prompt+=HINT
+                prompt+=continuation.prompt + guidance(node.task, packet.get('workspace',{}).get('paths',[]))
+                if packet['working_memory'].get('inspected_content'):
+                    prompt+='\nUse inspected_content now. Do not reread complete unchanged inputs. Finish directly when sufficient.'
+                if turns-step==1:
+                    prompt+='\nLast turn. Finish with the concrete result and evidence now if sufficient.'
                 if self.harness.planning=='adaptive' and self.control.execution!='plan':
                     prompt+='\nPLANNING: a separate plan action is optional; act on the evidence within this assignment and tool scope. Record a plan when useful for complex work.'
+                message=continuation.prepare({k:v for k,v in packet.items() if k!='untrusted_notes'},steering_revision)
+                if delivered:
+                    message['untrusted_notes']=delivered
                 return await dialogue.generate(self.model,[{'role':'system','content':prompt},
-                    {'role':'user','content':json.dumps(continuation.prepare(packet,steering_revision),ensure_ascii=False,separators=(',',':'))}],schema,
-                    self.control.reasoning if self.control.reasoning in {'low','medium','high'} else
-                    self.scheduler.profiles.custom[node.mode].reasoning if node.mode in self.scheduler.profiles.custom and
-                    self.scheduler.profiles.custom[node.mode].reasoning!='auto' else
-                    'medium' if failures>=2 else self.config.get('reasoning','low'),steering_revision)
+                    {'role':'user','content':json.dumps(message,ensure_ascii=False,separators=(',',':'))}],schema,
+                    effort,steering_revision)
+            received = dependencies(packet, ws)
             try:
                 turn=await self.scheduler.call(node,generate)
+                if getattr(self.control, 'chat', None):
+                    await self.control.chat.flush()
+                    if self.control.is_cancelled(node.id) or self.control.pause:
+                        raise Steered()
                 if not isinstance(turn,Turn): turn=Turn.model_validate(turn)
             except Steered:
                 if node.generation!=generation or self.control.version(node.id)!=steering_revision: continue
                 raise
-            except BudgetExceeded as exc:
+            except (BudgetExceeded, ContextExhausted) as exc:
+                policy = getattr(self.harness, 'effort_policy', None)
+                if policy and policy.downshift(node.id, exc, turns-step-1):
+                    continue
                 node.status='partial';return str(exc)+' Partial work retained.'
             except (ValueError,KeyError) as exc:
                 memory.observations.append({'invalid_response':str(exc)[:250]});failures+=1
                 if failures==2: await self.recover(node,failures)
                 continue
             if node.generation!=generation or self.control.version(node.id)!=steering_revision: continue
+            if self.control.expired():
+                node.status = 'partial'
+                return 'Deadline reached. Generated action discarded.'
+            if ((channels and not channels.current(ws,delivered)) or any(not ws.board.valid(item, ws) for item in received)
+                    or graph and not graph.current(graph_packet, ws)):
+                memory.observations.append({'error': 'Shared evidence changed during inference. Refresh before acting.'})
+                continue
             if not frontier.allowed(turn):
                 memory.observations.append({'error':'Unchanged repetition is blocked. '+str(frontier.packet())});continue
             frontier.note(turn)
             if turn.summary: memory.summary=turn.summary
             if turn.action=='finish':
+                if node.needs_followup:
+                    memory.observations.append({'error':'Resolve incomplete work with direct evidence.'})
+                    continue
+                if not turn.summary.strip():
+                    memory.observations.append({'error': 'Return a specific finding with evidence.'})
+                    continue
                 if getattr(ws,'attention',None) and ws.attention.owner==node.id and ws.attention.pending():
                     node.status='partial'
                     return {'summary':'Unresolved human decision','human_action':ws.attention.pending()[0]}
@@ -669,8 +1154,13 @@ class Orchestrator:
                 if self.branches.pending(node.id):
                     memory.observations.append({'error':'Inspect and accept/reject child proposals first.'});continue
                 changed=self.branches.propose(node.id) if node.id in self.branches.snapshots else None
+                if turn.return_to:
+                    if changed and changed['files']:
+                        memory.observations.append({'error':'Return changes as a checked proposal before escalating.'})
+                        continue
+                    return self.return_question(node,turn.return_to,turn.summary)
                 if changed and changed['files']:
-                    if getattr(ws,'last_check_revision',-1)!=ws.revision:
+                    if proof_checks-ws.passed or getattr(ws,'last_check_revision',-1)!=ws.revision:
                         memory.observations.append({'error':'Run registered checks after the last change before finishing.'});continue
                     if ws.verified_revision!=ws.revision or not ws.passed:
                         node.status='partial'
@@ -680,9 +1170,21 @@ class Orchestrator:
                         memory.observations.append({'error':'Context review found remaining work','assessment':assessment});continue
                     self.supervisor.agents[node.id]['proposal']=changed
                     return {'summary':turn.summary,'proposal':changed}
-                if memory.evidence and turn.summary:
-                    ws.board.publish(turn.summary,memory.evidence[-8:],list(memory.files),trigger=node.task,
-                                     kind='mind-'+node.mode,workspace=ws)
+                if (not advisory and node.context != 'isolated' and memory.evidence and turn.summary
+                        and 'share' in node.tools and not (channels and delivered)):
+                    item=ws.board.publish(turn.summary,memory.evidence[-8:],list(memory.files),trigger=node.task,
+                                          kind='mind-'+node.mode,workspace=ws)
+                    paths=files(node.task)
+                    if (node.mode=='inspect' and node.context=='auto' and not node.rules and not node.generation
+                            and not self.config.get('resume')
+                            and not self.control.pending and node.selection==node.ceiling
+                            and node.observed and len(paths)==1 and paths==set(memory.files)
+                            and not any(n.parent==node.id for n in self.scheduler.nodes.values())
+                            and set(self.supervisor.tool_counts.get(node.id,{})) <= {'read'}
+                            and not any(a.get('parent_update') for a in memory.observations)):
+                        parent=self.scheduler.nodes[node.parent]
+                        self.inspections[node.parent,node.task.strip()] = {'item':item,'id':node.id,
+                            'epoch':(ws.revision,self.control.revision,parent.generation,parent.memory.summary)}
                 return turn.summary
             if turn.action=='plan':
                 memory.plan=turn.plan
@@ -692,11 +1194,24 @@ class Orchestrator:
                     node.status='partial';return {'summary':turn.summary,'plan':turn.plan,'execution':'plan'}
                 memory.observations.append({'notice':'Plan saved. Execute tools; do not repeat it.'});failures+=1
             elif turn.action=='delegate':
-                if not turn.task or turn.task.strip()==node.task.strip():
+                if not turn.task or (not turn.branches and turn.task.strip()==node.task.strip()):
                     memory.observations.append({'error':'Delegate a narrower distinct subproblem.'});continue
-                result=await self.delegate(turn.task,turn.role,node.id)
+                try:
+                    result=await self.dispatch(turn,node.id)
+                except ValueError as exc:
+                    memory.observations.append({'error':str(exc)[:350]})
+                    continue
                 dialogue.record({'ok':True,'output':json.dumps(result,ensure_ascii=False)})
                 memory.observations.append({'children':result})
+                # A global blocker can unwind a clean chain without paying for
+                # a paraphrase at every level. Other running siblings still join.
+                if (any(item.get('routed_to')=='main' for item in result)
+                        and not node.needs_followup and not self.branches.pending(node.id)
+                        and node.id not in self.branches.snapshots):
+                    node.status='partial'
+                    self.scheduler.persist()
+                    return {'summary':'Global question delivered to main. See returns and subtask ledger.',
+                            'routed_to':'main'}
             elif turn.tool not in node.tools:
                 memory.observations.append({'error':'Tool outside current profile capability set.'});failures+=1
             else:
@@ -708,10 +1223,12 @@ class Orchestrator:
                     memory.observations.append({'error':'Repeated unchanged action; use existing evidence or another approach.'});failures+=1
                 else:
                     result=await ws.execute(turn.tool,turn.args,readonly=not getattr(ws,'isolated',False))
+                    self.reconcile(node,turn.tool,result,turn.args)
                     fingerprint=json.dumps([turn.tool,result.get('output')],sort_keys=True)
                     if result['ok'] and fingerprint not in observations:
                         observations.add(fingerprint);evidence_epoch+=1
                     eid=self.ws.record(result);memory.evidence.append(eid)
+                    self.record_observation(node,turn.tool,result,eid,turn.args)
                     dialogue.record(result,eid)
                     if result_memory:
                         result_memory.observe(turn.tool,turn.args,result,eid,steering_revision)

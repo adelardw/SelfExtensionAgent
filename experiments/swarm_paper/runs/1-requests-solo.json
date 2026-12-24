@@ -1,0 +1,30 @@
+{
+  "admitted": 5,
+  "arm": "solo",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 12.517,
+  "sha": "9089e930233357b1dbc00fc526b15932b586587a58182afe22953b3487c6edd1",
+  "source": "\"\"\"Field patching utilities for requests.\"\"\"\n\nfrom typing import Any, Iterable, Tuple\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef patch(\n    headers: CaseInsensitiveDict[str],\n    changes: Iterable[Tuple[str, Any]],\n) -> CaseInsensitiveDict[str]:\n    \"\"\"Patch headers with changes.\n    \n    Returns a new CaseInsensitiveDict with the patches applied.\n    \n    Args:\n        headers: The original headers (not modified).\n        changes: An iterable of (name, value) pairs.\n        \n    Returns:\n        A new CaseInsensitiveDict with the patches applied.\n        \n    Raises:\n        ValueError: If a name contains CR or LF, or if a string value contains CR or LF.\n    \"\"\"\n    # Convert to list to allow multiple passes\n    changes_list = list(changes)\n    \n    # Validate all changes first\n    for name, value in changes_list:\n        if isinstance(name, str) and ('\\r' in name or '\\n' in name):\n            raise ValueError(\"Header name cannot contain CR or LF\")\n        if isinstance(value, str) and ('\\r' in value or '\\n' in value):\n            raise ValueError(\"Header value cannot contain CR or LF\")\n    \n    # Create a new CaseInsensitiveDict from the original\n    result = CaseInsensitiveDict(headers)\n    \n    # Process changes in order\n    for name, value in changes_list:\n        if value is None:\n            # Delete the key if present\n            lower_name = name.lower()\n            if lower_name in result._store:\n                del result._store[lower_name]\n        else:\n            # Add/update the header - this moves it to the end\n            result[name] = value\n    \n    return result\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00152634,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 17963,
+    "tokens_in": 15064,
+    "tokens_out": 2899,
+    "truncated_outputs": 0
+  }
+}

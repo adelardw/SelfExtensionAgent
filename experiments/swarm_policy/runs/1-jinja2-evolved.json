@@ -1,0 +1,244 @@
+{
+  "admitted": 15,
+  "arm": "evolved",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-5",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 76.814,
+  "sha": "d224b529b38cdbd515ff01c04dd816c2901d2de621dfe9835ea786d45c5d03df",
+  "source": "\"\"\"Group runs filter for Jinja2 templates.\"\"\"\n\nfrom typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union\n\nfrom .utils import missing, pass_environment\nfrom .utils import make_attrgetter\n\n\ndef _group_consecutive(\n    iterable: Iterable[Any],\n    key_func: Callable[[Any], Any],\n    default: Any = None,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys.\n    \n    Args:\n        iterable: An iterable of items to group.\n        key_func: A function that extracts the key from each item.\n        default: Default value to use when key_func returns missing.\n    \n    Returns:\n        A list of (key, list_of_original_items) tuples.\n    \"\"\"\n    result: List[Tuple[Any, List[Any]]] = []\n    current_key: Optional[Any] = None\n    current_group: List[Any] = []\n    \n    for item in iterable:\n        key = key_func(item)\n        \n        # Handle missing values\n        if key is missing and default is not None:\n            key = default\n        \n        if key == current_key:\n            current_group.append(item)\n        else:\n            if current_group:\n                result.append((current_key, current_group))\n            current_key = key\n            current_group = [item]\n    \n    # Don't forget the last group\n    if current_group:\n        result.append((current_key, current_group))\n    \n    return result\n\n\ndef _get_case_insensitive_key(key: Any) -> Any:\n    \"\"\"Get case-insensitive key for string comparison.\"\"\"\n    if isinstance(key, str):\n        return key.casefold()\n    return key\n\n\ndef install(env: Environment) -> None:\n    \"\"\"Install the runs filter on the given environment.\n    \n    Args:\n        env: The Jinja2 environment to install the filter on.\n    \"\"\"\n    def runs(\n        rows: Iterable[Any],\n        attribute: Optional[str] = None,\n        default: Any = None,\n        case_sensitive: bool = False,\n    ) -> List[Tuple[Any, List[Any]]]:\n        \"\"\"Group consecutive items with equal keys.\n        \n        Usage in templates:\n            - rows|runs('user.name')\n            - rows|runs\n            - rows|runs(attribute='user.name', default='N/A', case_sensitive=False)\n        \n        Args:\n            rows: An iterable of items to group.\n            attribute: Attribute path to extract as key (uses make_attrgetter).\n            default: Value to replace missing attributes with.\n            case_sensitive: If False, use case-insensitive comparison for strings.\n        \n        Returns:\n            A list of (key, list_of_original_items) tuples for consecutive equal keys.\n        \"\"\"\n        # Get the attribute getter from the environment\n        attrgetter = env.make_attrgetter(attribute)\n        \n        # Build the key function\n        if case_sensitive:\n            key_func = lambda x: attrgetter(x)\n        else:\n            key_func = lambda x: _get_case_insensitive_key(attrgetter(x))\n        \n        return _group_consecutive(rows, key_func, default)\n    \n    env.filters['runs'] = runs\n\n\n__all__ = ['install']\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f82356a24b96d9165d341db61acadb1164ddc1444c9b0f6177f0ab4234d9c326",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5282,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "8acb91274209507722e461efc15f92e7540226308650e574e7e24f2de73b8feb",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "f87782a4dd0fa2b44492bd7adf9df906a8f17c180c096f26571b0882dc8fa2d2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "8b08ac5656d12decd002ca1b65397aeafbef5c38bec924049c087d974aabc07f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mix-0",
+      "component_size": 1,
+      "direct_dependents": 1,
+      "donor": "mind-3",
+      "kind": "crossover",
+      "parent": "mind-2",
+      "transfer_bytes": 1075,
+      "unit": "runs"
+    },
+    {
+      "actor": "mix-0",
+      "check": "public",
+      "digest": "b52bcd956a4441bb02d42c2e9207fb83f10510212a4d463ac548ce58fd219bdf",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-1",
+      "component_size": 1,
+      "direct_dependents": 1,
+      "donor": "mind-2",
+      "kind": "crossover",
+      "parent": "mind-3",
+      "transfer_bytes": 1318,
+      "unit": "runs"
+    },
+    {
+      "actor": "mix-1",
+      "check": "public",
+      "digest": "3608ba9afa5c371bfffe5206465f86ebb2d84227b80101aa97c1df456b7d38b4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 3413,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "7013898ee35fb3aa934877af83c887b1f78696a6dd1346b68857fc1c08217948",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 2,
+      "source_actor": "mind-3"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors",
+        "repair_hint"
+      ],
+      "context_bytes": 3525,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "f82356a24b96d9165d341db61acadb1164ddc1444c9b0f6177f0ab4234d9c326",
+      "unique": 7
+    }
+  ],
+  "usage": {
+    "cached_tokens": 6976,
+    "calls": 14,
+    "cost": 0.00495796,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 51083,
+    "tokens_in": 34203,
+    "tokens_out": 16880,
+    "truncated_outputs": 1
+  }
+}

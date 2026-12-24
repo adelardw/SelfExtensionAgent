@@ -1,0 +1,49 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 5,
+    "preview": 3,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Nearest class centroid classifier with integer labels.\"\"\"\n\nimport numpy as np\n\n\ndef centers(X, y):\n    \"\"\"Compute class centers (arithmetic means) for each unique label.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data.\n    y : array-like of shape (n_samples,)\n        Integer labels for training data.\n\n    Returns\n    -------\n    labels : ndarray of shape (n_classes,)\n        Sorted unique labels.\n    centers : ndarray of shape (n_classes, n_features)\n        Arithmetic mean of samples for each class.\n    \"\"\"\n    X = np.asarray(X)\n    y = np.asarray(y)\n\n    if X.ndim != 2 or y.ndim != 1:\n        raise ValueError(\"X must be 2D and y must be 1D\")\n\n    if len(y) == 0:\n        return np.array([], dtype=int), np.array([]).reshape(0, X.shape[1])\n\n    # Get unique labels in sorted order\n    unique_labels = np.unique(y)\n\n    # Compute class means\n    centers = np.empty((len(unique_labels), X.shape[1]), dtype=float)\n    for i, label in enumerate(unique_labels):\n        mask = y == label\n        centers[i] = X[mask].mean(axis=0)\n\n    return unique_labels.astype(int), centers\n\n\ndef predict(X, y, Z):\n    \"\"\"Predict class labels using nearest centroid rule.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data.\n    y : array-like of shape (n_samples,)\n        Integer labels for training data.\n    Z : array-like of shape (n_query, n_features)\n        Query data.\n\n    Returns\n    -------\n    predictions : ndarray of shape (n_query,)\n        Predicted class labels for each query sample.\n    \"\"\"\n    X = np.asarray(X)\n    y = np.asarray(y)\n    Z = np.asarray(Z)\n\n    if X.ndim != 2 or y.ndim != 1 or Z.ndim != 2:\n        raise ValueError(\"X, y, and Z must be 2D arrays\")\n\n    if len(y) == 0:\n        raise ValueError(\"Training data must have at least one sample\")\n\n    # Get class centers\n    labels, class_centers = centers(X, y)\n\n    if len(labels) == 0:\n        return np.array([], dtype=int)\n\n    # Compute squared Euclidean distances from each query point to each center\n    # Using broadcasting: (n_query, 1, n_features) - (1, n_classes, n_features)\n    # Results in (n_query, n_classes)\n    diff = Z[:, np.newaxis, :] - centers[np.newaxis, :, :]\n    distances = np.sum(diff ** 2, axis=2)\n\n    # Find minimum distance index for each query point\n    min_indices = np.argmin(distances, axis=1)\n\n    # Handle ties: choose smallest numeric label\n    # Group by query point and find all indices with minimum distance\n    predictions = np.empty(len(Z), dtype=int)\n    for i in range(len(Z)):\n        min_dist = distances[i]\n        tied_classes = np.where(distances[i] == min_dist)[0]\n        predictions[i] = labels[tied_classes[0]]\n\n    return predictionssses)\n    diff = Z[:, np.newaxis, :] - centers[np.newaxis, :, :]\n    sq_dist = np.sum(diff ** 2, axis=2)\n\n    # Find index of minimum distance for each query point\n    min_idx = np.argmin(sq_dist, axis=1)\n\n    # Break ties by choosing smallest label\n    # For each query point, find all indices with minimum distance\n    min_distances = sq_dist[np.arange(len(Z)), min_idx]\n    \n    # Create result array\n    predictions = np.empty(len(Z), dtype=int)\n    \n    for i in range(len(Z)):\n        # Find all classes with minimum distance\n        min_class_indices = np.where(sq_dist[i] == min_distances)[0]\n        \n        # Choose the smallest label among tied classes\n        predictions[i] = labels[min_class_indices[0]]\n\n    return predictions\n",
+  "arm": "solo",
+  "case": "prototype",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 24.05,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00287273,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2511,
+    "tokens": 35422,
+    "tokens_in": 28025,
+    "tokens_out": 7397,
+    "truncated_outputs": 0
+  }
+}

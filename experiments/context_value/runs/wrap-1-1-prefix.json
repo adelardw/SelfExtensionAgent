@@ -1,0 +1,36 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from click._textwrap import TextWrapper\n\ndef paragraphs(text, width, initial_indent='', subsequent_indent='', preserve_paragraphs=False):\n    \"\"\"Return wrapped paragraphs respecting visible width.\n\n    If preserve_paragraphs is True, each paragraph is joined with spaces,\n    leading indentation is kept, and paragraphs are separated by a blank line.\n    A standalone backspace at paragraph start means keep subsequent lines verbatim without wrapping.\n    \"\"\"\n    # Split into paragraphs by blank lines (one or more empty lines)\n    # Keep empty paragraphs as empty strings\n    import re\n    # split on one or more blank lines\n    raw_paragraphs = re.split(r'\\n\\s*\\n', text)\n    # Process each paragraph\n    out_lines = []\n    for para in raw_paragraphs:\n        # Check for standalone backspace at start: a single backspace character at very beginning\n        if preserve_paragraphs and para.startswith('\\\\b') and len(para) == 1:\n            # keep subsequent lines verbatim without wrapping\n            # but we need to preserve indentation? The spec says keep subsequent lines verbatim.\n            # We'll just return the paragraph as is (including newline inside?)\n            # Since it's a paragraph, no internal blank lines.\n            out_lines.append(para)\n            continue\n        # Normal wrapping\n        wrapper = TextWrapper(\n            width=width,\n            initial_indent=initial_indent,\n            subsequent_indent=subsequent_indent,\n            expand_tabs=True,\n            replace_whitespace=False,\n            drop_whitespace=False,\n        )\n        # If preserve_paragraphs True, join lines in paragraph with spaces\n        if preserve_paragraphs and '\\n' in para:\n            # join with a single space preserving internal structure? spec: join lines in each paragraph with spaces\n            # So replace newline with space\n            para = ' '.join(para.split('\\n'))\n        # Wrap\n        wrapped = wrapper.fill(para)\n        # Split wrapped into lines\n        lines = wrapped.split('\\n')\n        # Apply indentation: first line gets initial_indent, subsequent lines get subsequent_indent\n        # TextWrapper already does that.\n        # Collect lines\n        out_lines.extend(lines)\n    # If preserve_paragraphs True, separate paragraphs by a blank line\n    if preserve_paragraphs:\n        # join paragraphs with '\\n\\n'\n        # Need to ensure we don't add extra blank lines for empty paragraphs\n        # We'll join using '\\n\\n' between raw paragraphs that are not empty after stripping?\n        # Simpler: join out_lines with '\\n\\n' where paragraph boundaries.\n        # We'll rebuild:\n        result_parts = []\n        for i, para in enumerate(raw_paragraphs):\n            # wrap this paragraph as above\n            if preserve_paragraphs and para.startswith('\\\\b') and len(para) == 1:\n                result_parts.append(para)\n                continue\n            if preserve_paragraphs and '\\n' in para:\n                para = ' '.join(para.split('\\n'))\n            wrapper = TextWrapper(width=width, initial_indent=initial_indent,\n                                  subsequent_indent=subsequent_indent,\n                                  expand_tabs=True,\n                                  replace_whitespace=False,\n                                  drop_whitespace=False)\n            wrapped = wrapper.fill(para)\n            result_parts.append(wrapped)\n        # Join with blank line\n        result = '\\n\\n'.join(result_parts)\n        return result\n    else:\n        # simple join lines\n        return '\\n'.join(out_lines)\n\n# Re-export wrap_text from click.formatting but using our paragraphs helper\nfrom click.formatting import wrap_text as _orig_wrap_text\n\ndef wrap_text(text, width, preserve_paragraphs=False):\n    \"\"\"Wrapper that uses paragraphs helper.\"\"\"\n    return paragraphs(text, width, '', '', preserve_paragraphs)\n\n# Keep original name for compatibility\n__all__ = ['wrap_text']\n",
+  "cost": 0.00015513,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "seconds": 8.85,
+  "sent": false,
+  "tokens": 1411,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 844,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "d18f1500f7cd89bf2f3e2ab6c616398099f869d3b99fdac8c93642b898c00ca0",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

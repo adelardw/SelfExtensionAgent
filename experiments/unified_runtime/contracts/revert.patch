@@ -1,0 +1,118 @@
+--- a/src/coding/swarm_runtime.py
++++ b/src/coding/swarm_runtime.py
+@@ -165,7 +165,7 @@
+             self.origin == "imports"
+             and self.enabled
+             and not resume
+-            and cfg.get("swarm_module_drafts", False)
++            and cfg.get("swarm_module_drafts", True)
+         ):
+             self.modules = self.module_targets(task, cfg["swarm_steps"])
+             self.outputs = {p for p, _ in self.modules.values()}
+--- a/src/harness/representation_runtime.py
++++ b/src/harness/representation_runtime.py
+@@ -10,68 +10,7 @@
+ from src.runtime import hitl
+ from src.security.integrity import require_integrity
+ 
+-from .representation_check import derive_checks, representation_checks
+-
+-
+-def fixture_probe(ws, spec, task):
+-    """Literal test input, explicit function and unambiguous single-pass parameter."""
+-    import re
+-
+-    from src.coding.swarm_graph import _path
+-
+-    if len(task) > 6000 or len(spec["outputs"]) != 1:
+-        return ()
+-    path = spec["outputs"][0]
+-    if not re.fullmatch(r"[a-zA-Z]\w*\.py", path):
+-        return ()
+-    fixtures = [
+-        f
+-        for f in spec["inputs"]
+-        if Path(f).name.startswith("test_") and f.endswith(".py")
+-    ]
+-    if len(fixtures) != 1 or re.search(
+-        r"\b(?:not|except|never|reject|invalid|disallow|unsupported)\b[^.\n]{0,80}\b(?:iterable|iterator|single-pass|one-pass)\b",
+-        task,
+-        re.IGNORECASE,
+-    ):
+-        return ()
+-    try:
+-        test = ws.path(_path(ws, fixtures[0]))
+-        if test.stat().st_size > 1600:
+-            return ()
+-        source = test.read_text()
+-        imp, _ = ast.parse(source).body
+-        if not isinstance(imp, ast.ImportFrom) or len(imp.names) != 1:
+-            return ()
+-        fn = imp.names[0].name
+-        signatures = list(
+-            re.finditer(r"\b" + re.escape(fn) + r"\(([^()\n]{1,120})\)", task)
+-        )
+-        if len(signatures) != 1:
+-            return ()
+-        signature = signatures[0]
+-        params = [s.strip() for s in signature[1].split(",")]
+-        if not all(p.isidentifier() for p in params):
+-            return ()
+-        stream = r"(?:a |an )?(?:one|single)[- ]pass (?:iterable|iterator|stream)\b"
+-        positions = [
+-            i
+-            for i, p in enumerate(params)
+-            if re.search(
+-                r"(?:^|[.!?\n])\s*" + re.escape(p) + r"\s+is\s+" + stream, task, re.IGNORECASE
+-            )
+-        ]
+-        if len(params) == 1 and re.match(
+-            r"\s+for " + stream, task[signature.end() :], re.IGNORECASE
+-        ):
+-            positions = [0]
+-        if len(positions) != 1:
+-            return ()
+-        return representation_checks(
+-            path[:-3], fn, [source], positions=positions, limit=1
+-        )
+-    except (OSError, ValueError, SyntaxError, RecursionError, OverflowError):
+-        return ()
++from .representation_check import derive_checks
+ 
+ 
+ def plan(search, task):
+@@ -102,17 +41,6 @@
+             independent = laws(path, task, list(rows.values())[:16])
+             search.law_types.update(independent)
+             codes = tuple(independent) + codes
+-        if (
+-            cfg.get("swarm_unified")
+-            and "read" in search.o.scheduler.nodes["main"].tools
+-            and "probe" in getattr(search.o.ws, "verifier_tools", ())
+-        ):
+-            extra = fixture_probe(search.o.ws, spec, task)
+-            for code in extra:
+-                search.law_types[code] = (
+-                    "one-pass input must preserve the registered literal result"
+-                )
+-            codes = tuple(dict.fromkeys((*codes, *extra)))
+         if codes:
+             out[name] = (path, codes)
+     return out
+@@ -142,16 +70,6 @@
+     active = graph._active(live)
+     spec = graph.plan[name]
+     pending = list(spec["needs"])
+-    # A new module has no imports during planning. Resolve its direct imports only
+-    # to graph outputs already attested by a current receipt, never arbitrary files.
+-    if getattr(getattr(getattr(search, "o", None), "harness", None), "config", {}).get(
+-        "swarm_unified"
+-    ):
+-        pending.extend(
+-            k
+-            for k, step in graph.plan.items()
+-            if k != name and any(n + ".py" in step["outputs"] for n in names - allowed)
+-        )
+     seen, modules = set(), {}
+     while pending:
+         k = pending.pop()

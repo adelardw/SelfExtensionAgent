@@ -1,0 +1,162 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": {
+    "peaks.py": "def slow(x):\n    \"\"\"Enumerate all triples i<j<k with x[i] < x[j] > x[k].\"\"\"\n    n = len(x)\n    count = 0\n    for i in range(n):\n        for j in range(i + 1, n):\n            if x[i] < x[j]:\n                for k in range(j + 1, n):\n                    if x[j] > x[k]:\n                        count += 1\n    return count\n\n\ndef peaks(x):\n    \"\"\"Count index triples i < j < k with x[i] < x[j] > x[k] in O(n log n).\"\"\"\n    n = len(x)\n    if n < 3:\n        return 0\n\n    # Coordinate compression of all values\n    vals = sorted(set(x))\n    comp = {v: i + 1 for i, v in enumerate(vals)}  # 1-indexed for BIT\n    m = len(vals)\n\n    # Fenwick tree (Binary Indexed Tree) for frequencies\n    class BIT:\n        def __init__(self, size):\n            self.n = size\n            self.bit = [0] * (size + 1)\n\n        def add(self, idx, delta):\n            while idx <= self.n:\n                self.bit[idx] += delta\n                idx += idx & -idx\n\n        def sum(self, idx):\n            \"\"\"Prefix sum 1..idx inclusive.\"\"\"\n            s = 0\n            while idx > 0:\n                s += self.bit[idx]\n                idx -= idx & -idx\n            return s\n\n        def range_sum(self, l, r):\n            \"\"\"Sum over indices l..r inclusive (1-indexed).\"\"\"\n            if l > r:\n                return 0\n            return self.sum(r) - self.sum(l - 1)\n\n    # First pass: for each j, count left elements < x[j]\n    left_counts = [0] * n\n    bit = BIT(m)\n    for j in range(n):\n        idx = comp[x[j]]\n        # elements strictly less than x[j] have compressed index < idx\n        left_counts[j] = bit.sum(idx - 1)\n        bit.add(idx, 1)\n\n    # Second pass backwards: for each j, count right elements < x[j]\n    right_counts = [0] * n\n    bit = BIT(m)\n    for j in range(n - 1, -1, -1):\n        idx = comp[x[j]]\n        right_counts[j] = bit.sum(idx - 1)\n        bit.add(idx, 1)\n\n    # Sum over j of left_counts[j] * right_counts[j]\n    total = 0\n    for j in range(1, n - 1):  # j must have at least one left and one right\n        total += left_counts[j] * right_counts[j]\n    return total"
+  },
+  "arm": "recursive",
+  "case": "open_peak",
+  "domain": "algorithms",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40611,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "d4df0a92e9dd38319b6f728272540159502cafcffbdc09357ef381b2297ff4f4",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "enumerate": 0.73667,
+        "retain": 0.3
+      },
+      "seconds": 298,
+      "selected": "enumerate",
+      "stage": "independent-reference",
+      "tokens": 37868,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "function",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 487,
+      "effort": "low",
+      "examples": 2,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "invalid-source",
+      "role": "verify"
+    },
+    {
+      "actor": "main",
+      "cases": 26,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 1,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "d4df0a92e9dd38319b6f728272540159502cafcffbdc09357ef381b2297ff4f4",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 290,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 36505,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "cases": 26,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 1,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 290,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 36505,
+      "workers": 5
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 17.863,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 1200,
+    "calls": 3,
+    "cost": 0.00050697,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 6162,
+    "tokens_in": 4037,
+    "tokens_out": 2125
+  }
+}

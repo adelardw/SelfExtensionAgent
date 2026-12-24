@@ -82,7 +82,7 @@ def test_plan_mode_cannot_write_or_execute(tmp_path):
     assert not result["tools_used"]
 
 
-@pytest.mark.parametrize('context_policy',['bounded','single_action'])
+@pytest.mark.parametrize('context_policy',['bounded','adaptive','single_action'])
 def test_worker_readonly_enforced_and_no_recursive_delegation(tmp_path,context_policy):
     model = Scripted(plan(), {"action": "delegate", "role": "review", "task": "Review one module"},
                      tool("write", path="unsafe", content="bad"),
@@ -100,7 +100,7 @@ def test_delegate_count_is_bounded(tmp_path):
     assert result["delegates"] == 1 and len(model.requests) == 5
 
 
-@pytest.mark.parametrize('context_policy',['bounded','single_action'])
+@pytest.mark.parametrize('context_policy',['bounded','adaptive','single_action'])
 def test_resume_never_trusts_old_verification(tmp_path,context_policy):
     one = Scripted(plan(), tool("write", path="a.txt", content="ok"))
     first = asyncio.run(harness(tmp_path, one, context_policy=context_policy,max_turns=2, checks={"unit": [sys.executable, "-c", "pass"]}).run("create", session_id="s"))

@@ -1,0 +1,28 @@
+{
+  "actors": [
+    "main"
+  ],
+  "answer": {
+    "solution.py": "def largest_subset(nums):\n    \"\"\"\n    Find the size of the largest subset where every pair is divisible.\n    \n    Strategy:\n    - Sort the array and remove duplicates (since we want distinct elements)\n    - For each element, find how many multiples exist in the sorted array\n    - The answer is the maximum count found\n    \n    Key insight: If we have a set where every pair is divisible, then for any two\n    elements a < b, a must divide b. This means if we sort the array, each element\n    must be a multiple of the previous one.\n    \n    We can use dynamic programming: dp[i] = 1 + max(dp[j]) for all j < i where nums[j] divides nums[i].\n    But this is O(n^2).\n    \n    Better approach: Since we need every pair to be divisible, the smallest element in our subset\n    must divide all other elements. So we can try each element as the \"base\" (smallest) and count\n    how many multiples of it exist in the array.\n    \n    However, there's a catch: just because x divides y doesn't mean they can both be in the same\n    subset with some other z. But actually, if we pick a base element b, and only include multiples\n    of b, then any two elements a and c in our subset will both be multiples of b, so a = k*b and\n    c = m*b, which means a/c = k/m is rational... wait, that's not right.\n    \n    Let me reconsider: For every pair (a, b) in the subset, either a|b or b|a.\n    If we sort the subset s[0] <= s[1] <= ... <= s[k-1], then we must have s[0]|s[1], s[0]|s[2], ..., \n    s[0]|s[k-1], AND also s[1]|s[2], s[1]|s[3], etc.\n    \n    Actually, the key observation is: if every pair is divisible, then when sorted, each element\n    must be divisible by all previous elements. In particular, s[0] must divide everything, and\n    s[1] must divide everything from s[1] onwards, etc.\n    \n    A simpler characterization: The subset forms a divisibility chain. When sorted, s[i] divides s[i+1]\n    for all i. This is necessary and sufficient.\n    \n    Algorithm:\n    1. Remove duplicates and sort\n    2. Use DP: dp[i] = length of longest divisibility chain ending at index i\n    3. dp[i] = 1 + max(dp[j]) for j < i where nums[j] divides nums[i]\n    4. Answer is max(dp)\n    \n    Time complexity: O(n^2) in worst case, but with early termination and pruning, works well.\n    \"\"\"\n    if not nums:\n        return 0\n    \n    # Remove duplicates and sort\n    unique_nums = sorted(set(nums))\n    n = len(unique_nums)\n    \n    if n == 0:\n        return 0\n    \n    # dp[i] = length of longest divisibility chain ending at index i\n    dp = [1] * n\n    \n    for i in range(1, n):\n        for j in range(i):\n            if unique_nums[i] % unique_nums[j] == 0:\n                dp[i] = max(dp[i], dp[j] + 1)\n    \n    return max(dp)\n"
+  },
+  "arm": "solo",
+  "case": "Mbpp_620",
+  "domain": "MbppPlus",
+  "events": [],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [],
+  "public": true,
+  "seconds": 5.579,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00026464,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 2736,
+    "tokens_in": 1934,
+    "tokens_out": 802
+  }
+}

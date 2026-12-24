@@ -1,0 +1,134 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 24283,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 5,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 39717,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 8.925,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from typing import Any, Optional\nimport click\n\n\nclass Duration(click.ParamType):\n    \"\"\"Convert an unsigned duration to integer seconds.\n    \n    Accepts formats like '2h3m4s', '1d', '30s', etc.\n    Units must be in strictly decreasing order (d, h, m, s) with no repeats.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    # Unit multipliers in seconds\n    UNITS = {\n        'd': 86400,\n        'h': 3600,\n        'm': 60,\n        's': 1,\n    }\n    \n    def convert(self, value: Any, param: Optional[click.Parameter], ctx: Optional[click.Context]) -> int:\n        if isinstance(value, bool):\n            self.fail(\"invalid duration\", param, ctx)\n        \n        if isinstance(value, int) and not isinstance(value, bool):\n            return value\n        \n        if not isinstance(value, str):\n            self.fail(\"invalid duration\", param, ctx)\n        \n        # Strip outer whitespace\n        value = value.strip()\n        \n        if not value:\n            self.fail(\"invalid duration\", param, ctx)\n        \n        total_seconds = 0\n        prev_multiplier = None\n        \n        i = 0\n        while i < len(value):\n            # Check for digit\n            if value[i].isdigit():\n                # Parse the number\n                j = i\n                while j < len(value) and value[j].isdigit():\n                    j += 1\n                num_str = value[i:j]\n                num = int(num_str)\n                \n                # Find the unit\n                if j >= len(value):\n                    self.fail(\"missing unit\", param, ctx)\n                \n                unit_char = value[j]\n                if unit_char not in self.UNITS:\n                    self.fail(f\"unknown unit '{unit_char}'\", param, ctx)\n                \n                multiplier = self.UNITS[unit_char]\n                \n                # Check for strictly decreasing order\n                if prev_multiplier is not None and multiplier >= prev_multiplier:\n                    self.fail(\"units must be in strictly decreasing order\", param, ctx)\n                \n                total_seconds += num * multiplier\n                prev_multiplier = multiplier\n                \n                i = j + 1\n            else:\n                # Non-digit character that's not a unit - invalid\n                self.fail(f\"invalid character '{value[i]}'\", param, ctx)\n        \n        return total_seconds\n",
+  "source_hash": "9ede962c35b398ce876b97380b96a91f2141585b949c7401c78482fbe7007b83",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "8f562a9159f4728b2a8800f5dbb75db7b114ce1ce3e5cf1b2708f3b6c28055dd",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2421,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2421,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2421,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "2f58ba9e09fbc3c393b07c9ee3038aa53a8db3612d7da5196727c38d327d50b6",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "9ede962c35b398ce876b97380b96a91f2141585b949c7401c78482fbe7007b83",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "8ac62777286117ac1458bd73d3147c2493e6ef50cee84c8c2e29f8d974547ef6",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 1,
+      "replaced": true,
+      "selected": "9ede962c35b398ce876b97380b96a91f2141585b949c7401c78482fbe7007b83",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 5056,
+    "calls": 8,
+    "cost": 0.00216164,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 8,
+    "tokens": 24283,
+    "tokens_in": 20769,
+    "tokens_out": 3514,
+    "truncated_outputs": 0
+  }
+}

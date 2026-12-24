@@ -1,0 +1,636 @@
+[
+  {
+    "accepted": false,
+    "admissions": [
+      "main",
+      "mind-1",
+      "mind-1",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "advice": "Diagnosis: The code incorrectly extracts only the first digit of each component (e.g., '1h2s' -> hours=1, minutes=0, seconds=2) instead of parsing the full number. This causes '1h2s' to be parsed as 1 hour, 0 minutes, 2 seconds, which fails the strictly decreasing order check because 0 < 2. Correction: Parse the full numeric value from each matched group using int() on the entire string, not just ",
+    "adviser_inputs": [
+      "0f602d661b26304cd899ad4474606b1d4a4ffbf0d90476705c4f7c287797e59e",
+      "74107b84c796783315df4100cd5a4b9f9e964b223e5c0476d82648625fe1f2fc"
+    ],
+    "answer": "from __future__ import annotations\n\nimport re\nfrom typing import TYPE_CHECKING, Any, Optional\n\nimport click\nfrom .exceptions import BadParameter\n\nif TYPE_CHECKING:\n    from .core import Context, Parameter\n\n\nclass Duration(click.ParamType):\n    \"\"\"Convert an unsigned duration to integer seconds.\n    \n    Format: components in strictly decreasing order with no repeats,\n    ASCII digits only, no internal whitespace, no field size limits.\n    Units: h (hours), m (minutes), s (seconds).\n    Accepts nonnegative int input unchanged. Rejects bool.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    # Pattern for parsing duration strings like \"2h3m4s\"\n    _pattern = re.compile(r'^(\\d+h)?(\\d+m)?(\\d+s)?$')\n    \n    def convert(self, value: Any, ctx: Optional[Context] = None, \n                param: Optional[Parameter] = None) -> int:\n        if value is None:\n            return None\n        \n        # Reject bool explicitly\n        if isinstance(value, bool):\n            self.fail(\"invalid duration\", ctx, param)\n        \n        # Accept nonnegative int unchanged\n        if isinstance(value, int):\n            if value < 0:\n                self.fail(\"invalid duration\", ctx, param)\n            return value\n        \n        # Handle string input\n        if isinstance(value, str):\n            value = value.strip()\n            if not value:\n                self.fail(\"invalid duration\", ctx, param)\n            \n            match = self._pattern.match(value)\n            if not match:\n                self.fail(f\"invalid duration '{value}'\", ctx, param)\n            \n            hours_str = match.group(1)\n            minutes_str = match.group(2)\n            seconds_str = match.group(3)\n            \n            hours = int(hours_str) if hours_str else 0\n            minutes = int(minutes_str) if minutes_str else 0\n            seconds = int(seconds_str) if seconds_str else 0\n            \n            # Check strictly decreasing order with no repeats\n            parts = []\n            if hours > 0:\n                parts.append(('h', hours))\n            if minutes > 0:\n                parts.append(('m', minutes))\n            if seconds > 0:\n                parts.append(('s', seconds))\n            \n            if len(parts) < 2:\n                self.fail(f\"invalid duration '{value}' (at least two components required)\", ctx, param)\n            \n            # Check strictly decreasing order\n            prev_order = 0  # h=2, m=1, s=0\n            for unit, count in parts:\n                curr_order = {'h': 2, 'm': 1, 's': 0}[unit]\n                if curr_order >= prev_order:\n                    self.fail(f\"invalid duration '{value}' (components must be in strictly decreasing order)\", ctx, param)\n                prev_order = curr_order\n            \n            return hours * 3600 + minutes * 60 + seconds\n        \n        self.fail(f\"invalid duration '{value}'\", ctx, param)\n",
+    "arm": "advice",
+    "axioms": null,
+    "budget": {
+      "accounted": 39699,
+      "auxiliary_calls": 2,
+      "auxiliary_left": 1,
+      "call_limit": 16,
+      "estimated": 0,
+      "limit": 96000,
+      "main_calls": 10,
+      "main_floor": 10,
+      "provider_bound_overruns": 0,
+      "remaining": 56301,
+      "reserved": 0
+    },
+    "calls": 12,
+    "case": "click",
+    "choices": [
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 0,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "check_id": "3",
+        "kind": "consultation",
+        "reports": [
+          "mind-1"
+        ],
+        "started": true,
+        "text": "review"
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 3,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.1667,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 2,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.25,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      }
+    ],
+    "cost": 0.00340413,
+    "delivered": 2,
+    "domain": "swe",
+    "endpoints": {
+      "PrimeIntellect": 12
+    },
+    "estimated": false,
+    "failed_requests": 0,
+    "matched_text": 2,
+    "problems": [],
+    "public": false,
+    "rep": 0,
+    "replay": {
+      "calls": 0,
+      "cost": 0.0,
+      "tokens": 0
+    },
+    "scores": null,
+    "sha256": "a76923abafce52d7f1a0bdf07c7e9ef25901fd9d929495fd06385171e915fb21",
+    "source": "f3ba0defa7351fd4a9259674a7818c645fdc19959f40e1f79c5c10899e07ff88",
+    "status": "paused",
+    "stop": "failed_check_limit",
+    "tokens": 39699,
+    "trace": [
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "mind-1",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ]
+    ]
+  },
+  {
+    "accepted": false,
+    "admissions": [
+      "main",
+      "mind-1",
+      "mind-1",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "advice": "Diagnosis: The code incorrectly extracts only the first digit of each component (e.g., '1h2s' -> hours=1, minutes=0, seconds=2) instead of parsing the full number. This causes '1h2s' to be parsed as 1 hour, 0 minutes, 2 seconds, which fails the strictly decreasing order check because 0 < 2. Correction: Parse the full numeric value from each matched group using int() on the entire string, not just ",
+    "adviser_inputs": [
+      "0f602d661b26304cd899ad4474606b1d4a4ffbf0d90476705c4f7c287797e59e",
+      "74107b84c796783315df4100cd5a4b9f9e964b223e5c0476d82648625fe1f2fc"
+    ],
+    "answer": "from __future__ import annotations\n\nimport re\nfrom typing import TYPE_CHECKING, Any, Optional\n\nimport click\nfrom .exceptions import BadParameter\n\nif TYPE_CHECKING:\n    from .core import Context, Parameter\n\n\nclass Duration(click.ParamType):\n    \"\"\"Convert an unsigned duration to integer seconds.\n    \n    Format: components in strictly decreasing order with no repeats,\n    ASCII digits only, no internal whitespace, no field size limits.\n    Units: h (hours), m (minutes), s (seconds).\n    Accepts nonnegative int input unchanged. Rejects bool.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    # Pattern for parsing duration strings like \"2h3m4s\"\n    _pattern = re.compile(r'^(\\d+h)?(\\d+m)?(\\d+s)?$')\n    \n    def convert(self, value: Any, ctx: Optional[Context] = None, \n                param: Optional[Parameter] = None) -> int:\n        if value is None:\n            return None\n        \n        # Reject bool explicitly\n        if isinstance(value, bool):\n            self.fail(\"invalid duration\", ctx, param)\n        \n        # Accept nonnegative int unchanged\n        if isinstance(value, int):\n            if value < 0:\n                self.fail(\"invalid duration\", ctx, param)\n            return value\n        \n        # Handle string input\n        if isinstance(value, str):\n            value = value.strip()\n            if not value:\n                self.fail(\"invalid duration\", ctx, param)\n            \n            match = self._pattern.match(value)\n            if not match:\n                self.fail(f\"invalid duration '{value}'\", ctx, param)\n            \n            hours_str = match.group(1)\n            minutes_str = match.group(2)\n            seconds_str = match.group(3)\n            \n            hours = int(hours_str) if hours_str else 0\n            minutes = int(minutes_str) if minutes_str else 0\n            seconds = int(seconds_str) if seconds_str else 0\n            \n            # Check strictly decreasing order with no repeats\n            parts = []\n            if hours > 0:\n                parts.append(('h', hours))\n            if minutes > 0:\n                parts.append(('m', minutes))\n            if seconds > 0:\n                parts.append(('s', seconds))\n            \n            if len(parts) < 2:\n                self.fail(f\"invalid duration '{value}' (at least two components required)\", ctx, param)\n            \n            # Build list of (unit, count) tuples in order of appearance\n            parts = []\n            if hours_str:\n                parts.append(('h', int(hours_str)))\n            if minutes_str:\n                parts.append(('m', int(minutes_str)))\n            if seconds_str:\n                parts.append(('s', int(seconds_str)))\n            \n            # Check at least one component\n            if not parts:\n                self.fail(f\"invalid duration '{value}' (at least one component required)\", ctx, param)\n            \n            # Check strictly decreasing order with no repeats\n            prev_order = None\n            for unit, count in parts:\n                curr_order = {'h': 2, 'm': 1, 's': 0}[unit]\n                if prev_order is not None and curr_order >= prev_order:\n                    self.fail(f\"invalid duration '{value}' (components must be in strictly decreasing order)\", ctx, param)\n                prev_order = curr_order\n            \n            return hours * 3600 + minutes * 60 + seconds\n        \n        self.fail(f\"invalid duration '{value}'\", ctx, param)\n",
+    "arm": "masked",
+    "axioms": null,
+    "budget": {
+      "accounted": 41385,
+      "auxiliary_calls": 2,
+      "auxiliary_left": 1,
+      "call_limit": 16,
+      "estimated": 6879,
+      "limit": 96000,
+      "main_calls": 10,
+      "main_floor": 10,
+      "provider_bound_overruns": 0,
+      "remaining": 54615,
+      "reserved": 0
+    },
+    "calls": 12,
+    "case": "click",
+    "choices": [
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 0,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "check_id": "3",
+        "kind": "consultation",
+        "reports": [
+          "mind-1"
+        ],
+        "started": true,
+        "text": "review"
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 3,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.1667,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 2,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.25,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      }
+    ],
+    "cost": 0.00353344,
+    "delivered": 0,
+    "domain": "swe",
+    "endpoints": {
+      "PrimeIntellect": 10
+    },
+    "estimated": false,
+    "failed_requests": 0,
+    "matched_text": 0,
+    "problems": [],
+    "public": false,
+    "rep": 0,
+    "replay": {
+      "calls": 2,
+      "cost": 0.000593,
+      "tokens": 6879
+    },
+    "scores": null,
+    "sha256": "94ce6a8c72261c2d6af8278f606e3f9e340c0fdc6ce96b07e8efd10c55aa044f",
+    "source": "f3ba0defa7351fd4a9259674a7818c645fdc19959f40e1f79c5c10899e07ff88",
+    "status": "paused",
+    "stop": "failed_check_limit",
+    "tokens": 41385,
+    "trace": [
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "mind-1",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ]
+    ]
+  },
+  {
+    "accepted": false,
+    "admissions": [
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "advice": "",
+    "adviser_inputs": [],
+    "answer": "from __future__ import annotations\n\nimport re\nfrom typing import TYPE_CHECKING, Any, Optional\n\nimport click\nfrom .exceptions import BadParameter\n\nif TYPE_CHECKING:\n    from .core import Context, Parameter\n\n\nclass Duration(click.ParamType):\n    \"\"\"Convert an unsigned duration to integer seconds.\n    \n    Format: components in strictly decreasing order with no repeats,\n    ASCII digits only, no internal whitespace, no field size limits.\n    Units: h (hours), m (minutes), s (seconds).\n    Accepts nonnegative int input unchanged. Rejects bool.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    # Pattern for parsing duration strings like \"2h3m4s\"\n    _pattern = re.compile(r'^(\\d+h)?(\\d+m)?(\\d+s)?$')\n    \n    def convert(self, value: Any, ctx: Optional[Context] = None, \n                param: Optional[Parameter] = None) -> int:\n        if value is None:\n            return None\n        \n        # Reject bool explicitly\n        if isinstance(value, bool):\n            self.fail(\"invalid duration\", ctx, param)\n        \n        # Accept nonnegative int unchanged\n        if isinstance(value, int):\n            if value < 0:\n                self.fail(\"invalid duration\", ctx, param)\n            return value\n        \n        # Handle string input\n        if isinstance(value, str):\n            value = value.strip()\n            if not value:\n                self.fail(\"invalid duration\", ctx, param)\n            \n            match = self._pattern.match(value)\n            if not match:\n                self.fail(f\"invalid duration '{value}'\", ctx, param)\n            \n            hours_str = match.group(1)\n            minutes_str = match.group(2)\n            seconds_str = match.group(3)\n            \n            hours = int(hours_str) if hours_str else 0\n            minutes = int(minutes_str) if minutes_str else 0\n            seconds = int(seconds_str) if seconds_str else 0\n            \n            # Check strictly decreasing order with no repeats\n            parts = []\n            if hours > 0:\n                parts.append(('h', hours))\n            if minutes > 0:\n                parts.append(('m', minutes))\n            if seconds > 0:\n                parts.append(('s', seconds))\n            \n            if len(parts) < 2:\n                self.fail(f\"invalid duration '{value}' (at least two components required)\", ctx, param)\n            \n            # Check strictly decreasing order\n            prev_order = 0  # h=2, m=1, s=0\n            for unit, count in parts:\n                curr_order = {'h': 2, 'm': 1, 's': 0}[unit]\n                if curr_order >= prev_order:\n                    self.fail(f\"invalid duration '{value}' (components must be in strictly decreasing order)\", ctx, param)\n                prev_order = curr_order\n            \n            return hours * 3600 + minutes * 60 + seconds\n        \n        self.fail(f\"invalid duration '{value}'\", ctx, param)\n",
+    "arm": "solo",
+    "axioms": null,
+    "budget": {
+      "accounted": 32168,
+      "auxiliary_calls": 0,
+      "auxiliary_left": 3,
+      "call_limit": 16,
+      "estimated": 0,
+      "limit": 96000,
+      "main_calls": 10,
+      "main_floor": 10,
+      "provider_bound_overruns": 0,
+      "remaining": 63832,
+      "reserved": 0
+    },
+    "calls": 10,
+    "case": "click",
+    "choices": [
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 0,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.18,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 5,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.1,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      }
+    ],
+    "cost": 0.00275588,
+    "delivered": 0,
+    "domain": "swe",
+    "endpoints": {
+      "PrimeIntellect": 10
+    },
+    "estimated": false,
+    "failed_requests": 0,
+    "matched_text": 0,
+    "problems": [],
+    "public": false,
+    "rep": 0,
+    "replay": {
+      "calls": 0,
+      "cost": 0.0,
+      "tokens": 0
+    },
+    "scores": null,
+    "sha256": "a76923abafce52d7f1a0bdf07c7e9ef25901fd9d929495fd06385171e915fb21",
+    "source": "f3ba0defa7351fd4a9259674a7818c645fdc19959f40e1f79c5c10899e07ff88",
+    "status": "paused",
+    "stop": "failed_check_limit",
+    "tokens": 32168,
+    "trace": [
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ]
+    ]
+  }
+]

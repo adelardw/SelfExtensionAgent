@@ -1,0 +1,118 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 8,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Threshold curve functions for binary classification.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\n\nimport numpy as np\nfrom ..utils.validation import (\n    _check_pos_label_consistency,\n    _check_sample_weight,\n)\n\n\ndef _weighted_f1(y_true, y_pred, sample_weight):\n    \"\"\"Compute weighted F1 score for binary classification.\n    \n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        True binary labels (0 or 1).\n    \n    y_pred : array-like of shape (n_samples,)\n        Predicted binary labels (0 or 1).\n    \n    sample_weight : array-like of shape (n_samples,)\n        Sample weights.\n    \n    Returns\n    -------\n    f1 : float\n        Weighted F1 score.\n    \"\"\"\n    tp = np.sum(y_true & y_pred * sample_weight)\n    fp = np.sum(~y_true & y_pred * sample_weight)\n    fn = np.sum(y_true & ~y_pred * sample_weight)\n    \n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    \n    if precision + recall == 0:\n        return 0.0\n    return 2 * precision * recall / (precision + recall)\n\n\ndef curve(y, scores, weights):\n    \"\"\"Compute threshold curve for binary classification.\n    \n    This function computes the threshold curve by evaluating the weighted F1\n    score at each unique threshold value. The thresholds correspond to the\n    distinct score values in decreasing order.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels (0 or 1). Must contain both classes.\n    \n    scores : array-like of shape (n_samples,)\n        Prediction scores for each sample.\n    \n    weights : array-like of shape (n_samples,)\n        Positive sample weights.\n    \n    Returns\n    -------\n    thresholds : ndarray of shape (n_unique_scores,)\n        Distinct score values in decreasing order.\n    \n    f1_scores : ndarray of shape (n_unique_scores,)\n        Weighted F1 scores corresponding to each threshold.\n    \"\"\"\n    # Convert to numpy arrays\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    weights = np.asarray(weights)\n    \n    # Validate inputs\n    _check_pos_label_consistency(y, pos_label=1)\n    _check_sample_weight(weights)\n    \n    # Ensure finite values\n    if np.any(np.isinf(y)) or np.any(np.isnan(y)):\n        raise ValueError(\"y must be finite\")\n    if np.any(np.isinf(scores)) or np.any(np.isnan(scores)):\n        raise ValueError(\"scores must be finite\")\n    if np.any(np.isinf(weights)) or np.any(np.isnan(weights)):\n        raise ValueError(\"weights must be finite\")\n    \n    # Get unique scores in decreasing order\n    unique_scores, inverse_indices = np.unique(scores, return_inverse=True)\n    unique_scores = unique_scores[::-1]  # Decreasing order\n    \n    n_unique = len(unique_scores)\n    f1_scores = np.empty(n_unique, dtype=np.float64)\n    \n    # Process tied scores as blocks\n    for i in range(n_unique):\n        threshold = unique_scores[i]\n        # Create predictions: positive if score >= threshold\n        y_pred = scores >= threshold\n        f1_scores[i] = _weighted_f1(y, y_pred, weights)\n    \n    return unique_scores, f1_scores\n\n\ndef cutoff(y, scores, weights):\n    \"\"\"Find optimal weighted binary F1 cutoff.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels (0 or 1).\n    \n    scores : array-like of shape (n_samples,)\n        Prediction scores for each sample.\n    \n    weights : array-like of shape (n_samples,)\n        Positive sample weights.\n    \n    Returns\n    -------\n    cutoff : float\n        Largest observed score attaining maximal F1.\n    \"\"\"\n    thresholds, f1_scores = curve(y, scores, weights)\n    \n    # Find maximum F1 score\n    max_f1 = np.max(f1_scores)\n    \n    # Find all indices where F1 equals max (within tolerance)\n    tol = 1e-12\n    best_indices = np.where(np.abs(f1_scores - max_f1) <= tol)[0]\n    \n    # Return the largest threshold among those achieving max F1\n    return thresholds[best_indices[-1]]ontains both classes\n    unique_y = np.unique(y)\n    if len(unique_y) < 2:\n        raise ValueError(\"y must contain both classes (0 and 1)\")\n    \n    # Check that weights are positive\n    if np.any(weights <= 0):\n        raise ValueError(\"weights must be positive\")\n    \n    # Get distinct scores in decreasing order\n    # Use argsort to sort indices by score descending\n    sorted_indices = np.argsort(-scores)\n    sorted_scores = scores[sorted_indices]\n    sorted_y = y[sorted_indices]\n    sorted_weights = weights[sorted_indices]\n    \n    # Find unique scores while preserving order\n    unique_scores = []\n    unique_f1s = []\n    \n    i = 0\n    n = len(sorted_scores)\n    \n    while i < n:\n        # Find all samples with the same score (block processing)\n        j = i\n        while j < n and np.abs(sorted_scores[j] - sorted_scores[i]) <= 1e-12:\n            j += 1\n        \n        # Compute predictions for this block (all positive since score >= cutoff)\n        block_size = j - i\n        block_y = sorted_y[i:j]\n        block_weights = sorted_weights[i:j]\n        \n        # All samples in this block are predicted as positive\n        tp = np.sum(block_y * block_weights)\n        fp = np.sum((1 - block_y) * block_weights)\n        fn = np.sum((1 - block_y) * block_weights)  # Wait, this is wrong\n        \n        # Recalculate: fn should be true positives not predicted as positive\n        # Actually: fn = sum where y_true=1 but y_pred=0\n        # Since all in block are predicted as positive, fn = 0 for this block\n        # But we need total TP, FP, FN across all samples\n        \n        # Let's recalculate properly\n        pass\n    \n    # Better approach: compute cumulative statistics\n    # Sort by score descending, then accumulate TP, FP, FN\n    \n    # Reset and use better approach\n    sorted_indices = np.argsort(-scores)\n    sorted_y = y[sorted_indices]\n    sorted_weights = weights[sorted_indices]\n    \n    # Initialize cumulative counts\n    cum_tp = 0\n    cum_fp = 0\n    cum_fn = 0\n    \n    unique_scores = []\n    unique_f1s = []\n    \n    i = 0\n    n = len(sorted_y)\n    \n    while i < n:\n        # Find block of tied scores\n        j = i\n        current_score = sorted_scores[i]\n        while j < n and np.abs(sorted_scores[j] - current_score) <= 1e-12:\n            j += 1\n        \n        # For this block, all samples are predicted as positive\n        # So we add their contribution to TP/FP/FN\n        block_y = sorted_y[i:j]\n        block_weights = sorted_weights[i:j]\n        \n        # Samples in block predicted as positive\n        block_tp = np.sum(block_y * block_weights)\n        block_fp = np.sum((1 - block_y) * block_weights)\n        # FN doesn't change because these samples are now predicted as positive\n        \n        # Update cumulative counts\n        cum_tp += block_tp\n        cum_fp += block_fp\n        \n        # Calculate F1 for this threshold\n        precision = cum_tp / (cum_tp + cum_fp) if (cum_tp + cum_fp) > 0 else 0.0\n        recall = cum_tp / (cum_tp + cum_fn) if (cum_tp + cum_fn) > 0 else 0.0\n        \n        if precision + recall == 0:\n            f1 = 0.0\n        else:\n            f1 = 2 * precision * recall / (precision + recall)\n        \n        unique_scores.append(current_score)\n        unique_f1s.append(f1)\n        \n        # Update FN: samples that were true positive but not yet included\n        # FN = total positive samples - TP so far\n        total_positive = np.sum(y * weights)\n        cum_fn = total_positive - cum_tp\n        \n        i = j\n    \n    return np.array(unique_scores), np.array(unique_f1s)\n\n\ndef cutoff(y, scores, weights):\n    \"\"\"Find optimal threshold for maximizing weighted F1 score.\n    \n    This function finds the largest observed score that achieves the maximum\n    weighted F1 score. Ties within 1e-12 absolute difference from the maximum\n    F1 score are considered equal.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels (0 or 1). Must contain both classes.\n    \n    scores : array-like of shape (n_samples,)\n        Prediction scores for each sample.\n    \n    weights : array-like of shape (n_samples,)\n        Positive sample weights.\n    \n    Returns\n    -------\n    best_cutoff : float\n        The largest observed score achieving maximal F1.\n    \"\"\"\n    thresholds, f1_scores = curve(y, scores, weights)\n    \n    max_f1 = np.max(f1_scores)\n    \n    # Find all thresholds with F1 close to max (within tolerance)\n    best_thresholds = thresholds[np.abs(f1_scores - max_f1) <= 1e-12]\n    \n    # Return the largest among them\n    return float(np.max(best_thresholds))\n\n\ndef assert_all_finite(X):\n    \"\"\"Check that an array does not contain any inf or nan values.\"\"\"\n    if hasattr(X, 'dtype'):\n        if X.dtype.kind in ['i', 'u']:\n            # Integer types don't have NaN/Inf\n            return\n        elif X.dtype.kind == 'f':\n            if np.isinf(X).any() or np.isnan(X).any():\n                raise ValueError(\n                    \"Input contains infinity or not-a-number value(s)\"\n                )\n    else:\n        # Handle non-array inputs\n        try:\n            arr = np.asarray(X)\n            if arr.dtype.kind == 'f':\n                if np.isinf(arr).any() or np.isnan(arr).any():\n                    raise ValueError(\n                        \"Input contains infinity or not-a-number value(s)\"\n                    )\n        except Exception:\n            pass\n",
+  "arm": "flat",
+  "case": "calibrate",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "32a6c2e043da95442341339b70997468e862954a040e5f73f9c1e9a2b6d8f2ab",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2525,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2525,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2525,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "264220939b1ad8c578098df7abe2c43ebc34dc24270f76d2d04520678d1f15d6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "f8b4d2e127e8308939cfca41efb52e7d12d03cc31d905315b7b90c6a2658ce79",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "f6a247b39ff44db7a9ddd4f32f2293a5f4f6fb809b79d911562f2f8d52857928",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "32a6c2e043da95442341339b70997468e862954a040e5f73f9c1e9a2b6d8f2ab",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 28.932,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 3008,
+    "calls": 8,
+    "cost": 0.00233302,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1199,
+    "tokens": 24438,
+    "tokens_in": 17404,
+    "tokens_out": 7034,
+    "truncated_outputs": 0
+  }
+}

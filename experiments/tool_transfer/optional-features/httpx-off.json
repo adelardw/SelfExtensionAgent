@@ -1,0 +1,48 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 4,
+  "author_tools": {},
+  "case": "httpx",
+  "elapsed": 8.101,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Retry window calculation for HTTP responses.\"\"\"\n\nfrom __future__ import annotations\n\nimport datetime\nimport re\nfrom typing import Iterable, Optional, Tuple\n\n\ndef retry_window(\n    responses: Iterable[\"Response\"],\n    now: datetime.datetime,\n    cap: int,\n) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Calculate the earliest and latest valid wait times from a sequence of responses.\n    \n    Args:\n        responses: An iterable of httpx.Response objects.\n        now: The current time as a timezone-aware datetime.\n        cap: The maximum allowed wait time in seconds (non-negative integer).\n    \n    Returns:\n        A tuple (earliest_wait, latest_wait) of valid wait seconds, or None if no\n        valid Retry-After headers are found.\n    \n    Only status codes 429 (Too Many Requests) and 503 (Service Unavailable) qualify.\n    A single Retry-After header is valid if it contains:\n        - ASCII unsigned whole seconds (e.g., \"120\")\n        - A timezone-aware HTTP date\n    \n    Values are stripped of outer whitespace, rounded up for positive date differences,\n    and clamped to [0, cap]. Duplicates, malformed values, and naive dates are skipped.\n    \"\"\"\n    earliest: Optional[int] = None\n    latest: Optional[int] = None\n    \n    # Track seen raw values to skip duplicates\n    seen_raw_values: set[str] = set()\n    \n    for response in responses:\n        # Only consider 429 and 503 status codes\n        status_code = response.status_code\n        if status_code not in (429, 503):\n            continue\n        \n        # Get the Retry-After header (case-insensitive)\n        retry_after_header = response.headers.get(\"retry-after\", \"\")\n        \n        # Strip outer whitespace\n        retry_after_header = retry_after_header.strip()\n        \n        if not retry_after_header:\n            continue\n        \n        # Check for duplicate raw values\n        if retry_after_header in seen_raw_values:\n            continue\n        \n        # Try to parse as seconds first\n        seconds_match = re.match(r\"^\\s*(\\d+)\\s*$\", retry_after_header)\n        if seconds_match:\n            try:\n                seconds = int(seconds_match.group(1))\n                if seconds < 0:\n                    continue  # Skip negative values\n                \n                # Clamp to [0, cap]\n                wait = max(0, min(seconds, cap))\n                \n                if earliest is None or wait < earliest:\n                    earliest = wait\n                if latest is None or wait > latest:\n                    latest = wait\n                \n                seen_raw_values.add(retry_after_header)\n                continue\n            except ValueError:\n                pass\n        \n        # Try to parse as HTTP date\n        # HTTP date format: RFC 7231 / RFC 2616\n        # Examples: \"Sun, 06 Nov 1994 08:49:37 GMT\"\n        http_date_pattern = r\"^([A-Z][a-z]{2},?\\s+\\d{1,2}\\s+[A-Z][a-z]{2}\\s+\\d{4}\\s+\\d{2}:\\d{2}:\\d{2}\\s+[A-Z]{3})$\"\n        date_match = re.match(http_date_pattern, retry_after_header)\n        \n        if date_match:\n            try:\n                parsed_date = datetime.datetime.strptime(\n                    retry_after_header, \"%a, %d %b %Y %H:%M:%S %Z\"\n                )\n                \n                # Check if the date is timezone-aware\n                if parsed_date.tzinfo is None:\n                    continue  # Skip naive dates\n                \n                # Calculate difference from now\n                diff = parsed_date - now\n                \n                # Round up positive differences, floor negative ones\n                if diff.total_seconds() > 0:\n                    wait = int(diff.total_seconds()) + 1\n                else:\n                    wait = int(diff.total_seconds())\n                \n                # Ensure non-negative\n                if wait < 0:\n                    wait = 0\n                \n                # Clamp to [0, cap]\n                wait = max(0, min(wait, cap))\n                \n                if earliest is None or wait < earliest:\n                    earliest = wait\n                if latest is None or wait > latest:\n                    latest = wait\n                \n                seen_raw_values.add(retry_after_header)\n                continue\n            except (ValueError, OverflowError):\n                pass\n        \n        # Malformed value - skip\n        continue\n    \n    # Return result or None if no valid waits found\n    if earliest is None:\n        return None\n    \n    return (earliest, latest)\n",
+  "source_hash": "c46ce883bee5c503a17873ad6e4df69c2db6f65757853cc8afa91cbc2ca2a851",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00117268,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 4,
+    "tokens": 13192,
+    "tokens_in": 11908,
+    "tokens_out": 1284,
+    "truncated_outputs": 0
+  }
+}

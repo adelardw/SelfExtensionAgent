@@ -1,0 +1,44 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "slices.py": "def border(x, y):\n    \"\"\"Return length of longest suffix of x equal to a prefix of y.\n    O(len(x) + len(y)), arbitrary Unicode.\n    \"\"\"\n    # Use KMP prefix function on y + '#' + x to find longest prefix of y matching suffix of x.\n    # The separator '#' does not appear in x or y (we cannot guarantee, but if it does appear,\n    # the prefix function might match across separator; however, we can use a unique separator\n    # that is not a Unicode character? We cannot guarantee. Safer: use the standard method\n    # of computing the longest prefix of y that matches a suffix of x by building the prefix\n    # function for y and then scanning x.\n    # Simpler O(n) method: compute the prefix function pi for y, then run KMP search on x\n    # with pattern y, but only consider matches that end at the end of x.\n    # We'll implement the classic overlap computation:\n    # Build string s = y + '#' + x, compute prefix function pi for s.\n    # The value pi[-1] gives the length of the longest prefix of s that is also a suffix of s.\n    # Since s starts with y, the longest prefix of s that is also a suffix of s and does not cross '#',\n    # will be a prefix of y matching a suffix of x. However, if '#' appears in y or x, it could cause\n    # a match that includes '#', which would be incorrect. But we can choose a separator that is not\n    # in the alphabet? Not possible for arbitrary Unicode. Instead, we can use the method of\n    # computing the longest border of x with respect to y by scanning possible overlap lengths\n    # using the prefix function of y and then scanning x with KMP, stopping at the end.\n    # We'll implement the following:\n    # 1. Compute the prefix function pi for y.\n    # 2. Use KMP search on x with pattern y, but only keep the state after processing all of x.\n    #    The state after processing the last character of x gives the length of the longest\n    #    prefix of y that matches a suffix of x (i.e., the overlap length).\n    # This works because KMP maintains the longest prefix of pattern that matches the suffix\n    # of the text processed so far.\n    # So we can run KMP search on x with pattern y and return the length of the match after\n    # processing the entire x (i.e., the current state).\n    # Edge cases: if x or y empty, return 0.\n    if not x or not y:\n        return 0\n    # Compute prefix function for y\n    m = len(y)\n    pi = [0] * m\n    for i in range(1, m):\n        j = pi[i - 1]\n        while j > 0 and y[i] != y[j]:\n            j = pi[j - 1]\n        if y[i] == y[j]:\n            j += 1\n        pi[i] = j\n    # KMP search on x\n    j = 0\n    for ch in x:\n        while j > 0 and ch != y[j]:\n            j = pi[j - 1]\n        if ch == y[j]:\n            j += 1\n        if j == m:\n            # full match found, but we continue to allow overlapping? We only need suffix match,\n            # so we can continue with pi[j-1] to allow overlapping matches that end at later positions.\n            # However, we only care about the match that ends at the last character of x.\n            # So we continue scanning.\n            pass\n    # After processing all characters of x, j is the length of the longest prefix of y\n    # that matches a suffix of x.\n    return j\n\ndef direct(x, y):\n    \"\"\"Exhaustive for short inputs. Return length of longest suffix of x equal to a prefix of y.\"\"\"\n    # Brute-force check all possible overlap lengths from min(len(x), len(y)) down to 0.\n    # This is O(n^2) but fine for short inputs as required.\n    max_possible = min(len(x), len(y))\n    for L in range(max_possible, -1, -1):\n        if len(x) >= L and len(y) >= L and x[-L:] == y[:L]:\n            return L\n    return 0"
+  },
+  "arm": "solo",
+  "case": "overlap",
+  "domain": "algorithms",
+  "events": [],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 48.509,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 18432,
+    "calls": 10,
+    "cost": 0.00234738,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 46092,
+    "tokens_in": 41522,
+    "tokens_out": 4570
+  }
+}

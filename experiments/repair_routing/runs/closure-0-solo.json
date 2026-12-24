@@ -1,0 +1,48 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 7,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency ordering utilities.\"\"\"\n\nfrom collections import defaultdict\n\n\ndef order(nodes, edges, targets):\n    \"\"\"\n    Order nodes based on dependencies.\n    \n    Parameters\n    ----------\n    nodes : iterable\n        All available keys (hashable, not necessarily orderable).\n    edges : iterable of tuples\n        Each tuple (u, v) means u is needed by v.\n    targets : iterable\n        Target nodes whose dependencies should be returned.\n    \n    Returns\n    -------\n    list\n        List of exactly the targets and their transitive prerequisites,\n        ordered by earliest availability in nodes order.\n    \n    Raises\n    ------\n    ValueError\n        If there is a cycle within the closure of targets.\n    \"\"\"\n    # Convert to sets for fast lookup\n    nodes_set = set(nodes)\n    targets_set = set(targets)\n    \n    # Build reverse adjacency: adj[v] = [u] means u is needed by v\n    adj = defaultdict(list)\n    in_degree = defaultdict(int)\n    \n    # Track all nodes involved in edges\n    all_nodes_in_edges = set()\n    \n    for u, v in edges:\n        adj[v].append(u)\n        all_nodes_in_edges.add(u)\n        all_nodes_in_edges.add(v)\n    \n    # Find all nodes in the closure of targets (transitive dependencies)\n    # Using BFS to find all ancestors of targets\n    closure = set()\n    queue = list(targets)\n    visited = set()\n    \n    while queue:\n        node = queue.pop(0)\n        if node in visited:\n            continue\n        visited.add(node)\n        closure.add(node)\n        \n        # Find all nodes that need this node (i.e., this node is needed by them)\n        # We need to find all ancestors\n        for dependent in adj.get(node, []):\n            if dependent not in visited:\n                queue.append(dependent)\n    \n    # Filter closure to only include nodes that are in the input nodes\n    closure &= nodes_set\n    \n    # Build subgraph restricted to closure\n    # For each node in closure, compute its in-degree (number of dependencies within closure)\n    sub_adj = defaultdict(list)\n    sub_in_degree = defaultdict(int)\n    \n    for node in closure:\n        sub_in_degree[node] = 0\n    \n    for u, v in edges:\n        if u in closure and v in closure:\n            sub_adj[v].append(u)\n            sub_in_degree[u] += 1\n    \n    # Kahn's algorithm with priority based on nodes order\n    # Use a list and maintain order by scanning nodes in order\n    result = []\n    remaining = set(closure)\n    \n    # Precompute in-degrees for nodes in closure\n    # Only count edges where both endpoints are in closure\n    for node in closure:\n        sub_in_degree[node] = sum(1 for dep in sub_adj[node] if dep in closure)\n    \n    # Process nodes in order of appearance in nodes\n    for node in nodes:\n        if node not in closure:\n            continue\n        \n        # Check if all dependencies are satisfied\n        deps_satisfied = True\n        for dep in sub_adj[node]:\n            if dep in remaining:\n                deps_satisfied = False\n                break\n        \n        if deps_satisfied:\n            result.append(node)\n            remaining.remove(node)\n    \n    # Verify we got all closure nodes\n    if len(result) != len(closure):\n        # There's a cycle within the closure\n        raise ValueError(\"Cycle detected within the closure of targets\")\n    \n    # Verify targets are included\n    for t in targets:\n        if t not in result:\n            raise ValueError(f\"Target {t} not found in result\")\n    \n    return result\n",
+  "arm": "solo",
+  "case": "closure",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 46.104,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00365013,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 4230,
+    "tokens": 42250,
+    "tokens_in": 26849,
+    "tokens_out": 15401,
+    "truncated_outputs": 0
+  }
+}

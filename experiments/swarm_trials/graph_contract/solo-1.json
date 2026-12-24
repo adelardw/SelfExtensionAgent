@@ -1,0 +1,17 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "0947c6a4149fc642a661a8a59c1f8cfcec36d7045d4180bc2a7391e12ecbca98",
+  "problems": [],
+  "public": true,
+  "source": "def gaps(busy, start, end):\n    \"\"\"Return the sorted list of maximal free half-open intervals as tuples inside [start, end).\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: Start of the window (inclusive).\n        end: End of the window (exclusive).\n        \n    Returns:\n        Sorted list of disjoint (start, end) tuples representing free time within [start, end).\n        \n    Raises:\n        ValueError: If any busy interval has reversed bounds (start >= end).\n    \"\"\"\n    # Validate bounds\n    if start > end:\n        raise ValueError(f\"Reversed bounds: ({start}, {end})\")\n    \n    # Clip busy intervals to window and validate\n    valid_busy = []\n    for b_start, b_end in busy:\n        # Check for reversed bounds\n        if b_start > b_end:\n            raise ValueError(f\"Reversed bounds in busy interval: ({b_start}, {b_end})\")\n        \n        # Clip to window\n        clipped_start = max(b_start, start)\n        clipped_end = min(b_end, end)\n        \n        # Only keep non-empty clipped intervals\n        if clipped_start < clipped_end:\n            valid_busy.append((clipped_start, clipped_end))\n    \n    # Fuse overlapping/touching busy intervals using existing function\n    from spans import fuse\n    fused_busy = fuse(valid_busy)\n    \n    # Find gaps between fused busy intervals within [start, end)\n    result = []\n    current_pos = start\n    \n    for busy_start, busy_end in fused_busy:\n        if current_pos < busy_start:\n            # Gap before this busy interval\n            result.append((current_pos, busy_start))\n        # Move current position past this busy interval\n        current_pos = max(current_pos, busy_end)\n    \n    # Check for gap after last busy interval\n    if current_pos < end:\n        result.append((current_pos, end))\n    \n    return result\n",
+  "status": "done",
+  "usage": {
+    "calls": 4,
+    "cost": 0.00083968,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 9727
+  },
+  "workers": 0
+}

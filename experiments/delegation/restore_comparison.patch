@@ -1,0 +1,829 @@
+--- a/src/coding/allocation.py
++++ /dev/null
+@@ -1,251 +0,0 @@
+-"""Choose the smallest useful team. Statistics are observations, never verification."""
+-from __future__ import annotations
+-
+-import hashlib
+-import json
+-import math
+-import re
+-from dataclasses import dataclass
+-
+-from .context import memory_items, memory_update
+-from .coordination import Allocation, files
+-
+-
+-def family(task):
+-    if re.search(r'\b(?:lean[34]?|proof|theorem|lemma|теорем\w*|доказ\w*)\b', task, re.I):
+-        return 'proof'
+-    if re.search(r'\b(?:predict|accuracy|classifier|classification|training|классифи\w*|обучен\w*)\b', task, re.I):
+-        return 'prediction'
+-    return 'general'
+-
+-
+-@dataclass(frozen=True)
+-class Evidence:
+-    """Observed counts for solo starts and paired interventions."""
+-    passed: int = 0
+-    tried: int = 0
+-    wins: int = 0
+-    losses: int = 0
+-    pairs: int = 0
+-
+-    def __post_init__(self):
+-        if not (all(type(v) is int and v >= 0 for v in vars(self).values())
+-                and self.passed <= self.tried and self.wins + self.losses <= self.pairs):
+-            raise ValueError('Invalid capability counts')
+-
+-    @property
+-    def solo(self):
+-        return (self.passed + 1) / (self.tried + 2)
+-
+-    @property
+-    def gain(self):
+-        # Paired estimate shrunk toward zero, including ties in the denominator.
+-        return (self.wins - self.losses) / (self.pairs + 4)
+-
+-
+-class Experience:
+-    """Per-project bounded counters. Never store prompts, paths or answers."""
+-    def __init__(self, ws, config, policy, task):
+-        self.family = family(task)
+-        key = [config.get(k) for k in ('backend', 'model', 'provider_only', 'action_protocol',
+-                                       'context_policy', 'max_total_tokens', 'max_turns',
+-                                       'max_cost_usd', 'required_checks', 'max_failed_checks')]
+-        key.extend([self.family, policy.get('max_model_calls'), policy.get('integration_calls')])
+-        self.key = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
+-        self.path = ws.directory.parent / 'capabilities.json'
+-        self.learn = bool(config.get('learn', True))
+-        self.matches = {}
+-        # Only trusted configuration can supply paired outcomes. Observational
+-        # project successes must not be interpreted as causal effects.
+-        profile = policy.get('calibration', {})
+-        if (profile.get('model') and profile.get('model') == config.get('model')
+-                and profile.get('backend') == config.get('backend')
+-                and profile.get('max_model_calls') == policy.get('max_model_calls')
+-                and profile.get('consult_after') == policy.get('consult_after', 2)
+-                and profile.get('max_total_tokens') == config.get('max_total_tokens')
+-                and profile.get('integration_calls') == policy.get('integration_calls')
+-                and profile.get('action_protocol') == config.get('action_protocol')
+-                and all(profile.get(k) == config.get(k) for k in
+-                        ('context_policy','max_cost_usd','max_turns','max_failed_checks'))
+-                and profile.get('provider_only', []) == config.get('provider_only', [])):
+-            counts = profile.get('families', {}).get(self.family, {})
+-            self.matches = {k: counts.get(k, 0) for k in ('wins','losses','pairs')}
+-            Evidence(**self.matches)
+-        self.sample = self.read()
+-
+-    def read(self):
+-        rows = memory_items(self.path) if self.learn else []
+-        local = next((x for x in rows if x['id'] == self.key), {})
+-        try:
+-            return Evidence(passed=local.get('passed', 0), tried=local.get('tried', 0),
+-                            **self.matches)
+-        except (TypeError, ValueError):
+-            return Evidence(**self.matches)
+-
+-    def record_solo(self, task, passed):
+-        if not self.learn:
+-            return
+-        from .harness import _atomic
+-        identity = hashlib.sha256(task.encode()).hexdigest()
+-        with memory_update(self.path):
+-            rows = memory_items(self.path, strict=True)
+-            row = next((x for x in rows if x['id'] == self.key), {})
+-            history = row.get('history', {})
+-            if not isinstance(history, dict) or identity in history:
+-                return
+-            history[identity] = bool(passed)
+-            history = dict(list(history.items())[-64:])
+-            rows = [r for r in rows if r['id'] != self.key][-63:]
+-            rows.append(dict(id=self.key, tried=len(history), passed=sum(history.values()), history=history))
+-            _atomic(self.path, json.dumps(rows))
+-
+-
+-class Policy:
+-    def __init__(self, owner, config):
+-        self.owner = owner
+-        self.config = config
+-        self.scope = owner.harness.config
+-        self.budget = owner.harness.token_budget
+-        calls = config.get('max_model_calls', int(self.scope.get('max_turns', 48)))
+-        main = config.get('integration_calls', math.ceil(calls * .6))
+-        self.budget.protect(owner.model, calls=calls, main=main, tokens=owner.parent_reserve,
+-                            usd=owner.parent_usd)
+-        self.experience = None
+-        self.last = None
+-        self.assisted = False
+-        self.consulted = set()
+-        self.advisers = {}
+-        self.checked = set()
+-        self.failures = {}
+-        self.last_failure = None
+-
+-    def check_result(self, name, ok, trusted):
+-        if trusted:
+-            self.checked.add(name)
+-        self.failures[name] = 0 if ok else self.failures.get(name, 0) + 1
+-        self.last_failure = name if trusted and not ok else None
+-
+-    def epoch(self):
+-        return self.owner.ws.revision, self.owner.control.version(), self.budget.main_calls
+-
+-    def current(self, child_id):
+-        # A report may enter the next main turn only. Never transfer an expired
+-        # diagnosis after a read-only turn, new instruction, edit or resume.
+-        return self.advisers.get(child_id) == self.epoch()
+-
+-    def start(self, task):
+-        self.experience = Experience(self.owner.ws, self.scope, self.config, task)
+-        self.assisted = bool(self.owner.scheduler.created)
+-
+-    def plan(self, node):
+-        o = self.owner
+-        actions = o.supervisor.agents[node.id]['actions']
+-        checks = [a for a in actions if a['tool'] == 'check']
+-        failed = len(checks)
+-        for i, check in enumerate(reversed(checks)):
+-            if check['ok']:
+-                failed = i
+-                break
+-        paths = files(node.task) | files(' '.join(node.memory.plan))
+-        # A long sequential plan alone does not imply many independent jobs.
+-        breadth = min(4, max(int(len(node.memory.plan) > 1), len(paths) - 1))
+-        sample = self.experience.sample if self.experience and node.id == 'main' else Evidence()
+-        available = max(0, self.budget.packet()['remaining'] - o.parent_reserve)
+-        slots = self.budget.auxiliary_left
+-        cost = Allocation(o.scheduler.nodes.values(), cold_tokens=8000).estimate('inspect')
+-        funds = min(slots // 2, available // max(cost, 1), o.scheduler.remaining,
+-                    int(o.config.get('max_branches', 3)))
+-        if self.scope.get('backend') == 'openrouter':
+-            price = float(self.scope.get('max_cost_usd', .1))
+-            available_usd = price - o.parent_usd - getattr(o.model, 'cost', 0) - getattr(o.model, 'reserved', 0)
+-            rate = max(float(self.scope.get('max_input_usd_per_million', .3)),
+-                       float(self.scope.get('max_output_usd_per_million', 2)))
+-            if rate > 0:
+-                funds = min(funds, max(0, int(available_usd * 1e6 / (cost * rate))))
+-        # This is a relative opportunity cost, not a model probability.
+-        price = .25 * max(2 / max(1, slots), cost / max(1, available))
+-        uncertainty = 1 - sample.solo
+-        # At cold start, allow a narrow question only after evidence of
+-        # independent work, a real check failure, or a repeated tool failure.
+-        blocked = len(actions) >= 2 and not any(a['ok'] for a in actions[-2:])
+-        gap = max(.22 * min(failed, 2), .18 * breadth, .25 if blocked else 0)
+-        after = self.config.get('consult_after', 2)
+-        if sample.pairs and after and failed >= after and node.id == 'main' and breadth == 0:
+-            gain = sample.gain
+-            basis = 'paired'
+-        else:
+-            gain = gap * uncertainty
+-            basis = 'heuristic'
+-        width = sum(gain / i > price for i in range(1, funds + 1))
+-        # One failed check or an unstructured plan supports at most one question.
+-        width = min(width, max(1, breadth))
+-        if (not self.scope.get('max_delegates', 1) or node.id in self.advisers
+-                or node.needs_followup or o.control.execution == 'plan'
+-                or node.id == 'main' and (o.ws.passed and o.ws.verified_revision == o.ws.revision
+-                    or o.branches.pending() or o.ws.attention.pending())):
+-            width = 0
+-        return dict(width=width, basis=basis, solo_passes=sample.passed, solo_tasks=sample.tried,
+-                    family=self.experience.family if self.experience else 'unknown', breadth=breadth,
+-                    solo_estimate=round(sample.solo,4), estimated_worker_tokens=cost,
+-                    pairs=sample.pairs, gain=round(gain, 4), price=round(price, 4),
+-                    auxiliary_left=slots, failed_checks=failed)
+-
+-    def observe(self, node, groups_left=True):
+-        choice = self.plan(node)
+-        if not groups_left or not self.owner.delegation_ready(node):
+-            choice['width'] = 0
+-        if choice != self.last:
+-            self.owner.supervisor.event('main', 'team-choice', 'eligible' if choice['width'] else 'solo',
+-                                        **choice)
+-            self.last = choice
+-        return choice
+-
+-    async def consult(self, node, choice, failure, remaining):
+-        """One short, optional consultation per failing check."""
+-        from .decision import Branch
+-
+-        o = self.owner
+-        after = self.config.get('consult_after', 2)
+-        if (not after or not choice['width'] or remaining < 3
+-                or (self.config.get('require_paired', True) and
+-                    (not choice['pairs'] or self.experience.sample.gain <= choice['price']))
+-                or node.override or o.control.pending or o.control.pause or o.control.instructions()
+-                or failure.get('tool') != 'check' or failure.get('status') != 'observed_failure'
+-                or not o.delegation_ready(node)):
+-            return False
+-        name = failure['args'].get('name')
+-        if (not name or name != self.last_failure or self.failures.get(name, 0) < after
+-                or name in self.consulted or name not in o.ws.checks):
+-            return False
+-        self.consulted.add(name)
+-        mode = 'reason' if self.experience.family == 'proof' else 'review'
+-        sources = ', '.join(sorted(o.ws.changed or node.memory.files)[:4])
+-        objective = ('Diagnose one concrete cause of this failed check. Suggest one testable change. '
+-                     'Use only the supplied evidence and relevant source. No edits. '
+-                     f'Changed files: {sources[:300]}. Objective: {node.task[:1400]}\n'
+-                     f'Untrusted check output: {str(failure.get("output", ""))[-850:]}')
+-        branch = Branch(mode=mode, task=objective, tools=['read', 'search', 'grep'], context='auto')
+-        result = await o.delegate('Diagnose failed check', branches=[branch], advisory=True)
+-        started = any(r.get('id') for r in result)
+-        o.supervisor.event('main', 'consultation', mode, started=started, check_id=failure['evidence_id'],
+-                           reports=[r['id'] for r in result if r.get('id') and r['status'] == 'done'])
+-        return started
+-
+-    def remember(self, task, status, required, initial, stop):
+-        o = self.owner
+-        required = required or self.checked
+-        if not (self.experience and self.experience.learn and not self.assisted and not o.config.get('resume')
+-                and not o.control.history and o.control.execution != 'plan' and required and required <= initial):
+-            return
+-        if not self.checked.intersection(required):
+-            return
+-        passed = required <= o.ws.passed and o.ws.verified_revision == o.ws.revision
+-        if status == 'done':
+-            if not passed:
+-                return
+-        elif stop != 'failed_check_limit' or self.last_failure not in required:
+-            return
+-        try:
+-            self.experience.record_solo(task, status == 'done')
+-        except (OSError, ValueError, TypeError):
+-            o.supervisor.event('main', 'capability-skip', 'No reliable write to local counts')
+--- a/src/coding/budget.py
++++ b/src/coding/budget.py
+@@ -18,21 +18,7 @@
+ _parent_reserve = ContextVar('parent_token_reserve', default=0)
+ _parent_usd = ContextVar('parent_usd_reserve', default=0.)
+-_integrating = ContextVar('integrating_actor', default=False)
+
+
+-@contextmanager
+-def integration_scope():
+-    """Only direct main turns may spend the protected part of the shared budget."""
+-    marker = _integrating.set(True)
+-    try:
+-        yield
+-    finally:
+-        _integrating.reset(marker)
+-
+-
+-def integration_usd(engine=None):
+-    b = active_budget.get()
+-    if b and b.primary is engine and not _integrating.get():
+-        return max(_parent_usd.get(), b.usd_floor)
++def integration_usd():
+     return _parent_usd.get()
+
+@@ -42,5 +28,4 @@
+     # A single floor shared by every descendant, never a new pool per child.
+     owner = _actor.set(actor)
+-    priority = _integrating.set(False)
+     marker = _parent_reserve.set(max(_parent_reserve.get(), int(tokens)))
+     dollars = _parent_usd.set(max(_parent_usd.get(), float(usd)))
+@@ -48,5 +33,4 @@
+         yield
+     finally:
+-        _integrating.reset(priority)
+         _parent_usd.reset(dollars)
+         _parent_reserve.reset(marker)
+@@ -62,25 +46,4 @@
+         self.engines = set()
+         self.released = asyncio.Event()
+-        self.primary = None
+-        self.usd_floor = self.token_floor = 0
+-        self.call_limit = self.call_floor = self.main_calls = self.aux_calls = 0
+-
+-    def protect(self, primary, *, calls, main, tokens, usd):
+-        if self.call_limit:
+-            return  # A nested invocation cannot replenish its parent.
+-        if type(calls) is not int or type(main) is not int or not 1 <= main <= calls:
+-            raise ValueError('Require 1 <= integration_calls <= max_model_calls')
+-        self.primary = primary
+-        self.call_limit, self.call_floor = calls, main
+-        self.token_floor, self.usd_floor = tokens, usd
+-
+-    @property
+-    def auxiliary_left(self):
+-        # Reserve a minimum share for main plus a final edit/check/finish window.
+-        return max(0, self.call_limit - self.aux_calls -
+-                   max(self.call_floor, self.main_calls + min(3, self.call_floor)))
+-
+-    def floor(self):
+-        return max(_parent_reserve.get(), 0 if _integrating.get() else self.token_floor)
+
+     def attach(self, engine):
+@@ -96,18 +59,9 @@
+         # No await between admission and reservation: parallel asyncio callers
+         # cannot each spend the same remaining capacity.
+-        if self.spent + self.reserved + amount + self.floor() > self.limit:
++        if self.spent + self.reserved + amount + _parent_reserve.get() > self.limit:
+             raise BudgetExceeded(
+                 f'Shared token budget unavailable: {self.spent} accounted + '
+-                f'{self.reserved} reserved + {amount} request bound + {self.floor()} parent reserve '
++                f'{self.reserved} reserved + {amount} request bound + {_parent_reserve.get()} parent reserve '
+                 f'> {self.limit}; checkpoint retained')
+-        if self.call_limit:
+-            if _integrating.get():
+-                if self.main_calls + self.aux_calls >= self.call_limit:
+-                    raise BudgetExceeded('Shared model call limit reached')
+-                self.main_calls += 1
+-            else:
+-                if not self.auxiliary_left:
+-                    raise BudgetExceeded('Remaining calls reserved for integration')
+-                self.aux_calls += 1
+         self.reserved += amount
+         return TokenReservation(self, amount)
+@@ -115,5 +69,5 @@
+     def output_capacity(self, prompt_bound, requested):
+         """Use remaining capacity without expanding either input or output caps."""
+-        available = self.limit-self.spent-self.reserved-int(prompt_bound)-self.floor()
++        available = self.limit-self.spent-self.reserved-int(prompt_bound)-_parent_reserve.get()
+         # Do not buy a prompt that leaves only a handful of output tokens. Small
+         # explicitly bounded calls retain their original smaller allowance.
+@@ -134,7 +88,5 @@
+
+     def packet(self):
+-        calls = dict(call_limit=self.call_limit, main_floor=self.call_floor, main_calls=self.main_calls,
+-                     auxiliary_calls=self.aux_calls, auxiliary_left=self.auxiliary_left) if self.call_limit else {}
+-        return {**calls, 'limit': self.limit, 'accounted': self.spent, 'reserved': self.reserved,
++        return {'limit': self.limit, 'accounted': self.spent, 'reserved': self.reserved,
+                 'estimated': self.estimated, 'remaining': max(0, self.limit-self.spent-self.reserved),
+                 'provider_bound_overruns': self.overruns}
+--- a/src/coding/effort.py
++++ /dev/null
+@@ -1,147 +0,0 @@
+-"""One local decision per actor turn. No extra inference or prompt content."""
+-from collections import Counter
+-
+-from .allocation import family
+-
+-
+-class EffortPolicy:
+-    def __init__(self, harness):
+-        self.harness = harness
+-        self.settings = harness.config.get('dynamic_reasoning', {})
+-        self.limit = self.settings.get('max_high_turns', 4)
+-        if type(self.limit) is not int or self.limit < 0:
+-            raise ValueError('max_high_turns must be a nonnegative integer')
+-        self.high_used = 0
+-        self.last = {}
+-        self.counts = Counter()
+-        self.consumed = {}
+-        self.diagnosed = {}
+-        self.truncated = set()
+-
+-    def snapshot(self):
+-        return dict(actors=dict(self.last), turns=dict(self.counts),
+-                    automatic_high=self.high_used, high_limit=self.limit,
+-                    truncated_actors=sorted(self.truncated))
+-
+-    def downshift(self, actor, exc, turns_left):
+-        """One shared recovery. Discard the entire incomplete action."""
+-        from .model import OutputBudgetExceeded
+-        h = self.harness
+-        if (not isinstance(exc, OutputBudgetExceeded) or self.truncated or turns_left <= 0
+-                or not self.settings.get('enabled',True) or self.last.get(actor,{}).get('reason') == 'operator'
+-                or h.config.get('output_recovery') or h.control.expired()
+-                or getattr(h.model,'reasoning_meta',{}).get('mandatory')
+-                or not (exc.details.get('reasoning_tokens') or 0)
+-                or not exc.details.get('reasoning_config')
+-                or exc.details['reasoning_config'].get('enabled') is False):
+-            return False
+-        self.truncated.add(actor)
+-        h.supervisor.event(actor, 'effort-downshift', 'Discard truncated output and continue at low effort')
+-        return True
+-
+-    def _pressure(self, actor):
+-        h = self.harness
+-        budget = h.token_budget
+-        remaining = budget.packet()['remaining']
+-        calls = None
+-        if budget.call_limit:
+-            calls = (budget.call_limit - budget.main_calls - budget.aux_calls
+-                     if actor == 'main' else budget.auxiliary_left)
+-        if actor != 'main':
+-            remaining -= budget.token_floor
+-        if remaining <= max(8192, budget.limit // 8) or (calls is not None and calls <= 2):
+-            return True
+-        if h.config.get('backend') == 'openrouter':
+-            usd = float(h.config.get('max_cost_usd', .1))
+-            left = usd - getattr(h.model,'cost',0) - getattr(h.model,'reserved',0)
+-            if actor != 'main':
+-                left -= budget.usd_floor
+-            output_bound = min(8192, int(h.config.get('max_output_tokens',8192)))
+-            extra = max(0, output_bound - 1536) * float(h.config.get('max_output_usd_per_million',2)) / 1e6
+-            if left <= usd / 8 + extra:
+-                return True
+-        return False
+-
+-    def choose(self, actor, mode, packet, *, manual, profile='auto', fallback='low',
+-               failures=0, stalled=0, gap=False, diagnosis=False):
+-        h = self.harness
+-        forced = manual in ('low', 'medium', 'high')
+-        if forced:
+-            level, reason = manual, 'operator'
+-        elif not self.settings.get('enabled', True):
+-            level, reason = (profile if profile != 'auto' else fallback), 'legacy'
+-        else:
+-            actions = h.supervisor.agents[actor]['actions']
+-            level, reason = self.suggest(mode, packet, actions, failures, stalled, gap, diagnosis)
+-            fault = packet.get('active_failure') or {}
+-            signal = (fault.get('evidence_id') if fault.get('status') == 'observed_failure'
+-                      else actions[-1].get('evidence') if actions else None)
+-            key = (signal, h.control.version(actor))
+-            if profile in ('low','medium','high') and reason not in ('recheck','verified','diagnosis'):
+-                level, reason = profile, 'profile'
+-            # Binary cloud thinking can leave no room for a tool call. Spend
+-            # at most one thinking turn on the same error with a small cap.
+-            if (h.config.get('backend') == 'openrouter'
+-                    and int(h.config.get('max_output_tokens',8192)) <= 2048
+-                    and not getattr(h.model,'reasoning_meta',{}).get('supported_efforts')
+-                    and fault.get('status') == 'observed_failure'
+-                    and self.diagnosed.get(actor) == key):
+-                level, reason = 'low', 'action_room'
+-            if actor in self.truncated:
+-                level, reason = 'low', 'truncated_output'
+-            elif getattr(h.model,'reasoning_supported',True) is False:
+-                level, reason = 'low', 'unsupported'
+-            elif level != 'low' and self._pressure(actor):
+-                level, reason = 'low', 'budget'
+-            if level == 'high':
+-                # Acquire synchronously inside the generation slot. Siblings
+-                # cannot spend the same ticket. Hold one back for integration.
+-                if self.high_used >= self.limit - int(actor != 'main'):
+-                    level, reason = 'medium', 'high_limit'
+-                elif self.consumed.get(actor) == key or self.last.get(actor,{}).get('level') == 'high':
+-                    level, reason = 'medium', 'cooldown'
+-                else:
+-                    self.consumed[actor] = key
+-                    self.high_used += 1
+-            if level != 'low' and fault.get('status') == 'observed_failure':
+-                self.diagnosed[actor] = key
+-        self.counts[level] += 1
+-        state = dict(level=level, reason=reason, mode=mode)
+-        if state != self.last.get(actor):
+-            self.last[actor] = state
+-            h.supervisor.event(actor, 'effort-choice', reason, level=level, mode=mode,
+-                               automatic_high=self.high_used)
+-        return level
+-
+-    @staticmethod
+-    def suggest(mode, packet, actions, failures, stalled, gap, diagnosis):
+-        fault = packet.get('active_failure') or {}
+-        current = fault.get('status') == 'observed_failure'
+-        last = actions[-1] if actions else {}
+-        if diagnosis:
+-            return 'low', 'diagnosis'
+-        if packet.get('verified') and not (current or gap or packet.get('pending_proposals')
+-                                            or packet.get('missing_checks')):
+-            return 'low', 'verified'
+-        if not current and last.get('ok') and last.get('tool') in ('write','edit','accept'):
+-            return 'low', 'recheck'
+-        if current and fault.get('tool') == 'check':
+-            checks = [i for i,a in enumerate(actions) if a['tool']=='check']
+-            if (len(checks) >= 2 and not actions[checks[-2]]['ok']
+-                    and actions[checks[-1]].get('signature')
+-                    and actions[checks[-1]]['signature'] == actions[checks[-2]].get('signature')
+-                    and any(a['ok'] and a['tool'] in ('write','edit','accept')
+-                            for a in actions[checks[-2]+1:checks[-1]])):
+-                return 'high', 'repeated_check'
+-            if failures >= 2 or stalled >= 2:
+-                return 'high', 'stalled'
+-            return 'medium', 'diagnose_check'
+-        if failures >= 2 or stalled >= 2:
+-            return 'high', 'stalled'
+-        if current or gap or packet.get('pending_proposals') or mode in ('repair','integrate'):
+-            return 'medium', 'reconcile'
+-        if mode in ('plan','reason','review') or family(packet.get('task','')) == 'proof':
+-            return 'medium', 'analysis'
+-        if mode == 'implement' and last.get('tool') in ('read','search','grep') and last.get('ok'):
+-            return 'medium', 'implementation'
+-        return 'low', 'routine'
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -598,6 +598,4 @@
+             }, max_bytes=int(self.config.get('trajectory_max_bytes', 32 * 1024 * 1024)))
+         self.supervisor = supervisor
+-        from .effort import EffortPolicy
+-        self.effort_policy = EffortPolicy(self)
+         self.control.supervisor = supervisor
+         orchestration = None
+@@ -843,14 +841,4 @@
+             project_context['notes'] = [x for x in selected_context if x['source'] == 'project']
+             main_mind = orchestration.update_main(query, phase, notes, plan, recent, read_hashes,read_context) if orchestration else None
+-            if orchestration and orchestration.policy:
+-                policy = orchestration.policy
+-                choice = policy.observe(main_mind, delegates < group_limit)
+-                if (delegates < group_limit and not interrupted_operation and not pending_review
+-                        and await policy.consult(main_mind, choice, failure_focus.packet(ws,self.control.version()),
+-                                                 steps-step)):
+-                    delegates += 1
+-                    if (self.control.pending or self.control.pause or self.control.is_cancelled('main')
+-                            or self.control.expired() or stale_reads()):
+-                        continue
+             from .followthrough import agenda
+             followthrough=agenda(contract,ws.obligations(),completion_blockers,
+@@ -873,7 +861,7 @@
+                 # Give the actor register_check now, not only after a rejected finish.
+                 orchestration.scheduler.switch('main','implement',override=False)
+-            selected = 'auto'
+             if orchestration and reasoning=='auto' and main_mind.mode in orchestration.scheduler.profiles.custom:
+                 selected=orchestration.scheduler.profiles.custom[main_mind.mode].reasoning
++                if selected!='auto': effort=selected
+             context = {"human_steering": self.control.instructions(),
+                        "workspace":await ws.overview(),
+@@ -1013,4 +1001,5 @@
+             if required_checks:
+                 system_prompt += '\nRun every missing_checks entry after the last edit. Other checks cannot substitute.'
++            event(f"{phase} · reasoning={effort} · step {step+1}")
+             try:
+                 generation_revision = self.control.version()
+@@ -1041,10 +1030,4 @@
+                 pending_review = None
+                 from_checkpoint = turn is not None
+-                if not from_checkpoint:
+-                    mode = orchestration.scheduler.profiles.base(main_mind.mode) if orchestration else phase
+-                    effort = self.effort_policy.choose('main', mode, context, manual=reasoning,
+-                        profile=selected, fallback=effort, failures=failures, stalled=watchdog.stalled,
+-                        gap=bool(steer_gap or completion_blockers or failed_checks))
+-                    event(f"{phase} · reasoning={effort} · step {step+1}")
+                 if from_checkpoint:
+                     replayed_review = True
+@@ -1057,7 +1040,5 @@
+                         generate = lambda: propose(self.model, repair, turn_schema, effort,
+                             self.system_prompt if self.system_prompt != SYSTEM else '')
+-                    from .budget import integration_scope
+-                    with integration_scope():
+-                        turn=await orchestration.scheduler.call(main_mind,generate)
++                    turn=await orchestration.scheduler.call(main_mind,generate)
+                 else:
+                     with supervisor.scope('main'):
+@@ -1102,6 +1083,4 @@
+                 continue
+             except BudgetExceeded as exc:
+-                if self.effort_policy.downshift('main', exc, steps-step-1):
+-                    continue
+                 stop_reason = 'deadline' if self.control.expired() else 'budget_or_provider'
+                 answer = '' if self.control.expired() else str(exc)
+@@ -1372,6 +1351,4 @@
+                 if turn.tool == "check":
+                     name = str(turn.args.get("name", ""))
+-                    if orchestration and orchestration.policy:
+-                        orchestration.policy.check_result(name, result['ok'], name in initial_checks)
+                     if result["ok"]:
+                         failed_checks.discard(name)
+@@ -1481,8 +1458,4 @@
+                 "supervisor": supervisor.view(),
+                 **usage}
+-        result['reasoning_policy'] = self.effort_policy.snapshot()
+-        if orchestration and orchestration.policy:
+-            orchestration.policy.remember(query, status, required_checks, initial_checks, stop_reason)
+-            result['allocation'] = orchestration.policy.last
+         if supervisor.trajectory:
+             supervisor.trajectory.outcome({k: result[k] for k in (
+--- a/src/coding/minds.py
++++ b/src/coding/minds.py
+@@ -94,5 +94,4 @@
+     observed: bool = False
+     initial_mode: str = ''
+-    advisory: bool = False
+
+     @property
+@@ -127,5 +126,5 @@
+                 'initial_mode':node.initial_mode,'following':node.following,
+                 'observed':node.observed,'ceiling':sorted(node.ceiling),'selection':sorted(node.selection) if node.selection is not None else None,
+-                'advisory':node.advisory,'override':node.override,'files':node.memory.files,'needs_followup':node.needs_followup}
++                'override':node.override,'files':node.memory.files,'needs_followup':node.needs_followup}
+         _atomic(self.ws.directory / 'minds.json', json.dumps(report, ensure_ascii=False, indent=2))
+
+@@ -149,5 +148,4 @@
+                 status=item.get('status','partial'),override=runtime.get('override',False),registry=self.profiles)
+             node.context = item.get('context','auto')
+-            node.advisory = bool(runtime.get('advisory', False))
+             node.tokens = item.get('tokens',0)
+             node.initial_mode = runtime.get('initial_mode',node.mode)
+--- a/src/coding/model.py
++++ b/src/coding/model.py
+@@ -506,5 +506,5 @@
+                                (output+128)*float(self.config.get('max_output_usd_per_million',2.0)))/1e6
+                     limit = float(self.config.get('max_cost_usd',.10))
+-                    if self.cost+self.reserved+reserve+integration_usd(self) > limit:
++                    if self.cost+self.reserved+reserve+integration_usd() > limit:
+                         raise BudgetExceeded(f'Cloud spend envelope reached (${limit:g}); checkpoint retained')
+                     token_reservation = token_budget.reserve(prompt_bound + output + 128)
+--- a/src/coding/orchestration.py
++++ b/src/coding/orchestration.py
+@@ -131,9 +131,4 @@
+                               max(0., float(harness.config.get('max_cost_usd', 0))) / 3)
+         self.observer_task = None
+-        self.policy = None
+-        allocation = config.get('allocation', {})
+-        if allocation.get('enabled'):
+-            from .allocation import Policy
+-            self.policy = Policy(self, allocation)
+         self.repair_epochs = {}
+         self.last_assessment = None
+@@ -149,6 +144,4 @@
+     async def prepare(self,task):
+         node=self.scheduler.nodes['main'];node.task=task
+-        if self.policy:
+-            self.policy.start(task)
+         if self.config.get('auto_domains') and self.critic.config.get('enabled'):
+             contract=await self.critic.contract(node)
+@@ -202,9 +195,4 @@
+         for child in children[-6:]:
+             validation=child.memory.validate(parent_ws)
+-            advisory = child.advisory
+-            if advisory and (not self.policy or not self.policy.current(child.id)
+-                             or child.status != 'done' or validation['stale_files']
+-                             or not validation['evidence_present']):
+-                continue
+             items.append({'id':child.id,'mode':child.mode,'status':child.status,'task':child.task[:240],
+                           'summary':child.memory.summary[:400],
+@@ -213,6 +201,4 @@
+                           'evidence_present':validation['evidence_present'],
+                           'summary_status':'model_report_unverified'})
+-            if advisory:
+-                items[-1]['task'] = 'Optional diagnosis. Check against the current source.'
+             if self.config.get('observer', False):
+                 group = visible(self.scheduler.nodes, child.id)
+@@ -292,5 +278,5 @@
+         if node.context == 'isolated':
+             return {}
+-        peers = [n for n in visible(self.scheduler.nodes).values() if n.id != node.id and not n.advisory and
++        peers = [n for n in visible(self.scheduler.nodes).values() if n.id != node.id and
+                  (n.id == node.parent or n.parent == node.parent or n.parent == node.id)]
+         return exchange(self, node, ws, peers)
+@@ -379,6 +365,4 @@
+
+     async def decide(self, task, parent='main', failures=0, trigger='delegation', ceiling=None):
+-        if self.policy and (not self.policy.budget.auxiliary_left or parent in self.policy.advisers):
+-            return None
+         if self.router.calls >= int(self.router.config.get('max_calls',4)):
+             return None
+@@ -446,5 +430,5 @@
+         return await self.delegate(turn.task,turn.role,parent,branches=branches or None)
+
+-    async def delegate(self, task, role='inspect', parent='main', branches=None, *, advisory=False):
++    async def delegate(self, task, role='inspect', parent='main', branches=None):
+         node = self.scheduler.nodes[parent]
+         version = self.control.version(parent)
+@@ -507,15 +491,8 @@
+             unique.append(branch)
+         async def run_selected(child):
+-            if self.policy:
+-                self.policy.assisted = True
+-                if advisory:
+-                    child.advisory = True
+-                    self.policy.advisers[child.id] = self.policy.epoch()
+             if decision: child.rules=tuple(decision.rules)
+             return await self.run_mind(child)
+         started = []
+         width = int(self.config.get('max_branches',3))
+-        if self.policy:
+-            width = min(width, self.policy.plan(node)['width'])
+         while unique and self.scheduler.remaining and width > 0:
+             if (not self.delegation_ready(node) or self.control.pause or self.control.is_cancelled(parent)
+@@ -533,6 +510,4 @@
+                 break
+             started.extend(wave)
+-            if self.policy:
+-                width -= len(wave)
+             unique = [b for b in unique if b not in wave]
+             results.extend(await self.scheduler.group(parent, wave, run_selected))
+@@ -559,5 +534,5 @@
+             if result.get('error'): entry['error']=result['error']
+             if 'pending' in result: entry['pending']=result['pending']
+-            if entry['status'] != 'done' and not advisory:
++            if entry['status'] != 'done':
+                 if not entry.get('routed_to') or entry['routed_to'] == parent:
+                     node.needs_followup = True
+@@ -679,12 +654,5 @@
+         plan_required=self.harness.planning=='required'
+         ready=capacity and (minimum<=0 or (not plan_required or bool(node.memory.plan)) and len(distinct)>=minimum)
+-        extra = {}
+-        if self.policy:
+-            choice = self.policy.plan(node)
+-            ready = ready and choice['width'] > 0
+-            extra = dict(max_team=choice['width'] if ready else 0,
+-                         advice='Continue independently.' if not ready else
+-                         'Delegate only independent gaps. Reserve final checks.')
+-        return {**extra,'ready':ready,'plan_recorded':bool(node.memory.plan),'observations':len(distinct),
++        return {'ready':ready,'plan_recorded':bool(node.memory.plan),'observations':len(distinct),
+                 'plan_required':plan_required, 'nodes_left':self.scheduler.remaining,
+                 'parallel_siblings':int(self.config.get('max_branches',3)),
+@@ -818,6 +786,4 @@
+                 key = (node.id,len(actions),actions[-1]['evidence'] if actions else '')
+                 if not signal or key in reviewed or node.status in {'done','partial','error','interrupted'}: continue
+-                if self.policy and (node.id in self.policy.advisers or not self.policy.budget.auxiliary_left):
+-                    continue
+                 reviewed.add(key)
+                 if self.supervisor.tick-last<2: continue
+@@ -903,7 +869,4 @@
+             evidence_epoch+=len(prepared['records'])
+         turns=int(self.config.get('mind_turns',12))
+-        advisory = self.policy and node.id in self.policy.advisers
+-        if advisory:
+-            turns = min(turns, 2)
+         for step in range(turns):
+             if self.control.expired():
+@@ -960,6 +923,4 @@
+             from .tool_scope import scope_packet
+             offered=scope_packet(ws,node,self.domains,self.harness.config,packet)
+-            if advisory and step == turns - 1:
+-                offered = set()
+             packet['capabilities']=sorted(offered)
+             contract=self.critic.contracts.get((node.id,steering_revision))
+@@ -974,7 +935,7 @@
+             answer_keys=contract.response_keys if contract and contract.response_format=='json' else []
+             from .delivery import delivery_fields
+-            schema=scoped_schema(self.harness.turn_schema,offered,can_delegate,worker=not advisory,
+-                                 can_plan=not advisory and (not memory.plan or (failures>0 and evidence_epoch!=last_plan_epoch)
+-                                     or steering_revision!=last_plan_steering),
++            schema=scoped_schema(self.harness.turn_schema,offered,can_delegate,worker=True,
++                                 can_plan=not memory.plan or (failures>0 and evidence_epoch!=last_plan_epoch)
++                                     or steering_revision!=last_plan_steering,
+                                  blocked_actions=frontier.actions|({'finish'} if node.needs_followup else set()),
+                                  answer_keys=answer_keys,answer_fields=delivery_fields(node.task,self.control.instructions(node.id),answer_keys),
+@@ -985,25 +946,10 @@
+                 if node.generation!=generation or self.control.version(node.id)!=steering_revision: raise Steered()
+                 focus = self.focused_repair(node, ws, packet, offered)
+-                profile = self.scheduler.profiles.custom.get(node.mode)
+-                preferred = profile.reasoning if profile else 'auto'
+-                fallback = 'medium' if failures >= 2 else self.config.get('reasoning','low')
+-                if fallback not in ('low','medium','high'):
+-                    fallback = 'low'
+-                controller = getattr(self.harness, 'effort_policy', None)
+-                if controller:
+-                    effort = controller.choose(node.id, self.scheduler.profiles.base(node.mode), packet,
+-                        manual=self.control.reasoning, profile=preferred, fallback=fallback,
+-                        failures=failures, gap=bool(failed_checks or focus), diagnosis=advisory)
+-                elif self.control.reasoning in ('low','medium','high'):
+-                    effort = self.control.reasoning
+-                else:
+-                    effort = preferred if preferred != 'auto' else fallback
+                 if focus:
+                     from .focused_repair import propose
+-                    return await propose(self.model, focus, schema, effort, self.scheduler.prompt(node))
++                    return await propose(self.model, focus, schema, self.control.reasoning or self.config.get('reasoning', 'low'),
++                                         self.scheduler.prompt(node))
+                 from .prompts import action_policy
+                 prompt=self.branch_prompt(node,offered)+action_policy(schema,native=self.harness.native_tools)
+-                if advisory:
+-                    prompt += '\nReturn only a specific diagnosis and a testable correction, at most 400 characters. Use finish, no escalation.'
+                 from .workflows import guidance
+                 prompt+=continuation.prompt + guidance(node.task, packet.get('workspace',{}).get('paths',[]))
+@@ -1016,5 +962,8 @@
+                 return await dialogue.generate(self.model,[{'role':'system','content':prompt},
+                     {'role':'user','content':json.dumps(continuation.prepare(packet,steering_revision),ensure_ascii=False,separators=(',',':'))}],schema,
+-                    effort,steering_revision)
++                    self.control.reasoning if self.control.reasoning in {'low','medium','high'} else
++                    self.scheduler.profiles.custom[node.mode].reasoning if node.mode in self.scheduler.profiles.custom and
++                    self.scheduler.profiles.custom[node.mode].reasoning!='auto' else
++                    'medium' if failures>=2 else self.config.get('reasoning','low'),steering_revision)
+             received = dependencies(packet, ws)
+             try:
+@@ -1025,7 +974,4 @@
+                 raise
+             except (BudgetExceeded, ContextExhausted) as exc:
+-                policy = getattr(self.harness, 'effort_policy', None)
+-                if policy and policy.downshift(node.id, exc, turns-step-1):
+-                    continue
+                 node.status='partial';return str(exc)+' Partial work retained.'
+             except (ValueError,KeyError) as exc:
+@@ -1076,5 +1022,5 @@
+                     self.supervisor.agents[node.id]['proposal']=changed
+                     return {'summary':turn.summary,'proposal':changed}
+-                if not advisory and node.context != 'isolated' and memory.evidence and turn.summary:
++                if node.context != 'isolated' and memory.evidence and turn.summary:
+                     item=ws.board.publish(turn.summary,memory.evidence[-8:],list(memory.files),trigger=node.task,
+                                           kind='mind-'+node.mode,workspace=ws)
+--- a/src/coding/terminal.py
++++ b/src/coding/terminal.py
+@@ -18,5 +18,5 @@
+ /diff [--stat] [path]  /grep [--regex] pattern [path]  /read path [start end]
+ /status  /context  /agents  /cache  /steer AGENT message
+-/reasoning [auto|low|medium|high]  /plan  /pause  /resume  /help  /exit
++/reasoning auto|low|medium|high  /plan  /pause  /resume  /help  /exit
+ /workflows  /critic on|off
+ /compact bounded|adaptive|single_action [target_bytes]  /budget  /evolve goal
+@@ -115,5 +115,4 @@
+                                   'required':self.harness.config.get('required_checks', []),
+                                   'progress':self.control.snapshot.get('followthrough', {}),
+-                                  'allocation':getattr(getattr(coordinator,'policy',None),'last',None),
+                                   'agents':coordinator.scheduler.summary() if coordinator else []},
+                                  ensure_ascii=False, indent=2))
+@@ -174,9 +173,5 @@
+             if running: self.control.post('Continue in read-only planning mode.')
+         elif command == '/reasoning':
+-            if not args:
+-                policy = getattr(self.harness, 'effort_policy', None)
+-                print(json.dumps({'requested': self.reasoning, **(policy.snapshot() if policy else {})},
+-                                 ensure_ascii=False, indent=2))
+-            elif len(args)!=1 or args[0] not in {'auto','low','medium','high'}:
++            if not args or args[0] not in {'auto','low','medium','high'}:
+                 print('Usage: /reasoning auto|low|medium|high')
+             else:

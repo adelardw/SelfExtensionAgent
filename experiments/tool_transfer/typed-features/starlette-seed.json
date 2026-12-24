@@ -1,0 +1,177 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Merge query string updates into a URL while preserving order and handling removals",
+        "examples": [
+          {
+            "expected": {
+              "base": "https://example.com",
+              "pairs": [
+                [
+                  "a",
+                  "x"
+                ],
+                [
+                  "b",
+                  "2"
+                ]
+              ]
+            },
+            "input": {
+              "updates": {
+                "a": [
+                  "x"
+                ]
+              },
+              "url": "https://example.com?a=1&b=2"
+            }
+          },
+          {
+            "expected": {
+              "base": "https://example.com",
+              "pairs": [
+                [
+                  "b",
+                  "2"
+                ],
+                [
+                  "c",
+                  "z"
+                ]
+              ]
+            },
+            "input": {
+              "updates": {
+                "a": null,
+                "c": [
+                  "z"
+                ]
+              },
+              "url": "https://example.com?a=1&b=2"
+            }
+          }
+        ],
+        "js_body": "const url = data.url;\nconst updates = data.updates;\nconst parts = url.split('?');\nlet base = parts[0];\nlet query = parts.length > 1 ? parts[1] : '';\nif (!query) {\n    return { base, pairs: [] };\n}\nconst pairs = [];\nfor (const [key, value] of new URLSearchParams(query)) {\n    if (updates && updates.hasOwnProperty(key)) {\n        const vals = updates[key];\n        if (vals === null || vals.length === 0) continue;\n        for (const v of vals) {\n            pairs.push([key, v]);\n        }\n    } else {\n        pairs.push([key, value]);\n    }\n}\nif (updates) {\n    for (const key in updates) {\n        const vals = updates[key];\n        if (vals === null || vals.length === 0) continue;\n        for (const v of vals) {\n            pairs.push([key, v]);\n        }\n    }\n}\nreturn { base, pairs };",
+        "name": "merge_query"
+      },
+      "ok": false,
+      "output": "JSException ReferenceError: URLSearchParams is not defined\n    at solve (<input>:12:32)\n    at <eval> (<input>:34:23)",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Merge query string updates into a URL while preserving order and handling removals",
+        "examples": [
+          {
+            "expected": {
+              "base": "https://example.com",
+              "pairs": [
+                [
+                  "a",
+                  "x"
+                ],
+                [
+                  "b",
+                  "2"
+                ]
+              ]
+            },
+            "input": {
+              "updates": {
+                "a": [
+                  "x"
+                ]
+              },
+              "url": "https://example.com?a=1&b=2"
+            }
+          },
+          {
+            "expected": {
+              "base": "https://example.com",
+              "pairs": [
+                [
+                  "b",
+                  "2"
+                ],
+                [
+                  "c",
+                  "z"
+                ]
+              ]
+            },
+            "input": {
+              "updates": {
+                "a": null,
+                "c": [
+                  "z"
+                ]
+              },
+              "url": "https://example.com?a=1&b=2"
+            }
+          }
+        ],
+        "js_body": "const url = data.url;\nconst updates = data.updates;\nconst parts = url.split('?');\nlet base = parts[0];\nlet query = parts.length > 1 ? parts[1] : '';\nif (!query) {\n    return { base, pairs: [] };\n}\nconst pairs = [];\nfor (const [key, value] of new URLSearchParams(query)) {\n    if (updates && updates.hasOwnProperty(key)) {\n        const vals = updates[key];\n        if (vals === null || vals.length === 0) continue;\n        for (const v of vals) {\n            pairs.push([key, v]);\n        }\n    } else {\n        pairs.push([key, value]);\n    }\n}\nif (updates) {\n    for (const key in updates) {\n        const vals = updates[key];\n        if (vals === null || vals.length === 0) continue;\n        for (const v of vals) {\n            pairs.push([key, v]);\n        }\n    }\n}\nreturn { base, pairs };",
+        "name": "merge_query"
+      },
+      "ok": false,
+      "output": "JSException ReferenceError: URLSearchParams is not defined\n    at solve (<input>:12:32)\n    at <eval> (<input>:34:23)",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 8, in <module>\n    v=patch(u,{'a':['two','3']})\n  File \"/privatePROJECT/starlette/query_patch.py\", line 73, in patch\n    return URL(result.geturl())\n           ^^^\nNameError: name 'URL' is not defined. Did you mean: 'url'?\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 7,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "starlette",
+  "elapsed": 11.141,
+  "exported": [],
+  "label": "seed",
+  "mode": "project",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Query string patching utilities for Starlette URLs.\"\"\"\n\nfrom starlette.datastructures import URL\nfrom typing import Any, Dict, List, Optional, Tuple\n\n\ndef patch(url: \"URL\", updates: Dict[str, Optional[List[str]]]) -> \"URL\":\n    \"\"\"Patch query parameters of a URL.\n    \n    Args:\n        url: A starlette.datastructures.URL object.\n        updates: An insertion-ordered dict mapping parameter names to \n                 either None (remove), empty list (remove), or a list of values.\n    \n    Returns:\n        A new URL with the patched query string. Original inputs are not mutated.\n    \"\"\"\n    from urllib.parse import SplitResult, parse_qsl, urlencode, urlsplit\n    \n    # Parse the URL into components\n    parsed = urlsplit(str(url))\n    \n    # Extract and preserve the base (scheme + netloc + path)\n    base = f\"{parsed.scheme}://{parsed.netloc}{parsed.path}\"\n    \n    # Handle fragment separately\n    fragment = parsed.fragment if parsed.fragment else \"\"\n    \n    # Parse existing query parameters, preserving order\n    query_pairs: List[Tuple[str, str]] = []\n    if parsed.query:\n        # Use parse_qsl with keep_blank_values=True to preserve empty values\n        query_pairs = [\n            (key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)\n        ]\n    \n    # Build the updated pairs list\n    updated_pairs: List[Tuple[str, str]] = []\n    \n    # First, add all original pairs that are NOT being removed/updated\n    for key, value in query_pairs:\n        if key in updates:\n            vals = updates[key]\n            # If updates[key] is None or empty list, skip this key\n            if vals is None or len(vals) == 0:\n                continue\n            # Otherwise, we'll replace it below\n        else:\n            # Keep original pair as-is\n            updated_pairs.append((key, value))\n    \n    # Now process the updates in their specified order\n    for key, vals in updates.items():\n        if vals is None or len(vals) == 0:\n            continue\n        for v in vals:\n            updated_pairs.append((key, v))\n    \n    # Reconstruct the query string\n    if updated_pairs:\n        new_query = urlencode(updated_pairs, doseq=True)\n    else:\n        new_query = \"\"\n    \n    # Reconstruct the URL\n    result = SplitResult(\n        scheme=parsed.scheme,\n        netloc=parsed.netloc,\n        path=parsed.path,\n        query=new_query,\n        fragment=parsed.fragment\n    )\n    \n    return URL(result.geturl())\n",
+  "source_hash": "81969761d3955a015a22c53aa83f85fefaf686162e32a4c12a880af0b9e4adf5",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00231718,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 7,
+    "tokens": 26388,
+    "tokens_in": 24533,
+    "tokens_out": 1855,
+    "truncated_outputs": 0
+  }
+}

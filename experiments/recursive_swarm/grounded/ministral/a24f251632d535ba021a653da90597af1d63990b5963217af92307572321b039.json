@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\nclass Predictor:\n    def __init__(self):\n        self.mean_pixels = None\n        self.std_pixels = None\n        self.mean_noise = None\n        self.std_noise = None\n        self.mean_constant = None\n        self.std_constant = None\n        self.label_to_idx = {}\n        self.idx_to_label = {}\n        self.X_train = None\n\n    def fit(self, X, y):\n        X = X.copy()\n        n_samples, n_features = X.shape\n        \n        # Pixel normalization\n        self.mean_pixels = np.mean(X[:, :64], axis=0)\n        self.std_pixels = np.std(X[:, :64], axis=0)\n        self.std_pixels[np.isnan(self.std_pixels)] = 1.0\n\n        # Noise normalization\n        self.mean_noise = np.mean(X[:, 64:72], axis=0)\n        self.std_noise = np.std(X[:, 64:72], axis=0)\n        self.std_noise[np.isnan(self.std_noise)] = 1.0\n\n        # Constant normalization\n        self.mean_constant = np.mean(X[:, 72:], axis=0)\n        self.std_constant = np.std(X[:, 72:], axis=0)\n        self.std_constant[np.isnan(self.std_constant)] = 1.0\n\n        # Label mapping\n        unique_labels = np.unique(y)\n        self.label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n        self.idx_to_label = {idx: label for label, idx in self.label_to_idx.items()}\n        self.X_train = X\n\n    def predict(self, X_test):\n        X_test = X_test.copy()\n        \n        # Normalize pixel columns\n        pixel_cols = (X_test[:, :64] - self.mean_pixels) / self.std_pixels\n        \n        # Normalize noise columns\n        noise_cols = (X_test[:, 64:72] - self.mean_noise) / self.std_noise\n        \n        # Normalize constant columns\n        constant_cols = (X_test[:, 72:] - self.mean_constant) / self.std_constant\n        \n        # Combine features\n        combined = np.hstack((pixel_cols, noise_cols, constant_cols))\n        \n        # Vectorized nearest neighbor search\n        dists = np.sum((combined[:, None, :] - self.X_train[None, :, :])**2, axis=2)\n        nearest = np.argmin(dists, axis=1)\n        return np.array([self.idx_to_label[idx] for idx in nearest])",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0002157,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 2157
+  }
+}

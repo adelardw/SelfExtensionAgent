@@ -1,0 +1,107 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse a duration string like '1h30m45s' into total seconds, returning None on invalid format",
+        "js_body": "const units = {h: 3600, m: 60, s: 1};\nlet total = 0;\nlet lastUnit = null;\nfor (const [unit, mult] of Object.entries(units)) {\n  const match = data.match(new RegExp(`\\\\b${unit}\\\\s*([0-9]+)`, 'g'));\n  if (!match) continue;\n  const num = parseInt(match[1], 10);\n  if (num === 0) continue;\n  if (lastUnit !== null && unit >= lastUnit) return null;\n  lastUnit = unit;\n  total += num * mult;\n}\nreturn total;",
+        "name": "parse_duration",
+        "tests": "[[\"1h30m\", 5400], [\"1h\", 3600]]"
+      },
+      "ok": false,
+      "output": "Example 1 failed. Got 0, expected 5400. Fix the logic or the example.",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse a duration string like '1h30m45s' into total seconds, returning None on invalid format",
+        "js_body": "const units = {h: 3600, m: 60, s: 1};\nlet total = 0;\nlet lastUnit = null;\nconst matches = [...data.matchAll(/(\\d+)([hms])/gi)];\nfor (const [full, num, unit] of matches) {\n  const mult = units[unit.toLowerCase()];\n  if (!mult) return null;\n  if (lastUnit !== null && unit.toLowerCase() >= lastUnit) return null;\n  lastUnit = unit.toLowerCase();\n  total += parseInt(num, 10) * mult;\n}\nreturn total;",
+        "name": "parse_duration",
+        "tests": "[[\"1h30m\", 5400], [\"1h\", 3600]]"
+      },
+      "ok": false,
+      "output": "Example 1 failed. Got null, expected 5400. Fix the logic or the example.",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    }
+  ],
+  "admissions": 12,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "click",
+  "elapsed": 23.28,
+  "exported": [],
+  "label": "project",
+  "mode": "project",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Window parameter type for click.\"\"\"\n\nimport re\nfrom typing import Optional, Tuple, Union\n\nfrom .exceptions import BadParameter\nfrom .types import ParamType\n\n\nclass Window(ParamType):\n    \"\"\"A window of time specified as two durations separated by '..'.\n    \n    Example: '2m..1h' converts to (120, 3600)\n    \"\"\"\n    \n    name = 'window'\n    \n    def convert(self, value, param, ctx):\n        \"\"\"Convert a window string to a tuple of (low_seconds, high_seconds).\"\"\"\n        if not isinstance(value, str):\n            raise BadParameter(f'{self.name} requires a string, not {type(value).__name__}', ctx=ctx, param=param)\n        \n        # Split by '..' with optional whitespace around it\n        parts = value.split('..')\n        if len(parts) != 2:\n            raise BadParameter(f'{self.name} requires exactly one \"..\" separator', ctx=ctx, param=param)\n        \n        low_str, high_str = parts\n        \n        # Strip whitespace from endpoints\n        low_str = low_str.strip()\n        high_str = high_str.strip()\n        \n        if not low_str or not high_str:\n            raise BadParameter(f'{self.name} requires non-empty durations', ctx=ctx, param=param)\n        \n        low_seconds = self._parse_duration(low_str)\n        high_seconds = self._parse_duration(high_str)\n        \n        if low_seconds is None or high_seconds is None:\n            raise BadParameter(f'{self.name} has invalid duration format', ctx=ctx, param=param)\n        \n        if low_seconds > high_seconds:\n            raise BadParameter(f'{self.name} requires LOW <= HIGH', ctx=ctx, param=param)\n        \n        return (low_seconds, high_seconds)\n    \n    def _parse_duration(self, duration_str: str) -> Optional[int]:\n        \"\"\"Parse a duration string like '1h30m45s' into total seconds.\n        \n        Units must be strictly descending (h > m > s), no repeats.\n        Only ASCII digits allowed in numbers.\n        Whitespace not allowed within duration.\n        \"\"\"\n        # Pattern: digits followed by unit (h, m, or s), repeated\n        # No whitespace within the duration string itself\n        pattern = r'^(\\d+[hms])(\\d+[hms])*(\\d+[hms])?$'\n        \n        match = re.match(pattern, duration_str)\n        if not match:\n            return None\n        \n        groups = match.groups()\n        total_seconds = 0\n        \n        # Process each group - ensure strictly descending order\n        prev_unit = None\n        for i, group in enumerate(groups):\n            if group is None:\n                continue\n            num_part, unit = group[:-1], group[-1]\n            num = int(num_part)\n            \n            # Check for repeat units (not strictly descending)\n            if unit == prev_unit:\n                return None\n            \n            # Check for ascending order (must be strictly descending)\n            if prev_unit is not None and unit < prev_unit:\n                return None\n            \n            # Convert to seconds based on unit\n            if unit == 'h':\n                total_seconds += num * 3600\n            elif unit == 'm':\n                total_seconds += num * 60\n            else:  # 's'\n                total_seconds += num\n            \n            prev_unit = unit\n        \n        return total_seconds\n        if not match:\n            return None\n        \n        groups = match.groups()\n        units_seen = set()\n        last_unit_order = 3  # s=3, m=2, h=1\n        \n        total = 0\n        \n        for group in groups:\n            if not group:\n                continue\n            \n            # Parse each token in this group (should be just one per group due to pattern)\n            tokens = re.findall(r'(\\d+)([hms])', group)\n            \n            for num_str, unit in tokens:\n                unit_lower = unit.lower()\n                \n                # Check for duplicate units\n                if unit_lower in units_seen:\n                    return None\n                \n                # Check descending order\n                unit_order = {'h': 1, 'm': 2, 's': 3}[unit_lower]\n                if unit_order >= last_unit_order:\n                    return None\n                \n                units_seen.add(unit_lower)\n                last_unit_order = unit_order\n                \n                try:\n                    num = int(num_str)\n                except ValueError:\n                    return None\n                \n                mult = {'h': 3600, 'm': 60, 's': 1}[unit_lower]\n                total += num * mult\n        \n        return total\n    \n    def shell_complete(self, ctx, param, incomplete):\n        \"\"\"No shell completion for windows.\"\"\"\n        return []\n",
+  "source_hash": "6bb23cf24dac944d1dbf6cc2893db468248cf84ba2dc24c01952f6d516bdbcd2",
+  "stage": 2,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 2432,
+    "calls": 12,
+    "cost": 0.00394326,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2524,
+    "reasoning_usage_calls": 12,
+    "tokens": 43562,
+    "tokens_in": 37033,
+    "tokens_out": 6529,
+    "truncated_outputs": 0
+  }
+}

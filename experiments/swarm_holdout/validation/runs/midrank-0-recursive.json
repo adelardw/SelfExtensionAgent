@@ -1,0 +1,83 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Empirical mid-distribution transform for float matrices with NaNs.\"\"\"\n\nimport numpy as np\n\n\ndef transform(X, Z):\n    \"\"\"\n    Empirical mid-distribution transform for float matrices with NaNs.\n\n    For each column, uses only non-NaN training values. For each query value,\n    outputs (number strictly smaller + half the number equal) divided by the\n    number of valid training values. If the training column is all missing,\n    returns 0.5 for nonmissing queries. Preserves query NaNs.\n\n    Parameters\n    ----------\n    X : ndarray of shape (n_samples_train, n_features)\n        Training data.\n    Z : ndarray of shape (n_samples_query, n_features)\n        Query data.\n\n    Returns\n    -------\n    out : ndarray of shape (n_samples_query, n_features)\n        Transformed query matrix.\n    \"\"\"\n    # Handle empty query batch\n    if Z.size == 0:\n        return Z.astype(np.float64)\n\n    # Ensure float64 output\n    Z_out = Z.astype(np.float64)\n\n    n_features = Z.shape[1]\n\n    for i in range(n_features):\n        col_X = X[:, i]\n        col_Z = Z_out[:, i]\n\n        # Get valid training values (non-NaN)\n        valid_mask = ~np.isnan(col_X)\n        n_valid = valid_mask.sum()\n\n        if n_valid == 0:\n            # All training values are NaN, return 0.5 for non-NaN queries\n            Z_out[col_Z != np.nan, i] = 0.5\n            continue\n\n        # Get valid query values\n        valid_query_mask = ~np.isnan(col_Z)\n\n        if not valid_query_mask.any():\n            continue\n\n        # Get sorted valid training values\n        valid_X = col_X[valid_mask]\n        sorted_X = np.sort(valid_X)\n\n        # For each query value, find position in sorted training values\n        # searchsorted with side='left' gives index of first element >= query\n        ranks_left = np.searchsorted(sorted_X, col_Z[valid_query_mask], side='left')\n\n        # Count how many training values equal each query value\n        # Use broadcasting to compare all sorted values against each query\n        counts_equal = np.zeros(len(col_Z[valid_query_mask]), dtype=np.int64)\n        for j, q in enumerate(col_Z[valid_query_mask]):\n            counts_equal[j] = np.sum(sorted_X == q)\n\n        # Mid-rank: (strictly_smaller + equal/2) / n_valid\n        # strictly_smaller = ranks_left (since left gives first >= position)\n        mid_ranks = (ranks_left + counts_equal / 2.0) / n_valid\n\n        Z_out[valid_query_mask, i] = mid_ranks\n\n    return Z_out\n",
+  "arm": "recursive",
+  "case": "midrank",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "bcfce418bd2360fe76ed4b7da460f80d76fe8e0dc349c33815b82b459005b314",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 1,
+      "digest": "bcfce418bd2360fe76ed4b7da460f80d76fe8e0dc349c33815b82b459005b314",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 3,
+      "failed": [],
+      "kind": "challenge"
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "bcfce418bd2360fe76ed4b7da460f80d76fe8e0dc349c33815b82b459005b314",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/midrank.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.143,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00074006,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1047,
+    "tokens": 7821,
+    "tokens_in": 5939,
+    "tokens_out": 1882,
+    "truncated_outputs": 0
+  }
+}

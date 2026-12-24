@@ -1,0 +1,133 @@
+{
+  "activity": {
+    "preview": 4,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Query-level weighted ranking metrics for binary classification.\n\nThis module implements query-level weighted ranking metrics for binary classification\nsupporting ties without arbitrary tie breaking.\n\"\"\"\nfrom typing import Optional, Tuple\n\nimport numpy as np\n\nfrom sklearn.metrics import average_precision_score, roc_auc_score\n\n\ndef query_metrics(y, scores, weights) -> Optional[Tuple[float, float]]:\n    \"\"\"Compute weighted average precision and weighted ROC AUC for a query.\n\n    Parameters\n    ----------\n    y : ndarray of shape (n_samples,)\n        Binary ground truth labels (0 or 1).\n    scores : ndarray of shape (n_samples,)\n        Prediction scores.\n    weights : ndarray of shape (n_samples,)\n        Positive finite sample weights.\n\n    Returns\n    -------\n    tuple (weighted_ap, weighted_auc) or None\n        Weighted average precision and weighted ROC AUC if both classes are present.\n        Returns None if either class label 0 or 1 is absent.\n\n    Notes\n    -----\n    Ties in scores are handled without arbitrary tie breaking by using the\n    underlying sklearn metrics which are stable with respect to ties.\n    \"\"\"\n    # Check that inputs are 1-D and finite\n    if y.ndim != 1 or scores.ndim != 1 or weights.ndim != 1:\n        raise ValueError(\"y, scores, and weights must be 1-D arrays\")\n    if y.shape != scores.shape or y.shape != weights.shape:\n        raise ValueError(\"y, scores, and weights must have the same shape\")\n\n    # Check that weights are positive finite\n    if not np.all(np.isfinite(weights)) or np.any(weights <= 0):\n        raise ValueError(\"weights must be positive finite numbers\")\n\n    # Check that scores are finite\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"scores must be finite\")\n\n    # Check binary labels\n    unique_labels = np.unique(y)\n    if not (set(unique_labels).issubset({0, 1})):\n        raise ValueError(\"y must contain only 0 and 1 labels\")\n    if len(unique_labels) < 2:\n        # Only one class present\n        return None\n\n    # Compute weighted average precision and weighted ROC AUC\n    # average_precision_score and roc_auc_score support sample_weight\n    weighted_ap = average_precision_score(y, scores, sample_weight=weights)\n    weighted_auc = roc_auc_score(y, scores, sample_weight=weights)\n    return (weighted_ap, weighted_auc)\n\n\ndef macro_metrics(y, scores, weights, groups) -> Tuple[float, float, int]:\n    \"\"\"Compute macro-averaged weighted ranking metrics over groups.\n\n    Parameters\n    ----------\n    y : ndarray of shape (n_samples,)\n        Binary ground truth labels (0 or 1).\n    scores : ndarray of shape (n_samples,)\n        Prediction scores.\n    weights : ndarray of shape (n_samples,)\n        Positive finite sample weights.\n    groups : ndarray of shape (n_samples,)\n        Integer group IDs.\n\n    Returns\n    -------\n    tuple (mean_ap, mean_auc, valid_group_count)\n        Mean weighted average precision and mean weighted ROC AUC over valid groups,\n        and the number of valid groups. A group is valid if it contains both classes\n        (i.e., query_metrics returns not None for that group).\n\n    Raises\n    ------\n    ValueError\n        If no group is valid (i.e., all groups are invalid or input is empty).\n    \"\"\"\n    if len(y) == 0:\n        raise ValueError(\"Input arrays cannot be empty\")\n\n    # Group indices by group ID\n    unique_groups = np.unique(groups)\n    aps = []\n    aucs = []\n    valid_groups = 0\n\n    for g in unique_groups:\n        mask = groups == g\n        y_g = y[mask]\n        scores_g = scores[mask]\n        weights_g = weights[mask]\n\n        # Skip if any of y_g, scores_g, weights_g are empty (should not happen)\n        if len(y_g) == 0:\n            continue\n\n        res = query_metrics(y_g, scores_g, weights_g)\n        if res is None:\n            # Group does not contain both classes\n            continue\n        weighted_ap, weighted_auc = res\n        aps.append(weighted_ap)\n        aucs.append(weighted_auc)\n        valid_groups += 1\n\n    if valid_groups == 0:\n        raise ValueError(\"No valid groups (i.e., no group contains both classes)\")\n\n    mean_ap = np.mean(aps) if aps else 0.0\n    mean_auc = np.mean(aucs) if aucs else 0.0\n    return (mean_ap, mean_auc, valid_groups)",
+  "arm": "flat",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e4728a32b4db5dbf510f712a4e4a5fdaa6869a6be3931885a93fa9024d363d32",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1317,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1317,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1317,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "a0bde15b3ca52d049596677d395b3e3192eaf7bbe737ad36a6635b3b9715cd35",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "34773170db037d3573567bdf914a13e0868848f78e408c25e708c1fc4a822535",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "c6ddfc0def7454335d181530ad1b1f61f3a37100677c6c575071838d06c1eb4d",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 4,
+      "replaced": false,
+      "selected": "e4728a32b4db5dbf510f712a4e4a5fdaa6869a6be3931885a93fa9024d363d32",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 33.676,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 10496,
+    "calls": 8,
+    "cost": 0.00089808,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 18,
+    "tokens": 18136,
+    "tokens_in": 15000,
+    "tokens_out": 3136,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "case": "f1",
+  "error": "",
+  "problems": [],
+  "role": 1,
+  "sha": "da09554c6d002399c5b57b6c9c0f39549ecfec989d163f9b9cd4cb4b5dfe3a4e",
+  "source": "def counts(pairs):\n    result = {}\n    for true_label, predicted in pairs:\n        if true_label not in result:\n            result[true_label] = (0, 0, 0)\n        if predicted not in result:\n            result[predicted] = (0, 0, 0)\n        \n        tp, fp, fn = result[true_label]\n        ttp, tfp, tfn = result[predicted]\n        \n        if true_label == predicted:\n            # True positive\n            tp += 1\n            ttp += 1\n        else:\n            # False positive for predicted, false negative for true\n            fp += 1\n            fn += 1\n            tfp += 1\n            tfn += 1\n        \n        result[true_label] = (tp, tfp, tfn)\n        result[predicted] = (ttp, tfp + 1 if true_label != predicted else tfp, tfn + 1 if true_label != predicted else tfn)\n    \n    return {k: v for k, v in result.items()}\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"Beta must be positive\")\n    \n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    \n    if precision + recall == 0:\n        return 0.0\n    \n    f_beta = (1 + beta**2) * precision * recall / (beta**2 * precision + recall)\n    return f_beta\n\ndef aggregate(pairs, beta):\n    counts_dict = counts(pairs)\n    \n    if not counts_dict:\n        return (0.0, 0.0)\n    \n    micro_tp = sum(c[0] for c in counts_dict.values())\n    micro_fp = sum(c[1] for c in counts_dict.values())\n    micro_fn = sum(c[2] for c in counts_dict.values())\n    \n    micro_fbeta = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    \n    macro_fbeta_sum = 0.0\n    label_count = len(counts_dict)\n    \n    for tp, fp, fn in counts_dict.values():\n        macro_fbeta_sum += fbeta(tp, fp, fn, beta)\n    \n    macro_fbeta = macro_fbeta_sum / label_count if label_count > 0 else 0.0\n    \n    return (micro_fbeta, macro_fbeta)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 9.931e-05,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 878,
+    "tokens_in": 261,
+    "tokens_out": 617
+  }
+}

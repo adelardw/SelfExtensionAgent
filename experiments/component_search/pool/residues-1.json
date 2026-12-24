@@ -1,0 +1,18 @@
+{
+  "case": "residues",
+  "error": "",
+  "problems": [],
+  "role": 1,
+  "sha": "11ae85cfb5c67a152a889fa3eaf11e2041a0601b8c979520be63aa078dda89ea",
+  "source": "def inverse(a, m):\n    if m == 1:\n        return 0\n    if a < 0:\n        a = a % m\n    if a == 0:\n        raise ValueError(\"No modular inverse for 0 mod \" + str(m))\n    m0 = m\n    y = 0\n    x = 1\n    if m == 1:\n        return 0\n    while a > 1:\n        q = a // m\n        t = m\n        m = a % m\n        a = t\n        t = y\n        y = x - q * y\n        x = t\n    if x < 0:\n        x = x + m0\n    return x\n\ndef merge(x, y):\n    rx, mx = x\n    ry, my = y\n    if mx <= 0 or my <= 0:\n        raise ValueError(\"Moduli must be positive\")\n    # Normalize residues to be non-negative within their modulus\n    rx = rx % mx\n    ry = ry % my\n    \n    g = gcd(mx, my)\n    if (ry - rx) % g != 0:\n        return None\n    \n    lcm_val = (mx * my) // g\n    # Solve: z = rx (mod mx), z = ry (mod my)\n    # z = rx + k * mx = ry (mod my)\n    # k * mx = ry - rx (mod my)\n    # k * (mx/g) = (ry - rx)/g (mod my/g)\n    \n    inv = inverse(mx // g, my // g)\n    k = ((ry - rx) // g * inv) % (my // g)\n    \n    result = rx + k * mx\n    return (result, lcm_val)\n\ndef gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\ndef system(rows):\n    if not rows:\n        return (0, 1)\n    \n    # Start with first congruence\n    res = (rows[0][0] % max(1, rows[0][1]), rows[0][1])\n    \n    for i in range(1, len(rows)):\n        r = rows[i]\n        # Handle negative residue\n        r_res = r[0] % max(1, r[1])\n        r_mod = r[1]\n        new_res = merge(res, (r_res, r_mod))\n        if new_res is None:\n            return None\n        res = new_res\n    \n    return res\n",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 9.731e-05,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 862,
+    "tokens_in": 261,
+    "tokens_out": 601
+  }
+}

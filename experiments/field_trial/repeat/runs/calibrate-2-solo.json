@@ -1,0 +1,42 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\ndef curve(y, scores, weights):\n    # Sort scores in descending order, preserving ties\n    sorted_indices = np.argsort(-scores)\n    unique_scores = np.unique(scores[sorted_indices])\n    unique_scores = unique_scores[::-1]  # Descending order\n\n    t = []\n    f = []\n    for cutoff in unique_scores:\n        y_pred = (scores >= cutoff).astype(int)\n        # Weighted TP, FP, FN\n        tp = np.sum(y_pred * y * weights)\n        fp = np.sum(y_pred * (1 - y) * weights)\n        fn = np.sum((1 - y_pred) * y * weights)\n        # Weighted precision and recall\n        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n        # Weighted F1\n        f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0.0\n        t.append(cutoff)\n        f.append(f1)\n\n    return np.array(t), np.array(f)\n\ndef cutoff(y, scores, weights):\n    _, f1_scores = curve(y, scores, weights)\n    max_f1 = np.max(f1_scores)\n    max_indices = np.where(np.isclose(f1_scores, max_f1, atol=1e-12))[0]\n    # Return the smallest cutoff among tied max F1 scores\n    # Return the largest cutoff among tied max F1 scores\n    return np.max(scores[max_indices])",
+  "arm": "solo",
+  "case": "calibrate",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "seconds": 31.662,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 2816,
+    "calls": 4,
+    "cost": 0.00117186,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 4
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 14253,
+    "tokens_in": 10451,
+    "tokens_out": 3802,
+    "truncated_outputs": 0
+  }
+}

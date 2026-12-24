@@ -1,0 +1,18 @@
+{
+  "case": "residues",
+  "error": "",
+  "problems": [],
+  "role": 0,
+  "sha": "c2aa64f6bf33656de2a2aa587d9ddbd46c2b1dcc779b8a2b661a3a2629e1a867",
+  "source": "def inverse(a, m):\n    if m <= 0:\n        raise ValueError('Modulus must be positive')\n    if m == 1:\n        return 0\n    a = a % m\n    if a < 0:\n        a += m\n    old_r, r = m, a\n    old_s, s = 1, 0\n    while r != 0:\n        q = old_r // r\n        old_r, r = r, old_r - q * r\n        old_s, s = s, old_s - q * s\n    if old_r != 1:\n        raise ValueError('No modular inverse exists')\n    result = old_s\n    if result < 0:\n        result += m\n    return result\n\ndef merge(x, y):\n    rx, mx = x\n    ry, my = y\n    if mx == 1:\n        if ry % 1 != 0:\n            return None\n        return (ry % my, my)\n    if my == 1:\n        if rx % 1 != 0:\n            return None\n        return (rx % mx, mx)\n    \n    g = gcd(mx, my)\n    if (rx - ry) % g != 0:\n        return None\n    \n    lcm_val = (mx * my) // g\n    # Solve: rx + k*mx = ry (mod lcm)\n    # k*mx = ry - rx (mod lcm)\n    # k*mx/g = (ry - rx)/g (mod lcm/g)\n    \n    mod_reduced = lcm_val // g\n    rhs = (ry - rx) // g\n    inv = inverse(mx // g, mod_reduced)\n    k = (rhs * inv) % mod_reduced\n    \n    solution = rx + k * mx\n    if solution < 0:\n        solution += lcm_val\n    elif solution >= lcm_val:\n        solution -= lcm_val\n    \n    return (solution, lcm_val)\n\ndef gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\ndef system(rows):\n    if not rows:\n        return (0, 1)\n    \n    result = None\n    for row in rows:\n        rx = row[0] % 1\n        mx = row[1]\n        if mx <= 0:\n            return None\n        if mx == 1:\n            continue\n        if result is None:\n            result = (rx, mx)\n        else:\n            merged = merge(result, (rx, mx))\n            if merged is None:\n                return None\n            result = merged\n    \n    if result is None:\n        return (0, 1)\n    \n    sol, mod = result\n    if sol < 0:\n        sol += mod\n    elif sol >= mod:\n        sol %= mod\n    \n    return (sol, mod)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00010697,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 939,
+    "tokens_in": 260,
+    "tokens_out": 679
+  }
+}

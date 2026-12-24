@@ -1,0 +1,193 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": "import numpy as np\n\n\ndef concordance(y, score, w):\n    \"\"\"\n    Compute weighted concordance for binary classification.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n_samples,)\n        Prediction scores.\n    w : array-like of shape (n_samples,)\n        Non-negative sample weights.\n    \n    Returns\n    -------\n    float\n        Weighted fraction of positive-negative pairs where positive ranks higher.\n    \n    Raises\n    ------\n    ValueError\n        If either class has zero total weight.\n    \"\"\"\n    y = np.asarray(y, dtype=int)\n    score = np.asarray(score, dtype=float)\n    w = np.asarray(w, dtype=float)\n    \n    if len(y) != len(score) or len(y) != len(w):\n        raise ValueError(\"All input arrays must have the same length\")\n    \n    pos_mask = y == 1\n    neg_mask = y == 0\n    \n    pos_weight = np.sum(w[pos_mask])\n    neg_weight = np.sum(w[neg_mask])\n    \n    if pos_weight == 0 or neg_weight == 0:\n        raise ValueError(\"Both classes must have non-zero total weight\")\n    \n    pos_idx = np.where(pos_mask)[0]\n    neg_idx = np.where(neg_mask)[0]\n    \n    if len(pos_idx) == 0 or len(neg_idx) == 0:\n        raise ValueError(\"Both classes must have non-zero total weight\")\n    \n    pos_score = score[pos_idx]\n    neg_score = score[neg_idx]\n    pos_w = w[pos_idx]\n    neg_w = w[neg_idx]\n    \n    diff = pos_score[:, None] - neg_score[None, :]  # Shape: (n_pos, n_neg)\n    \n    concordant = np.where(diff > 0, pos_w[:, None] * neg_w[None, :], 0)\n    tied = np.where(diff == 0, 0.5 * pos_w[:, None] * neg_w[None, :], 0)\n    \n    total_concordant = np.sum(concordant + tied)\n    total_pair_weight = np.sum(pos_w[:, None] * neg_w[None, :])\n    \n    return total_concordant / total_pair_weight",
+  "arm": "recursive",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f24919f50259e629cb3a1cf181afe5cea8117a5e860bcaca01aa20a907f1b416",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 34189,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1542,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "action": "pair",
+      "category": "counterexample",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 2,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5125,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5098
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2551
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5098,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2551,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "skip-draft"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "226b77bbc357edb6242afa450a910c2e410d94ee2748bb5b7205a24d03cb26a1",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "recursive-repeat",
+      "ref": "c246c50686f72d1048c603c80398c45382d49eed16a20d1d8e298dfcc71472e2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "226b77bbc357edb6242afa450a910c2e410d94ee2748bb5b7205a24d03cb26a1",
+      "unique": 2
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/weighted_order.py"
+    },
+    {
+      "action": "pair",
+      "kind": "repair-feedback",
+      "scope": "7f5ffe402e856c60da8a21d736e05499cd6224406a5d73c343ecfd831611a988",
+      "tokens": 4729,
+      "won": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 16.856,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 5568,
+    "calls": 4,
+    "cost": 0.00111161,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3389,
+    "tokens": 13207,
+    "tokens_in": 7947,
+    "tokens_out": 5260,
+    "truncated_outputs": 0
+  }
+}

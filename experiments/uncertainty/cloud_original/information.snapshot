@@ -1,0 +1,287 @@
+"""Finite experiment design. Unknown outcomes never count as a vote."""
+
+import ast
+import json
+from dataclasses import dataclass, replace
+from itertools import combinations, islice
+
+from .action_policy import Option, Room, rank
+from .crosscheck import close, fingerprint, fresh, room, simple_source
+from .verification import mutations
+
+
+@dataclass(frozen=True)
+class Plan:
+    indices: tuple[int, ...]
+    separated: int
+    possible: int
+    cost: int
+
+
+def select(inputs, rows, eligible, *, minimum=1, budget=256):
+    """Exact maximum pair coverage, then minimum JSON bytes, over one or two inputs."""
+    if minimum not in (1, 2) or any(len(row) != len(inputs) for row in rows):
+        raise ValueError("invalid experiment dimensions")
+    pairs = list(combinations(rows, 2))
+    masks = {}
+    for i in sorted(set(eligible)):
+        masks[i] = sum(
+            1 << bit
+            for bit, (a, b) in enumerate(pairs)
+            if a[i] is not None and b[i] is not None and not close(a[i], b[i])
+        )
+    best = None
+    for size in range(minimum, 3):
+        for group in combinations(masks, size):
+            mask = masks[group[0]] | masks[group[-1]]
+            if not mask or any(not masks[i] for i in group):
+                continue
+            cost = len(json.dumps([inputs[i] for i in group], allow_nan=False).encode())
+            if cost <= budget:
+                key = (-mask.bit_count(), cost, group)
+                if best is None or key < best:
+                    best = key
+    if best is None:
+        return None
+    return Plan(best[2], -best[0], len(pairs), best[1])
+
+
+async def witnesses(
+    search, spec, original, observe, rows, eligible, actor, *, localized=False
+):
+    """Reuse observations first. Extra alternatives are probes, never electors."""
+    distinct = []
+
+    def add(row):
+        if row is not None and not any(close(row, old) for old in distinct):
+            distinct.append(row)
+
+    for row in rows:
+        add(row)
+    attempts = 0
+    if len(distinct) < 3 and not spec.arrays:
+        others = (p for p in search.passing if p != original)
+        candidates = [*islice(others, 2)]
+        if len(candidates) < 2:
+            candidates.extend(
+                p
+                for _, p in mutations(original, (spec.name,), limit=2 - len(candidates))
+            )
+        for candidate in candidates:
+            if not room(search, 1) or Room.read(search.o).seconds < 23:
+                break
+            attempts += 1
+            add(await observe(candidate, "hypothesis"))
+    plan = select(spec.inputs, distinct, eligible, minimum=2 if localized else 1)
+    search.record(
+        "information-plan",
+        parent=actor,
+        alternatives=len(distinct),
+        extra_probes=attempts,
+        eligible=len(eligible),
+        separated_pairs=plan.separated if plan else 0,
+        total_pairs=len(distinct) * (len(distinct) - 1) // 2,
+        context_bytes=plan.cost if plan else 0,
+        selected=len(plan.indices) if plan else 0,
+        method="prediction" if localized else "implementation",
+    )
+    return plan.indices if plan else ()
+
+
+def _call(node, name, count=1):
+    return (
+        isinstance(node, ast.Call)
+        and not node.keywords
+        and len(node.args) == count
+        and not any(isinstance(x, ast.Starred) for x in node.args)
+        and ast.unparse(node.func) == "np." + name
+    )
+
+
+def _root(term):
+    if (
+        isinstance(term, ast.Constant)
+        and type(term.value) in (float, int)
+        and term.value == 1
+    ):
+        return "1.0"
+    if _call(term, "square"):
+        return ast.unparse(term.args[0])
+    if isinstance(term, ast.BinOp):
+        if (
+            isinstance(term.op, ast.Pow)
+            and isinstance(term.right, ast.Constant)
+            and term.right.value == 2
+        ):
+            return ast.unparse(term.left)
+        if (
+            isinstance(term.op, ast.Mult)
+            and isinstance(term.left, ast.Name)
+            and isinstance(term.right, ast.Name)
+            and term.left.id == term.right.id
+        ):
+            return term.left.id
+
+
+def _identity(node, vector):
+    if (
+        _call(node, "linalg.norm")
+        and isinstance(node.args[0], ast.Name)
+        and node.args[0].id == vector
+    ):
+        return f"np.hypot.reduce({vector})"
+    if _call(node, "log1p") and _call(node.args[0], "exp"):
+        return f"np.logaddexp(0.0, {ast.unparse(node.args[0].args[0])})"
+    if not (_call(node, "sqrt") or _call(node, "log")):
+        return
+    total = node.args[0]
+    if not isinstance(total, ast.BinOp) or not isinstance(total.op, ast.Add):
+        return
+    parts = total.left, total.right
+    if _call(node, "sqrt"):
+        a, b = map(_root, parts)
+        if a and b:
+            return f"np.hypot({a}, {b})"
+    else:
+        args = []
+        for term in parts:
+            if _call(term, "exp"):
+                args.append(ast.unparse(term.args[0]))
+            elif (
+                isinstance(term, ast.Constant)
+                and type(term.value) in (int, float)
+                and term.value == 1
+            ):
+                args.append("0.0")
+            else:
+                return
+        return f"np.logaddexp({args[0]}, {args[1]})"
+
+
+def rewrite(source, name):
+    """Suggest one algebraic identity for a real vector. No evaluation in the host."""
+    if not simple_source(source, name):
+        return
+    tree = ast.parse(source)
+    if len(tree.body) != 2 or not isinstance(tree.body[0], ast.Import):
+        return
+    module, fn = tree.body
+    if [(a.name, a.asname) for a in module.names] != [("numpy", "np")]:
+        return
+    if (
+        not isinstance(fn, ast.FunctionDef)
+        or len(fn.args.args) != 1
+        or fn.args.posonlyargs
+    ):
+        return
+    vector = fn.args.args[0].arg
+    for node in ast.walk(fn):
+        if isinstance(
+            node,
+            (
+                ast.Import,
+                ast.ImportFrom,
+                ast.Lambda,
+                ast.ClassDef,
+                ast.Try,
+                ast.TryStar,
+                ast.Match,
+            ),
+        ):
+            return
+        if isinstance(node, ast.FunctionDef) and (node is not fn or node.name == "np"):
+            return
+        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+            return
+        if isinstance(node, ast.arg) and node.arg == "np":
+            return
+        if (
+            isinstance(node, ast.Name)
+            and node.id in ("np", vector)
+            and not isinstance(node.ctx, ast.Load)
+        ):
+            return
+    # AST offsets count UTF-8 bytes. Preserve unrelated formatting and comments.
+    lines = source.encode().splitlines(keepends=True)
+    for statement in fn.body:
+        for node in ast.walk(statement):
+            if isinstance(node, ast.Call) and node.lineno == node.end_lineno:
+                replacement = _identity(node, vector)
+                if replacement:
+                    i = node.lineno - 1
+                    lines[i] = (
+                        lines[i][: node.col_offset]
+                        + replacement.encode()
+                        + lines[i][node.end_col_offset :]
+                    )
+                    proposal = b"".join(lines).decode()
+                    if simple_source(proposal, name):
+                        return proposal
+                    return
+
+
+async def stabilize(search, spec, base, original, observe):
+    """Only invoked after a real numeric risk. Every acceptance gate must pass."""
+    from .stress import assess
+
+    proposal = rewrite(original, spec.name)
+    if not proposal or search.digest_seen(proposal) or not fresh(search):
+        return
+    available = Room.read(search.o)
+    action = rank(
+        search.record,
+        "information",
+        replace(available, workers=min(available.workers, search.capacity())),
+        {
+            "retain": Option(0.2),
+            "identity": Option(0.95, seconds=14),
+            "stabilize": Option(0.89, 5000, 1, 18),
+        },
+    )
+    if action != "identity":
+        return
+    checks = await observe(proposal, "identity")
+    if (
+        not fresh(search)
+        or checks is None
+        or any(
+            a is not None and not close(a, b) for a, b in zip(base, checks, strict=True)
+        )
+    ):
+        search.record("information-retain", reason="ordinary-panel")
+        return
+    if await assess(search, proposal, "identity") != () or not fresh(search):
+        search.record("information-retain", reason="stress-panel")
+        return
+    search.mark_disputed(fingerprint(proposal))
+    await search.evaluate("identity", proposal)
+    if proposal not in search.passing or not fresh(search):
+        search.record("information-retain", reason="required-check")
+        return
+    search.record(
+        "crosscheck-replace",
+        actor="identity",
+        method="identity",
+        source=fingerprint(original),
+        replacement=fingerprint(proposal),
+    )
+    return proposal
+
+
+def assignment(search, history, localized):
+    """Select an isolated role by usable responses, never by agreement with us."""
+    available = Room.read(search.o)
+    options = {
+        "retain": Option(0.18),
+        "implementation": Option(history.estimate("implementation", 0.79), 5000, 1, 18),
+    }
+    if localized:
+        options["prediction"] = Option(
+            history.estimate("prediction", 0.91), 5000, 1, 15
+        )
+    return rank(
+        search.record,
+        "confirmation",
+        replace(available, workers=min(available.workers, search.capacity())),
+        options,
+    )

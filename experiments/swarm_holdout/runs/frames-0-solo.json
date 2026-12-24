@@ -1,0 +1,58 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 3,
+    "failed_check": 3,
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Strict stream codec without external serialization.\"\"\"\n\n\ndef pack(strings):\n    \"\"\"\n    Pack a list of strings into a stream format.\n    \n    Each record consists of ASCII decimal length followed by ':' then the string.\n    No leading zeros except for 0 itself. No terminator.\n    \n    Examples\n    ========\n    \n    >>> pack(['', 'ab', '\u00e9'])\n    '0:2:ab1:\u00e9'\n    \"\"\"\n    result = []\n    for s in strings:\n        length_str = str(len(s))\n        result.append(f\"{length_str}:{s}\")\n    return \"\".join(result)\n\n\ndef unpack(stream):\n    \"\"\"\n    Unpack a stream back to a list of strings.\n    \n    Parses the whole stream to extract records. Raises ValueError on any\n    malformed input including signed lengths, whitespace in lengths,\n    non-ASCII digits, noncanonical zeros, truncation or garbage.\n    Empty stream means empty list.\n    \n    Examples\n    ========\n    \n    >>> unpack('2:::1:x')\n    ['::', 'x']\n    >>> unpack('')\n    []\n    \"\"\"\n    result = []\n    i = 0\n    n = len(stream)\n    \n    while i < n:\n        # Parse the length (must be ASCII digits only)\n        j = i\n        while j < n and stream[j].isdigit():\n            j += 1\n        \n        if j <= i:\n            raise ValueError(\"Expected digit in length\")\n        \n        length_str = stream[i:j]\n        \n        # Check for leading zeros (except \"0\" itself)\n        if len(length_str) > 1 and length_str[0] == '0':\n            raise ValueError(\"Leading zero in length\")\n        \n        try:\n            length = int(length_str)\n        except ValueError:\n            raise ValueError(\"Invalid length\")\n        \n        i = j\n        \n        # Verify next character is ':'\n        if i >= n or stream[i] != ':':\n            raise ValueError(\"Expected colon after length\")\n        i += 1\n        \n        # Parse the string content\n        if i + length > n:\n            raise ValueError(\"Truncated stream\")\n        \n        content = stream[i:i + length]\n        result.append(content)\n        i += length\n        \n    return result\n",
+  "arm": "solo",
+  "case": "frames",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 36.395,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00433242,
+    "cost_estimated": true,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 6914,
+    "tokens": 25567,
+    "tokens_in": 16384,
+    "tokens_out": 9183,
+    "truncated_outputs": 1
+  }
+}

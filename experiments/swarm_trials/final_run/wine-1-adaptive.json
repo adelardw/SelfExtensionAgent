@@ -1,0 +1,160 @@
+{
+  "actions": [
+    [
+      "read",
+      false
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 22103,
+    "auxiliary_calls": 4,
+    "auxiliary_left": 4,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 41897,
+    "reserved": 0
+  },
+  "case": "wine",
+  "domain": "ml",
+  "elapsed": 12.846,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\ndef predict(X_train, y_train, X_test):\n    n_samples, n_features = X_train.shape\n    classes = np.unique(y_train)\n    K = len(classes)\n    class_to_idx = {c: i for i, c in enumerate(classes)}\n    idx_to_class = {i: c for i, c in enumerate(classes)}\n    \n    mean = X_train.mean(axis=0)\n    std = X_train.std(axis=0) + 1e-8\n    X_train_norm = (X_train - mean) / std\n    X_test_norm = (X_test - mean) / std\n    \n    W = np.zeros((n_features, K))\n    b = np.zeros(K)\n    \n    lr = 0.5\n    epochs = 200\n    \n    for _ in range(epochs):\n        logits = X_train_norm @ W + b\n        probs = np.exp(logits - logits.max(axis=1, keepdims=True))\n        probs_sum = probs.sum(axis=1, keepdims=True)\n        probs = probs / (probs_sum + 1e-8)\n        \n        one_hot = np.zeros_like(probs)\n        one_hot[np.arange(n_samples), [class_to_idx[y] for y in y_train]] = 1\n        \n        grad_logits = probs - one_hot\n        grad_W = X_train_norm.T @ grad_logits / n_samples\n        grad_b = grad_logits.sum(axis=0) / n_samples\n        \n        W -= lr * grad_W\n        b -= lr * grad_b\n    \n    test_logits = X_test_norm @ W + b\n    pred_indices = test_logits.argmax(axis=1)\n    return np.array([idx_to_class[i] for i in pred_indices])",
+  "source_hash": "194eec0e711012881fad773733eb6c900c26698621e7f47ca6f6dc5758b51da0",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "d7fcead1ed7371a8b8cca1f1c999a8861d543f1d5d1296759d1bc140b8d77f93",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4646,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1829,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1829,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "b2c05b11d4793096b0ab2f398197dd0dccac4a6817610f5747ac9f68163f1e51",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "a3117f298838102b2841d4a3c46bb5c808ba87893ce01b650caf5ce3a0d993f9",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "2fc1c79471e543ddff3e58a0df36ca9e4d725fa3deca2345fcfbee6c3e0d5c70",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 4150,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "mind-3",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-4",
+      "digest": "194eec0e711012881fad773733eb6c900c26698621e7f47ca6f6dc5758b51da0",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "194eec0e711012881fad773733eb6c900c26698621e7f47ca6f6dc5758b51da0",
+      "text": "selection",
+      "unique": 5
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00211123,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3151,
+    "reasoning_usage_calls": 8,
+    "tokens": 22103,
+    "tokens_in": 16291,
+    "tokens_out": 5812,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,1199 @@
+--- a/src/coding/branches.py
++++ b/src/coding/branches.py
+@@ -46,9 +46,9 @@
+             result[name] = path.read_bytes()
+         return result
+ 
+-    def fork(self, parent, owner, parent_id, *, check_dir=None):
++    def fork(self, parent, owner, parent_id):
+         from .harness import Workspace
+-        directory = check_dir if check_dir is not None else self.root.directory/'branches'/owner
++        directory = self.root.directory/'branches'/owner
+         root = directory/'workspace'
+         if root.exists():
+             raise ValueError('Branch workspace already exists')
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -435,15 +435,13 @@
+         """Run builds/tests against a writable copy of current source, never the user's tree."""
+         from .branches import BranchStore,sha
+         from .control import SessionControl
++        import shutil
+         store=BranchStore(self,SessionControl(),{})
+         owner='check-'+uuid.uuid4().hex[:12]
+-        # Discovery tools walk up the directory tree. Keep the writable copy
+-        # outside the source project so they cannot pick up a second config.
+-        check_dir = tempfile.TemporaryDirectory(prefix='sea-check-')
++        staging=store.fork(self,owner,'main')
++        staging.browser_runtime=self.browser_runtime
++        before=store.snapshots[owner].baseline
+         try:
+-            staging=store.fork(self,owner,'main',check_dir=Path(check_dir.name).resolve())
+-            staging.browser_runtime=self.browser_runtime
+-            before=store.snapshots[owner].baseline
+             if candidate is not None:
+                 from src.security.integrity import protect_agent_write, require_integrity
+                 from src.runtime import hitl
+@@ -471,13 +469,11 @@
+             after={n:sha(data) for n,data in store.files(self).items()}
+             if after!=before:
+                 return {'ok':False,'output':'Project changed during check; result is stale. Re-run checks.'}
+-            if candidate is None and name in getattr(self, 'tracked_suites', ()):
+-                self.suite_snapshots[name] = after
+             result['check_workspace']='isolated snapshot of current project'
+             return result
+         finally:
+             store.close()
+-            check_dir.cleanup()
++            shutil.rmtree(staging.root.parent,ignore_errors=True)
+ 
+     async def command(self, argv: list[str], *, project_write=False, network=False, read_git=False,timeout=120,lean_runtime=None,clean_room=False) -> dict:
+         # Resolve the virtual interpreter only at execution. Do not send its absolute path to the model.
+@@ -825,10 +821,6 @@
+             runtime = Runtime(self, ws, query, required_checks, initial_checks, resume=resume)
+             if self.config.get('learn', True):
+                 runtime.experience = experience
+-        controller = runtime.controller if runtime else None
+-        if orchestration:
+-            orchestration.obligation_control = controller
+-            supervisor.obligation_control = controller
+ 
+         graph = swarm_search = chain = repairs = None
+         self.swarm_graph = None
+@@ -1069,8 +1061,6 @@
+                 phase = 'plan'
+                 evidence_version += 1
+                 ws.verified_revision = -1
+-                if controller:
+-                    controller.revoke_goal()
+                 recent.append({'human_updates': updates, 'notice': 'Apply these before any action; revalidate completion.'})
+             if self.control.pause or self.control.is_cancelled('main'):
+                 stop_reason = 'operator_pause'
+@@ -1119,8 +1109,6 @@
+             project_context = ws.project_context.retrieve(query)
+             project_context['notes'] = [x for x in selected_context if x['source'] == 'project']
+             main_mind = orchestration.update_main(query, phase, notes, plan, recent, read_hashes,read_context) if orchestration else None
+-            if controller and 'read' in main_mind.tools and execution == 'auto':
+-                controller.refresh((ws.revision, external_source_epoch, self.control.version()))
+             if (chat and chat.groups and orchestration and not receipt_only
+                     and delegates < group_limit and not interrupted_operation and not pending_review
+                     and not pending_operation and execution != 'plan' and not self.control.pending
+@@ -1132,15 +1120,10 @@
+                 except (ValueError, Steered, BudgetExceeded):
+                     chat.emit('Независимый анализ прерван. Поручение осталось у основного агента.')
+                 continue
+-            choice = None
+             if orchestration and orchestration.policy:
+                 policy = orchestration.policy
+                 choice = policy.observe(main_mind, delegates < group_limit)
+                 if (not receipt_only and delegates < group_limit and not interrupted_operation and not pending_review
+-                        and not (controller and self.config.get('swarm_auto_check', True)
+-                                 and hitl.full_auto() and not hitl.is_plan() and not resume and not self.control.version()
+-                                 and 'read' in main_mind.tools and steps-step >= 3
+-                                 and controller.repair_target(read_hashes, failed_checks))
+                         and await policy.consult(main_mind, choice, failure_focus.packet(ws,self.control.version()),
+                                                  steps-step)):
+                     delegates += 1
+@@ -1287,10 +1270,6 @@
+                 context['delegation_gate']=orchestration.delegation_status(main_mind)
+                 orchestration.recovery_hint(main_mind,context)
+             graph_packet = {}
+-            if controller and 'read' in offered and execution == 'auto' and not context['verified']:
+-                impact = controller.focus(ws.changed or controller.paths or set(read_hashes), owner=True)
+-                if impact:
+-                    context['test_impact'] = impact
+             if graph and 'read' in offered and execution == 'auto' and not context['verified']:
+                 if chain and chain.pending:
+                     context['dependency_recovery'] = chain.packet()
+@@ -1393,7 +1372,6 @@
+                 system_prompt += '\nRun every missing_checks entry after the last edit. Other checks cannot substitute.'
+             delivery_only = False
+             mandatory_check = None
+-            observation = None
+             chat_busy = chat and (chat.asked or chat.questions or chat.groups or chat.unresolved)
+             screened_edit = False
+             local_edit = False
+@@ -1483,8 +1461,7 @@
+                         chain.schedule(rerun)
+             stage_target = None
+             if (runtime and mandatory_check is None and not receipt_only and not resume
+-                    and self.config.get('swarm_auto_check', True) and (self.planning == 'adaptive'
+-                        or (plan and controller and graph and graph.plan))
++                    and self.config.get('swarm_auto_check', True) and self.planning == 'adaptive'
+                     and hitl.full_auto() and not hitl.is_plan() and not self.control.expired()
+                     and {'read','check'} <= main_mind.tools and 'check' in effective_tools
+                     and not (self.control.pending or self.control.version() or main_mind.override
+@@ -1492,11 +1469,8 @@
+                              or main_mind.needs_followup or main_mind.inbox or self.control.pause
+                              or steer_gap or ws.attention.pending() or completion_blockers or chat_busy
+                              or context['pending_proposals'] or stale)):
+-                # Suites without explicit stages compete in the same ranking as retrieval.
+-                joint = controller and controller.rows and not (graph and graph.plan)
+-                name = None if joint and all(k in controller.suites for k in missing_checks) else runtime.choose(
+-                    missing_checks, graph, verify=phase == 'verify', failed=failed_checks)
+-                if (self.planning == 'adaptive' and not name and not failed_checks and swarm_search and graph and graph.plan
++                name = runtime.choose(missing_checks, graph, verify=phase == 'verify', failed=failed_checks)
++                if (not name and not failed_checks and swarm_search and graph and graph.plan
+                         and not graph.damaged and not self.config.get('completion_review') and not delivery_keys
+                         and not (self.native_tools or delivered or received or orchestration.scheduler.harnesses.enabled)
+                         and not self.control.instructions() and runtime.modules):
+@@ -1523,8 +1497,7 @@
+                             mandatory_check = candidate_check
+                     except ValueError:
+                         runtime.note("abstain", "schema", check=name)
+-            recursive_search = swarm_search if swarm_search and swarm_search.recursive else None
+-            if ((recursive_search or (controller and controller.rows)) and execution == 'auto'
++            if (swarm_search and swarm_search.recursive and execution == 'auto'
+                     and self.config.get('swarm_actions', True) and not receipt_only and mandatory_check is None
+                     and not (self.control.pending or main_mind.override or interrupted_operation
+                              or pending_review or pending_operation or main_mind.needs_followup
+@@ -1532,41 +1505,11 @@
+                 # Use the final schema after bounded-build, recovery and delivery restrictions.
+                 from src.harness.action_policy import advise, allowed
+                 actions, available = allowed(turn_schema)
+-                offers = {}
+-                if (controller and controller.rows and not resume and not stage_target
+-                        and self.config.get('swarm_auto_check', True) and hitl.full_auto() and not hitl.is_plan()
+-                        and not self.control.version() and not self.control.expired()
+-                        and (self.planning == 'adaptive' or plan) and 'read' in main_mind.tools
+-                        and not (main_mind.inbox or ws.attention.pending() or completion_blockers or chat_busy
+-                                 or context['pending_proposals'] or stale or screened_edit or delivery_only
+-                                 or (graph and (graph.plan or graph.damaged)))):
+-                    proposed = controller.choose(missing_checks, failed_checks, phase=='verify',
+-                                                read_hashes, available, steps-step)
+-                    for key, (price, tool_name, args) in proposed.items():
+-                        try:
+-                            candidate = turn_schema.model_validate({'action':'tool','tool':tool_name,'args':args})
+-                            if frontier.allowed(candidate):
+-                                offers[key] = (price, candidate)
+-                        except ValueError:
+-                            controller.note('excluded', option=key, reason='schema')
+-                elif controller and controller.rows:
+-                    controller.note('abstain', step=step, reason='automatic_action_gate')
+-                decision = {}
+-                action, advice = advise(recursive_search, context, available, actions, choice,
+-                                        steps-step, failures, ws.allow_web,
+-                                        decision=decision, deadline=self.control.deadline_at,
+-                                        offers={k:v[0] for k,v in offers.items()})
++                action, advice = advise(swarm_search, context, available, actions, choice,
++                                        steps-step, failures, ws.allow_web)
+                 if runtime:
+                     runtime.note("recommend", action, step=step)
+-                if controller:
+-                    controller.note('choice', step=step, selected=action, executable=sorted(offers),
+-                                    **{k:decision[k] for k in ('scores','excluded','tokens','workers','seconds')})
+-                if action in offers:
+-                    if action == 'inspect_failure':
+-                        observation = offers[action][1]
+-                    else:
+-                        mandatory_check = offers[action][1]
+-                elif action not in {'continue', 'stop', 'verify'}:
++                if action not in {'continue', 'stop', 'verify'}:
+                     system_prompt += '\nOptional next step if consistent with the task and mandatory checks. ' + advice
+             try:
+                 generation_revision = self.control.version()
+@@ -1606,8 +1549,6 @@
+                 from_checkpoint = turn is not None
+                 if mandatory_check is not None:
+                     turn = mandatory_check
+-                elif observation is not None:
+-                    turn = observation
+                 reconstruct = None
+                 direct = stage_target
+                 method_turn = False
+@@ -1672,8 +1613,6 @@
+                     supervisor.event('main','check-receipt',receipt.check, evidence=receipt.evidence)
+                 elif mandatory_check is not None:
+                     supervisor.event('main', 'mandatory-check', turn.args['name'])
+-                elif observation is not None:
+-                    supervisor.event('main', 'inspect-failure', turn.args['path'])
+                 elif orchestration:
+                     repair = None if completion_due or pending_operation else orchestration.focused_repair(
+                         main_mind, ws, context, effective_tools)
+@@ -1824,7 +1763,7 @@
+                         phase = 'implement'
+                         invalid_responses=0
+                         continue
+-                sent_context = {} if local_edit or prepared_receipt or from_checkpoint or mandatory_check is not None or observation is not None else getattr(self.model, 'context_receipt', {
++                sent_context = {} if local_edit or prepared_receipt or from_checkpoint or mandatory_check is not None else getattr(self.model, 'context_receipt', {
+                     'experience': [e['id'] for e in retrieved], 'shared': [e['id'] for e in shared]})
+                 ws.context_snapshot['transmitted'] = sent_context
+                 self.seen_context = getattr(self, 'seen_context', set()) | set(sent_context.get('experience', [])) | set(sent_context.get('shared', []))
+@@ -1990,7 +1929,6 @@
+                 with (directory / "decisions.jsonl").open("a", encoding="utf-8") as decisions:
+                     decisions.write(json.dumps({"phase": phase, "effort": effort,
+                                                 **({"origin":"mandatory_check"} if mandatory_check is not None else {}),
+-                                                **({"origin":"inspect_failure"} if observation is not None else {}),
+                                                 **({"origin":"verification_retry"} if from_checkpoint else {}),
+                                                 "turn": turn.model_dump()}, ensure_ascii=False) + "\n")
+             except Steered:
+@@ -2110,7 +2048,7 @@
+                 if runtime and verified and runtime.stale():
+                     ws.passed.clear()
+                     ws.verified_revision = -1
+-                    runtime.note("invalidate", "source_changed" if controller else "reference_changed")
++                    runtime.note("invalidate", "reference_changed")
+                     phase = "verify"
+                     recent.append({"error": "Source changed after verification. Re-read and recheck."})
+                     continue
+@@ -2159,13 +2097,6 @@
+                         continue
+                 if (self.control.pending or self.control.version() != generation_revision
+                         or self.control.pause or self.control.is_cancelled('main')):
+-                    continue
+-                if (controller and verified and orchestration.critic.config.get('enabled')
+-                        and controller.stale()):
+-                    ws.passed.clear()
+-                    ws.verified_revision = -1
+-                    phase = "verify"
+-                    recent.append({"error": "Source changed during completion review. Recheck."})
+                     continue
+                 if prepared_receipt:
+                     if not receipt.summary(orchestration,required_checks,failed_checks):
+@@ -2266,8 +2197,6 @@
+                 if runtime and mandatory_check is not None:
+                     runtime.scheduled.add((turn.args['name'], ws.revision))
+                 result = await ws.execute(turn.tool, turn.args)
+-                if observation is not None and not controller.current(ws, {turn.args['path']}):
+-                    result = {"ok":False,"output":"Test source changed. Discarded stale automatic read."}
+                 if runtime and turn.tool == 'check':
+                     runtime.note("check", "automatic" if mandatory_check is not None else "actor",
+                                  check=turn.args.get('name'), passed=bool(result.get('ok')),
+@@ -2325,14 +2254,6 @@
+                         if snapshot:read_context[path],read_hashes[path]=snapshot
+                 tools_used.append(turn.tool)
+                 recorded_id = ws.record(result)
+-                if controller:
+-                    if turn.tool == 'check':
+-                        controller.observe(turn.args.get('name'), result, recorded_id)
+-                    elif observation is not None:
+-                        controller.attempted.add(ws.revision)
+-                    controller.note('executed', tool=turn.tool, evidence=recorded_id,
+-                                    automatic=observation is not None or mandatory_check is not None,
+-                                    ok=bool(result.get('ok')))
+                 if receipt:
+                     from dataclasses import replace
+                     receipt = replace(receipt,evidence=recorded_id)
+@@ -2535,8 +2456,6 @@
+                 experience.promote(query, answer, action_examples, sorted(ws.passed), check_evidence,
+                                    workspace=ws, bindings={p: proof[1] for p, proof in runtime.proofs.items()})
+             result["completion"].update(verification_scope=scope, transferable=transferable)
+-            if controller:
+-                controller.note("completion", status=status, scope=scope, transferable=transferable)
+             result["swarm_runtime"] = {
+                 "plan_source": runtime.origin, "parts": runtime.cards(plan, failed_checks),
+                 "search": bool(swarm_search), "hierarchy": bool(swarm_search and swarm_search.hierarchy),
+--- a/src/coding/obligation_control.py
++++ /dev/null
+@@ -1,647 +0,0 @@
+-"""Versioned routing for a suite with many consumers. Import edges are hints only."""
+-
+-from __future__ import annotations
+-
+-import ast
+-import hashlib
+-import re
+-from collections import Counter
+-from pathlib import Path
+-
+-from src.security.sensitive import guard_text
+-
+-from .coordination import files
+-from .swarm_graph import _imports, _path
+-
+-
+-def _pytest(argv):
+-    if not argv or not all(isinstance(s, str) for s in argv):
+-        return None
+-    runner, *tail = argv
+-    if Path(runner).name in {"python", "python3", "@sea-python"} and tail[:2] == [
+-        "-m",
+-        "pytest",
+-    ]:
+-        tail = tail[2:]
+-    elif Path(runner).name != "pytest":
+-        return None
+-    # Deliberately abstain on custom collection/selection. Never synthesize argv.
+-    args = [s for s in tail if s not in {"-q", "--tb=short", "-x", "-v"}]
+-    if any(s.startswith("-") or not s.endswith(".py") for s in args):
+-        return None
+-    return tuple(args)
+-
+-
+-def _test(path):
+-    name = Path(path).name
+-    return name.startswith("test_") or name.endswith("_test.py")
+-
+-
+-def _parse(ws, path, budget):
+-    p = ws.path(_path(ws, path))
+-    if not p.is_file() or p.stat().st_size > min(64000, budget[0]):
+-        raise ValueError("outside indexing budget")
+-    with p.open("rb") as f:
+-        blob = f.read(64001)
+-    budget[0] -= len(blob)
+-    if len(blob) > 64000 or budget[0] < 0:
+-        raise ValueError("source changed")
+-    return ast.parse(blob), hashlib.sha256(blob).hexdigest()
+-
+-
+-def _imports_at(ws, path, budget):
+-    tree, stamp = _parse(ws, path, budget)
+-    refs = set()
+-    for ref in _imports(path, tree):
+-        if not ref.endswith("/__init__.py"):
+-            refs.add(ref)
+-        if len(refs) > 128:
+-            raise ValueError("too many imports")
+-    return refs | {"src/" + r for r in refs}, stamp, tree
+-
+-
+-def _symbols(tree):
+-    """Public names actually imported or selected through an alias, never all exports."""
+-    aliases = {}
+-    for node in tree.body:
+-        if isinstance(node, ast.Import):
+-            for item in node.names:
+-                root = item.name.split(".")[0]
+-                aliases[item.asname or root] = item.name if item.asname else root
+-        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+-            for item in node.names:
+-                if item.name != "*":
+-                    aliases[item.asname or item.name] = node.module + "." + item.name
+-    names = set(aliases.values())
+-    for node in ast.walk(tree):
+-        if isinstance(node, ast.Attribute):
+-            parts = []
+-            while isinstance(node, ast.Attribute) and len(parts) < 4:
+-                parts.append(node.attr)
+-                node = node.value
+-            if isinstance(node, ast.Name) and node.id in aliases:
+-                names.add(".".join([aliases[node.id], *reversed(parts)]))
+-        if len(names) > 128:
+-            break
+-    return sorted(names)[:128]
+-
+-
+-class _Exports:
+-    """Resolve explicit re-exports statically. Wildcards require a literal export list."""
+-
+-    def __init__(self, ws, paths):
+-        self.ws, self.paths = ws, paths
+-        self.cache = {}
+-        self.star_index = {}
+-        self.budget = [1_000_000]
+-        self.partial = False
+-
+-    def table(self, path):
+-        if path in self.cache:
+-            return self.cache[path]
+-        if len(self.cache) >= 192:
+-            self.partial = True
+-            return {}, set(), []
+-        explicit, public, stars = {}, set(), []
+-        self.cache[path] = (explicit, public, stars)
+-        try:
+-            tree, _ = _parse(self.ws, path, self.budget)
+-        except (ValueError, OSError, SyntaxError, RecursionError, LookupError):
+-            self.partial = True
+-            return self.cache[path]
+-        for node in tree.body:
+-            if isinstance(node, ast.ImportFrom):
+-                if node.level >= len(Path(path).parts):
+-                    continue
+-                base = Path(path).parts[: -node.level] if node.level else ()
+-                mod = "/".join((*base, (node.module or "").replace(".", "/"))).strip(
+-                    "/"
+-                )
+-                for item in node.names:
+-                    if item.name == "*":
+-                        stars.append(mod)
+-                    else:
+-                        explicit[item.asname or item.name] = mod
+-            elif (
+-                isinstance(node, ast.Assign)
+-                and isinstance(node.value, (ast.List, ast.Tuple))
+-                and any(
+-                    isinstance(x, ast.Name) and x.id == "__all__" for x in node.targets
+-                )
+-            ):
+-                public.update(
+-                    x.value
+-                    for x in node.value.elts
+-                    if isinstance(x, ast.Constant) and isinstance(x.value, str)
+-                )
+-        return self.cache[path]
+-
+-    def star_sources(self, init, stars):
+-        if init not in self.star_index:
+-            providers = list(stars[:96])
+-            for star in stars[:32]:
+-                sub = star + "/__init__.py"
+-                if sub in self.paths:
+-                    providers.extend(self.table(sub)[2][:96])
+-            by_name = {}
+-            for source in providers[:256]:
+-                by_name.setdefault(source.rsplit("/", 1)[-1], []).append(source + ".py")
+-            self.star_index[init] = by_name
+-        return self.star_index[init]
+-
+-    def candidates(self, tree):
+-        found = set()
+-        for symbol in _symbols(tree):
+-            parts = symbol.split(".")
+-            for prefix in ("", "src/"):
+-                for i in range(1, min(len(parts), 6)):
+-                    mod = prefix + "/".join(parts[:i])
+-                    attr = parts[i]
+-                    init = mod + "/__init__.py"
+-                    if init not in self.paths:
+-                        continue
+-                    child = mod + "/" + attr + ".py"
+-                    if i + 1 < len(parts) and child in self.paths:
+-                        found.add(child)
+-                    named, _, stars = self.table(init)
+-                    if attr in named:
+-                        found.add(named[attr] + ".py")
+-                    # Traverse at most one intermediary package, and never
+-                    # infer a relation from a matching filename alone.
+-                    for file in self.star_sources(init, stars).get(attr, ()):
+-                        if file in self.paths and attr in self.table(file)[1]:
+-                            found.add(file)
+-        return found & self.paths
+-
+-
+-class ObligationControl:
+-    """Many-to-many routing over registered checks. No independent proof or command rights."""
+-
+-    def __init__(self, runtime, task):
+-        self.runtime = runtime
+-        self.ws = runtime.ws
+-        self.epoch = None
+-        self.suites = {}
+-        self.rows = {}
+-        self.aliases = {}
+-        self.resolve_exports = True
+-        self.filename_hints = True
+-        self.dependencies = {}
+-        self.digests = {}
+-        self.partial = False
+-        self.failures = {}
+-        self.failure_sites = {}
+-        self.since_failure = {}
+-        self.receipts = {}
+-        self.journal = []
+-        self.paths = files(task)
+-        self.attempted = set()
+-        self.candidates = {
+-            k: tests
+-            for k, argv in sorted(runtime.commands.items())
+-            if k in runtime.initial and (tests := _pytest(argv)) is not None
+-        }
+-
+-    def note(self, state, **data):
+-        self.journal.append(dict(state=state, revision=self.ws.revision, **data))
+-        self.journal = self.journal[-64:]
+-
+-    def revoke_goal(self):
+-        """A new instruction cannot inherit a green suite from the previous goal."""
+-        revoked = sorted(self.candidates.keys() & self.ws.passed)
+-        self.ws.passed.difference_update(revoked)
+-        self.receipts.clear()
+-        self.failures.clear()
+-        self.failure_sites.clear()
+-        self.since_failure.clear()
+-        self.paths.clear()
+-        self.note("revoked", reason="goal_changed", checks=revoked)
+-
+-    def packed(self, recipient, receipt):
+-        """Only report items surviving the adapter's final context compaction."""
+-        tests = [
+-            t
+-            for t in receipt.get("impact_tests", ())
+-            if isinstance(t, str) and t in self.rows
+-        ]
+-        findings = {
+-            e["finding"]
+-            for e in self.journal
+-            if e["state"] == "offered"
+-            and e["recipient"] == recipient
+-            and e["epoch"] == list(self.epoch or ())
+-        }
+-        received = [i for i in receipt.get("peer_findings", ()) if i in findings]
+-        if tests or received:
+-            self.note(
+-                "packed", recipient=recipient, tests=tests[:3], findings=received[:2]
+-            )
+-
+-    def checks_for(self, path):
+-        tests = {
+-            t
+-            for t in self.rows
+-            if t == path or path in self.inputs(t) or path in self.aliases.get(t, ())
+-        }
+-        return sorted(n for n, rows in self.suites.items() if tests & rows)
+-
+-    def refresh(self, epoch):
+-        if self.epoch == epoch:
+-            return
+-        if self.epoch and self.epoch[1:] != epoch[1:]:
+-            if self.epoch[1] != epoch[1]:
+-                self.note("revoked", reason="source_changed")
+-            self.failures.clear()
+-            self.failure_sites.clear()
+-            self.since_failure.clear()
+-        if self.epoch and self.epoch[0] != epoch[0]:
+-            self.receipts.clear()
+-        self.epoch = epoch
+-        self.rows.clear()
+-        self.aliases.clear()
+-        self.dependencies.clear()
+-        self.digests.clear()
+-        self.suites.clear()
+-        self.partial = False
+-        if not self.candidates:
+-            return
+-        ws = self.ws
+-        try:
+-            python = {p for p in ws.files() if p.endswith(".py")}
+-            available = {p for p in python if not p.endswith("/__init__.py")}
+-        except (ValueError, OSError):
+-            self.partial = True
+-            return
+-        self.partial = not getattr(ws, "inventory_complete", False)
+-        # One bounded expansion through direct consumers. No co-import closure.
+-        tests = {p for p in available if _test(p)}
+-        for name, explicit in self.candidates.items():
+-            if tuple(ws.checks.get(name, ())) == self.runtime.commands[name]:
+-                self.suites[name] = tests if not explicit else set(explicit) & available
+-        targets = set().union(*self.suites.values())
+-        if not targets:
+-            return
+-        budget = [2_000_000]
+-        roots = self.paths | ws.changed
+-        priority = {Path(p).stem for p in roots}
+-        order = sorted(
+-            targets,
+-            key=lambda p: (
+-                Path(p).stem.removeprefix("test_").removesuffix("_test")
+-                not in priority,
+-                p,
+-            ),
+-        )
+-        self.partial |= len(order) > 384
+-        exports = _Exports(ws, python)
+-        for path in order[:384]:
+-            if budget[0] <= 0:
+-                self.partial = True
+-                break
+-            try:
+-                refs, stamp, tree = _imports_at(ws, path, budget)
+-                self.digests[path] = stamp
+-                self.rows[path] = refs & available - targets
+-                if self.resolve_exports:
+-                    indirect = (
+-                        exports.candidates(tree) & available - targets - self.rows[path]
+-                    )
+-                    if indirect:
+-                        self.aliases[path] = {
+-                            _path(ws, p) for p in sorted(indirect)[:32]
+-                        }
+-            except (ValueError, OSError, SyntaxError, RecursionError, LookupError):
+-                self.partial = True
+-        self.partial |= exports.partial
+-        modules = set().union(*self.rows.values())
+-        budget = [2_000_000]
+-        self.partial |= len(modules) > 384
+-        for path in sorted(modules, key=lambda p: (p not in roots, p))[:384]:
+-            try:
+-                refs, stamp, _ = _imports_at(ws, path, budget)
+-                self.dependencies[path] = refs & available - targets - {path}
+-                self.digests[path] = stamp
+-            except (ValueError, OSError, SyntaxError, RecursionError, LookupError):
+-                self.partial = True
+-        leaves = set().union(*self.dependencies.values()) - self.digests.keys()
+-        self.partial |= len(leaves) > 384
+-        budget = [2_000_000]
+-        for path in sorted(leaves, key=lambda p: (p not in roots, p))[:384]:
+-            try:
+-                _, stamp = _parse(ws, path, budget)
+-                self.digests[path] = stamp
+-            except (ValueError, OSError, SyntaxError, RecursionError, LookupError):
+-                self.partial = True
+-        for edges in (self.rows, self.dependencies):
+-            for refs in edges.values():
+-                refs.intersection_update(self.digests)
+-        for name, paths in self.suites.items():
+-            self.suites[name] = paths & self.rows.keys()
+-        self.note(
+-            "indexed",
+-            tests=len(self.rows),
+-            partial=self.partial,
+-            checks=sorted(self.suites),
+-            goal=epoch[2],
+-        )
+-
+-    def inputs(self, path):
+-        direct = self.rows[path]
+-        return direct.union(*(self.dependencies.get(p, ()) for p in direct))
+-
+-    def observe(self, name, result, eid):
+-        if name not in self.suites:
+-            return
+-        disputed = bool(result.get("swarm_disputed"))
+-        passed = bool(result.get("ok")) and not disputed
+-        self.failures.pop(name, None)
+-        self.since_failure.pop(name, None)
+-        self.failure_sites.pop(name, None)
+-        self.receipts.pop(name, None)
+-        snapshot = getattr(self.ws, "suite_snapshots", {}).pop(name, None)
+-        if passed and snapshot is not None:
+-            self.receipts[name] = snapshot
+-        if (
+-            not passed
+-            and not disputed
+-            and not any(
+-                result.get(k)
+-                for k in ("timed_out", "denied", "needs_input", "truncated")
+-            )
+-            and result.get("exit_code") in (1, 2)
+-        ):
+-            sites = {}
+-            for path, test in re.findall(
+-                r"(?m)^(?:FAILED|ERROR)[ \t]+([^\s:]+\.py)(?=::|\s|$)(?:::(?:\w+::)*(\w+))?",
+-                str(result.get("output", ""))[:32000],
+-            ):
+-                if path in self.suites[name]:
+-                    sites.setdefault(path, test)
+-            self.failure_sites[name] = sites
+-            self.failures[name] = (self.ws.revision, set(sites))
+-            self.since_failure[name] = self.digests.copy()
+-        self.note(
+-            "observed",
+-            check=name,
+-            evidence=eid,
+-            passed=passed,
+-            disputed=disputed,
+-            failed_tests=sorted(self.failure_sites.get(name, {}))[:8],
+-        )
+-
+-    def stale(self):
+-        """Check the entire original snapshot, including files the actor never read."""
+-        active = self.receipts.keys() & self.ws.passed
+-        if not active:
+-            return False
+-        from .branches import BranchStore, sha
+-
+-        try:
+-            live = {
+-                p: sha(blob)
+-                for p, blob in BranchStore(self.ws, None, {}).files(self.ws).items()
+-            }
+-        except (ValueError, OSError):
+-            live = None
+-        invalid = [
+-            n
+-            for n in active
+-            if self.receipts[n] != live
+-            or self.runtime.commands[n] != tuple(self.ws.checks.get(n, ()))
+-        ]
+-        if not invalid:
+-            return False
+-        self.note("revoked", reason="snapshot_changed", checks=sorted(invalid))
+-        for name in invalid:
+-            self.runtime.scheduled.discard((name, self.ws.revision))
+-        self.epoch = None
+-        self.failures.clear()
+-        self.failure_sites.clear()
+-        self.since_failure.clear()
+-        self.receipts.clear()
+-        return True
+-
+-    def impact(self, paths):
+-        failed = set().union(
+-            *(f for r, f in self.failures.values() if r == self.ws.revision)
+-        )
+-        weight = {}
+-        for path, refs in self.rows.items():
+-            value = (
+-                4
+-                if path in failed
+-                else 3
+-                if path in paths
+-                else 2
+-                if refs & paths
+-                else 1
+-                if (self.inputs(path) | self.aliases.get(path, set())) & paths
+-                else 0
+-            )
+-            if value:
+-                weight[path] = value
+-        return sorted(weight, key=lambda p: (-weight[p], len(self.rows[p]), p))
+-
+-    def focus(self, paths, *, owner=False):
+-        if not self.rows:
+-            return {}
+-        paths = set(paths)
+-        selected = self.impact(paths)
+-        if not owner:
+-            selected = [
+-                t
+-                for t in selected
+-                if t in paths or (self.inputs(t) | self.aliases.get(t, set())) & paths
+-            ]
+-        # A name match is useful for navigation even if the package hides its
+-        # imports. Never use it to authorize a read, send evidence or retry.
+-        if self.filename_hints:
+-            explicit = {Path(p) for p in paths if p in self.digests or p in self.paths}
+-            names = {
+-                name
+-                for p in explicit
+-                for name in ("test_" + p.name, p.stem + "_test.py")
+-            }
+-            matches = {t for t in self.rows if Path(t).name in names}
+-            if matches:
+-                urgent = {
+-                    t
+-                    for rev, items in self.failures.values()
+-                    if rev == self.ws.revision
+-                    for t in items
+-                }
+-                first = [t for t in selected if t in urgent or t in paths]
+-                matching = sorted(
+-                    matches,
+-                    key=lambda t: (
+-                        t not in selected,
+-                        -max(
+-                            len(set(Path(t).parent.parts) & set(p.parent.parts))
+-                            for p in explicit
+-                        ),
+-                        t,
+-                    ),
+-                )
+-                selected = list(
+-                    dict.fromkeys(first + matching[:1] + selected + matching[1:])
+-                )
+-        if not selected:
+-            return {}
+-        modules = Counter(
+-            p for t in selected[:3] for p in self.inputs(t) | self.aliases.get(t, set())
+-        )
+-        return {
+-            "tests": selected[:3],
+-            "related": sorted(modules, key=lambda p: (p not in paths, -modules[p], p))[
+-                :4
+-            ],
+-            "scope": "Import and filename hints only. Inspect the consumer and recheck the full required suite.",
+-        }
+-
+-    def linked(self, paths, view):
+-        """Join public observations across branches only for current, shared source relationships."""
+-        if not paths or not self.rows:
+-            return set()
+-        related = set()
+-        for test in self.impact(paths)[:4]:
+-            refs = self.rows[test]
+-            # Do not infer co-ownership merely because a large test imports two files.
+-            for module in sorted(refs, key=lambda p: (p not in paths, p))[:12]:
+-                support = {test, module}
+-                if module in paths:
+-                    for dep in sorted(self.dependencies.get(module, set()))[:8]:
+-                        if self.current(view, support | {dep}):
+-                            related.add(dep)
+-                if not support & paths:
+-                    deps = self.dependencies.get(module, set()) & paths
+-                    if not deps:
+-                        continue
+-                    support.update(deps)
+-                if self.current(view, support):
+-                    related.update(support)
+-        return related - paths
+-
+-    def transfer(self, item, recipient):
+-        self.note(
+-            "offered",
+-            source=item["author"],
+-            recipient=recipient,
+-            finding=item["id"],
+-            epoch=list(self.epoch or ()),
+-        )
+-
+-    def current(self, view, paths):
+-        try:
+-            return all(
+-                p in self.digests
+-                and view.path(_path(view, p)).stat().st_size <= 64000
+-                and view.file_digest(p) == self.digests[p]
+-                for p in paths
+-            )
+-        except (OSError, ValueError):
+-            return False
+-
+-    def report(self):
+-        return {
+-            "epoch": list(self.epoch or ()),
+-            "partial": self.partial,
+-            "suites": {name: sorted(tests) for name, tests in self.suites.items()},
+-            "test_imports": {t: sorted(paths) for t, paths in self.rows.items()},
+-            "export_hints": {t: sorted(paths) for t, paths in self.aliases.items()},
+-            "consumes": {
+-                p: sorted(deps) for p, deps in self.dependencies.items() if deps
+-            },
+-            "events": self.journal,
+-        }
+-
+-    def repair_target(self, read, failed):
+-        """Look only at recognized, bounded tests in the existing inventory."""
+-        if self.ws.revision in self.attempted:
+-            return None
+-        for name in sorted(failed):
+-            rev, paths = self.failures.get(name, (-1, set()))
+-            if (
+-                not paths
+-                or rev != self.ws.revision
+-                or tuple(self.ws.checks.get(name, ()))
+-                != self.runtime.commands.get(name)
+-            ):
+-                continue
+-            for path in sorted(paths):
+-                if path in read or not self.current(self.ws, {path}):
+-                    continue
+-                try:
+-                    source = self.ws.path(path).read_text()
+-                    guard_text(source)
+-                    test = self.failure_sites[name][path]
+-                    lines = source.splitlines()
+-                    start, end = 1, min(len(lines), 100)
+-                    if test:
+-                        tree = ast.parse(source)
+-                        nodes = [
+-                            node
+-                            for node in ast.walk(tree)
+-                            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+-                            and node.name == test
+-                        ]
+-                        if len(nodes) != 1:
+-                            continue
+-                        start = nodes[0].lineno
+-                        end = min(nodes[0].end_lineno, start + 49)
+-                    if (
+-                        start <= end
+-                        and len("\n".join(lines[start - 1 : end]).encode()) <= 5000
+-                    ):
+-                        return {"path": path, "start": start, "end": end}
+-                except (ValueError, OSError, SyntaxError, RecursionError):
+-                    continue
+-        return None
+-
+-    def choose(self, missing, failed, verify, read, tools, remaining):
+-        """Propose only reversible observations or already mandatory checks."""
+-        from src.harness.action_policy import Option
+-
+-        ws = self.ws
+-        proposals = {}
+-        if remaining >= 3 and "read" in tools:
+-            target = self.repair_target(read, failed)
+-            if target:
+-                proposals["inspect_failure"] = (
+-                    Option(0.96, seconds=1),
+-                    "read",
+-                    target,
+-                )
+-        if "check" not in tools or not ws.changed or remaining < 2:
+-            return proposals
+-        impacted = set(self.impact(ws.changed))
+-        for name in missing:
+-            if (
+-                name not in self.suites
+-                or not self.suites[name]
+-                or name not in self.runtime.required
+-                or name not in self.runtime.initial
+-                or tuple(ws.checks.get(name, ())) != self.runtime.commands[name]
+-                or (name, ws.revision) in self.runtime.scheduled
+-            ):
+-                continue
+-            old, cases = self.failures.get(name, (-1, set()))
+-            before = self.since_failure.get(name, {})
+-            retry = (
+-                name in failed
+-                and 0 <= old < ws.revision
+-                and any(
+-                    p in self.digests and p in before and before[p] != self.digests[p]
+-                    for case in cases & impacted
+-                    for p in self.inputs(case) & ws.changed
+-                )
+-            )
+-            if retry or (verify and not failed):
+-                score = (
+-                    1.10 if retry else 1.03 if self.suites[name] & impacted else 1.01
+-                )
+-                proposals["check/" + name] = (
+-                    Option(score, seconds=2),
+-                    "check",
+-                    {"name": name},
+-                )
+-        return proposals
+--- a/src/coding/request.py
++++ b/src/coding/request.py
+@@ -162,9 +162,6 @@
+                      'obligations', 'completion_blockers', 'human_action', 'clarification_replies',
+                      'returns', 'pending_proposals', 'interrupted_operation', 'capabilities',
+                      'next_action_hint', 'recovery_note', 'continuation', 'required_checks', 'missing_checks'}
+-        if 'test_impact' in data and len(text.encode()) > remaining:
+-            data.pop('test_impact')
+-            text = json.dumps(data, ensure_ascii=False)
+         if 'swarm_graph' in data and len(text.encode()) > remaining:
+             data.pop('swarm_graph')
+         adaptive = data.get('continuation', {}).get('policy') == 'adaptive'
+@@ -255,6 +252,4 @@
+                'masked_outputs': effective.get('continuation',{}).get('masked_outputs', 0),
+                'state_byte_limit': remaining,
+                'input_utf8_bytes': sum(len(m['content'].encode()) for m in messages)}
+-    if isinstance(effective.get('test_impact'), dict):
+-        receipt['impact_tests'] = effective['test_impact'].get('tests', [])[:3]
+     return messages, receipt
+--- a/src/coding/supervisor.py
++++ b/src/coding/supervisor.py
+@@ -66,9 +66,6 @@
+             self.register(agent_id, agent_id, '')
+         agent = self.agents[agent_id]
+         if kind == 'request':
+-            controller = getattr(self, 'obligation_control', None)
+-            if controller:
+-                controller.packed(agent_id, data.get('receipt') or {})
+             agent.update(status='thinking', context=data.get('messages', []), reasoning='', output='',
+                          receipt=data.get('receipt', {}))
+         elif kind == 'reasoning':
+--- a/src/coding/swarm.py
++++ b/src/coding/swarm.py
+@@ -199,36 +199,29 @@
+         following.update(visible(nodes, root))
+     sources = set(node.memory.files) | files(node.task)
+     topic = terms(node.task)
+-    automatic = getattr(getattr(o, 'harness', None), 'config', {}).get('swarm_exchange') == 'auto'
+-    controller = getattr(o, 'obligation_control', None)
+-    related_paths = set()
+-    if (automatic and controller and 'read' in node.tools and ws.board.items
+-            and o.control.execution == 'auto' and not o.control.pending
+-            and not o.control.version(node.id) and not node.override):
+-        related_paths = controller.linked(sources, ws)
+     candidates = []
+     for item in reversed(ws.board.items):  # refreshed by navigator.select
+         author = item.get('author')
+         if author == node.id or author not in nodes:
+             continue
+         same_file = bool(sources.intersection(item['files']))
+-        linked = bool(related_paths.intersection(item['files']))
+         hits = topic & concepts(item)
+-        if author not in following and not linked:
++        if author not in following:
+             if author not in related and not same_file and len({w for w in hits if len(w) >= 4}) < 2:
+                 continue
+             if node.context == 'auto' and sources and item['files'] and not same_file and not hits:
+                 continue
+-        priority = (int(author in following), int(same_file), int(linked), int(bool(item.get('span'))))
++        priority = (int(author in following), int(same_file), int(bool(item.get('span'))))
+         if ws.board.valid(item, ws):
+             candidates.append((item, priority))
+     findings = []
++    automatic = getattr(getattr(o, 'harness', None), 'config', {}).get('swarm_exchange') == 'auto'
+     used = set()
+     for item in ranked(candidates, topic):
+         if automatic:
+             # One independent source per observation. Avoid stale or unrelated
+             # material even from siblings, unless the actor explicitly subscribed.
+-            if (item['author'] not in following and not (sources | related_paths).intersection(item['files'])
++            if (item['author'] not in following and not sources.intersection(item['files'])
+                     and not {t for t in topic & concepts(item) if len(t) >= 4}):
+                 continue
+             signature = (tuple(item['files']), item['text'][:240])
+@@ -236,8 +229,6 @@
+                 continue
+             used.add(signature)
+         findings.append(short(item))
+-        if related_paths.intersection(item['files']):
+-            controller.transfer(item, node.id)
+         if len(findings) == 2:
+             break
+     authors = {r['author'] for r in findings}
+--- a/src/coding/swarm_runtime.py
++++ b/src/coding/swarm_runtime.py
+@@ -134,23 +134,6 @@
+         self.bound = set()
+         self.enabled = cfg.get("swarm_actions", True)
+         self.commands = {n: tuple(ws.checks[n]) for n in required}
+-        self.controller = None
+-        if (
+-            self.enabled
+-            and cfg.get("swarm_obligation_control", True)
+-            and cfg.get("swarm_infer_steps", True)
+-            and "swarm_steps" not in cfg
+-            and cfg.get("swarm_memory") != "off"
+-            and self.commands
+-            and "probe" in getattr(ws, "verifier_tools", ())
+-        ):
+-            from .obligation_control import ObligationControl
+-
+-            control = ObligationControl(self, task)
+-            if control.candidates:
+-                self.controller = control
+-                ws.tracked_suites = set(control.candidates)
+-                ws.suite_snapshots = {}
+         if cfg.get("swarm_verification", True) and "probe" in getattr(
+             ws, "verifier_tools", ()
+         ):
+@@ -291,14 +274,12 @@
+                 except (ValueError, OSError):
+                     continue
+                 known.add(path)
+-                suites = self.controller.checks_for(path) if self.controller else []
+                 cards.append(
+                     {
+                         "owner": "main",
+                         "outputs": [path],
+-                        "state": "related" if suites else "unmapped",
++                        "state": "unmapped",
+                         "check": None,
+-                        **({"related_checks": suites} if suites else {}),
+                         "origin": "plan",
+                         "revision": ws.revision,
+                     }
+@@ -471,8 +452,6 @@
+         return "registered_only"
+ 
+     def stale(self):
+-        if self.controller and self.controller.stale():
+-            return True
+         now = self.snapshot()
+         return any(
+             rev == self.ws.revision and now.get(path) != digest
+@@ -506,16 +485,11 @@
+             )
+         }
+         strategies["swarm_uncertainty"] = strategies["swarm_uncertainty"] is True
+-        strategies["swarm_panel_errors"] = self.owner.config.get(
+-            "swarm_panel_errors", 1
+-        )
+-        strategies["swarm_reference_peer"] = self.owner.config.get(
+-            "swarm_reference_peer", "answer"
+-        )
++        strategies["swarm_panel_errors"] = self.owner.config.get("swarm_panel_errors", 1)
++        strategies["swarm_reference_peer"] = self.owner.config.get("swarm_reference_peer", "answer")
+         verdicts = [e for e in self.events if e["action"] == "reference"]
+         return {
+             "configured": strategies,
+-            "controller": self.controller.report() if self.controller else None,
+             "edges": edges[-64:],
+             "claims": [e for e in trace if e["kind"] in {"claim", "claim-skip"}][-96:],
+             "prepared_edges": len(edges),
+--- a/src/coding/thread_chat.py
++++ b/src/coding/thread_chat.py
+@@ -383,45 +383,18 @@
+             self.emit(fallback)
+ 
+ 
+-_CHANGE = re.compile(
+-    r"^(?:(?:пожалуйста|please|давай)[,\s]+)?"
+-    r"(?:исправь(?:те)?|почини(?:те)?|поправь(?:те)?|создай(?:те)?|добавь(?:те)?|"
+-    r"реализуй(?:те)?|напиши(?:те)?|измени(?:те)?|обнови(?:те)?|отрефактори|"
+-    r"fix|repair|patch|implement|create|add|write|update|refactor)\s+\S",
+-    re.IGNORECASE,
+-)
+-_CODE_TARGET = re.compile(
+-    r"\b(?:модул\w*|функци\w*|класс\w*|метод\w*|репозитори\w*|пакет\w*|"
+-    r"код(?:е|а)?|тест\w*|баг\w*|регресси\w*|modules?|functions?|methods?|classes|"
+-    r"class|code|package|repository|tests?|bugs?|regression)\b",
+-    re.IGNORECASE,
+-)
+-
+-
+-def implementation_request(query):
+-    """Conservative admission for existing checks only. Ambiguity stays with the actor."""
++def project_checks(query, available):
++    from src.runtime import hitl
++
+     from .coordination import files
+-    from .semantic_router import _NEGATIVE
+-
+-    text = query.strip()
+-    if not _CHANGE.match(text) or "?" in text or _NEGATIVE.search(text):
+-        return False
+-    if re.search(
+-        r"\b(?:example|prompt|plan|message|email|draft|story|описание|пример\w*|"
+-        r"промпт\w*|план|письмо|сообщени\w*|цитат\w*|инструкци\w*)\b",
+-        text,
++
++    if not hitl.full_auto() or hitl.is_plan() or not files(query):
++        return set()
++    if not re.search(
++        r"\b(?:исправь|создай|добавь|реализуй|напиши|измени|fix|implement|create|add|write|update)\b",
++        query,
+         re.IGNORECASE,
+     ):
+-        return False
+-    # Quoted task examples alone do not identify a target. Preserve inline code paths.
+-    unquoted = re.sub(r"""«[^»]*»|“[^”]*”|"[^"]*"|'[^']*'|`[^`\s]*\s[^`]*`""", "", text)
+-    return bool(files(unquoted) or _CODE_TARGET.search(unquoted))
+-
+-
+-def project_checks(query, available):
+-    from src.runtime import hitl
+-
+-    if not hitl.full_auto() or hitl.is_plan() or not implementation_request(query):
+         return set()
+     suites = available & {"pytest", "test", "cpp", "cargo-test", "go-test", "unit"}
+     return suites if 0 < len(suites) <= 3 else set()
+--- a/src/harness/action_policy.py
++++ b/src/harness/action_policy.py
+@@ -90,39 +90,10 @@
+     return actions, tools
+ 
+ 
+-def advise(
+-    search,
+-    packet,
+-    tools,
+-    actions,
+-    choice,
+-    turns,
+-    stalls,
+-    allow_web,
+-    *,
+-    offers=None,
+-    decision=None,
+-    deadline=None,
+-):
+-    """Rank actor suggestions alongside prevalidated local actions from the caller."""
++def advise(search, packet, tools, actions, choice, turns, stalls, allow_web):
++    """Rank only actions exposed by the current schema. The actor owns the final call."""
+     from src.coding.swarm_space import route
+ 
+-    def record(kind, **row):
+-        if search:
+-            search.record(kind, **row)
+-        if decision is not None:
+-            decision.update(row)
+-
+-    if not search:
+-        # Local actions remain eligible even when the worker budget is zero.
+-        seconds = (
+-            max(0, deadline - time.time() - 12)
+-            if deadline is not None
+-            else float("inf")
+-        )
+-        options = {"continue": Option(0.44), **(offers or {})}
+-        action = rank(record, "turn", Room(0, 0, seconds), options)
+-        return action, HINTS.get(action, "")
+     o = search.o
+     failure = packet.get("active_failure") or {}
+     failed = failure.get("status") == "observed_failure"
+@@ -203,7 +174,5 @@
+                 and (len(packet.get("plan", [])) > 1 or choice["pairs"])
+             ):
+                 options["subswarm"] = Option(value + 0.1, 2 * cost, 2, 30)
+-    if offers:
+-        options.update(offers)
+-    action = rank(record, "turn", Room.read(o), options)
+-    return action, HINTS.get(action, "")
++    action = rank(search.record, "turn", Room.read(o), options)
++    return action, HINTS[action]

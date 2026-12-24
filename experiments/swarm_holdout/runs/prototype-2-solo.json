@@ -1,0 +1,44 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 6,
+    "failed_check": 3,
+    "preview": 4,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\ndef centers(X, y):\n    \"\"\"Return sorted unique labels and float ndarray of arithmetic class means.\n\n    Args:\n        X: 2D array-like of shape (n_samples, n_features).\n        y: 1D array-like of class labels.\n\n    Returns:\n        tuple: (sorted_unique_labels, centroids) where centroids is a float ndarray.\n    \"\"\"\n    y = np.asarray(y)\n    unique_labels = np.unique(y)\n    sorted_labels = np.sort(unique_labels)\n    \n    # Compute class means for each label in sorted order\n    centroids = np.array([np.mean(X[y == label], axis=0) for label in sorted_labels])\n    return sorted_labels, centroids\n\ndef predict(X, y, Z):\n    \"\"\"Predict class labels for queries Z using nearest centroid rule.\n\n    Args:\n        X: 2D array-like of shape (n_samples, n_features) for training data.\n        y: 1D array-like of class labels for training data.\n        Z: 2D array-like of shape (n_queries, n_features) for query data.\n\n    Returns:\n        1D array of predicted class labels for queries Z.\n    \"\"\"\n    sorted_labels, centroids = centers(X, y)\n    Z = np.asarray(Z)\n    \n    # Compute squared Euclidean distances\n    distances = np.sum((Z[:, np.newaxis, :] - centroids[np.newaxis, :, :]) ** 2, axis=2)\n    \n    # Find nearest centroid indices\n    nearest_centroid_indices = np.argmin(distances, axis=1)\n    \n    # Resolve ties by smallest label\n    labels = np.array([sorted_labels[i] for i in nearest_centroid_indices])\n    for i in range(len(distances)):\n        min_dist = np.min(distances[i])\n        same_dist_indices = np.where(distances[i] == min_dist)[0]\n        if len(same_dist_indices) > 1:\n            labels[i] = np.min(sorted_labels[same_dist_indices])\n    \n    return labels",
+  "arm": "solo",
+  "case": "prototype",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 38.437,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3328,
+    "calls": 4,
+    "cost": 0.00161268,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 4
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 19122,
+    "tokens_in": 12163,
+    "tokens_out": 6959,
+    "truncated_outputs": 0
+  }
+}

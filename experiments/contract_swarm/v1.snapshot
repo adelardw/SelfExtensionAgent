@@ -1,0 +1,502 @@
+"""Discover editable units from public interfaces. Only a host verdict accepts an assembly."""
+
+from __future__ import annotations
+
+import ast
+import re
+from collections import Counter
+from dataclasses import dataclass
+from textwrap import dedent, indent
+
+from src.coding.swarm_components import _parse, _references, components
+from src.coding.swarm_context import excerpt
+from src.coding.swarm_evidence import lean_binders
+from src.coding.swarm_policy import graft
+
+from .recovery import fingerprint
+from .recursive import Candidate, Job
+
+
+@dataclass(frozen=True)
+class Unit:
+    name: str
+    signature: str
+    needs: tuple[str, ...] = ()
+
+
+def discover(source, task):
+    """Infer components from code, or recover plain signatures from a broken draft's contract."""
+    try:
+        module = _parse("", source)
+        if module:
+            names = set(module.definitions)
+            edges = {
+                k: names.intersection(_references(v))
+                for k, v in module.definitions.items()
+            }
+            units = [
+                Unit(
+                    g[0],
+                    ast.unparse(module.definitions[g[0]].args),
+                    tuple(sorted(edges[g[0]] - {g[0]})),
+                )
+                for g in components(edges)
+                if len(g) == 1
+            ]
+            if 2 <= len(units) <= 8 and all(
+                len(u.signature) <= 190 and len(u.name) <= 56 for u in units
+            ):
+                return source, units
+    except (SyntaxError, ValueError, RecursionError, TypeError):
+        pass
+    # No evaluation of text from the request. Plain identifiers only.
+    specs = re.findall(
+        r"\bdef ([A-Za-z_]\w{0,55})\(([A-Za-z_][\w ,]{0,150})\)", task[:6000]
+    )
+    if not 2 <= len(specs) <= 8 or len({k for k, _ in specs}) != len(specs):
+        return None
+    stub = "\n".join(
+        f"def {name}({args}):\n    raise NotImplementedError\n" for name, args in specs
+    )
+    try:
+        compile(stub, "<interfaces>", "exec")
+    except (SyntaxError, ValueError):
+        return None
+    return stub, [Unit(name, args) for name, args in specs]
+
+
+def goals(task):
+    """Split only unambiguous top-level conjuncts, preserving order."""
+    header = task.rsplit("theorem ", 1)[-1].partition(":= by")[0].strip()
+    name = re.match(r"[A-Za-z_]\w*\s+", header)
+    block = lean_binders(header[name.end() :]) if name else None
+    if not block:
+        return ()
+    out = block[1]
+    if len(out) > 1400 or re.search(r"[∀∃→↔∨]|:=|--|/-|\b(?:let|if|match|fun)\b", out):
+        return ()
+    stack = []
+    parts = []
+    start = 0
+    for i, c in enumerate(out):
+        if c in "([{⟨":
+            stack.append(")]}⟩"["([{⟨".index(c)])
+        elif c in ")]}⟩":
+            if not stack or stack.pop() != c:
+                return ()
+        elif c == "∧" and not stack:
+            parts.append(out[start:i].strip())
+            start = i + 1
+    parts.append(out[start:].strip())
+    return tuple(parts) if not stack and 2 <= len(parts) <= 6 and all(parts) else ()
+
+
+def assemble(bodies):
+    """Each fragment is scoped to one goal, checked together against the original statement."""
+    if len(bodies) < 2 or any(not t.strip() or len(t) > 3000 for t in bodies):
+        return ""
+
+    def build(rest, level):
+        if len(rest) == 1:
+            return indent(dedent(rest[0].strip("\n")), level)
+        return (
+            level
+            + "constructor\n"
+            + level
+            + "·\n"
+            + indent(dedent(rest[0].strip("\n")), level + "  ")
+            + "\n"
+            + level
+            + "·\n"
+            + build(rest[1:], level + "  ")
+        )
+
+    return build(bodies, "  ") + "\n"
+
+
+def local_proof(parts, reference):
+    """Bounded Lean search with independently backtracking goals. Names only."""
+    rows = re.split(r"\n(?=\S)", reference[:4800])
+    result = []
+    for part in parts:
+        names = []
+        tokens = set(re.findall(r"\w{2,}", part))
+        for row in sorted(
+            rows, key=lambda s: -len(tokens.intersection(re.findall(r"\w{2,}", s)))
+        ):
+            m = re.match(r"(?:theorem|lemma) ([A-Za-z_][A-Za-z0-9_']*)\s", row)
+            if (
+                m
+                and m[1] not in names
+                and tokens.intersection(re.findall(r"\w{2,}", row))
+            ):
+                names.append(m[1])
+        rules = ", ".join(names[:5])
+        tactics = ["assumption", "rfl", "omega", "constructor <;> assumption"]
+        if rules:
+            tactics.extend(f"simp [{n}] at * <;> omega" for n in names[:4])
+            tactics.extend(
+                [
+                    f"solve_by_elim (maxDepth := 4) only [*, {rules}]",
+                    f"simp [{rules}] at * <;> omega",
+                ]
+            )
+            tactics.extend(
+                f"apply {n} <;> first | assumption | omega" for n in names[:4]
+            )
+        tactics.append("simp_all <;> omega")
+        result.append("solve\n" + "\n".join("| " + t for t in tactics))
+    return assemble(result)
+
+
+def normalize(reply, unit):
+    """Move ordinary imports inside the returned function. Ignore unrelated definitions."""
+    if len(reply.encode()) > 16000:
+        return ""
+    try:
+        tree = ast.parse(reply)
+        matches = [
+            n
+            for n in tree.body
+            if isinstance(n, ast.FunctionDef) and n.name == unit.name
+        ]
+        if len(matches) != 1 or matches[0].decorator_list:
+            return ""
+        node = matches[0]
+        imports = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+        node.body = imports + node.body
+        return ast.unparse(node)
+    except (SyntaxError, ValueError, TypeError, RecursionError):
+        return ""
+
+
+@dataclass(frozen=True)
+class Evidence:
+    candidate: Candidate
+    # Host check IDs. A diagnostic is never sufficient to mark a unit as verified.
+    passed: frozenset[str] = frozenset()
+    failed: frozenset[str] = frozenset()
+
+
+class Allocation:
+    """One edit, adaptive waves. Price every attempted generation, keep one final call."""
+
+    def __init__(self, budget, width, depth):
+        if min(budget, width, depth) < 1:
+            raise ValueError("invalid limits")
+        self.left, self.width, self.depth = budget, width, depth
+        self.events = []
+        self.level = {"main": 0}
+        self.previewed = {}
+        self.attempts = Counter()
+        self.stalls = 0
+
+    async def solve(
+        self,
+        initial,
+        units,
+        dispatch,
+        verify,
+        capacity,
+        current=lambda: True,
+        *,
+        proof=False,
+        seed=None,
+    ):
+        best = initial
+        self.previewed[fingerprint(best.candidate.source)] = best
+        base = seed or best.candidate.source
+        parts = {}
+        parent = "main"
+        self.events.append(
+            {
+                "kind": "partition",
+                "units": [u.name for u in units],
+                "dependencies": [list(u.needs) for u in units],
+            }
+        )
+
+        async def check(text, actor):
+            if not text.strip() or len(text.encode()) > 16000 or not current():
+                return None
+            key = fingerprint(text)
+            if key not in self.previewed:
+                value = await verify(actor, text)
+                if value is None or not current():
+                    return None
+                if value.candidate.source != text or value.passed & value.failed:
+                    raise ValueError("invalid verification receipt")
+                self.previewed[key] = value
+            return self.previewed[key]
+
+        def score(e):
+            c = e.candidate
+            return (
+                c.passed,
+                len(e.passed),
+                c.checks,
+                bool(c.source.strip()),
+                -int("SyntaxError" in c.error),
+            )
+
+        while current() and self.left and not best.candidate.passed:
+            c = best.candidate
+            if (
+                self.level[parent] >= self.depth
+                or not capacity(parent)
+                or self.left == 1
+            ):
+                parent = "main"
+            available = min(self.width, capacity(parent), self.left)
+            if available <= 0:
+                break
+
+            def hit(u, labels):
+                return any(u.name in re.findall(r"\w+", s) for s in labels)
+
+            def priority(u, best=best, c=c):
+                return (
+                    not hit(u, best.failed),
+                    not hit(u, [c.error]),
+                    self.attempts[u.name],
+                    len(u.needs),
+                )
+
+            pending = [
+                u for u in units if not hit(u, best.passed) or hit(u, best.failed)
+            ]
+            if proof:
+                pending = [u for u in units if u.name not in parts] or list(units)
+            full = (
+                self.left == 1
+                or not pending
+                or (self.stalls >= 2 and (not proof or len(parts) == len(units)))
+            )
+            if proof and not parts and len(pending) > self.left - 1:
+                full = True
+            if full:
+                group = []
+                jobs = [
+                    Job(
+                        "repair",
+                        {
+                            "draft": excerpt(c.source, 3600),
+                            "failure": excerpt(c.error, 550),
+                            "possible_issues": {"retain": sorted(best.passed)[:8]},
+                        },
+                        "low",
+                        "Repair the complete solution. Preserve all working parts. Return the entire artifact.",
+                    )
+                ]
+            else:
+                size = min(available, self.left - 1, len(pending))
+                if self.stalls and not proof:
+                    size = 1
+                group = sorted(pending, key=priority)[:size]
+                jobs = []
+                for u in group:
+                    mode = (
+                        "repair"
+                        if self.attempts[u.name] or hit(u, best.failed)
+                        else "implement"
+                    )
+                    context = {
+                        "possible_issues": {
+                            "unit": u.name,
+                            "contract": u.signature,
+                            "needs": list(u.needs),
+                            "retain": sorted(best.passed)[:8],
+                            "diagnostic": excerpt(c.error, 400),
+                        }
+                    }
+                    if not proof:
+                        context.update(
+                            target_function=u.name,
+                            interfaces={x.name: x.signature for x in units},
+                        )
+                        instruction = f"Implement ONLY def {u.name}({u.signature}). Use local imports. Do not output peer functions."
+                    else:
+                        instruction = (
+                            "Prove ONLY this conjunct as an isolated Lean tactic body. Do not split the original goal. Target: "
+                            + u.signature
+                        )
+                    if mode == "repair":
+                        context["draft"] = excerpt(parts.get(u.name, ""), 1200)
+                    jobs.append(
+                        Job(
+                            mode,
+                            context,
+                            "low" if self.attempts[u.name] == 0 else "medium",
+                            instruction,
+                        )
+                    )
+                    self.attempts[u.name] += 1
+            self.left -= len(jobs)
+            self.events.append(
+                {
+                    "kind": "wave",
+                    "parent": parent,
+                    "depth": self.level[parent] + 1,
+                    "units": [x.name for x in group],
+                    "roles": [j.role for j in jobs],
+                    "left": self.left,
+                }
+            )
+            replies = await dispatch(parent, jobs)
+            if not current() or replies is None:
+                return None
+            if len(replies) != len(jobs):
+                raise ValueError("missing slot")
+            variants = []
+            for row in replies:
+                if row:
+                    if row[0] in self.level:
+                        raise ValueError("reused actor")
+                    self.level[row[0]] = self.level[parent] + 1
+            if full:
+                if replies[0]:
+                    variants.append((replies[0][1], replies[0][0]))
+            else:
+                assembled = base
+                origins = []
+                for u, row in zip(group, replies, strict=True):
+                    if not row or not row[1].strip():
+                        continue
+                    actor, text = row
+                    if proof:
+                        parts[u.name] = text
+                    else:
+                        patch = normalize(text, u)
+                        merged = graft(assembled, patch, u.name)
+                        if not merged:
+                            continue
+                        parts[u.name] = patch
+                        individual = graft(base, patch, u.name)
+                        if individual:
+                            variants.append((individual, actor))
+                        assembled = merged
+                    origins.append(actor)
+                if proof and all(u.name in parts for u in units):
+                    assembled = assemble([parts[u.name] for u in units])
+                if origins and (not proof or len(parts) == len(units)):
+                    variants.insert(0, (assembled, origins[-1]))
+                    self.events.append(
+                        {
+                            "kind": "assemble",
+                            "actors": origins,
+                            "digest": fingerprint(assembled),
+                        }
+                    )
+            old = best
+            leader = None
+            for text, actor in variants:
+                if not current():
+                    return None
+                ev = await check(text, actor)
+                if ev is None:
+                    continue
+                if ev.candidate.passed:
+                    return ev.candidate if current() else None
+                if (
+                    best.passed <= ev.passed
+                    and score(ev) >= score(best)
+                    and (ev.passed != best.passed or leader is None)
+                ):
+                    best, leader = ev, actor
+            if not current():
+                return None
+            if leader:
+                base = best.candidate.source
+                self.events.append(
+                    {
+                        "kind": "retain",
+                        "actor": leader,
+                        "checks": sorted(best.passed),
+                        "digest": fingerprint(base),
+                    }
+                )
+            self.stalls = 0 if score(best) > score(old) else self.stalls + 1
+            parent = leader or next((r[0] for r in replies if r), "main")
+        return best.candidate if best.candidate.passed and current() else None
+
+
+async def run_contracts(search, source):
+    """Return (handled, result). An unrecognized structure keeps the original search."""
+    if search.expected or not search.failed or not search.current():
+        return False, None
+    proof = search.proof_block or bool(search.proof_prefix)
+    prefix = search.proof_prefix or ""
+    seed = None
+    if proof:
+        parts = goals(prefix or search.task)
+        if not parts:
+            return False, None
+        units = [Unit(f"part{i + 1}", p) for i, p in enumerate(parts)]
+        await search.evaluate(
+            "conjuncts", prefix + local_proof(parts, search.declarations)
+        )
+        search.record("contract-local", count=len(parts), passed=bool(search.passing))
+        if search.passing:
+            return True, search.passing[0]
+    elif search.path.endswith(".py"):
+        parsed = discover(source, search.task)
+        if not parsed:
+            return False, None
+        seed, units = parsed
+    else:
+        return False, None
+    budget = search.capacity()
+    if not budget:
+        return True, None
+    cfg = search.o.config
+    policy = Allocation(
+        budget, int(cfg.get("max_branches", 3)), int(cfg.get("max_depth", 3))
+    )
+
+    def evidence(actor, text):
+        passed, failed = search.contract_checks.get(text, (set(), set()))
+        error = next((msg for _, draft, msg in search.failed if text == draft), "")
+        return Evidence(
+            Candidate(
+                actor,
+                text.removeprefix(prefix),
+                text in search.passing,
+                error,
+                len(passed),
+            ),
+            frozenset(passed),
+            frozenset(failed),
+        )
+
+    async def verify(actor, text):
+        await search.evaluate(actor, prefix + text)
+        if prefix + text not in search.contract_checks:
+            return None
+        return evidence(actor, prefix + text)
+
+    async def dispatch(parent, jobs):
+        rows = await search.wave(
+            [(j.role, j.instruction, j.context) for j in jobs],
+            parent,
+            profiles={j.role: j.effort for j in jobs},
+        )
+        if rows is None or len(rows) != len(jobs) or not search.current():
+            return None
+        return [(r["id"], r["result"].content) if r else None for r in rows]
+
+    result = await policy.solve(
+        evidence("main", source),
+        units,
+        dispatch,
+        verify,
+        search.capacity,
+        search.current,
+        proof=proof,
+        seed=seed,
+    )
+    for event in policy.events:
+        search.record(
+            "contract-" + event["kind"],
+            **{k: v for k, v in event.items() if k != "kind"},
+        )
+    return True, prefix + result.source if result and search.current() else None

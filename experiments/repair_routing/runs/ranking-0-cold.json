@@ -1,0 +1,75 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Weighted binary ranking metrics.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef concordance(y, score, w):\n    \"\"\"Compute the weighted concordance for binary classification.\n\n    This function computes the fraction of positive-negative pairs where the\n    positive instance has a higher score than the negative instance, weighted\n    by the product of their sample weights. Pairs with equal scores receive\n    half credit.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Prediction scores for each sample.\n    w : array-like of shape (n,)\n        Non-negative sample weights.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n\n    Raises\n    ------\n    ValueError\n        If either class has zero total weight.\n    \"\"\"\n    y = np.asarray(y)\n    score = np.asarray(score)\n    w = np.asarray(w)\n\n    if y.ndim != 1 or score.ndim != 1 or w.ndim != 1:\n        raise ValueError(\"Input arrays must be one-dimensional.\")\n\n    if y.shape[0] != score.shape[0] or y.shape[0] != w.shape[0]:\n        raise ValueError(\"All input arrays must have the same length.\")\n\n    if not np.all((y == 0) | (y == 1)):\n        raise ValueError(\"Labels must be binary (0 or 1).\")\n\n    if np.any(w < 0):\n        raise ValueError(\"Weights must be non-negative.\")\n\n    # Compute total weight for each class\n    w_pos = np.sum(w[y == 1])\n    w_neg = np.sum(w[y == 0])\n\n    if w_pos == 0 or w_neg == 0:\n        raise ValueError(\"Either class has zero total weight.\")\n\n    n = len(y)\n\n    # Create indices for positive and negative samples\n    pos_idx = np.where(y == 1)[0]\n    neg_idx = np.where(y == 0)[0]\n\n    # Initialize counters\n    concordant = 0.0\n    discordant = 0.0\n    tied = 0.0\n\n    # For efficiency, we'll use a rank-based approach\n    # First, compute ranks of scores\n    ranks = np.zeros(n, dtype=np.float64)\n    \n    # Handle ties by assigning average ranks\n    sorted_indices = np.argsort(score)\n    sorted_scores = score[sorted_indices]\n    \n    # Assign ranks with tie handling\n    current_rank = 1\n    i = 0\n    while i < n:\n        j = i\n        while j < n - 1 and np.isclose(sorted_scores[j], sorted_scores[j + 1]):\n            j += 1\n        # Average rank for tied values\n        avg_rank = (current_rank + current_rank + j) / 2.0\n        for k in range(i, j + 1):\n            ranks[sorted_indices[k]] = avg_rank\n        current_rank = j + 2\n        i = j + 1\n\n    # Now compute weighted concordance using ranks\n    # We need to compare each positive with each negative\n    # Using the fact that:\n    # concordant = sum over pos p, neg n of w[p]*w[n] * I(rank[p] > rank[n])\n    # discordant = sum over pos p, neg n of w[p]*w[n] * I(rank[p] < rank[n])\n    # tied = sum over pos p, neg n of w[p]*w[n] * I(rank[p] == rank[n])\n    \n    # For efficiency with large datasets, we can use a more direct approach\n    # But given the O(n log n) requirement, let's use the rank information\n    \n    # Get weights for positive and negative samples\n    w_pos_samples = w[pos_idx]\n    w_neg_samples = w[neg_idx]\n    \n    # Get ranks for positive and negative samples\n    rank_pos = ranks[pos_idx]\n    rank_neg = ranks[neg_idx]\n    \n    # Sort positive samples by rank\n    sort_idx = np.argsort(rank_pos)\n    rank_pos_sorted = rank_pos[sort_idx]\n    w_pos_sorted = w_pos_samples[sort_idx]\n    \n    # For each negative sample, count how many positives have higher/lower/equal rank\n    total_weight = w_pos.sum() * w_neg.sum()\n    \n    concordant_count = 0.0\n    discordant_count = 0.0\n    tied_count = 0.0\n    \n    for i_neg, r_neg in enumerate(rank_neg):\n        w_neg_i = w_neg_samples[i_neg]\n        \n        # Count positives with rank > r_neg\n        mask_higher = rank_pos_sorted > r_neg\n        concordant_count += np.sum(mask_higher) * w_pos_sorted[mask_higher].sum() * w_neg_i\n        \n        # Count positives with rank < r_neg\n        mask_lower = rank_pos_sorted < r_neg\n        discordant_count += np.sum(mask_lower) * w_pos_sorted[mask_lower].sum() * w_neg_i\n        \n        # Count positives with rank == r_neg\n        mask_equal = rank_pos_sorted == r_neg\n        tied_count += np.sum(mask_equal) * w_pos_sorted[mask_equal].sum() * w_neg_i\n    \n    # Weighted concordance = (concordant + 0.5 * tied) / (total possible weight)\n    numerator = concordant_count + 0.5 * tied_count\n    denominator = total_weight\n    \n    return numerator / denominator\n",
+  "arm": "cold",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f1b77c9f4686e616d71f39414a01f3400c12635e647db98519bfab60e9cfdbac",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "f1b77c9f4686e616d71f39414a01f3400c12635e647db98519bfab60e9cfdbac",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/weighted_order.py"
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 13.026,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3456,
+    "calls": 3,
+    "cost": 0.00111995,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3084,
+    "tokens": 13520,
+    "tokens_in": 9193,
+    "tokens_out": 4327,
+    "truncated_outputs": 1
+  }
+}

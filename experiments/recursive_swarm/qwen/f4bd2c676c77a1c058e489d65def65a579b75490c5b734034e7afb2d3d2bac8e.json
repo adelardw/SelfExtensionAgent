@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, quote_plus\nfrom collections import OrderedDict\nimport itertools\ndef overlay(url: URL, changes):\n    \"\"\"Overlay query parameters onto a URL.\n\"\n    original_pairs = list(parse_qsl(url.query, keep_blank_values=True))\n    if not original_pairs and not any(c for c in changes):\n        return url\n    new_query_params = []\n    key_order = OrderedDict()\n    seen_keys = set()\n    for key, values in changes:\n        if key is None or values is None:\n            continue\n        if isinstance(values, str):\n            values = [values]\n        elif not hasattr(values, '__iter__'):\n            raise TypeError(f'Values must be iterable, got {type(values).__name__}')\n        first_pos = -1\n        for i, (orig_key, orig_val) in enumerate(original_pairs):\n            if orig_key == key and first_pos == -1:\n                first_pos = i\n                break\n        if first_pos != -1:\n            # Remove all occurrences of this key from the start\n            removed_count = 0\n            while removed_count < len(values):\n                if first_pos + removed_count < len(original_pairs):\n                    del original_pairs[first_pos + removed_count]\n                removed_count += 1\n        else:\n            # Key not found, will be added at end\n            pass\n    # Process remaining original pairs\n    for key, val in original_pairs:\n        if key not in seen_keys:\n            key_order[key] = True\n            seen_keys.add(key)\n        new_query_params.append((key, val))\n    # Add new keys in order of first appearance in changes\n    for key, values in changes:\n        if key is None or values is None:\n            continue\n        if key not in seen_keys:\n            key_order[key] = True\n            seen_keys.add(key)\n        if isinstance(values, str):\n            values = [values]\n        elif not hasattr(values, '__iter__'):\n            raise TypeError(f'Values must be iterable, got {type(values).__name__}')\n        for v in values:\n            new_query_params.append((key, v))\n    # Build query string\n    if new_query_params:\n        query_parts = []\n        for k, v in new_query_params:\n            if v is None:\n                continue\n            if v == '':\n                query_parts.append(f'{k}=&')\n            else:\n                encoded_v = quote_plus(str(v), safe='')\n                query_parts.append(f'{k}={encoded_v}&')\n        query_str = ''.join(query_parts[:-1])\n    else:\n        query_str = ''\n    return URL(url.url.replace(query=query_str))",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011188,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1074
+  }
+}

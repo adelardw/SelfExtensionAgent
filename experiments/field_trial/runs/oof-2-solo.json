@@ -1,0 +1,62 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 3,
+    "failed_edit": 5,
+    "preview": 3,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.model_selection import LeaveOneGroupOut\nfrom sklearn.base import BaseEstimator, clone\nfrom sklearn.utils.validation import check_X_y, check_array, check_is_fitted\n\ndef aligned(estimator, X, classes):\n    \"\"\"Align probabilities to the requested class order with zero columns for absent classes.\"\"\"\n    if hasattr(estimator, 'classes_'):\n        classes = np.sort(np.unique(classes))\n    else:\n        classes = np.array(classes)\n    probas = estimator.predict_proba(X)\n    n_classes = len(classes)\n    if probas.shape[1] != n_classes:\n        probas = np.pad(probas, ((0, 0), (n_classes - probas.shape[1], 0)), mode='constant')\n    return probas[:, classes]\n\ndef out_of_fold(estimator, X, y, groups):\n    \"\"\"Compute out-of-fold predictions using group-based cross-validation.\"\"\"\n    X, y = check_X_y(X, y)\n    groups = check_array(groups, ensure_2d=True)\n    check_is_fitted(estimator, ['classes_'])\n\n    unique_classes = np.sort(np.unique(y))\n    n_classes = len(unique_classes)\n    n_samples = X.shape[0]\n    result = np.zeros((n_samples, n_classes))\n\n    cv = LeaveOneGroupOut()\n    for train_idx, test_idx in cv.split(X, y, groups):\n        X_train, X_test = X[train_idx], X[test_idx]\n        y_train = y[train_idx]\n        g_train = groups[train_idx]\n\n        clone_estimator = clone(estimator)\n        clone_estimator.fit(X_train, y_train, groups=g_train)\n        probas = aligned(clone_estimator, X_test, unique_classes)\n        result[test_idx] = probas\n\n    return result",
+  "arm": "solo",
+  "case": "oof",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 56.783,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 9472,
+    "calls": 12,
+    "cost": 0.00355622,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 12
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 44087,
+    "tokens_in": 34024,
+    "tokens_out": 10063,
+    "truncated_outputs": 0
+  }
+}

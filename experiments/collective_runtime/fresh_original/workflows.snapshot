@@ -1,0 +1,55 @@
+"""One task loop. Capabilities are additive hints and never grant authority."""
+from __future__ import annotations
+
+import re
+
+_HINTS = (
+    (r'\b(?:ml|dl|pytorch|tensorflow|classifier|neural|training|fine-tun\w*)\b|обучен\w*|нейро\w*',
+     'Compare to a baseline on held-out data with fixed seeds. Check leakage. Avoid expensive training by default.'),
+    (r'\b(?:dataset|pandas|sql|csv|parquet|data science)\b|выборк\w*|датасет\w*',
+     'Check schema, missing values, units, sampling, join cardinality and totals.'),
+    (r'\b(?:lean[34]?|lakefile|theorem|lemma|proof|axiom)\b|доказа\w*|теорем\w*|\.lean\b',
+     'State the exact proposition and assumptions. For Lean run the registered checks and inspect #print axioms '
+     'for target theorems. Disclose assumptions and placeholders. A successful build alone is insufficient.'),
+    (r'\b(?:algorithm|invariant|complexity)\b|алгоритм\w*|инвариант\w*',
+     'Give an invariant, correctness argument and complexity. Differential-test a simple reference.'),
+    (r'\b(?:cybersecurity|security|safety|threat|sensitive)\b|безопасн\w*|угроз\w*',
+     'Identify trust boundaries and hazards. Test safe failures with local synthetic cases. Protect secrets.'),
+)
+
+
+def guidance(task, paths):
+    text = task + '\n' + '\n'.join(paths[:40])
+    return ''.join('\n' + hint for pattern, hint in _HINTS if re.search(pattern, text, re.I))
+
+
+def catalog():
+    return ('sea code "задача"  ·  sea code -i\n'
+            'Один цикл для анализа, кода, исправлений и проверок. Независимые подзадачи могут выполняться параллельно.\n'
+            'В консоли /workflows показывает прогресс, /agents — дерево, /budget — расход.\n'
+            'sea code --require-check NAME закрепляет проверку. Для файлов .lean доступен Lean.\n'
+            'sea evolve "цель" проверяет предложение по сжатию контекста в изоляции.')
+
+
+def select_backend(config, backend=None, model=None, base_url=None):
+    """Carry neither cloud credentials nor cloud defaults into local inference."""
+    selected = backend or config.get('backend')
+    result = dict(config)
+    if selected in {'llama_cpp', 'ollama'}:
+        from urllib.parse import urlsplit
+        same = selected == config.get('backend')
+        llama = selected == 'llama_cpp'
+        endpoint = base_url or (same and config.get('base_url')) or (
+            'http://127.0.0.1:8081/v1' if llama else 'http://127.0.0.1:11434')
+        if urlsplit(endpoint).hostname not in {'localhost','127.0.0.1','::1'}:
+            raise ValueError('Use a loopback endpoint for local inference')
+        result.update(backend=selected, base_url=endpoint, allow_web=False,
+                      model=model or (same and config.get('model')) or ('sea-local' if llama else 'qwen3:8b'),
+                      navigation={'backend':'lexical'},
+                      orchestration=dict(config.get('orchestration', {}), same_model=True, local_slots=1))
+    else:
+        if selected:
+            result['backend'] = selected
+        if model:
+            result['model'] = model
+    return result

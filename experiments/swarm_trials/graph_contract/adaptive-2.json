@@ -1,0 +1,142 @@
+{
+  "delivered": [
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "mind-1",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "mind-2",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "mind-4",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "4aae9d57a79cdcf3",
+        "3be4cf120cbbe530"
+      ]
+    }
+  ],
+  "graph": [
+    {
+      "files": [
+        "spans.py"
+      ],
+      "id": "4aae9d57a79cdcf3",
+      "needs": []
+    },
+    {
+      "files": [
+        "availability.py"
+      ],
+      "id": "3be4cf120cbbe530",
+      "needs": [
+        "4aae9d57a79cdcf3"
+      ]
+    }
+  ],
+  "hash": "43983df84120c2ee4911c481cf917f138221cbe89aaf71bac6319aeea48e2502",
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "mind-4",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from availability import gaps\n\n\ndef book(busy, start, end, durations):\n    \"\"\"Schedule consecutive requests in order, each starting as early as possible\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals\n        start: Start of the scheduling window (inclusive)\n        end: End of the scheduling window (exclusive)\n        durations: Iterable of positive integers representing request durations\n        \n    Returns:\n        List of (start, end) tuples or None per request\n        \n    Raises:\n        ValueError: If any duration is nonpositive\n    \"\"\"\n    # Convert durations to list to allow multiple passes, validate positivity\n    durations_list = []\n    for d in durations:\n        if d <= 0:\n            raise ValueError(f\"Duration must be positive, got {d}\")\n        durations_list.append(d)\n    \n    # Get initial free windows\n    free_windows = list(gaps(busy, start, end))\n    \n    result = []\n    \n    for duration in durations_list:\n        scheduled = False\n        for i, (ws, we) in enumerate(free_windows):\n            if we - ws >= duration:\n                # Schedule here\n                new_end = ws + duration\n                result.append((ws, new_end))\n                \n                # Split the window if needed\n                if new_end < we:\n                    # Insert the remaining part back at position i+1\n                    remaining = (new_end, we)\n                    free_windows.insert(i + 1, remaining)\n                else:\n                    # Window fully consumed, remove it\n                    del free_windows[i]\n                \n                scheduled = True\n                break\n        \n        if not scheduled:\n            result.append(None)\n    \n    return result\n",
+  "status": "paused",
+  "usage": {
+    "calls": 14,
+    "cost": 0.00477615,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 49933
+  },
+  "workers": 4
+}

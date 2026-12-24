@@ -1,0 +1,89 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError invalid syntax (<unknown>, line 110)"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError invalid syntax (<unknown>, line 105)"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError invalid syntax (<unknown>, line 67)"
+    }
+  ],
+  "admissions": 10,
+  "author_tools": {},
+  "case": "click",
+  "elapsed": 13.844,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Duration parameter type for Click.\"\"\"\n\nimport re\nfrom typing import Any, Optional, Union\n\nfrom click import BadParameter, ParamType\n\n\nclass Duration(ParamType):\n    \"\"\"Convert an unsigned duration string to integer seconds.\n    \n    Accepts formats like:\n        - \"2h3m4s\" (hours, minutes, seconds)\n        - \"10m\" (minutes only)\n        - \"5s\" (seconds only)\n        - \"60\" (plain integer seconds)\n    \n    Components must be in strictly decreasing order with no repeats.\n    Valid units are h (hours), m (minutes), s (seconds).\n    ASCII digits only, no internal whitespace.\n    Outer whitespace is stripped.\n    Nonnegative integers are accepted unchanged.\n    Booleans are rejected.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    # Regex pattern for duration strings\n    # Matches: optional leading/trailing whitespace, then a sequence of\n    # component pairs (unit followed by digits), in decreasing order\n    DURATION_PATTERN = re.compile(r'^\\s*([hmss]+)(\\d+)([hmss]+)(\\d+)*\\s*$')\n    \n    # Unit multipliers in seconds\n    UNIT_MULTIPLIERS = {\n        'h': 3600,\n        'm': 60,\n        's': 1,\n    }\n    \n    def convert(self, value: Any, param: Optional[Any] = None, ctx: Optional[Any] = None) -> int:\n        \"\"\"Convert a duration string to integer seconds.\n        \n        Args:\n            value: The value to convert. Can be a string or nonnegative integer.\n            param: The parameter description (unused).\n            ctx: The context (unused).\n            \n        Returns:\n            Integer number of seconds.\n            \n        Raises:\n            BadParameter: If the value is invalid.\n        \"\"\"\n        # Reject booleans explicitly\n        if isinstance(value, bool):\n            self.fail(\"Invalid duration: boolean values are not allowed\", param, ctx)\n        \n        # Accept nonnegative integers unchanged\n        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:\n            return value\n        \n        # Must be a string at this point\n        if not isinstance(value, str):\n            self.fail(f\"Invalid duration: expected string or integer, got {type(value).__name__}\", param, ctx)\n        \n        # Strip outer whitespace\n        value = value.strip()   value = value.strip()\n        \n        # Check for valid format: must match pattern or be plain integer\n        if not re.match(r'^\\d+$', value):\n            self.fail(f\"Invalid duration: '{value}' is not a valid duration string\", param, ctx)\n        \n        # Parse the duration string\n        total_seconds = 0\n        i = 0\n        n = len(value)\n        \n        while i < n:\n            # Get the unit character\n            unit = value[i]\n            if unit not in self.UNIT_MULTIPLIERS:\n                self.fail(f\"Invalid duration: unknown unit '{unit}'\", param, ctx)\n            \n            # Find the digits following the unit\n            j = i + 1\n            while j < n and value[j].isdigit():\n                j += 1\n            \n            if j == i + 1:\n                self.fail(f\"Invalid duration: missing digits after unit '{unit}'\", param, ctx)\n            \n            # Parse the number\n            num_str = value[i+1:j]\n            try:\n                num = int(num_str)\n            except ValueError:\n                self.fail(f\"Invalid duration: invalid number '{num_str}' after unit '{unit}'\", param, ctx)\n            \n            # Add to total\n            total_seconds += num * self.UNIT_MULTIPLIERS[unit]\n            \n            # Move to next component\n            i = j\n        \n        return total_seconds   value = value.strip()\n        \n        # Check for empty string after stripping\n        if not value:\n            self.fail(\"Invalid duration: empty string\", param, ctx)\n        \n        # Parse the duration string\n        total_seconds = 0\n        prev_multiplier = float('inf')\n        \n        # Match unit-digit pairs in decreasing order\n        i = 0\n        while i < len(value):\n            # Find the next unit character (h, m, or s)\n            if value[i] in 'hms':\n                unit = value[i]\n                i += 1\n                \n                # Must have digits following the unit\n                if i >= len(value) or not value[i].isdigit():\n                    self.fail(f\"Invalid duration: expected digits after '{unit}'\", param, ctx)\n                \n                # Extract all consecutive digits\n                j = i\n                while j < len(value) and value[j].isdigit():\n                    j += 1\n                num_str = value[i:j]\n                num = int(num_str)\n                \n                # Get multiplier for this unit\n                multiplier = self.UNIT_MULTIPLIERS[unit]\n                \n                # Check strictly decreasing order\n                if multiplier >= prev_multiplier:\n                    self.fail(f\"Invalid duration: units must be in strictly decreasing order\", param, ctx)\n                \n                total_seconds += num * multiplier\n                prev_multiplier = multiplier\n                i = j\n            else:\n                # Invalid character\n                self.fail(f\"Invalid duration: unexpected character '{value[i]}'\", param, ctx)\n        \n        return total_seconds   value = value.strip()\n        \n        if not value:\n            self.fail(\"Invalid duration: empty string\", param, ctx)\n        \n        # Check for plain integer format (only digits)\n        if value.isdigit():\n            num = int(value)\n            if num < 0:\n                self.fail(\"Invalid duration: negative numbers are not allowed\", param, ctx)\n            return num\n        \n        # Parse duration string with components\n        match = self.DURATION_PATTERN.match(value)\n        if not match:\n            self.fail(f\"Invalid duration: '{value}' does not match expected format\", param, ctx)\n        \n        # Extract components from match groups\n        # Group 1: first unit, Group 2: first digits, Group 3: second unit, Group 4: second digits (optional)\n        first_unit = match.group(1)\n        first_digits = match.group(2)\n        second_unit = match.group(3)\n        second_digits = match.group(4)\n        \n        # Validate that we have exactly two components (decreasing order means max 2)\n        # Actually, let's support more than 2 but ensure strictly decreasing order\n        components = []\n        \n        # Parse all components\n        pos = 0\n        while pos < len(value):\n            # Skip any remaining whitespace (shouldn't happen due to regex)\n            if value[pos].isspace():\n                pos += 1\n                continue\n            \n            # Find the unit character(s)\n            unit_start = pos\n            while pos < len(value) and value[pos].isalpha():\n                pos += 1\n            unit = value[unit_start:pos]\n            \n            if unit not in self.UNIT_MULTIPLIERS:\n                self.fail(f\"Invalid duration: unknown unit '{unit}'\", param, ctx)\n            \n            # Find the digits\n            digit_start = pos\n            while pos < len(value) and value[pos].isdigit():\n                pos += 1\n            digits_str = value[digit_start:pos]\n            \n            if not digits_str:\n                self.fail(f\"Invalid duration: missing digits after unit '{unit}'\", param, ctx)\n            \n            try:\n                digits = int(digits_str)\n            except ValueError:\n                self.fail(f\"Invalid duration: non-numeric value after unit '{unit}'\", param, ctx)\n            \n            if digits < 0:\n                self.fail(f\"Invalid duration: negative value after unit '{unit}'\", param, ctx)\n            \n            components.append((unit, digits))\n        \n        # Validate strictly decreasing order\n        prev_multiplier = float('inf')\n        for unit, digits in components:\n            multiplier = self.UNIT_MULTIPLIERS[unit]\n            if multiplier >= prev_multiplier:\n                self.fail(f\"Invalid duration: components must be in strictly decreasing order\", param, ctx)\n            prev_multiplier = multiplier\n        \n        # Calculate total seconds\n        total_seconds = 0\n        for unit, digits in components:\n            total_seconds += digits * self.UNIT_MULTIPLIERS[unit]\n        \n        return total_seconds\n    \n    def __repr__(self) -> str:\n        return \"DURATION\"\n",
+  "source_hash": "c3bb582b854a7427564432fb901ca9cb057640009e2aa382c8135646f4d89ce0",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00290839,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 32983,
+    "tokens_in": 30362,
+    "tokens_out": 2621,
+    "truncated_outputs": 0
+  }
+}

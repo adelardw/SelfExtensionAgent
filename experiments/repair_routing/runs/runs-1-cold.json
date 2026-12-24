@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Streaming run index for arbitrary equality-comparable records.\n\nProvides :func:`runs` and :func:`stitch` that yield (value, start, stop) triples\nfor consecutive equal records in a zero-based half-open interval representation.\nBoth functions use constant auxiliary space and at most one element of lookahead,\nsupporting single-pass iteration over unbounded streams and unhashable records\n(e.g., lists, None).\n\"\"\"\n\nfrom __future__ import annotations\n\nimport itertools\nfrom typing import Iterator, Iterable, Union, Any\n\nimport numpy as np\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef runs(xs: Iterable[Any]) -> Iterator[tuple[Any, int, int]]:\n    \"\"\"\n    Yield (value, start, stop) for consecutive equal records in xs.\n\n    Parameters\n    ----------\n    xs : Iterable[Any]\n        An iterable of arbitrary equality-comparable records (including\n        unhashable types such as lists and None).\n\n    Yields\n    ------\n    tuple[Any, int, int]\n        A triple (value, start, stop) where ``value`` is the equal record,\n        ``start`` is the zero-based index of the first element of the run,\n        and ``stop`` is the zero-based index after the last element of the run\n        (i.e., half-open interval [start, stop)).\n\n    Notes\n    -----\n    * Uses constant auxiliary space and at most one element of lookahead.\n    * Works on single-pass streams and unbounded inputs with finite runs.\n    * Equality is determined by ``==`` comparison; records need not be hashable.\n    \"\"\"\n    it = iter(xs)\n    try:\n        first = next(it)\n    except StopIteration:\n        # empty input\n        return\n\n    start = 0\n    cur = first\n\n    for idx, x in enumerate(it, start=1):\n        if x == cur:\n            continue\n        else:\n            yield (cur, start, idx)\n            start = idx\n            cur = x\n\n    # yield the final run\n    yield (cur, start, idx + 1)\n\n\ndef stitch(chunks: Iterable[Iterable[Any]]) -> Iterator[tuple[Any, int, int]]:\n    \"\"\"\n    Yield (value, start, stop) for consecutive equal records in the concatenation\n    of the given chunks, coalescing runs through empty chunks.\n\n    Parameters\n    ----------\n    chunks : Iterable[Iterable[Any]]\n        A stream of streams (each chunk is an iterable of records). Empty chunks\n        are allowed and do not break runs.\n\n    Yields\n    ------\n    tuple[Any, int, int]\n        A triple (value, start, stop) for the concatenated sequence, using the\n        same half-open interval convention as :func:`runs`.\n\n    Notes\n    -----\n    * Uses constant auxiliary space and at most one element of lookahead.\n    * Works on single-pass streams of chunks and unbounded inputs with finite runs.\n    * Relies on :func:`runs` for the core run detection.\n    \"\"\"\n    # Flatten chunks lazily while skipping empty chunks that would not affect runs.\n    # We need to detect when a chunk boundary occurs between equal values.\n    # Approach: iterate through chunks, keep the current run value and start index,\n    # and when we see a change (or an empty chunk), emit the previous run and start a new one.\n    # However, empty chunks should not break runs: if the chunk before and after are equal,\n    # they should be merged.\n\n    # We'll iterate through chunks one by one, and within each chunk iterate lazily.\n    # We maintain:\n    #   cur_val: the value of the current run being built\n    #   cur_start: the global start index of the current run\n    #   cur_idx: the global index of the next element to process (i.e., the index where\n    #             the next element would be placed if we continued the current run)\n    #   first_chunk_seen: whether we have seen at least one non-empty chunk (to handle leading empties)\n\n    cur_val = None\n    cur_start = 0\n    cur_idx = 0  # global index of the next element (i.e., the index where the next element would go)\n    first_chunk_seen = False\n\n    for chunk in chunks:\n        # chunk may be empty\n        # If we haven't seen any non-empty chunk yet, skip empty chunks and continue\n        # without advancing cur_idx (since no elements have been placed yet)\n        if not first_chunk_seen and all(False for _ in chunk):  # empty chunk\n            continue\n\n        # Process the chunk element by element\n        for x in chunk:\n            if cur_val is None:\n                # first non-empty element\n                cur_val = x\n                cur_start = cur_idx\n                cur_idx += 1\n                first_chunk_seen = True\n                continue\n\n            if x == cur_val:\n                # continue the current run\n                cur_idx += 1\n                continue\n            else:\n                # emit the completed run\n                yield (cur_val, cur_start, cur_idx)\n                # start a new run with x\n                cur_val = x\n                cur_start = cur_idx\n                cur_idx += 1\n\n    # emit the final run if any elements were seen\n    if first_chunk_seen:\n        yield (cur_val, cur_start, cur_idx)\n\n\n# For backward compatibility with public.py import\n__all__ = [\"runs\", \"stitch\"]",
+  "arm": "cold",
+  "case": "runs",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "1fec300f58860f3d5cf950819a0189020ea561e53580c720c5069940ac17c912",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "1fec300f58860f3d5cf950819a0189020ea561e53580c720c5069940ac17c912",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/run_offsets.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 13.394,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 6448,
+    "calls": 2,
+    "cost": 0.00030342,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 12,
+    "tokens": 7829,
+    "tokens_in": 6453,
+    "tokens_out": 1376,
+    "truncated_outputs": 0
+  }
+}

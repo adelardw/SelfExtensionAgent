@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Nearest class centroid rule for integer labels.\n\nThis module implements a simple nearest class centroid classifier for integer\nlabels without class priors. The class centroids are computed as the arithmetic\nmean of training points for each unique label. Prediction selects the label\nwith minimum squared Euclidean distance; ties are broken by choosing the\nsmallest numeric label.\n\nThe implementation avoids allocating 3D arrays and handles large integer\ncoordinates safely.\n\nAttributes\n----------\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom sklearn.utils import check_array\nfrom sklearn.utils.validation import check_is_fitted\n\n\ndef centers(X, y):\n    \"\"\"Return sorted unique labels and class centroids.\n\n    Parameters\n    ----------\n    X : array-like, shape (n_samples, n_features) or (n_samples,)\n        Training data.\n    y : array-like, shape (n_samples,)\n        Integer class labels.\n\n    Returns\n    -------\n    unique_labels : ndarray, shape (n_classes,)\n        Sorted unique integer labels present in y.\n    centroids : ndarray, shape (n_classes, n_features)\n        Arithmetic class means for each unique label in the order of\n        unique_labels.\n\n    Raises\n    ------\n    ValueError\n        If X has no rows.\n    \"\"\"\n    X = check_array(X, dtype=float, ensure_2d=True)\n    y = np.asarray(y, dtype=int)\n\n    if X.shape[0] == 0:\n        raise ValueError(\"X must contain at least one training row.\")\n\n    # Get sorted unique labels\n    unique_labels = np.unique(y)\n\n    # Compute centroids: mean of X rows where y equals each label\n    n_classes = len(unique_labels)\n    centroids = np.empty((n_classes, X.shape[1]), dtype=float)\n\n    # Accumulate sums and counts per class\n    sums = np.zeros((n_classes, X.shape[1]), dtype=float)\n    counts = np.zeros(n_classes, dtype=int)\n\n    # Map label to index in unique_labels\n    label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n\n    for i in range(X.shape[0]):\n        label = y[i]\n        if label in label_to_idx:\n            idx = label_to_idx[label]\n            sums[idx] += X[i]\n            counts[idx] += 1\n\n    # Avoid division by zero (should not happen because each label appears at least once)\n    for idx in range(n_classes):\n        cnt = counts[idx]\n        if cnt > 0:\n            centroids[idx] = sums[idx] / cnt\n        else:\n            # This case occurs only if a label in unique_labels does not appear in y,\n            # which cannot happen because unique_labels is derived from y.\n            centroids[idx] = 0.0\n\n    return unique_labels, centroids\n\n\ndef predict(X, y, Z):\n    \"\"\"Predict class labels for query points using nearest class centroid.\n\n    Parameters\n    ----------\n    X : array-like, shape (n_samples, n_features) or (n_samples,)\n        Training data (used to compute centroids).\n    y : array-like, shape (n_samples,)\n        Integer class labels for training data.\n    Z : array-like, shape (n_query, n_features) or (n_query,)\n        Query points for which to predict labels. May be empty.\n\n    Returns\n    -------\n    preds : ndarray, shape (n_query,)\n        Predicted integer class labels for each query point.\n\n    Notes\n    -----\n    * The function calls `centers` internally to obtain class centroids.\n    * Squared Euclidean distance is used: ||z - c||^2 = sum((z - c)^2).\n    * On exact ties (equal squared distance to multiple centroids),\n      the smallest numeric label among those tied centroids is chosen.\n    * The implementation avoids allocating 3D arrays.\n    * Batch invariance is satisfied: prediction for each query point depends\n      only on that point and the training data, not on batch size.\n    \"\"\"\n    # Compute centroids and unique labels\n    unique_labels, centroids = centers(X, y)\n\n    # Prepare query points\n    Z = check_array(Z, dtype=float, ensure_2d=True)\n\n    n_query = Z.shape[0]\n    if n_query == 0:\n        # Return empty array of appropriate dtype (integer labels)\n        return np.empty(0, dtype=int)\n\n    # Compute squared Euclidean distances to each centroid\n    # Shape: (n_query, n_classes)\n    # Use broadcasting: (n_query, 1, n_features) - (1, n_classes, n_features)\n    # but avoid 3D allocation by looping over classes or using einsum\n    # Simple loop over classes is safe and avoids extra memory.\n    best_labels = np.empty(n_query, dtype=int)\n    best_distances = np.full(n_query, np.inf, dtype=float)\n\n    for cls_idx, centroid in enumerate(centroids):\n        # Compute squared distance for all queries to this centroid\n        # (Z - centroid).shape = (n_query, n_features)\n        diff = Z - centroid  # broadcasting works because centroid is (n_features,)\n        sq_dist = np.sum(diff ** 2, axis=1)  # shape (n_query,)\n\n        # Update best if strictly smaller, or tie-break with smallest label\n        label = unique_labels[cls_idx]\n        for q in range(n_query):\n            if sq_dist[q] < best_distances[q]:\n                best_distances[q] = sq_dist[q]\n                best_labels[q] = label\n            elif np.isclose(sq_dist[q], best_distances[q]):\n                # Exact tie (floating point equality for computed squared distances\n                # from integer coordinates; safe because coordinates are integers\n                # and centroid is rational, but we use np.isclose with default tolerances.\n                # To guarantee smallest label on tie, compare labels.\n                if label < best_labels[q]:\n                    best_labels[q] = label\n\n    return best_labels",
+  "arm": "solo",
+  "case": "prototype",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.684,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1776,
+    "calls": 2,
+    "cost": 0.00046152,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 10,
+    "tokens": 6672,
+    "tokens_in": 5104,
+    "tokens_out": 1568,
+    "truncated_outputs": 0
+  }
+}

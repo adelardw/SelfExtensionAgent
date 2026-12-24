@@ -1,0 +1,251 @@
+{
+  "admitted": 14,
+  "arm": "evolved",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "mind-5",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 86.844,
+  "sha": "f4ed04d75c4239af56d8b7224f047132fe4cbf34aaed4cb52db33b87d33d3190",
+  "source": "\"\"\"Field diff utilities for requests.structures.CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterable, List, Tuple\n\n\ndef diff(before: Any, after: Any) -> List[Tuple[str, Any]]:\n    \"\"\"Compute differences between two CaseInsensitiveDicts.\n    \n    Args:\n        before: Original CaseInsensitiveDict\n        after: Modified CaseInsensitiveDict\n        \n    Returns:\n        List of (name, value) edits. First entries are removed fields\n        (using old spelling and None), then new or changed fields\n        (using new name and value).\n    \"\"\"\n    edits: List[Tuple[str, Any]] = []\n    \n    # Build case-insensitive mappings\n    after_lower = {k.lower(): k for k in after}\n    before_map = {k.lower(): k for k in before}\n    \n    # First pass: collect removed fields in before order\n    for key in before:\n        lower_key = key.lower()\n        if lower_key not in after_lower:\n            # Field was removed\n            edits.append((key, None))\n    \n    # Second pass: collect new or changed fields in after order\n    for key in after:\n        lower_key = key.lower()\n        if lower_key not in before_map:\n            # New field\n            edits.append((key, after[key]))\n        elif before_map[lower_key] != key:\n            # Case changed\n            edits.append((key, after[key]))\n        else:\n            # Same key, check value\n            if after[key] != before[key]:\n                edits.append((key, after[key]))\n    \n    return edits\n\n\ndef apply(before: Any, edits: Iterable[Tuple[str, Any]]) -> Any:\n    \"\"\"Apply a sequence of edits to a CaseInsensitiveDict.\n    \n    Args:\n        before: Original CaseInsensitiveDict (not mutated)\n        edits: One-shot iterable of (name, value) pairs where value=None means delete\n        \n    Returns:\n        Fresh CaseInsensitiveDict with edits applied.\n    \"\"\"\n    result = before.copy()\n    \n    # Convert to list to consume once\n    edit_list = list(edits)\n    \n    # Track positions for reordering logic\n    # We need to handle: update keeps old position, removal+addition moves to end\n    \n    # First, identify which fields will be deleted\n    deleted_fields: set[str] = set()\n    for name, value in edit_list:\n        if value is None:\n            deleted_fields.add(name.lower())\n    \n    # Separate edits into updates/deletions/new_additions\n    updates_and_new: List[Tuple[str, Any]] = []\n    deletions: List[Tuple[str, None]] = []\n    \n    for name, value in edit_list:\n        if value is None:\n            deletions.append((name, None))\n        else:\n            updates_and_new.append((name, value))\n    \n    # Apply deletions first (but ignore deletion of absent names)\n    for name, _ in deletions:\n        lower_name = name.lower()\n        if lower_name in result._store:\n            del result._store[lower_name]\n    \n    # Now apply updates and new additions\n    # For updates, we want to keep the old position\n    # For new additions, they go to the end\n    \n    # Strategy: \n    # 1. Collect all updates/new additions\n    # 2. Remove them from current result if they exist (to clear old values)\n    # 3. Add them back in order, with updates keeping position relative to other updates\n    \n    # Actually, simpler approach:\n    # - Keep track of which indices to preserve (non-deleted, non-updated fields)\n    # - Insert updated/new fields at appropriate positions\n    \n    # Let's use a different strategy:\n    # 1. Create a new dict with only unchanged fields (in original order)\n    # 2. Append updated/new fields at the end\n    \n    # But wait - \"update keeps its old position\" means within the context of unchanged fields\n    # \"removal then addition moves the field to the end\" means if you delete X then add X,\n    # it should appear at the end\n    \n    # Final strategy:\n    # 1. Identify all fields that will be modified (updated or added)\n    # 2. Build result with unchanged fields first (in original order)\n    # 3. Append modified fields in edit order\n    \n    modified_lower = {name.lower() for name, _ in updates_and_new}\n    \n    # Fields that remain unchanged\n    unchanged_fields = [k for k in result if k.lower() not in modified_lower]\n    \n    # Build result with unchanged fields first\n    final_result = CaseInsensitiveDict()\n    for k in unchanged_fields:\n        final_result[k] = result[k]\n    \n    # Append updated/new fields in edit order\n    for name, value in updates_and_new:\n        final_result[name] = value\n    \n    return final_result\n\n\nclass CaseInsensitiveDict(dict):\n    \"\"\"Placeholder - imported from structures module.\"\"\"\n    pass\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "865b2e6c5c4f698af987a8c9cb39d66ab5fb24dd6ffc560f04a375a71c0949bb",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "context_bytes": 178,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6555,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1468,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "90317f7ef16d3611eb5b4bb2da0792d4758d7d8d59db154493619f09a5a3db6f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1658,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "3ba0d391d8f5a0f8917a17fab855e8653271b13cdb70c86bbc1fa9af19abf330",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mix-0",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-3",
+      "kind": "crossover",
+      "parent": "mind-2",
+      "transfer_bytes": 208,
+      "unit": "apply"
+    },
+    {
+      "actor": "mix-0",
+      "check": "public",
+      "digest": "4abb49a97d5328404b993ed760f57ec0dff45144f8b3fb1acd8a9f237aca0cd8",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-1",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-3",
+      "kind": "crossover",
+      "parent": "mind-2",
+      "transfer_bytes": 548,
+      "unit": "diff"
+    },
+    {
+      "actor": "mix-1",
+      "check": "public",
+      "digest": "3f05b8c84ccf28cdfea46da4b7aa6e2882a8704fcd9ed93db060b88b145c76b1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-3",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors",
+        "repair_hint"
+      ],
+      "context_bytes": 2883,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "892289e844d744666d682d2219dd791850651d767c9407be9bb1567efaed1009",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 2,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 3535,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "865b2e6c5c4f698af987a8c9cb39d66ab5fb24dd6ffc560f04a375a71c0949bb",
+      "unique": 6
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 13,
+    "cost": 0.00477681,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 50986,
+    "tokens_in": 30745,
+    "tokens_out": 20241,
+    "truncated_outputs": 2
+  }
+}

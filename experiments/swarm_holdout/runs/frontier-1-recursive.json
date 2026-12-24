@@ -1,0 +1,68 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Incremental rebuild scheduling for DAGs.\n\nProvides `rebuild` that schedules changed nodes and their descendants\naccording to priority order.\n\"\"\"\n\nfrom collections import defaultdict, deque\nfrom itertools import chain\nimport networkx as nx\n\n\ndef rebuild(nodes, edges, changed):\n    \"\"\"Return a list of lists scheduling changed nodes and their descendants.\n\n    Parameters\n    ----------\n    nodes : iterable of distinct strings\n        All nodes in priority order (earliest first).\n    edges : iterable of (u, v) pairs\n        Directed edges u -> v meaning u precedes v.\n    changed : iterable of strings\n        Subset of nodes that have changed.\n\n    Returns\n    -------\n    list[list[str]]\n        List of lists, each inner list contains nodes that can be rebuilt\n        at that step, in original priority order among remaining nodes.\n\n    Raises\n    ------\n    ValueError\n        If any node is unknown (not in nodes), if a cycle exists in the\n        affected subgraph (changed nodes + descendants), or if there are\n        repeated edges or other inconsistencies.\n\n    Notes\n    -----\n    Only changed nodes and all their descendants are scheduled.\n    At each step all remaining nodes with no unscheduled predecessors\n    (among the affected subgraph) are taken, respecting original priority.\n    \"\"\"\n    # Convert to sets for fast lookup\n    node_set = set(nodes)\n    # Validate nodes\n    for n in nodes:\n        if n not in node_set:\n            raise ValueError(f\"unknown node {n!r} in nodes\")\n    # Validate changed nodes\n    changed_set = set()\n    for c in changed:\n        if c not in node_set:\n            raise ValueError(f\"unknown changed node {c!r}\")\n        changed_set.add(c)\n\n    # Build adjacency and indegree for the full graph (only needed for affected subgraph)\n    # We'll work on the induced subgraph of affected nodes (changed + descendants)\n    # First collect all affected nodes: changed + descendants of changed\n    # Build full graph from edges\n    G = nx.DiGraph()\n    G.add_nodes_from(node_set)\n    edge_set = set()\n    for u, v in edges:\n        if u == v:\n            raise ValueError(\"self-loop edge not allowed\")\n        if (u, v) in edge_set or (v, u) in edge_set:\n            # repeated edge allowed? spec says repeated edges are allowed, but we treat as single\n            pass\n        edge_set.add((u, v))\n        G.add_edge(u, v)\n\n    # Check for cycles in the whole graph? Only need to check affected subgraph.\n    # Find affected nodes: changed + descendants of changed\n    affected = set()\n    for c in changed_set:\n        affected.add(c)\n        # descendants via BFS/DFS\n        stack = [c]\n        seen = {c}\n        while stack:\n            cur = stack.pop()\n            for nb in G.successors(cur):\n                if nb not in seen:\n                    seen.add(nb)\n                    stack.append(nb)\n                    affected.add(nb)\n    # affected now includes changed and all descendants\n\n    # Build subgraph induced by affected nodes\n    subG = G.subgraph(affected)\n\n    # Check for cycles in subG\n    if subG.number_of_nodes() > 0:\n        # Use topological sort check\n        try:\n            list(nx.topological_sort(subG))\n        except nx.NetworkXUnfeasible:\n            # cycle detected\n            raise ValueError(\"cycle detected in affected subgraph\")\n\n    # Map node to its original index (priority order)\n    idx = {node: i for i, node in enumerate(nodes)}\n\n    # indegree within affected subgraph\n    indeg = defaultdict(int)\n    for u in affected:\n        indeg[u] = 0\n    for u, v in edge_set:\n        if u in affected and v in affected:\n            indeg[v] += 1\n\n    # remaining nodes set\n    remaining = set(affected)\n\n    # priority queue (list) of nodes with indegree 0, sorted by original index\n    # We'll repeatedly collect all zero-indegree nodes in priority order\n    schedule = []  # list of lists\n\n    while remaining:\n        # collect all nodes in remaining with indegree 0, sorted by original index\n        zero_nodes = [n for n in remaining if indeg[n] == 0]\n        if not zero_nodes:\n            # no zero-indegree nodes but remaining not empty -> cycle (should have been caught)\n            raise ValueError(\"cycle detected in affected subgraph\")\n        # sort by original priority (idx)\n        zero_nodes.sort(key=lambda n: idx[n])\n        # take all of them (as per spec: take ALL remaining nodes with no remaining scheduled predecessors)\n        step = []\n        for n in zero_nodes:\n            step.append(n)\n            remaining.remove(n)\n            # decrease indegree of successors\n            for succ in subG.successors(n):\n                if succ in remaining:\n                    indeg[succ] -= 1\n        schedule.append(step)\n\n    return schedule",
+  "arm": "recursive",
+  "case": "frontier",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "05018a59c807861b1e7dd4612f0f0210f5bd28be4e1d6c61a55a9e3e6379fa67",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "05018a59c807861b1e7dd4612f0f0210f5bd28be4e1d6c61a55a9e3e6379fa67",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "networkx/algorithms/frontier_plan.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 12.786,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1328,
+    "calls": 2,
+    "cost": 0.0005388,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 17,
+    "tokens": 7978,
+    "tokens_in": 6646,
+    "tokens_out": 1332,
+    "truncated_outputs": 0
+  }
+}

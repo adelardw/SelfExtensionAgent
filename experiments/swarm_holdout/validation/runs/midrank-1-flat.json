@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "import numpy as np\n\ndef transform(X, Z):\n    \"\"\"Empirical mid-distribution transform for float matrices with NaNs.\n\n    Parameters\n    ----------\n    X : array-like, shape (n_samples, n_features)\n        Training data. May contain NaNs.\n    Z : array-like, shape (n_samples, n_features)\n        Query data. May contain NaNs.\n\n    Returns\n    -------\n    out : ndarray, shape (n_samples, n_features)\n        Transformed query matrix. NaNs in Z are preserved.\n    \"\"\"\n    X = np.asarray(X, dtype=float)\n    Z = np.asarray(Z, dtype=float)\n    n_samples, n_features = Z.shape\n    out = np.empty_like(Z)\n    out.fill(np.nan)\n\n    for j in range(n_features):\n        train_col = X[:, j]\n        query_col = Z[:, j]\n        # Valid training indices (non-NaN)\n        valid_train = ~np.isnan(train_col)\n        valid_train_vals = train_col[valid_train]\n        n_valid_train = valid_train.sum()\n        \n        if n_valid_train == 0:\n            # All training values missing -> return 0.5 for non-missing queries\n            for i in range(n_samples):\n                if not np.isnan(query_col[i]):\n                    out[i, j] = 0.5\n            continue\n        \n        # Count strictly smaller and equal among training values\n        # Use vectorized comparison without quadratic arrays\n        # For each query value, count how many training values are < query\n        # and how many are == query (within floating tolerance? spec says equal)\n        # Since no interpolation, use exact equality as per spec\n        # We'll use np.searchsorted for efficient counting\n        # Sort training values once per column\n        sorted_train = np.sort(valid_train_vals)\n        # For each query value that is not NaN\n        for i in range(n_samples):\n            q = query_col[i]\n            if np.isnan(q):\n                out[i, j] = np.nan\n                continue\n            # Count strictly smaller: number of train values < q\n            # np.searchsorted returns insertion point to maintain order\n            # left=True gives first position where q could be inserted to keep order\n            # so indices < pos are < q\n            pos = np.searchsorted(sorted_train, q, side='left')\n            n_smaller = pos\n            # Count equal: values == q. Since sorted, find range of q\n            # leftmost equal index\n            left_eq = np.searchsorted(sorted_train, q, side='left')\n            # rightmost equal index (first > q)\n            right_eq = np.searchsorted(sorted_train, q, side='right')\n            n_equal = right_eq - left_eq\n            # Total valid training values\n            n_total = n_valid_train\n            # midrank = (n_smaller + n_equal / 2) / n_total\n            out[i, j] = (n_smaller + 0.5 * n_equal) / n_total\n    return out\n",
+  "arm": "flat",
+  "case": "midrank",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "526e8a07c791b11650652eceb98813b1ae1c2284f46b9896b81ca62a1a422025",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1195,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1195,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1195,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "f33ab4b5a99f6a36770cc0e98dec90f3acbc831665aeb2e3595f360808e2ab7f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "807ea6157eaf4fbaada95963781769a3654cad0b3a37bd63aa714044cbcff632",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "08d48f8202e8d521aba619e0f288542ed82ebda6220767ee396c8e734a1b2249",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 2,
+      "replaced": true,
+      "selected": "807ea6157eaf4fbaada95963781769a3654cad0b3a37bd63aa714044cbcff632",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 28.917,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1920,
+    "calls": 5,
+    "cost": 0.00089115,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 18,
+    "tokens": 9931,
+    "tokens_in": 5690,
+    "tokens_out": 4241,
+    "truncated_outputs": 0
+  }
+}

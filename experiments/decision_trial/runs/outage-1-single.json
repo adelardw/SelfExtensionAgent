@@ -1,0 +1,121 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 14286,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 3,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 49714,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00117414
+  },
+  "candidates": {
+    "485452fdf37840d4b8dd05da806adb7188c1ab65e4bc69a3b24fdf5ca797a41c": "\"\"\"Outage cost calculation for undirected simple graphs.\n\nProvides the `outage` function that returns a dictionary mapping each edge\n(represented as a frozenset of its two endpoints) to the number of unordered\npairs of distinct nodes that were connected before removing just that edge\nand become disconnected afterwards.\n\"\"\"\n\nimport networkx as nx\nfrom itertools import combinations\nfrom collections import defaultdict\n\n\ndef outage(G):\n    \"\"\"\n    Return a dict mapping each edge (as frozenset of endpoints) to the number\n    of unordered pairs of distinct nodes that were connected before removing\n    just that edge and become disconnected afterwards.\n\n    Parameters\n    ----------\n    G : undirected simple networkx.Graph\n        Possibly disconnected graph with arbitrary hashable nodes, no loops.\n\n    Returns\n    -------\n    dict\n        Keys are frozenset(edge) for each edge in G.edges(), values are\n        integers (possibly zero). The graph is not modified.\n    \"\"\"\n    # Work on a copy to avoid mutation\n    G_copy = G.copy()\n\n    # Map edge -> list of edges (as frozenset) for iteration\n    edge_list = list(G.edges())\n    # Use frozenset as key for edge representation\n    edge_keys = [frozenset(e) for e in edge_list]\n\n    # Initialize result dict with zeros for all edges\n    result = {key: 0 for key in edge_keys}\n\n    # For each edge, test removal and count pairs that become disconnected\n    for edge in edge_list:\n        u, v = edge\n        # Remove the edge from the copy\n        G_copy.remove_edge(u, v)\n\n        # Find all connected components in the graph after removal\n        components = list(nx.connected_components(G_copy))\n\n        # For each pair of components, count pairs of nodes (one from each)\n        # that were connected before removal (i.e., in the original graph G)\n        # and become disconnected after removal.\n        # We need to check for each unordered pair (x, y) with x != y\n        # whether x and y were connected in G (before removal) but are now\n        # in different components after removal.\n        # Efficient approach: for each component, collect its nodes.\n        comp_nodes = [set(comp) for comp in components]\n\n        # For each pair of components (i < j), count pairs (x in comp_i, y in comp_j)\n        # such that (x, y) were connected in G (i.e., there exists a path in G between x and y)\n        # and x and y are not the edge endpoints? Actually any pair that becomes disconnected.\n        # Since we removed only edge (u,v), any pair that was connected via that edge\n        # and has no alternative path will become disconnected.\n        # We can test connectivity in G (original) between nodes from different components.\n        # But note: G may have multiple components originally; pairs within same original component\n        # that become separated after edge removal should be counted.\n\n        # Simple method: iterate over all unordered pairs of distinct nodes in G\n        # and check if they were connected in G and become disconnected after removal.\n        # However, this could be O(n^2) which is acceptable for small graphs per test.\n        # The problem does not require complexity optimization.\n\n        # Get all nodes in G\n        all_nodes = set(G.nodes())\n\n        # Count pairs (x, y) with x < y (using node ordering via tuple) that satisfy:\n        # 1. x and y are connected in G (i.e., in the same connected component of G)\n        # 2. x and y are in different components of G_copy (after removal)\n        # Note: if x and y were not connected in G originally, they cannot become disconnected by removing an edge.\n        # So we only need to consider pairs that are connected in G.\n\n        # Find connected components of original G for fast lookup\n        orig_components = list(nx.connected_components(G))\n        # Map node -> component id for original G\n        node_to_orig_comp = {}\n        for idx, comp in enumerate(orig_components):\n            for node in comp:\n                node_to_orig_comp[node] = idx\n\n        # For counting pairs that become disconnected:\n        # For each pair of components (i, j) in G_copy that are different,\n        # consider nodes from comp_i and comp_j that belong to the same original component.\n        # Because if two nodes were in different original components, they were never connected,\n        # so removal cannot disconnect them (they were already disconnected).\n        # So we only need to consider original components that are split by the edge removal.\n\n        # Build a mapping from original component index to list of nodes in that component that are in each G_copy component\n        orig_comp_nodes_in_copy = defaultdict(list)  # orig_comp_idx -> list of nodes in that orig comp that are in each copy comp? Better: for each orig comp, collect nodes per copy comp\n        # Actually simpler: for each node, get its original component id and its copy component id.\n        # Then for each original component, we have nodes distributed among copy components.\n        # Pairs that become disconnected are those that were in the same original component but end up in different copy components.\n\n        # Map node -> copy component id (index in components list)\n        node_to_copy_comp = {}\n        for idx_comp, comp_set in enumerate(comp_nodes):\n            for node in comp_set:\n                node_to_copy_comp[node] = idx_comp\n\n        # Now iterate over all unordered pairs of nodes that are in the same original component\n        # and check if they are in different copy components.\n        # We can do this efficiently by, for each original component, collect nodes per copy component,\n        # then for each pair of copy components within that original component, count pairs across them.\n        # Initialize dict: orig_comp_idx -> dict copy_comp_idx -> set of nodes\n        orig_comp_copy_map = defaultdict(lambda: defaultdict(set))\n        for node in all_nodes:\n            orig_idx = node_to_orig_comp[node]\n            copy_idx = node_to_copy_comp[node]\n            orig_comp_copy_map[orig_idx][copy_idx].add(node)\n\n        # For each original component, count pairs across different copy components\n        for orig_idx, copy_dict in orig_comp_copy_map.items():\n            # copy_dict maps copy component index to set of nodes in that copy component within this original component\n            # Get list of node sets\n            node_sets = list(copy_dict.values())\n            # For each pair of copy components (i < j) within this original component\n            for i in range(len(node_sets)):\n                for j in range(i + 1, len(node_sets)):\n                    set_i = node_sets[i]\n                    set_j = node_sets[j]\n                    # Number of unordered pairs between set_i and set_j\n                    count = len(set_i) * len(set_j)\n                    # These pairs were connected in G (since same original component) and become disconnected after removal\n                    # Add to result for the edge (u,v)\n                    # But note: the edge (u,v) might not be the only edge whose removal causes this split.\n                    # However, we are counting for this specific edge removal.\n                    # So we add count to result[frozenset(edge)]\n                    key = frozenset(edge)\n                    result[key] += count\n\n        # Restore the edge for next iteration\n        G_copy.add_edge(u, v)\n\n    return result"
+  },
+  "case": "outage",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "final": "485452fdf37840d4b8dd05da806adb7188c1ab65e4bc69a3b24fdf5ca797a41c",
+  "initial": "f3dc873721f5447ba5811de9c4b074d2516530d4b30644bc833aae3ee7a8ffe0",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "19ce696737ecdac6807c4f7a185d29f42b0b31fb9b5c7c8a12de5f4fd1dadea8",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7861,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "06009cc0065b9aacdcaad9a72206a8d7d242db9e8385756ec1298e206bce4c43",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14653,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "ff045f386787a6e58b4f17645761b911eb12d3f59412a62dee45a299236e8134",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 14653,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 3,
+      "candidate": "485452fdf37840d4b8dd05da806adb7188c1ab65e4bc69a3b24fdf5ca797a41c",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "485452fdf37840d4b8dd05da806adb7188c1ab65e4bc69a3b24fdf5ca797a41c",
+      "ok": true
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 74.4579,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1280,
+    "calls": 3,
+    "cost": 0.00117414,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 1094,
+    "tokens": 14286,
+    "tokens_in": 10124,
+    "tokens_out": 4162,
+    "truncated_outputs": 1
+  }
+}

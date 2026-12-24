@@ -1,0 +1,39 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\ndef transform(X, Z):\n    \"\"\"\n    Standardize X using statistics from Z.\n    Subtract training column mean and divide by training population std (ddof=0).\n    Use one for zero divisors (std == 0).\n    Batch invariant: does not mutate inputs.\n    \"\"\"\n    # Compute mean and std from Z (training data)\n    mean = np.mean(Z, axis=0)\n    std = np.std(Z, axis=0, ddof=0)  # population standard deviation\n    \n    # Handle zero std by using 1 as divisor\n    std_safe = np.where(std == 0, 1.0, std)\n    \n    # Apply transformation to both X and Z\n    a = (X - mean) / std_safe\n    b = (Z - mean) / std_safe\n    \n    return a, b\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Find the single nearest training row by squared Euclidean distance for each test row.\n    Return original labels. First training row wins ties.\n    Batch invariant: does not mutate inputs.\n    \"\"\"\n    n_train = len(y)\n    n_test = len(X_test)\n    \n    # Compute squared Euclidean distances between all test rows and all training rows\n    # Using broadcasting: (n_test, 1, d) + (1, n_train, d) -> (n_test, n_train, d)\n    # Then sum over last axis to get (n_test, n_train)\n    \n    # Expand dimensions for broadcasting\n    X_expanded = X[:, np.newaxis, :]  # (n_test, 1, d)\n    y_expanded = y[np.newaxis, :, None]  # (1, n_train, 1) - just for indexing\n    \n    # Compute squared distances\n    # ||x - y||^2 = ||x||^2 + ||y||^2 - 2 * x . y\n    x_norms = np.sum(X_test**2, axis=1)  # (n_test,)\n    y_norms = np.sum(X**2, axis=1)  # (n_train,)\n    \n    # Reshape for broadcasting\n    x_norms_2d = x_norms[:, np.newaxis]  # (n_test, 1)\n    y_norms_2d = y_norms[np.newaxis, :]  # (1, n_train)\n    \n    # Dot product: (n_test, 1, d) @ (1, n_train, d) -> (n_test, n_train)\n    dot_product = np.sum(X_test[:, np.newaxis, :] * X[np.newaxis, :, :], axis=2)\n    \n    # Squared distances\n    dists = x_norms_2d + y_norms_2d - 2 * dot_product\n    \n    # Find the index of minimum distance for each test row\n    # argmin returns the first occurrence in case of ties\n    min_indices = np.argmin(dists, axis=1)\n    \n    # Return the corresponding labels\n    return y[min_indices]\n",
+  "arm": "solo",
+  "case": "digits",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 31.06,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "calls": 12,
+    "cost": 0.00429259,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 48432,
+    "truncated_outputs": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit\n\ndef overlay(url: URL, changes: iter) -> URL:\n    split = urlsplit(url)\n    query_pairs = parse_qsl(split.query, keep_blank_values=True)\n    updated_pairs = {}\n    for key, value in changes:\n        if isinstance(value, str):\n            updated_pairs[key] = [value]\n        else:\n            updated_pairs[key] = list(value)\n    \n    for key, values in updated_pairs.items():\n        for value in values:\n            if value is None:\n                if key in query_pairs:\n                    del query_pairs[key]\n            else:\n                query_pairs[key] = value\n    \n    for key, _ in query_pairs.items():\n        if key not in updated_pairs:\n            updated_pairs[key] = query_pairs[key]\n    \n    split = split._replace(query=urlencode(query_pairs))\n    return urlunsplit(split)",
+  "usage": {
+    "calls": 1,
+    "cost": 9.44e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 944
+  }
+}

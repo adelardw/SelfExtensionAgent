@@ -1,0 +1,50 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode signed integer x using zigzag mapping to unsigned, then LEB128 (low group first).\"\"\"\n    # Zigzag: 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 2 -> 4, ...\n    # formula: (x << 1) ^ (x >> 63) for signed 64-bit? Actually zigzag: n -> (n << 1) ^ (n >> 63) for signed?\n    # Standard zigzag: for signed int64, encode = (x << 1) ^ (x >> 63)\n    # But we need to handle arbitrary integers (Python ints unlimited). Use bit_length.\n    # Zigzag mapping: 0->0, -1->1, 1->2, -2->3, 2->4, -3->5, 3->6, ...\n    # So encode_zigzag(x) = (x << 1) ^ (x >> 63) for 64-bit? Actually for arbitrary, we can compute:\n    # if x >= 0: return 2*x\n    # else: return -(2*x + 1)  Wait check: -1 -> 1, -2 -> 3, -3 -> 5, so for negative x: 2*abs(x) - 1? Let's derive:\n    # Let z = encode_zigzag(x). Then x = (z >> 1) ^ (z & 1) ? Actually inverse: if z even -> x = z//2, if z odd -> x = -(z//2 + 1)\n    # Standard zigzag: encode = (x << 1) ^ (x >> 63) for 64-bit signed. But for arbitrary, we can use:\n    # encode = (x << 1) ^ (x >> 63) only works for 64-bit because shifting negative in Python is infinite sign extension.\n    # Better: use bit_length and manual zigzag.\n    # Simpler: use (x << 1) ^ (x >> 63) for Python? Python's >> for negative numbers does infinite sign extension, which would give wrong for large negatives.\n    # We need a pure deterministic mapping that works for all integers.\n    # Define: if x >= 0: z = 2*x; else: z = 2*abs(x) - 1 = -2*x - 1.\n    # Check: x=0 -> z=0; x=-1 -> z=1; x=1 -> z=2; x=-2 -> z=3; x=2 -> z=4. Works.\n    # So encode_zigzag(x) = 2*x if x >= 0 else -2*x - 1.\n    if x >= 0:\n        z = 2 * x\n    else:\n        z = -2 * x - 1\n    # Now encode z as unsigned LEB128 (variable-length encoding), low group first (least significant byte first).\n    # LEB128: each byte has 7 bits of value, continuation bit 1 in MSB if more bytes follow.\n    # Standard LEB128 (used in protobuf) encodes with continuation bit in the most significant bit of each byte, and bytes are written most-significant-first.\n    # But requirement says \"low group first\", meaning least significant byte first? \"low group first\" likely means the least significant 7-bit group first (i.e., little-endian style).\n    # Let's interpret: \"unsigned LEB128 bytes, low group first.\" Usually LEB128 writes bytes from most significant to least, but \"low group first\" suggests we output the least significant 7-bit group first.\n    # Example: encode(0) -> 0 (single byte 0). encode(-1) -> zigzag 1 -> LEB128 of 1 -> byte 1 (since 1 < 128, no continuation). So frame([0,-1,1]) should be bytes([0,1,2]) per test.\n    # Let's compute: 0 -> zigzag 0 -> LEB128 0 -> byte 0.\n    # -1 -> zigzag 1 -> LEB128 1 -> byte 1.\n    # 1 -> zigzag 2 -> LEB128 2 -> byte 2.\n    # So frame([0,-1,1]) = bytes([0,1,2]) matches.\n    # So for small numbers < 128, single byte = value.\n    # For numbers >= 128, need multiple bytes with continuation bit.\n    # \"low group first\" means we output the least significant 7-bit group first. That is, we take z modulo 128 as first byte, then shift right 7 bits, etc.\n    # Example: z = 128 (binary 10000000). Low group (bits 0-6) = 0, high bit = 1 (continuation). So first byte = 0 | 1? Wait continuation bit is MSB of the byte.\n    # Standard LEB128 (most-significant-first) would write: byte1 = (z & 127) | 128, byte2 = (z >> 7) & 127, etc.\n    # But \"low group first\" suggests we write the least significant group first, i.e., byte1 = (z & 127) | (continuation if more), but continuation indicates that there is a higher group.\n    # Actually typical LEB128 (used in protobuf) writes bytes from most significant to least, with continuation bit in MSB of each byte except last.\n    # However \"low group first\" might mean we output the least significant 7-bit chunk first (i.e., little-endian), which would be different.\n    # Let's read the test: frame([0,-1,1]) == bytes([0,1,2]). That's consistent with single-byte encoding for small numbers.\n    # We need to implement correctly. Let's define LEB128 encoding with continuation bit in MSB, and output bytes in order from least significant group? The phrase \"low group first\" suggests the group containing the least significant bits comes first.\n    # I'll implement as: while z >= 128 or remaining bits > 0:\n    #   byte = (z & 127) | (1 if z >= 128 else 0)\n    #   z >>= 7\n    # But that would put continuation bit in the first byte (least significant group), which is correct for low group first? Let's test with z=128:\n    #   z=128 >=128 -> byte = (128 & 127)=0 | 1 = 1, z>>=7 => 1, next iteration: z=1 <128 -> byte = 1 | 0 =1. So bytes = [1,1]? That seems wrong.\n    # Actually standard LEB128 for 128 would be: byte1 = 0 | 128 = 128, byte2 = 1. So bytes [128,1].\n    # But \"low group first\" might mean we output the least significant group first, i.e., byte1 = low 7 bits with continuation if more, byte2 = next 7 bits, etc. That would produce [0,1] for 128? Let's compute: z=128 = 1*128 + 0. Low group = 0, high group =1. If we output low group first: byte1 = 0 with continuation (since high group exists) -> 0 | 128 = 128? No, continuation bit indicates that there is a higher group, so byte1 should have continuation=1 if there is a higher group. So byte1 = (low 7 bits) | 128 = 0 | 128 = 128. Then byte2 = high group =1. So same as standard.\n    # Actually standard LEB128 also outputs low 7 bits first (least significant byte) with continuation bit if more bytes follow. So it's the same order: least significant group first.\n    # The phrase \"low group first\" likely just clarifies that we output the least significant 7-bit group first (i.e., little-endian style within the varint), which is standard.\n    # So we can implement standard LEB128 encoding for unsigned integers, with continuation bit in MSB.\n    # Let's implement:\n    #   bytes = []\n    #   while True:\n    #       byte = z & 0x7F\n    #       if z >= 0x80 << 7? Actually condition: if z >> 7 == 0 (i.e., no more bits), then no continuation.\n    #       Better: if z < 128: byte |= 0 (no continuation), append byte, break.\n    #       else: byte |= 0x80 (continuation), append byte, z >>= 7.\n    # But careful: after shifting, we need to check if remaining bits are zero.\n    # Standard algorithm:\n    #   out = []\n    #   while z >= 128:\n    #       out.append((z & 127) | 128)\n    #       z >>= 7\n    #   out.append(z)\n    #   return out\n    # This works because when z < 128, we just append z.\n    # Let's test with z=0 -> out=[0]; z=1 -> [1]; z=127 -> [127]; z=128 -> first byte = (128 & 127)=0 | 128 =128, z>>=7 =>1, then append 1 -> [128,1].\n    # That matches standard.\n    # So we'll use that.\n    # However, note that Python's >> for negative numbers is infinite sign extension, but z is non-negative (zigzag output), so fine.\n    # So encode(x):\n    #   if x >= 0: z = 2*x\n    #   else: z = -2*x - 1\n    #   then LEB128 encode z as above.\n    # Return bytes of the LEB128 encoding.\n    if x >= 0:\n        z = 2 * x\n    else:\n        z = -2 * x - 1\n    # LEB128 encoding\n    out = []\n    while z >= 128:\n        out.append((z & 127) | 128)\n        z >>= 7\n    out.append(z)\n    return bytes(out)\n\ndef decode(b):\n    \"\"\"Decode LEB128 bytes back to unsigned z, then zigzag back to signed x.\"\"\"\n    # Decode LEB128: read bytes until a byte without continuation bit (MSB=0).\n    z = 0\n    shift = 0\n    for byte in b:\n        if byte & 0x80:  # continuation bit set\n            z |= (byte & 0x7F) << shift\n            shift += 7\n        else:\n            z |= (byte & 0x7F) << shift\n            break\n    # If we ran out of bytes while still expecting continuation, that's an error (incomplete trailing varint).\n    # But the caller should ensure complete encoding. We'll just decode fully; if incomplete, we may get wrong z.\n    # However, we need to detect incomplete trailing varint in frame/parse. That will be handled in wire.py.\n    # For decode(b) we assume b is a complete LEB128 encoding of a single unsigned integer.\n    # Zigzag inverse: if z is even -> x = z//2; if z is odd -> x = -(z//2 + 1)\n    # Because encode: x>=0 -> z=2x (even), x<0 -> z=2|x|-1 (odd).\n    if z % 2 == 0:\n        x = z // 2\n    else:\n        x = -(z // 2 + 1)\n    return x",
+    "wire.py": ""
+  },
+  "arm": "flat",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "kind": "skip",
+      "reason": "ValueError"
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 62.509,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 15072,
+    "calls": 10,
+    "cost": 0.00301527,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 52653,
+    "tokens_in": 46716,
+    "tokens_out": 5937
+  }
+}

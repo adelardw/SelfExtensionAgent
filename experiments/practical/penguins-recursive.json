@@ -1,0 +1,852 @@
+{
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "mind-6",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\n\ndef transform(X, Z):\n    \"\"\"\n    Transform X by subtracting the training column median and dividing by\n    the training interquartile range (75th minus 25th percentile, linear interpolation).\n    Use one for zero range.\n    \n    Args:\n        X: float matrix of shape (n_samples, n_features)\n        Z: float matrix of shape (n_samples, n_features) - used to compute statistics\n    \n    Returns:\n        a: transformed X of same shape\n        b: scaling factors (IQR) of shape (n_features,)\n    \"\"\"\n    # Compute column medians from Z\n    col_median = np.median(Z, axis=0)\n    \n    # Compute IQR using linear interpolation\n    q25 = np.percentile(Z, 25, axis=0, method='linear')\n    q75 = np.percentile(Z, 75, axis=0, method='linear')\n    iqr = q75 - q25\n    \n    # Handle zero IQR by using 1 as divisor\n    scale = np.where(iqr == 0, 1.0, iqr)\n    \n    # Transform X\n    a = (X - col_median) / scale\n    \n    return a, scale\n\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Classify X_test using class prototypes defined as coordinate-wise median.\n    \n    Args:\n        X: training data of shape (n_train, n_features)\n        y: training labels of shape (n_train,) with arbitrary integer codes\n        X_test: test data of shape (n_test, n_features)\n    \n    Returns:\n        pred: predicted labels of shape (n_test,) as 1D integer array\n    \"\"\"\n    # Compute class prototypes (coordinate-wise median for each class)\n    unique_labels = np.unique(y)\n    prototypes = {}\n    \n    for label in unique_labels:\n        mask = y == label\n        class_data = X[mask]\n        prototypes[label] = np.median(class_data, axis=0)\n    \n    # Transform both training and test data\n    X_transformed, _ = transform(X, X)\n    X_test_transformed, _ = transform(X_test, X_test)\n    \n    # Compute squared Euclidean distance from each test point to each prototype\n    n_test = len(X_test)\n    n_classes = len(unique_labels)\n    \n    distances = np.zeros((n_test, n_classes))\n    \n    for idx, label in enumerate(unique_labels):\n        prototype = prototypes[label]\n        # Squared Euclidean distance\n        diff = X_test_transformed - prototype\n        distances[:, idx] = np.sum(diff ** 2, axis=1)\n    \n    # Find nearest prototype (smallest distance)\n    # On equal distances, use smallest label\n    min_distances = np.min(distances, axis=1)\n    \n    # For ties, find the smallest label among those with minimum distance\n    pred = np.empty(n_test, dtype=np.int64)\n    \n    for i in range(n_test):\n        min_dist = min_distances[i]\n        # Find all classes with minimum distance\n        candidates = np.where(distances[i] == min_dist)[0]\n        # Get corresponding labels and choose smallest\n        candidate_labels = unique_labels[candidates]\n        pred[i] = np.min(candidate_labels)\n    \n    return pred\n",
+  "arm": "recursive",
+  "case": "penguins",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "5702b0fb2b1bb629de512736154a64af9c57ebb301c53e43c9bbece11e8c2a6d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 3,
+      "digest": "5702b0fb2b1bb629de512736154a64af9c57ebb301c53e43c9bbece11e8c2a6d",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 3899
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "draft",
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4185
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3899,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 4185,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "52b756f1dabe4ad0749ee050113bba47498d7ab14f966259fa920be20d6bc84a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": true,
+      "count": 3,
+      "digest": "52b756f1dabe4ad0749ee050113bba47498d7ab14f966259fa920be20d6bc84a",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ad5ce8854cd15a5ee5feb51988bd76bb76ba82343efa397777dcfaec14a44d7a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "available": true,
+      "count": 3,
+      "digest": "ad5ce8854cd15a5ee5feb51988bd76bb76ba82343efa397777dcfaec14a44d7a",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "858c7cc5c6e74ca97acec993975d9a9d22280b306e8426066b3d6dcaf12509c0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": true,
+      "count": 3,
+      "digest": "858c7cc5c6e74ca97acec993975d9a9d22280b306e8426066b3d6dcaf12509c0",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 3028
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3028,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "7f56df9bece6a60192963f8362e7c21fcc30e9f89526938749b0ca0cbe817d96",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "available": true,
+      "count": 3,
+      "digest": "7f56df9bece6a60192963f8362e7c21fcc30e9f89526938749b0ca0cbe817d96",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 3059
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3059,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "cd71919c11c5512c5458e45df5807e04b2625138c4fcea6f245f14ebe7ff83a2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "available": true,
+      "count": 3,
+      "digest": "cd71919c11c5512c5458e45df5807e04b2625138c4fcea6f245f14ebe7ff83a2",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2288
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2288,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "419ebbec6546071785396090beba0dadf33e67bed9c5032d899437cfce280d78",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "available": true,
+      "count": 3,
+      "digest": "419ebbec6546071785396090beba0dadf33e67bed9c5032d899437cfce280d78",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "d9e119f6281f3df93c875758f8c3cf402a2ac1f1adff539e39cf773b0e2e2da3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "available": true,
+      "count": 3,
+      "digest": "d9e119f6281f3df93c875758f8c3cf402a2ac1f1adff539e39cf773b0e2e2da3",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2288
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2288,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "e232089b22ad52c429acc225925d7686c4ed57a45d212c7aec479a437a005387",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-6",
+      "available": true,
+      "count": 3,
+      "digest": "e232089b22ad52c429acc225925d7686c4ed57a45d212c7aec479a437a005387",
+      "failed": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf"
+      ],
+      "kind": "probe"
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "transform"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "transform",
+        "predict"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "transform",
+        "predict"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "repair",
+        "repair"
+      ],
+      "units": [
+        "transform",
+        "predict"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "transform"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "predict"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "f658519ca3bbcd0182abfa76acb00e0cc7a1ceff0ecd81bed8afc20373961cde",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "ad76468157fd097032b0aaff1264ef7169ea66a7d3bd7c625f4e5035bb0b1042",
+      "digest": "f658519ca3bbcd0182abfa76acb00e0cc7a1ceff0ecd81bed8afc20373961cde",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "ad76468157fd097032b0aaff1264ef7169ea66a7d3bd7c625f4e5035bb0b1042",
+      "digest": "155cf964bcbc16d0340d2ea5e217c9f54d265950ac24c4f039ac8207acdd68bc",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "ad76468157fd097032b0aaff1264ef7169ea66a7d3bd7c625f4e5035bb0b1042",
+      "digest": "1299c70962631e52e2e0b03e46d4baf35f2a5d940ea42f37879d97089c94f7ea",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "repair/low": -1,
+        "repair/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "f658519ca3bbcd0182abfa76acb00e0cc7a1ceff0ecd81bed8afc20373961cde",
+      "kind": "contract-retain"
+    },
+    {
+      "calls": 3,
+      "failed": [
+        "f658519ca3bbcd0182abfa76acb00e0cc7a1ceff0ecd81bed8afc20373961cde",
+        "1299c70962631e52e2e0b03e46d4baf35f2a5d940ea42f37879d97089c94f7ea",
+        "155cf964bcbc16d0340d2ea5e217c9f54d265950ac24c4f039ac8207acdd68bc"
+      ],
+      "failures": 3,
+      "gap": "common_failure",
+      "kind": "contract-experiment",
+      "observed": 3,
+      "panel": [
+        "probe:transform:transform_batch:41102c1455a5",
+        "probe:predict:predict_batch:41102c1455a5",
+        "probe:predict:smallest:022b92c5cb47",
+        "probe:transform:transform_batch:3f8aae9e70d7",
+        "probe:predict:predict_batch:3f8aae9e70d7",
+        "probe:predict:smallest:1ae106440a0d"
+      ],
+      "pool": [
+        "f658519ca3bbcd0182abfa76acb00e0cc7a1ceff0ecd81bed8afc20373961cde",
+        "1299c70962631e52e2e0b03e46d4baf35f2a5d940ea42f37879d97089c94f7ea",
+        "155cf964bcbc16d0340d2ea5e217c9f54d265950ac24c4f039ac8207acdd68bc"
+      ],
+      "selected": "probe:transform:transform_batch:41102c1455a5",
+      "separated": 0
+    },
+    {
+      "full": false,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": [
+        "transform"
+      ]
+    },
+    {
+      "allowance": 3,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 17,
+      "slots": 1,
+      "targets": [
+        "transform"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "transform"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "reason",
+      "target": "transform"
+    },
+    {
+      "actors": [
+        "mind-3"
+      ],
+      "digest": "8741b8dae1cf0ec1e0cb345283313f0720f8efa7e69cdfc0f619db72e81c504a",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-3",
+      "base": "f658519ca3bbcd0182abfa76acb00e0cc7a1ceff0ecd81bed8afc20373961cde",
+      "digest": "8741b8dae1cf0ec1e0cb345283313f0720f8efa7e69cdfc0f619db72e81c504a",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [],
+      "digest": "8741b8dae1cf0ec1e0cb345283313f0720f8efa7e69cdfc0f619db72e81c504a",
+      "kind": "contract-retain"
+    },
+    {
+      "calls": 6,
+      "failed": [
+        "8741b8dae1cf0ec1e0cb345283313f0720f8efa7e69cdfc0f619db72e81c504a",
+        "1299c70962631e52e2e0b03e46d4baf35f2a5d940ea42f37879d97089c94f7ea",
+        "155cf964bcbc16d0340d2ea5e217c9f54d265950ac24c4f039ac8207acdd68bc"
+      ],
+      "failures": 3,
+      "gap": "common_failure",
+      "kind": "contract-experiment",
+      "observed": 3,
+      "panel": [
+        "probe:transform:transform_batch:e008924de404",
+        "probe:predict:predict_batch:e008924de404",
+        "probe:predict:smallest:a94bc8605d0c",
+        "probe:transform:transform_batch:f1fcb03ec303",
+        "probe:predict:predict_batch:f1fcb03ec303",
+        "probe:predict:smallest:78b5acc98f35"
+      ],
+      "pool": [
+        "8741b8dae1cf0ec1e0cb345283313f0720f8efa7e69cdfc0f619db72e81c504a",
+        "1299c70962631e52e2e0b03e46d4baf35f2a5d940ea42f37879d97089c94f7ea",
+        "155cf964bcbc16d0340d2ea5e217c9f54d265950ac24c4f039ac8207acdd68bc"
+      ],
+      "selected": "probe:transform:transform_batch:e008924de404",
+      "separated": 0
+    },
+    {
+      "full": false,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": [
+        "transform"
+      ]
+    },
+    {
+      "allowance": 2,
+      "cost": 1,
+      "kind": "contract-allocation",
+      "round": 3,
+      "score": 8,
+      "slots": 1,
+      "targets": [
+        "transform"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "transform"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "reason",
+      "target": "transform"
+    },
+    {
+      "actors": [
+        "mind-4"
+      ],
+      "digest": "7b4e3689aa3d29387b1116d7e3d9979272a80bdda51364d16acb1ea43aa5e4a8",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-4",
+      "base": "8741b8dae1cf0ec1e0cb345283313f0720f8efa7e69cdfc0f619db72e81c504a",
+      "digest": "7b4e3689aa3d29387b1116d7e3d9979272a80bdda51364d16acb1ea43aa5e4a8",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/low": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "7b4e3689aa3d29387b1116d7e3d9979272a80bdda51364d16acb1ea43aa5e4a8",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 1,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "digest": "595fe1c4a7e13cd7b96d517183cf76d678a2c3d599637ed8ff268490a1f3b4e7",
+      "kind": "contract-adapter"
+    },
+    {
+      "actor": "mind-5",
+      "base": "7b4e3689aa3d29387b1116d7e3d9979272a80bdda51364d16acb1ea43aa5e4a8",
+      "digest": "b6e95cb4ad3505b2323c74e490297378c3a2ecd131e07a9b4e97c8da6cbabc28",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "base": "7b4e3689aa3d29387b1116d7e3d9979272a80bdda51364d16acb1ea43aa5e4a8",
+      "digest": "595fe1c4a7e13cd7b96d517183cf76d678a2c3d599637ed8ff268490a1f3b4e7",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "checks": [],
+      "digest": "b6e95cb4ad3505b2323c74e490297378c3a2ecd131e07a9b4e97c8da6cbabc28",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-6",
+      "base": "b6e95cb4ad3505b2323c74e490297378c3a2ecd131e07a9b4e97c8da6cbabc28",
+      "digest": "c976d1ecea5725781ab1b8d28dc2f095de3e195edcd0532b476b0c41c05cd186",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:predict:predict_batch:178ad3e77aaf",
+        "probe:predict:smallest:27aeb714cfe4",
+        "probe:transform:transform_batch:178ad3e77aaf",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-6",
+      "checks": [],
+      "digest": "c976d1ecea5725781ab1b8d28dc2f095de3e195edcd0532b476b0c41c05cd186",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "5702b0fb2b1bb629de512736154a64af9c57ebb301c53e43c9bbece11e8c2a6d",
+      "unique": 9
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 26.06,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "calls": 12,
+    "cost": 0.00267522,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29350,
+    "truncated_outputs": 0
+  }
+}

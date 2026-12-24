@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Robust projection module for leakage-free scaling of held-out rows.\"\"\"\n\nimport numpy as np\n\n\ndef fit(X):\n    \"\"\"Fit robust projection parameters.\n    \n    Args:\n        X: 2D numeric array of training data.\n        \n    Returns:\n        Tuple of (median, scale) 1D arrays per column.\n        - median: column-wise median ignoring NaNs\n        - scale: linearly interpolated 75th minus 25th percentile per column\n          (replaced with 1 if zero or missing)\n    \"\"\"\n    X = np.asarray(X, dtype=float)\n    \n    # Compute median and IQR per column, ignoring NaNs\n    n_cols = X.shape[1]\n    median = np.nanmedian(X, axis=0)\n    q25 = np.nanpercentile(X, 25, axis=0)\n    q75 = np.nanpercentile(X, 75, axis=0)\n    iqr = q75 - q25\n    \n    # Handle zero or missing scale by replacing with 1\n    scale = np.where(iqr == 0, 1.0, iqr)\n    \n    return median, scale\n\n\ndef transform(X, Z=None):\n    \"\"\"Transform data using fitted parameters.\n    \n    Args:\n        X: Training data used to fit parameters.\n        Z: Query data to transform. If None, uses X.\n        \n    Returns:\n        Transformed and clipped floating ndarray.\n        - Centers by training median\n        - Divides by training scale\n        - Clips to [-3, 3]\n        - Preserves shape\n    \"\"\"\n    if Z is None:\n        Z = X\n    \n    # Fit parameters from training data\n    median, scale = fit(X)\n    \n    # Center and scale\n    centered = Z - median\n    scaled = centered / scale\n    \n    # Clip to [-3, 3]\n    clipped = np.clip(scaled, -3, 3)\n    \n    return clipped\n",
+  "arm": "solo",
+  "case": "robust",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 8.596,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00067331,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1724,
+    "tokens": 8009,
+    "tokens_in": 5637,
+    "tokens_out": 2372,
+    "truncated_outputs": 0
+  }
+}

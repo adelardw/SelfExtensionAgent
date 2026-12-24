@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nMulticlass out-of-fold predictions with leak prevention.\n\"\"\"\n\nimport numpy as np\nfrom sklearn.model_selection import LeaveOneGroupOut\nfrom sklearn.base import clone\n\n\ndef _get_sorted_classes(y):\n    \"\"\"Get sorted unique classes from labels.\"\"\"\n    return np.sort(np.unique(y))\n\n\ndef aligned(estimator, X, classes):\n    \"\"\"\n    Return probabilities in the requested class order with zero columns for absent classes.\n    \n    Parameters\n    ----------\n    estimator : estimator\n        Fitted estimator with classes_ and predict_proba methods.\n    X : array-like of shape (n_samples, n_features)\n        Input data.\n    classes : array-like of shape (n_classes,)\n        Target classes in desired order.\n    \n    Returns\n    -------\n    proba : ndarray of shape (n_samples, n_classes)\n        Probability estimates for each sample in the given class order.\n    \"\"\"\n    # Get the classes seen by the estimator\n    estimator_classes = estimator.classes_\n    \n    # Create a mapping from estimator's class indices to the requested class order\n    class_map = {c: i for i, c in enumerate(classes)}\n    \n    # Initialize result with zeros\n    n_samples = X.shape[0]\n    n_classes = len(classes)\n    proba = np.zeros((n_samples, n_classes))\n    \n    # Fill in probabilities for classes that exist in both\n    for est_class_idx, est_class in enumerate(estimator_classes):\n        if est_class in class_map:\n            target_idx = class_map[est_class]\n            proba[:, target_idx] = estimator.predict_proba(X)[:, est_class_idx]\n    \n    return proba\n\n\ndef out_of_fold(estimator, X, y, groups):\n    \"\"\"\n    Perform out-of-fold predictions using LeaveOneGroupOut cross-validation.\n    \n    Parameters\n    ----------\n    estimator : estimator\n        Unfitted estimator implementing fit, classes_, and predict_proba.\n    X : array-like of shape (n_samples, n_features)\n        Input data.\n    y : array-like of shape (n_samples,)\n        Target labels.\n    groups : array-like of shape (n_samples,)\n        Group labels for each sample.\n    \n    Returns\n    -------\n    proba : ndarray of shape (n_samples, n_classes)\n        Out-of-fold probability estimates for each sample in original row order\n        and sorted global label order.\n    \"\"\"\n    # Get sorted unique classes globally\n    classes = _get_sorted_classes(y)\n    \n    # Initialize CV splitter\n    cv = LeaveOneGroupOut()\n    \n    # Track predictions for each sample\n    n_samples = X.shape[0]\n    proba = np.zeros((n_samples, len(classes)))\n    \n    # Iterate through each split\n    for train_idx, test_idx in cv.split(X, y, groups):\n        # Clone the estimator for this fold\n        estimator_clone = clone(estimator)\n        \n        # Fit on training data\n        X_train, y_train = X[train_idx], y[train_idx]\n        estimator_clone.fit(X_train, y_train)\n        \n        # Predict on test data\n        X_test = X[test_idx]\n        pred_proba = estimator_clone.predict_proba(X_test)\n        \n        # Align probabilities to global class order\n        aligned_proba = aligned(estimator_clone, X_test, classes)\n        \n        # Place predictions back in original positions\n        proba[test_idx] = aligned_proba\n    \n    return proba\n",
+  "arm": "recursive",
+  "case": "oof",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a8edf019d21a18aa68e35e95107b2aa788799fb1042eedbc16652c82ca89da19",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "a8edf019d21a18aa68e35e95107b2aa788799fb1042eedbc16652c82ca89da19",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/model_selection/group_oof.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 15.013,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 5696,
+    "calls": 4,
+    "cost": 0.00118032,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2284,
+    "tokens": 14302,
+    "tokens_in": 11072,
+    "tokens_out": 3230,
+    "truncated_outputs": 0
+  }
+}

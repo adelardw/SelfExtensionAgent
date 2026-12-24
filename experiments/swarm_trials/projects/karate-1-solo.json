@@ -1,0 +1,94 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 28796,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 9,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 35204,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 10.586,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "import numpy as np\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation on an unweighted graph.\n    \n    Parameters:\n    -----------\n    adj : ndarray of shape (n, n)\n        Adjacency matrix of the graph (0 or 1 entries).\n    labels : ndarray of shape (n,)\n        Integer labels for each node; -1 indicates unknown/unlabeled.\n    \n    Returns:\n    --------\n    pred : ndarray of shape (n,)\n        Predictions only for unknown vertices (-1), in ascending row order.\n        Uses the original arbitrary label codes from the labeled nodes.\n    \"\"\"\n    n = len(labels)\n    if n == 0:\n        return np.array([], dtype=np.int64)\n    \n    # Create a copy to avoid mutating inputs\n    predictions = labels.copy()\n    \n    # Identify known and unknown nodes\n    known_mask = predictions != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        # No unknown nodes, return empty array\n        return np.array([], dtype=np.int64)\n    \n    # Get indices of known and unknown nodes\n    known_indices = np.where(known_mask)[0]\n    unknown_indices = np.where(unknown_mask)[0]\n    \n    # Build degree vector for normalization\n    degrees = np.sum(adj, axis=1, dtype=np.float64)\n    \n    # Handle isolated nodes (degree 0)\n    degrees[degrees == 0] = 1.0\n    \n    # Compute normalized adjacency matrix (symmetric random walk)\n    D_inv_sqrt = np.diag(1.0 / np.sqrt(degrees))\n    norm_adj = D_inv_sqrt @ adj @ D_inv_sqrt\n    \n    # Initialize prediction matrix\n    # For known nodes, use their labels; for unknown, initialize with mean of neighbors' labels\n    X = np.zeros((n, len(np.unique(predictions[predictions != -1])) + 1), dtype=np.float64)\n    \n    # Map original labels to column indices (add offset for -1 handling)\n    unique_labels = np.unique(predictions[predictions != -1])\n    label_to_col = {label: idx for idx, label in enumerate(unique_labels)}\n    \n    # Initialize known nodes with one-hot encoding\n    for i in range(n):\n        if predictions[i] != -1:\n            col = label_to_col[predictions[i]]\n            X[i, col] = 1.0\n    \n    # Initialize unknown nodes with average of neighbors' labels\n    for i in unknown_indices:\n        neighbor_labels = []\n        for j in range(n):\n            if adj[i, j] == 1 and predictions[j] != -1:\n                neighbor_labels.append(predictions[j])\n        if neighbor_labels:\n            col_values = np.array([label_to_col[lbl] for lbl in neighbor_labels], dtype=np.float64)\n            X[i, :] = col_values / len(neighbor_labels)\n        else:\n            X[i, :] = 0.0ndices:\n        neighbor_sum = np.zeros(len(unique_labels) + 1, dtype=np.float64)\n        neighbor_count = 0\n        for j in range(n):\n            if adj[i, j] > 0:\n                if predictions[j] != -1:\n                    col = label_to_col[predictions[j]]\n                    neighbor_sum[col] += 1.0\n                    neighbor_count += 1\n        if neighbor_count > 0:\n            X[i, :] = neighbor_sum / neighbor_count\n        else:\n            # Isolated unknown node: keep initial value (all zeros except possibly offset)\n            pass\n    \n    # Label propagation iterations\n    max_iter = 100\n    tol = 1e-6\n    \n    for iteration in range(max_iter):\n        X_new = norm_adj @ X\n        \n        # Update unknown nodes only\n        for i in unknown_indices:\n            # Find the most probable label among neighbors\n            probs = X_new[i, :]\n            max_prob = np.max(probs)\n            if max_prob > 0:\n                best_label_idx = np.argmax(probs)\n                predictions[i] = list(unique_labels)[best_label_idx]\n        \n        # Check convergence\n        diff = np.abs(X_new - X).max()\n        X = X_new\n        \n        if diff < tol:\n            break\n    \n    # Return predictions only for unknown vertices in ascending order\n    result = []\n    for i in sorted(unknown_indices):\n        result.append(predictions[i])\n    \n    return np.array(result, dtype=np.int64)\n",
+  "source_hash": "9dda825c9c19520c0f4c8e752ec44f3f8f1f93da3a491383c2a0cd6fc0fdd1fc",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00251974,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 9,
+    "tokens": 28796,
+    "tokens_in": 26994,
+    "tokens_out": 1802,
+    "truncated_outputs": 0
+  }
+}

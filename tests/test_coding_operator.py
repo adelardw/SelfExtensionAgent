@@ -28,7 +28,7 @@ class Model:
         return schema.model_validate(value)
 
 
-@pytest.mark.parametrize('context_policy',['bounded','single_action'])
+@pytest.mark.parametrize('context_policy',['bounded','adaptive','single_action'])
 def test_steering_cancels_generation_and_stale_tool_never_executes(tmp_path,context_policy):
     async def scenario():
         started = asyncio.Event()

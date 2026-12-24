@@ -1,0 +1,64 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Mass entropy of a vector of logits.\n\nThe mass entropy (Shannon entropy in nats) of the softmax distribution\nof a real vector x is computed stably for all finite logits.\n\nReferences\n----------\n.. [1] \"Stable softmax computation\", see discussion on overflow/underflow.\n\"\"\"\nfrom typing import Union\n\nimport numpy as np\n\nfrom sklearn._utils._signature_helpers import as_1d\n\n\ndef mass_entropy(x: Union[np.ndarray, list, tuple]) -> float:\n    \"\"\"Return the Shannon entropy in nats of the softmax distribution of x.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_,)\n        Real vector of logits. Must be nonempty.\n\n    Returns\n    -------\n    H : float\n        Entropy in nats: -sum(p_i * log(p_i)), where p = softmax(x).\n\n    Notes\n    -----\n    The computation is stable for very large positive or very negative logits\n    by subtracting the maximum logit before exponentiation.\n    \"\"\"\n    x = as_1d(x)\n    if x.size == 0:\n        raise ValueError(\"Input must be a nonempty vector.\")\n\n    # Subtract the maximum for numerical stability\n    m = np.max(x)\n    z = np.exp(x - m)\n\n    # Sum of probabilities\n    p_sum = np.sum(z)\n\n    # Avoid division by zero (should not happen for finite logits)\n    if p_sum == 0.0:\n        # All logits are -inf; entropy is 0 (degenerate distribution)\n        return 0.0\n\n    p = z / p_sum\n\n    # Entropy = -sum(p * log(p)). For p=0, the term is 0 (limit).\n    # Use np.where to avoid log(0) warnings.\n    log_p = np.log(p)\n    # Where p == 0, log_p is -inf; the product p * log_p is 0.\n    # np.where handles this correctly because 0 * -inf -> 0 in numpy.\n    entropy = -np.sum(p * log_p)\n\n    return entropy",
+  "arm": "solo",
+  "case": "weights",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 56.086,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 8752,
+    "calls": 8,
+    "cost": 0.00146667,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3131,
+    "tokens": 24836,
+    "tokens_in": 20721,
+    "tokens_out": 4115,
+    "truncated_outputs": 1
+  }
+}

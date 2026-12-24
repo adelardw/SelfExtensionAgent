@@ -1,0 +1,55 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "code": "def parse_duration(s):\n    \"\"\"Parse duration like '2m30s' or '1h'. Units must be strictly descending: h>m>s.\n    No repeats allowed. Whitespace not allowed within duration.\n    Returns total seconds as int.\"\"\"\n    s = s.strip()\n    if not s:\n        raise ValueError('Empty duration')\n    \n    # Define unit values in descending order\n    units = {\n        'h': 3600,\n        'm': 60,\n        's': 1\n    }\n    \n    # Check for valid characters (digits and unit letters)\n    import re\n    if not re.match(r'^[0-9]+[hms][0-9]*[hms]?$', s):\n        raise ValueError(f'Invalid duration format: {s}')\n    \n    # Parse the duration\n    result = 0\n    prev_unit = None\n    prev_value = 0\n    \n    i = 0\n    while i < len(s):\n        # Skip leading whitespace at start only\n        if i == 0 and s[i].isspace():\n            i += 1\n            continue\n        \n        # Parse digits\n        num_str = ''\n        while i < len(s) and s[i].isdigit():\n            num_str += s[i]\n            i += 1\n        \n        if not num_str:\n            raise ValueError(f'Missing number in duration: {s}')\n        \n        value = int(num_str)\n        \n        # Must have a unit after digits\n        if i >= len(s) or not s[i].lower() in units:\n            raise ValueError(f'Missing unit in duration: {s}')\n        \n        unit_char = s[i].lower()\n        i += 1\n        \n        # Check for repeats\n        if unit_char == prev_unit:\n            raise ValueError(f'Repeated unit {unit_char} in duration: {s}')\n        \n        # Check strictly descending order\n        if prev_unit is not None:\n            if units[unit_char] >= prev_value:\n                raise ValueError(f'Units must be strictly descending: {prev_unit} before {unit_char}')\n        \n        result += value * units[unit_char]\n        prev_unit = unit_char\n        prev_value = value\n    \n    return result\n",
+        "description": "Parse a nonempty unsigned h,m,s duration string with strictly descending units, no repeats. Returns (seconds) or raises ValueError.",
+        "name": "parse_duration",
+        "tests": "[[\"2m\",\"120\"],[\"1h\",\"3600\"],[\"1h30m\",\"5400\"],[\"30s\",\"30\"],[\"1h2m3s\",\"3723\"],[\"  2m  \",\"120\"],[\"1h 30m\",\"5400\"]]"
+      },
+      "ok": false,
+      "output": "Provide a one-line input/output description up to 128 characters",
+      "receipt": null
+    }
+  ],
+  "admissions": 3,
+  "author_tools": {
+    "events": [],
+    "mode": "session",
+    "saved": []
+  },
+  "case": "click",
+  "elapsed": 7.722,
+  "exported": [],
+  "label": "session",
+  "mode": "session",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "",
+  "source_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stage": 2,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00137441,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 15019,
+    "tokens_in": 12574,
+    "tokens_out": 2445,
+    "truncated_outputs": 1
+  }
+}

@@ -1,0 +1,3 @@
+# Isolation correction before repetition
+
+The original evaluator wrote candidate.py (including the first candidate and check inputs) into the same disposable project later searched in the catalog-first order. The first pair retrieved its line 5 instead of the contract. Reject the entire comparison in contaminated.jsonl, including all six pairs and all successful cases. The original source is recoverable by reversing isolation.patch. Run exactly the same six pairs again after moving the grader to its own disposable project per arm. No changes to the task, scorer, locator, solver, generation budget or ordering. Require six exact transfers, matching receipts, and no evaluator files present in the search corpus. Generation errors count as nonpasses.

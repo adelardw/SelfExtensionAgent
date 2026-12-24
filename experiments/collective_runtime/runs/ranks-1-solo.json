@@ -1,0 +1,70 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 3,
+    "preview": 3,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Fractional cumulative distribution function.\n\nThis module provides the :func:`fractional_cdf` function.\n\"\"\"\nfrom typing import Union\n\nimport numpy as np\n\nfrom sklearn.utils import check_array\n\n\ndef fractional_cdf(x: Union[np.ndarray, list, tuple]) -> np.ndarray:\n    \"\"\"\n    Return the fractional cumulative distribution function for each element of x.\n\n    For each element x[i], p[i] equals the fraction of samples strictly\n    below x[i] plus half the fraction equal to x[i].\n\n    Parameters\n    ----------\n    x : array-like of shape (n_,)\n        Input array of real numbers. Must be non-empty.\n\n    Returns\n    -------\n    p : ndarray of shape (n_,)\n        Fractional CDF values. p[i] = (# of samples < x[i]) / n +\n        0.5 * (# of samples == x[i]) / n.\n\n    Notes\n    -----\n    The computation is O(n log n) due to sorting.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import fractional_cdf\n    >>> fractional_cdf(np.array([1., 2.]))\n    array([0.25, 0.75])\n    \"\"\"\n    x = check_array(x, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input array must be non-empty.\")\n\n    # Sort the values and keep original indices\n    idx = np.argsort(x)\n    x_sorted = x[idx]\n\n    n = x.size\n\n    # For each x[i], find number of elements strictly less than x[i] and equal to x[i]\n    # Use searchsorted on the sorted array\n    # left[i] = number of elements < x[i] (strict)\n    # right[i] = number of elements <= x[i]\n    left = np.searchsorted(x_sorted, x[idx], side='left')\n    right = np.searchsorted(x_sorted, x[idx], side='right')\n    count_less = left\n    count_equal = right - left\n    p_sorted = count_less / n + 0.5 * count_equal / n\n\n    # Restore original order\n    p = np.empty_like(p_sorted)\n    p[idx] = p_sorted\n    return p of elements <= x[i] is right[i] where side='right'.\n    right = np.searchsorted(x_sorted, x[idx], side='right')  # first index > x[i]\n    count_less = left\n    count_equal = right - left\n\n    p = count_less / n + 0.5 * count_equal / n\n\n    # Restore original order\n    # p currently corresponds to sorted order; need to map back\n    # We have p_sorted = p[idx] where idx is argsort indices\n    # Actually we computed p for each element in sorted order? Let's recompute carefully.\n\n    # Simpler: compute for each unique value and then assign.\n    # But we already have left and right for each element in original order? No, left and right were computed using x[idx] where idx is argsort.\n    # Let's compute using vectorized approach without sorting indices confusion.\n\n    # Re-implement clearly:\n    # Sort x to get x_sorted and indices idx.\n    # For each position in sorted array, we can compute cumulative counts.\n    # However we need p for original positions.\n    # Approach:\n    #   unique_vals, inverse_indices, counts = np.unique(x, return_inverse=True, return_counts=True)\n    #   cumulative_less = np.cumsum(counts) - counts  # number of elements strictly less than each unique value\n    #   p_unique = cumulative_less / n + 0.5 * counts / n\n    #   p = p_unique[inverse_indices]\n    # This works because np.unique sorts and returns inverse indices mapping original to unique positions.\n\n    # Let's use this simpler method.\n    unique_vals, inverse_indices, counts = np.unique(x, return_inverse=True, return_counts=True)\n    # cumulative number of elements strictly less than each unique value\n    # cumulative sum of counts up to previous unique value\n    cum_counts = np.cumsum(counts)\n    # number of elements strictly less than unique_vals[i] is cum_counts[i] - counts[i]\n    count_less_unique = cum_counts - counts  # shape (m,)\n    p_unique = count_less_unique / n + 0.5 * counts / n\n    p = p_unique[inverse_indices]\n\n    return p",
+  "arm": "solo",
+  "case": "ranks",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 72.951,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 14752,
+    "calls": 9,
+    "cost": 0.00193476,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 9
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3138,
+    "tokens": 33044,
+    "tokens_in": 26200,
+    "tokens_out": 6844,
+    "truncated_outputs": 1
+  }
+}

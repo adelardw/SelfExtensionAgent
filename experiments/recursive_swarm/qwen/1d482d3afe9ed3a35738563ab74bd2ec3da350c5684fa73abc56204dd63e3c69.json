@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode\nimport re\n\ndef overlay(url: URL, changes):\n    \"\"\"Overlay changes onto a URL's query string.\"\"\",\"\"\",\"    # Parse existing query pairs preserving order and duplicates\n    pairs = parse_qsl(url.query, keep_blank_values=True)\n    \"\"\",\"    # Process changes: track which keys are modified and their new values\n    changes_map = {}\n    for key, values in changes:\n        if values is None:\n            changes_map[key] = None\n        else:\n            changes_map[key] = list(values)\n    \"\"\",\"    # Build new query pairs\n    new_pairs = []\n    i = 0\n    n = len(pairs)\n    while i < n:\n        k, v = pairs[i]\n        if k in changes_map:\n            # Skip all occurrences of this key\n            while i < n and pairs[i][0] == k:\n                i += 1\n        else:\n            new_pairs.append((k, v))\n            i += 1\n    \"\"\",\"    # Append new keys at the end in insertion order\n    for k, vals in changes_map.items():\n        if vals is not None:\n            for v in vals:\n                new_pairs.append((k, v))\n    \"\"\",\"    # Reconstruct query string with proper encoding\n    new_query = urlencode(new_pairs, doseq=False)\n    \"\"\",\"    # Preserve original URL components except query\n    base = str(url).split('?')[0]\n    fragment = url.fragment if url.fragment else ''\n    \"\"\",\"    # Handle fragment presence in original URL\n    if url.fragment:\n        base = base.split('#')[0]\n        fragment = '#' + url.fragment\n    \"\"\",\"    # Rebuild URL\n    if new_query:\n        return URL(f'{base}?{new_query}{fragment}')\n    else:\n        return URL(f'{base}{fragment}')\n",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00019325,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1697
+  }
+}

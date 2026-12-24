@@ -1,0 +1,133 @@
+{
+  "activity": {
+    "preview": 4,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency execution layers.\n\nProvides :func:`blocks` and :func:`layers` for parallel dependency execution.\n\"\"\"\n\nfrom sympy.utilities.iterables import strongly_connected_components\n\n\ndef blocks(vertices, edges):\n    \"\"\"Return a list of strongly connected components (lists) of the dependency graph.\n\n    Parameters\n    ----------\n    vertices : iterable of distinct strings\n        Vertex identifiers.\n    edges : iterable of (u, v) pairs\n        Directed edges meaning u must precede v.\n\n    Returns\n    -------\n    list of list of strings\n        Each component is a list of vertices sorted alphabetically.\n        Components are sorted by the position of their first vertex in the\n        input ``vertices`` list.\n\n    Raises\n    ------\n    ValueError\n        If an edge references a vertex not in ``vertices``.\n    \"\"\"\n    # Validate vertices\n    vertex_set = set(vertices)\n    # edges may repeat; we collect all edges\n    edge_set = []\n    for u, v in edges:\n        if u not in vertex_set:\n            raise ValueError(f\"unknown endpoint {u!r} in vertices {vertices}\")\n        if v not in vertex_set:\n            raise ValueError(f\"unknown endpoint {v!r} in vertices {vertices}\")\n        edge_set.append((u, v))\n\n    # Build graph as (vertices, edges) tuple expected by strongly_connected_components\n    V = list(vertices)  # keep original order for sorting later\n    E = edge_set\n\n    # strongly_connected_components returns components in arbitrary order;\n    # each component is a list of vertices (as they appear in V? actually as they appear in V order?\n    # The function returns components in the order of Tarjan's algorithm, not sorted.\n    # We need to sort each component internally and sort components by first vertex position.\n    comps = strongly_connected_components((V, E))\n\n    # Sort each component internally (alphabetically)\n    comps = [sorted(comp) for comp in comps]\n\n    # Sort components by the position of their first vertex in the original vertices list\n    def first_pos(comp):\n        # comp is sorted alphabetically, but we need the position in V (original order)\n        # find the vertex in comp that appears earliest in V\n        min_pos = None\n        min_vertex = None\n        for v in comp:\n            pos = V.index(v)  # O(n^2) but fine for small; could use dict\n            if min_pos is None or pos < min_pos:\n                min_pos = pos\n                min_vertex = v\n        return min_pos\n\n    comps.sort(key=first_pos)\n\n    return comps\n\n\ndef layers(vertices, edges):\n    \"\"\"Return a list of waves (layers) of components that can be executed in parallel.\n\n    A wave removes ALL currently predecessor-free components together.\n    Order each wave by the first vertex position.\n\n    Parameters\n    ----------\n    vertices : iterable of distinct strings\n        Vertex identifiers.\n    edges : iterable of (u, v) pairs\n        Directed edges meaning u must precede v.\n\n    Returns\n    -------\n    list of list of list of strings\n        Each inner list is a wave; each wave contains components (each component\n        is a list of vertices sorted alphabetically). Components within a wave\n        are ordered by the position of their first vertex in ``vertices``.\n\n    Raises\n    ------\n    ValueError\n        If an edge references a vertex not in ``vertices``.\n    \"\"\"\n    # Validate vertices and collect edges (allow repeats)\n    vertex_set = set(vertices)\n    edge_list = []\n    for u, v in edges:\n        if u not in vertex_set:\n            raise ValueError(f\"unknown endpoint {u!r} in vertices {vertices}\")\n        if v not in vertex_set:\n            raise ValueError(f\"unknown endpoint {v!r} in vertices {vertices}\")\n        edge_list.append((u, v))\n\n    V = list(vertices)\n    E = edge_list\n\n    # Get blocks (strongly connected components)\n    comps = blocks(vertices, edge_list)  # reuse blocks which already sorts\n\n    # Build a mapping from vertex to component index\n    comp_index = {}\n    for idx, comp in enumerate(comps):\n        for v in comp:\n            comp_index[v] = idx\n\n    # Build predecessor count per component\n    pred_count = [0] * len(comps)\n    # Map component -> set of predecessor components\n    pred_map = [set() for _ in comps]\n    succ_map = [set() for _ in comps]\n\n    for u, v in E:\n        u_comp = comp_index[u]\n        v_comp = comp_index[v]\n        if u_comp != v_comp:\n            pred_map[v_comp].add(u_comp)\n            succ_map[u_comp].add(v_comp)\n            pred_count[v_comp] += 1\n\n    # Queue of components with zero predecessors\n    zero_pred = [i for i in range(len(comps)) if pred_count[i] == 0]\n    # Sort zero_pred by first vertex position within component\n    def comp_first_pos(i):\n        comp = comps[i]\n        # find earliest vertex position in V\n        min_pos = None\n        for v in comp:\n            pos = V.index(v)\n            if min_pos is None or pos < min_pos:\n                min_pos = pos\n        return min_pos\n\n    zero_pred.sort(key=comp_first_pos)\n\n    layers_result = []\n\n    while zero_pred:\n        # Take all currently zero-pred components as a wave\n        wave_comps = []\n        # Sort zero_pred by comp_first_pos and take them\n        zero_pred.sort(key=comp_first_pos)\n        for i in zero_pred:\n            wave_comps.append(comps[i])\n            # Remove i from zero_pred list (we will clear zero_pred after wave)\n            # but we need to decrement pred counts of successors\n            for succ in succ_map[i]:\n                pred_count[succ] -= 1\n                if pred_count[succ] == 0:\n                    zero_pred.append(succ)\n        # After processing all zero_pred in this wave, we should not reuse them\n        # So we clear zero_pred list and re-sort for next iteration\n        zero_pred.clear()\n        # Re-sort zero_pred (which now contains newly zero components)\n        zero_pred.sort(key=comp_first_pos)\n        layers_result.append(wave_comps)\n\n    # If there are remaining components with cycles? Should not happen because\n    # blocks already captured SCCs; after removing all zero-pred components,\n    # any remaining component must have a cycle among themselves and thus no zero-pred.\n    # In that case layers would be incomplete; but by definition of SCCs, if there is\n    # a cycle, all vertices in that SCC have at least one predecessor within the SCC,\n    # so they will never become zero-pred unless the SCC has no incoming edges from\n    # other SCCs. That's already handled. So loop should finish.\n\n    return layers_result",
+  "arm": "flat",
+  "case": "components",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "76d82d9f2bb7ab53ebbbc4c2d8211e7b568e8db875cf84a8f7815c2ce5baa8b4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1269,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1269,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1269,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "1f4c604d256a699d0b83fe79461d478b2592864c6455a217ca760fd0b6ecdc25",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "2ebcbc2d07405974c3e1f5b18157bce789bc0a8e5f5a023118434eebd83de179",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "de66772f716cb865d3b7393591312cb470f7656b72f5dfb616b8f55dd0773dfd",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "76d82d9f2bb7ab53ebbbc4c2d8211e7b568e8db875cf84a8f7815c2ce5baa8b4",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 34.603,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 11728,
+    "calls": 8,
+    "cost": 0.00104574,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 30,
+    "tokens": 19241,
+    "tokens_in": 14585,
+    "tokens_out": 4656,
+    "truncated_outputs": 0
+  }
+}

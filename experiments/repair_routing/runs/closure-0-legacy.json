@@ -1,0 +1,75 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency order planner for computing transitive prerequisites.\"\"\"\n\nfrom collections import defaultdict\n\n\ndef order(nodes, edges, targets):\n    \"\"\"\n    Return a list of exactly the targets and their transitive prerequisites.\n    \n    Edge (u,v) means u is needed by v. Nodes lists all keys once.\n    At every step choose the earliest currently available needed key in nodes order.\n    Ignore cycles outside the closure. Raise ValueError on a cycle inside it.\n    Support duplicate edges and deep graphs without recursion.\n    Input keys are valid. O((V+E) log V) or better.\n    \n    Parameters\n    ----------\n    nodes : iterable\n        All keys in the graph, listed once.\n    edges : iterable of tuples\n        Each tuple (u, v) means u is needed by v.\n    targets : iterable\n        The target nodes to compute prerequisites for.\n    \n    Returns\n    -------\n    list\n        List of exactly the targets and their transitive prerequisites,\n        ordered such that prerequisites appear before dependents.\n    \n    Raises\n    ------\n    ValueError\n        If there is a cycle within the closure of the targets.\n    \"\"\"\n    # Convert inputs to sets and dicts for efficient lookup\n    node_set = set(nodes)\n    edge_list = list(edges)\n    target_set = set(targets)\n    \n    # Build adjacency list: reverse_edges[v] = [u1, u2, ...] where u is needed by v\n    # This represents \"u -> v\" meaning u is needed by v\n    reverse_edges = defaultdict(list)\n    for u, v in edge_list:\n        if u in node_set and v in node_set:\n            reverse_edges[v].append(u)\n    \n    # Compute the closure of targets (all nodes reachable from targets via reverse edges)\n    # A node is in the closure if it's a target or needed by something in the closure\n    closure = set()\n    queue = list(target_set)\n    while queue:\n        current = queue.pop()\n        if current not in closure:\n            closure.add(current)\n            # Add all nodes that need 'current' (i.e., edges (x, current))\n            # Wait, we have reverse_edges[v] = [u] meaning u is needed by v\n            # So if we have v in closure, we need to find all x such that (x, v) exists\n            # That's exactly what reverse_edges[v] gives us - the dependencies of v\n            for dep in reverse_edges[current]:\n                if dep not in closure:\n                    queue.append(dep)\n    \n    # Check for cycles within the closure using Kahn's algorithm\n    # We'll compute in-degrees within the subgraph induced by closure\n    in_degree = defaultdict(int)\n    adj = defaultdict(list)  # adj[u] = [v1, v2, ...] where u is needed by v\n    \n    for u, v in edge_list:\n        if u in closure and v in closure:\n            adj[u].append(v)\n            in_degree[v] += 1\n    \n    # Initialize with nodes in closure that have no incoming edges (within closure)\n    # These are nodes that are not needed by any other node in the closure\n    available = []\n    for node in closure:\n        if in_degree[node] == 0:\n            available.append(node)\n    \n    result = []\n    # Process nodes in the order they appear in 'nodes' when possible\n    # But we need to maintain topological order while preferring earlier nodes in 'nodes'\n    \n    # To achieve O((V+E) log V), we use a sorted structure for available nodes\n    # Since keys are hashable but not necessarily orderable, we sort them based on their position in 'nodes'\n    \n    # Create a mapping from node to its index in 'nodes'\n    node_index = {node: i for i, node in enumerate(nodes)}\n    \n    # Use a min-heap based on node_index for available nodes\n    import heapq\n    heap = [(node_index[node], node) for node in available]\n    heapq.heapify(heap)\n    \n    processed_count = 0\n    total_closure_size = len(closure)\n    \n    while heap:\n        _, current = heapq.heappop(heap)\n        result.append(current)\n        processed_count += 1\n        \n        # For each node that depends on 'current'\n        for dependent in adj[current]:\n            in_degree[dependent] -= 1\n            if in_degree[dependent] == 0:\n                heapq.heappush(heap, (node_index[dependent], dependent))\n    \n    if processed_count != total_closure_size:\n        raise ValueError(\"Cycle detected within the closure of targets\")\n    \n    # Filter result to only include targets and their prerequisites (which is all of closure)\n    # But we need exactly the targets and their transitive prerequisites\n    # The result already contains exactly that since we started from targets and followed dependencies\n    \n    return result\n",
+  "arm": "legacy",
+  "case": "closure",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "45d34b934c6cef89278d77675a56bb8d638376a2ef1a95a4a72687184c568812",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "45d34b934c6cef89278d77675a56bb8d638376a2ef1a95a4a72687184c568812",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/dependency_order.py"
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 14.052,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00102944,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2858,
+    "tokens": 11995,
+    "tokens_in": 7824,
+    "tokens_out": 4171,
+    "truncated_outputs": 1
+  }
+}

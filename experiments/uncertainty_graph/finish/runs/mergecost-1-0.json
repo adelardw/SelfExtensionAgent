@@ -1,0 +1,288 @@
+{
+  "job": [
+    "mergecost",
+    1,
+    0
+  ],
+  "answer": {
+    "inversions": "def moves(xs):\n    \"\"\"Return minimum adjacent swaps to sort xs in nondecreasing order.\"\"\"\n    # Create a list of (value, original_index) pairs\n    indexed = [(val, i) for i, val in enumerate(xs)]\n    # Sort by value; for equal values, sort by original index to preserve stability\n    indexed.sort(key=lambda p: (p[0], p[1]))\n    # Extract the original indices in the order they should appear after sorting\n    order = [idx for _, idx in indexed]\n    # Count inversions in the order list relative to the original positions\n    # Use a Fenwick tree (Binary Indexed Tree) to count inversions efficiently\n    # Since values are integers and we only need relative order, we can compress coordinates\n    # But for simplicity and correctness, we use a standard O(n log n) inversion count via BIT\n    # First, coordinate compress the original indices (they are already 0..n-1, but we need to map to 1..n)\n    # Actually, we need to count how many of the already processed indices are greater than the current index\n    # in the order list. This is equivalent to counting inversions in the permutation 'order'\n    # where order[i] is the original index of the element that should be at position i after sorting\n    # Inversion in permutation: for i < j, if order[i] > order[j], then it's an inversion\n    # We traverse order from left to right, and for each order[i], count how many already seen indices are greater than order[i]\n    # Use a BIT over indices 0..n-1 (size n), where BIT[k] stores count of seen indices <= k\n    # Then number of seen indices > order[i] = total_seen - query(order[i])\n    n = len(xs)\n    if n <= 1:\n        return 0\n    # BIT implementation (1-indexed internally)\n    bit = [0] * (n + 1)\n    def bit_update(i, delta):\n        # i is 0-indexed; convert to 1-indexed\n        idx = i + 1\n        while idx <= n:\n            bit[idx] += delta\n            idx += idx & -idx\n    def bit_query(i):\n        # query sum for indices <= i (i is 0-indexed), returns sum of bit[0..i]\n        # convert to 1-indexed: query up to idx = i+1\n        idx = i + 1\n        s = 0\n        while idx > 0:\n            s += bit[idx]\n            idx -= idx & -idx\n        return s\n    total_seen = 0\n    inversions = 0\n    for idx in order:\n        # number of already seen indices that are greater than idx\n        # seen indices are those we've processed; we want count of seen indices > idx\n        # seen indices <= idx: bit_query(idx)\n        # seen indices > idx: total_seen - bit_query(idx)\n        greater = total_seen - bit_query(idx)\n        inversions += greater\n        bit_update(idx, 1)\n        total_seen += 1\n    return inversions\n",
+    "rotation": "def best(xs):\n    if not xs:\n        return 0\n    from inversions import moves\n    n = len(xs)\n    best_val = moves(xs)\n    best_rot = 0\n    for r in range(1, n):\n        # left rotation by r: xs[r:] + xs[:r]\n        rotated = xs[r:] + xs[:r]\n        cur = moves(rotated)\n        if cur < best_val:\n            best_val = cur\n            best_rot = r\n        # optional: if equal, keep smallest rotation (already smallest since r increases)\n    return best_rot\n"
+  },
+  "error": "",
+  "seconds": 10.061005749972537,
+  "status": "done",
+  "admitted": [
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 3,
+    "tokens_in": 3932,
+    "tokens_out": 975,
+    "tokens": 4907,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00029001,
+    "cost_estimated": false,
+    "cached_tokens": 2048,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 3,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 41,
+      "reasoning_tokens": 0,
+      "visible_chars": 197,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [],
+  "passed": [
+    "inversions",
+    "rotation"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "inversions",
+        "owner": "main",
+        "outputs": [
+          "inversions.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "rotation",
+        "owner": "main",
+        "outputs": [
+          "rotation.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "inversions",
+          "rotation"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "inversions"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "inversions",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "rotation"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "inversions",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "rotation",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "narrow",
+        "reason": "finish",
+        "revision": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "stop",
+        "revision": 2,
+        "step": 5
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 3,
+      "tokens_in": 3932,
+      "tokens_out": 975,
+      "tokens": 4907,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00029001,
+      "cost_estimated": false,
+      "cached_tokens": 2048,
+      "endpoints_used": {
+        "CoreWeave": 3
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 3,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 41,
+        "reasoning_tokens": 0,
+        "visible_chars": 197,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 4907
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": false,
+      "swarm_panel_errors": 1
+    },
+    "edges": [],
+    "claims": [
+      {
+        "kind": "claim",
+        "claim": "b55f832241ddce13e6584f0e9515766d7977631eb7d88c41a5635055edf4311d",
+        "check": "inversions",
+        "state": "open",
+        "revision": 0,
+        "source": "85e008a4f7cceafc2d1d65e085495cf7cdd8125c11ad212249e30a91e57f0555",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [],
+        "input_versions": {
+          "test_inversions.py": "0533f1bbaa0bb711b35c0154396f4fba9d2cc68c33f3bf7f903a50d9d97afaf5"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "b55f832241ddce13e6584f0e9515766d7977631eb7d88c41a5635055edf4311d",
+        "check": "inversions",
+        "state": "observe-only",
+        "revision": 0
+      },
+      {
+        "kind": "claim",
+        "claim": "b1af7469fb8073df7dbb533e9a699601f6ac5cb1e563c1f088125c805efd633a",
+        "check": "rotation",
+        "state": "open",
+        "revision": 1,
+        "source": "03f84e9f1ad67b1462a14af29f9b09627f189547aab853179b7fcc0e55fd0d55",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [
+          "inversions.py"
+        ],
+        "input_versions": {
+          "inversions.py": "85e008a4f7cceafc2d1d65e085495cf7cdd8125c11ad212249e30a91e57f0555",
+          "test_rotation.py": "6703a9d6c447864da99df5b1a673a36134b9dda8d63722829ca6ad9d50773d7a"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "b1af7469fb8073df7dbb533e9a699601f6ac5cb1e563c1f088125c805efd633a",
+        "check": "rotation",
+        "state": "observe-only",
+        "revision": 1
+      }
+    ],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "registered_only",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice"
+  ]
+}

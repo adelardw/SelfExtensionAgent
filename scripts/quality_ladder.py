@@ -60,8 +60,19 @@ def configuration(base,args):
         config.update(max_cost_usd=0,max_input_usd_per_million=0,max_output_usd_per_million=0)
     config['orchestration'].update(enabled=True,auto_domains=True,same_model=True,
         observer=False,local_slots=1,cloud_slots=1,max_nodes=4,max_depth=2,mind_turns=5)
-    config['orchestration']['critic'].update(enabled=True,backend='local',active=True,
+    team = getattr(args,'orchestration',None)
+    if team:
+        from src.eval.harness_search import TeamLimits
+        config['orchestration'].update(TeamLimits.model_validate(team).model_dump(),cloud_slots=2)
+    config['orchestration']['critic'].update(enabled=not team,backend='local',active=True,
         max_calls=8,max_probes=2,answer_verification=args.answer_verification)
+    if getattr(args, 'backend', 'openrouter') != 'openrouter':
+        from src.coding.workflows import select_backend
+        config = select_backend(config, args.backend, args.model)
+        config.update(max_cost_usd=0, provider_only=[], supervisor_review=False,
+                      action_protocol='json', native_history=False, max_parameters_b=10)
+        config['orchestration']['decision'] = {'backend': 'local', 'max_calls': 0}
+        config['orchestration']['critic']['enabled'] = False
     return config
 
 
@@ -82,7 +93,7 @@ async def run(args):
     project=code.parents[1]
     manifest=source_manifest(project)
     source_id=hashlib.sha256(json.dumps(manifest,sort_keys=True).encode()).hexdigest()
-    report={'schema_version':2,'run_id':uuid.uuid4().hex,
+    report={'schema_version':2,'run_id':uuid.uuid4().hex,'completion_rule':'answer_and_process',
         'evaluation_protocol':evaluation_protocol(project),
         'expected_cases':[c.name for c in selected],
         'scenario':'parameterized_quality_ladder_not_public_benchmark','suite':args.suite,'seed':args.seed,
@@ -121,6 +132,9 @@ async def run(args):
             root.mkdir(parents=True)
             for name,content in case.files.items():(root/name).write_text(content)
             config=configuration(base,args)
+            if getattr(args, 'generation_seed', None) is not None:
+                # Paired sampling schedule, independent of the problem seed.
+                config['seed'] = report['generation_seed'] = args.generation_seed
             if case.domain=='software':config['checks']={'unit':[sys.executable,'-B','-m','unittest','-q']}
             agent=Harness(root,config=config)
             started=time.monotonic()
@@ -150,7 +164,7 @@ async def run(args):
             row={'case':case.name,'domain':case.domain,'workspace':str(root),
                 'seconds':round(time.monotonic()-started,2),'answer_passed':answer_ok,
                 'process_passed':process_ok,'passed':answer_ok and process_ok and result.get('status')=='done',
-                'false_accept':result.get('status')=='done' and not answer_ok,
+                'false_accept':result.get('status')=='done' and not (answer_ok and process_ok),
                 'independent_check':accepted,'tools_by_agent':counts,'result':result}
             trajectory = getattr(getattr(agent, 'supervisor', None), 'trajectory', None)
             if trajectory:
@@ -188,13 +202,14 @@ async def run(args):
 def build_parser():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live',action='store_true')
+    parser.add_argument('--backend',choices=['openrouter','llama_cpp','ollama'],default='openrouter')
     parser.add_argument('--model',default='google/gemini-3.1-flash-lite')
     parser.add_argument('--provider',default='google-ai-studio')
     parser.add_argument('--reasoning',choices=['low','medium','high'],default='low')
     parser.add_argument('--adaptive-tools',action='store_true')
     parser.add_argument('--result-memory',action='store_true',help='Retain bounded exact tool observations beyond the rolling action window')
     parser.add_argument('--native-history',action='store_true',help='Retain bounded actual native exchanges and provider-returned reasoning per actor')
-    parser.add_argument('--context-policy',choices=['bounded','single_action'],default='bounded',
+    parser.add_argument('--context-policy',choices=['bounded','adaptive','single_action'],default='bounded',
         help='single_action retains the latest observation and a continuation brief; older state is retrieved from disk')
     parser.add_argument('--source-prefetch-bytes',type=int,choices=range(4801),default=0,
         metavar='0..4800',help='Read a bounded initial source context without model calls; 0 disables this experiment')
@@ -225,6 +240,11 @@ def build_parser():
 if __name__=='__main__':
     parser=build_parser()
     args=parser.parse_args()
+    if args.backend != 'openrouter':
+        args.provider = args.backend
+        args.free_only = True
+        if args.model == 'google/gemini-3.1-flash-lite':
+            parser.error('Choose the exact local --model for this backend')
     if not 0<args.budget_usd<=.10:parser.error('budget must be in (0,.10] per run')
     if not 10<=args.timeout<=300:parser.error('timeout must be in [10,300] seconds')
     if not 256<=args.max_output_tokens<=8192:parser.error('max-output-tokens must be in [256,8192]')

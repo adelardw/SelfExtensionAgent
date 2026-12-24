@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Robust loss function for numerical stability.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef robust_loss(x):\n    \"\"\"Compute robust loss: sqrt(1 + t^2) - 1 for each element in x.\n    \n    This function maintains relative accuracy for both tiny and huge inputs\n    by using numerically stable formulations.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Nonempty real vector.\n    \n    Returns\n    -------\n    result : ndarray of shape (n,)\n        Array containing sqrt(1 + t^2) - 1 for each t in x.\n    \n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import robust_loss\n    >>> robust_loss(np.array([0., -3.]))\n    array([0., 2.16227766...])\n    \"\"\"\n    x = np.asarray(x, dtype=np.float64)\n    \n    if x.size == 0:\n        raise ValueError(\"Input must be nonempty\")\n    \n    # Use numerically stable formulation based on magnitude\n    abs_x = np.abs(x)\n    \n    # For |t| < 1, use Taylor expansion: sqrt(1 + t^2) - 1 \u2248 t^2/2\n    # This avoids cancellation error when t is very small\n    mask_small = abs_x < 1.0\n    \n    # For |t| >= 1, use direct computation or factored form\n    # sqrt(1 + t^2) - 1 = |t| * sqrt(1 + 1/t^2) - 1\n    # For large |t|, this maintains relative accuracy\n    \n    result = np.empty_like(x)\n    \n    # Small values: use t^2/2 approximation\n    result[mask_small] = 0.5 * x[mask_small] ** 2\n    \n    # Large values: use factored form for stability\n    mask_large = ~mask_small\n    if np.any(mask_large):\n        t = x[mask_large]\n        # Use factored form: |t| * sqrt(1 + 1/t^2) - 1\n        # This avoids catastrophic cancellation for large |t|\n        result[mask_large] = abs_x[mask_large] * np.sqrt(1.0 + 1.0 / (abs_x[mask_large] ** 2)) - 1.0\n    \n    return result\n",
+  "arm": "solo",
+  "case": "robust",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 7.48,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.0005978,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 360,
+    "tokens": 6504,
+    "tokens_in": 5380,
+    "tokens_out": 1124,
+    "truncated_outputs": 0
+  }
+}

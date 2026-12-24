@@ -1,0 +1,61 @@
+--- a/src/harness/body_edit.py
++++ b/src/harness/body_edit.py
+@@ -11,6 +11,37 @@
+ from src.security.sensitive import guard_text
+ 
+ 
++def _python_body(prefix, body, indent):
++    """Recognize a repeated declaration without widening the editable region."""
++    if not body.startswith(("def ", "async def ", "@")):
++        return body
++    kinds = (ast.FunctionDef, ast.AsyncFunctionDef)
++    original = ast.parse(prefix + indent + "pass").body[0]
++    proposed = ast.parse(body).body
++    first = proposed[0]
++    if not isinstance(first, kinds):
++        return body
++    if len(proposed) > 1:
++        # A nested helper followed by the actual body is legal.
++        if first.name == original.name:
++            raise ValueError("Unexpected code after repeated declaration")
++        return body
++    # Compare complete signatures, including decorators, defaults and annotations.
++    statements = first.body
++    first.body = original.body
++    if ast.dump(first) != ast.dump(original):
++        raise ValueError("Unexpected function declaration")
++    if statements[0].lineno == first.lineno:
++        raise ValueError("Expected a multiline definition")
++    clean = textwrap.dedent("\n".join(body.split("\n")[statements[0].lineno - 1 :]))
++    # Dedenting multiline literals can change their values. Reject any drift.
++    parsed = ast.parse(prefix + textwrap.indent(clean, indent)).body[0]
++    first.body = statements
++    if ast.dump(parsed) != ast.dump(first):
++        raise ValueError("Ambiguous function body")
++    return clean
++
++
+ @dataclass(frozen=True)
+ class Region:
+     path: str
+@@ -34,6 +65,8 @@
+         body = textwrap.dedent(content.strip("\n")).rstrip()
+         if not body or "\0" in body or "`" * 3 in body or "\r" in body:
+             raise ValueError("Return just the complete indented body")
++        if self.path.endswith(".py"):
++            body = _python_body(self.prefix, body, self.indent)
+         new = textwrap.indent(body, self.indent)
+         if self.path.endswith(".py"):
+             tree = ast.parse(self.prefix + new)
+--- a/src/harness/compact_edit.py
++++ b/src/harness/compact_edit.py
+@@ -47,8 +47,8 @@
+     lean = region.path.endswith(".lean")
+     if match and (not match[1] or match[1].startswith("lean") == lean):
+         text = match[2]
+-    text = text.removeprefix(region.prefix)
+     if lean:
++        text = text.removeprefix(region.prefix)
+         text = re.sub(r"^\s*by(?:[ \t]*\n|[ \t]+)", "", text, count=1)
+     return text
+ 

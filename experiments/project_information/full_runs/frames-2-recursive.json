@@ -1,0 +1,274 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "mind-1",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "from typing import List\n\ndef encode(x: int) -> List[int]:\n    \"\"\"Encode a signed integer using Zigzag encoding followed by LEB128 bytes.\"\"\"\n    zigzag = (x << 1) ^ (x >> 31)  # Zigzag transform\n    return _leb128_encode(zigzag)\n\ndef decode(b: List[int]) -> int:\n    \"\"\"Decode bytes from LEB128 to Zigzag, then back to signed integer.\"\"\"\n    leb128_value = _leb128_decode(b)\n    zigzag = leb128_value\n    return ((zigzag >> 1) ^ (zigzag & 1))\n\n# Helper function for LEB128 encoding\ndef _leb128_encode(n: int) -> List[int]:\n    \"\"\"Encode an unsigned integer using LEB128.\"\"\"\n    result = []\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n != 0:\n            b |= 0x80\n        result.append(b)\n        if n == 0:\n            break\n    return result\n\n# Helper function for LEB128 decoding\ndef _leb128_decode(b: List[int]) -> int:\n    \"\"\"Decode bytes from LEB128.\"\"\"\n    n = 0\n    shift = 0\n    for byte in b:\n        n |= (byte & 0x7F) << shift\n        shift += 7\n        if not (byte & 0x80):\n            break\n    return n",
+    "wire.py": "from varints import encode, decode\nfrom typing import List\n\ndef frame(xs: List[int]) -> bytes:\n    \"\"\"Concatenate encoded integers into a byte stream.\"\"\"\n    return b''.join(encode(x) for x in xs)\n\ndef parse(b: bytes) -> List[int]:\n    \"\"\"Decode a byte stream into a list of integers.\"\"\"\n    if not b:\n        raise ValueError(\"Incomplete trailing varint\")\n    result = []\n    i = 0\n    while i < len(b):\n        # Extract the next LEB128 byte sequence\n        byte = b[i]\n        if not (byte & 0x80):\n            # Single-byte LEB128\n            leb128_value = byte\n            i += 1\n        else:\n            # Multi-byte LEB128\n            leb128_value = byte & 0x7F\n            remaining_bytes = 0\n            while i < len(b) and (b[i] & 0x80):\n                leb128_value = (leb128_value << 7) | (b[i] & 0x7F)\n                remaining_bytes += 1\n                i += 1\n            i += 1\n            \n        # Decode LEB128 value to Zigzag\n        zigzag = leb128_value\n        \n        # Decode Zigzag back to signed integer\n        x = decode([zigzag])\n        result.append(x)\n    return result"
+  },
+  "arm": "recursive",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 39968,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 304,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 36907,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "0ea7daa50127e1d6c6940f83aa892a0168abfd348191dafcf2d7d3cf6c856745",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 32233,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "local",
+      "signal": "types"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 2977
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2977,
+      "effort": "low",
+      "examples": 0,
+      "harness": "local",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "159a6725c7bc8407c7505a24a89148d57b57a2597c2aae4a5a03d862e8f73682",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "0ea7daa50127e1d6c6940f83aa892a0168abfd348191dafcf2d7d3cf6c856745",
+      "unique": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 297,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 30702,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 289,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 25421,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 286,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 20953,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 281,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 16492,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 279,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 12212,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 277,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 8049,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 277,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 4281,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 272,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 0,
+      "workers": 0
+    }
+  ],
+  "model": "mistralai/ministral-3b-2512",
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 47.536,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 14336,
+    "calls": 12,
+    "cost": 0.00379136,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 50816,
+    "tokens_in": 41678,
+    "tokens_out": 9138
+  }
+}

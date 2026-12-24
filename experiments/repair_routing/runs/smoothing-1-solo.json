@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Leave-one-out target statistics for leakage-free encoding.\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Any, Iterable, List, Sequence\n\n\ndef encode(keys: Sequence[Any], y: np.ndarray, alpha: float) -> np.ndarray:\n    \"\"\"\n    Compute leakage-free leave-one-out target encoding for each category.\n\n    Parameters\n    ----------\n    keys : Sequence[Any]\n        List of arbitrary hashable categories (possibly mixed types and None).\n    y : np.ndarray\n        1-D finite real NumPy vector of shape (n_samples,).\n    alpha : float\n        Smoothing parameter, alpha >= 0.\n\n    Returns\n    -------\n    np.ndarray\n        Float array of shape (n_samples,) in input order.\n\n    Notes\n    -----\n    For row i with category c_i:\n\n    .. math::\n\n       \\\\text{sum}_{\\\\text{other}} = \\\\sum_{j \\\\neq i, c_j = c_i} y_j\n\n       \\\\text{count}_{\\\\text{other}} = \\\\#\\{j \\\\neq i \\\\mid c_j = c_i\\}\n\n       \\\\text{global}_{\\\\text{excl}_i} = \\\\frac{\\\\sum_{j \\\\neq i} y_j}\n                                          {n - 1}\n\n       \\\\text{encoded}_i = \\\\frac{\\\\text{sum}_{\\\\text{other}} + \\\\alpha \\\\cdot\n                               \\\\text{global}_{\\\\text{excl}_i}}\n                              {\\\\text{count}_{\\\\text{other}} + \\\\alpha}\n\n    If denominator (count_other + alpha) == 0 (i.e., count_other == 0 and alpha == 0),\n    return global_excl_i.\n\n    For a single row return [nan].\n    For empty input return an empty array.\n    \"\"\"\n    n = len(keys)\n    if n == 0:\n        return np.empty(0, dtype=float)\n\n    if n == 1:\n        # single row -> nan\n        return np.array([np.nan], dtype=float)\n\n    # Validate y shape and dtype\n    if y.ndim != 1 or y.shape[0] != n:\n        raise ValueError(\"y must be a 1-D array of length equal to len(keys)\")\n\n    # Ensure y is finite\n    if not np.all(np.isfinite(y)):\n        raise ValueError(\"y must contain only finite values\")\n\n    # Compute global mean excluding each row\n    total_y = y.sum()\n    global_mean = total_y / n\n    global_excl = np.empty(n, dtype=float)\n    for i in range(n):\n        # global mean excluding i: (total_y - y[i]) / (n - 1)\n        global_excl[i] = (total_y - y[i]) / (n - 1)\n\n    # Build dictionaries for sum and count per category (excluding current row)\n    sum_other = {}\n    count_other = {}\n    for key in keys:\n        sum_other[key] = 0.0\n        count_other[key] = 0\n\n    # First pass: compute total sum and count per category\n    for i, key in enumerate(keys):\n        sum_other[key] += y[i]\n        count_other[key] += 1\n\n    # Second pass: subtract current row contribution and compute encoding\n    out = np.empty(n, dtype=float)\n    for i, key in enumerate(keys):\n        # subtract current row from category stats\n        sum_other[key] -= y[i]\n        count_other[key] -= 1\n\n        denom = count_other[key] + alpha\n        if denom == 0.0:\n            # zero denominator case -> use global_excl[i]\n            out[i] = global_excl[i]\n        else:\n            numer = sum_other[key] + alpha * global_excl[i]\n            out[i] = numer / denom\n\n        # add back current row for next iterations\n        sum_other[key] += y[i]\n        count_other[key] += 1\n\n    return out",
+  "arm": "solo",
+  "case": "smoothing",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 10.258,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2112,
+    "calls": 2,
+    "cost": 0.00033102,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 14,
+    "tokens": 5460,
+    "tokens_in": 4366,
+    "tokens_out": 1094,
+    "truncated_outputs": 0
+  }
+}

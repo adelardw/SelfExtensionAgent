@@ -1,0 +1,36 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from click._textwrap import TextWrapper\nimport click\n\ndef paragraphs(text, width, initial_indent='', subsequent_indent='', preserve_paragraphs=False):\n    \"\"\"Return wrapped paragraphs respecting visible width.\n\n    If preserve_paragraphs is True, keep paragraph breaks and join lines within a paragraph with a single space,\n    preserving leading indentation of the paragraph. A standalone backspace at paragraph start means keep subsequent lines verbatim without wrapping.\n    \"\"\"\n    # Split into paragraphs by blank lines (one or more empty lines)\n    # Keep empty paragraph markers as blank lines between paragraphs\n    lines = text.splitlines(keepends=False)\n    # Group lines into paragraphs separated by empty lines\n    paras = []\n    cur = []\n    for line in lines:\n        if line == '':\n            if cur:\n                paras.append(' '.join(cur))\n                cur = []\n            # empty line starts new paragraph (blank paragraph)\n            paras.append('')\n        else:\n            cur.append(line)\n    if cur:\n        paras.append(' '.join(cur))\n    # Now process each paragraph\n    out_lines = []\n    for para in paras:\n        if para == '':\n            out_lines.append('')\n            continue\n        # Check for standalone backspace at start of paragraph\n        stripped = para.lstrip()\n        if stripped.startswith('\\\\b') and len(stripped) == 1:\n            # keep subsequent lines verbatim without wrapping\n            # but we have already joined with spaces; just output para as is\n            out_lines.append(para)\n            continue\n        # Normal wrapping\n        # Determine indentation: first line gets initial_indent, subsequent lines get subsequent_indent\n        # Need to expand tabs in the paragraph? We'll use TextWrapper with expand_tabs=True\n        wrapper = TextWrapper(\n            width=width,\n            expand_tabs=True,\n            subsequent_indent=subsequent_indent,\n            initial_indent=initial_indent,\n            break_long_words=False,\n            break_on_hyphens=False,\n            break_on_hashtags=False,\n        )\n        # The wrapper works on the whole paragraph string; but we need to preserve internal newlines? No, we joined.\n        wrapped = wrapper.fill(para)\n        out_lines.append(wrapped)\n    # Join paragraphs with a blank line between\n    result = '\\n\\n'.join(out_lines)\n    return result\n\n# Re-export wrap_text with preserve_paragraphs support\nfrom click.formatting import wrap_text as _wrap_text\n\ndef wrap_text(text, width, preserve_paragraphs=False, **kwargs):\n    \"\"\"Wrap text using TextWrapper, respecting paragraphs if preserve_paragraphs=True.\"\"\"\n    if preserve_paragraphs:\n        return paragraphs(text, width, **kwargs)\n    else:\n        return _wrap_text(text, width, **kwargs)\n\n# For backward compatibility\n__all__ = ['wrap_text']\n",
+  "cost": 0.00012846,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "seconds": 7.029,
+  "sent": false,
+  "tokens": 1166,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 844,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e742d6c73056216b7e9752a93ea82c1c171f3b5eece90b053db8b82ca45f724a",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

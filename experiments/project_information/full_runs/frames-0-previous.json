@@ -1,0 +1,434 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode signed integer x using ZigZag then unsigned LEB128.\"\"\"\n    # ZigZag: map signed to unsigned\n    # 0->0, -1->1, 1->2, -2->3, 2->4, ...\n    # formula: (x << 1) ^ (x >> 63) for 64-bit, but we need arbitrary precision\n    # For arbitrary precision: if x < 0: -(x<<1)-1 else: x<<1\n    if x < 0:\n        zigzag = -(x << 1) - 1\n    else:\n        zigzag = x << 1\n    \n    # Encode as unsigned LEB128 (little-endian group first)\n    result = []\n    while True:\n        byte = zigzag & 0x7F\n        zigzag >>= 7\n        if zigzag != 0:\n            byte |= 0x80\n        result.append(byte)\n        if zigzag == 0:\n            break\n    return bytes(result)\n\ndef decode(b):\n    \"\"\"Decode unsigned LEB128 bytes back to signed integer using ZigZag.\"\"\"\n    result = 0\n    shift = 0\n    for byte in b:\n        result |= (byte & 0x7F) << shift\n        shift += 7\n        if not (byte & 0x80):\n            break\n    # ZigZag inverse: if even -> positive, if odd -> negative\n    # original = (zigzag >> 1) ^ -(zigzag & 1)\n    # Simpler: if zigzag is even, result = zigzag // 2; if odd, result = -(zigzag + 1) // 2\n    if result & 1:\n        return -(result >> 1) - 1\n    else:\n        return result >> 1",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs):\n    \"\"\"Concatenate encoded integers to bytes.\"\"\"\n    result = b''\n    for x in xs:\n        result += encode(x)\n    return result\n\ndef parse(b):\n    \"\"\"Parse bytes into list of integers. Incomplete trailing varint raises ValueError.\"\"\"\n    result = []\n    i = 0\n    while i < len(b):\n        byte = b[i]\n        value = byte & 0x7F\n        i += 1\n        if not (byte & 0x80):\n            # Complete byte\n            result.append(decode(bytes([value])))\n            continue\n        # Continue reading more bytes\n        shift = 7\n        while True:\n            if i >= len(b):\n                raise ValueError(\"Incomplete trailing varint\")\n            byte = b[i]\n            value |= (byte & 0x7F) << shift\n            i += 1\n            shift += 7\n            if not (byte & 0x80):\n                result.append(decode(bytes([value])))\n                break\n    return result\n"
+  },
+  "arm": "previous",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.5777
+      },
+      "seconds": 304,
+      "selected": "delegate",
+      "stage": "turn",
+      "tokens": 39770,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "46f4fde390b54580fd3e29172dfd8f7e32e3a3b96170cae6841607e364af0710",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 36411,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "action": "components",
+      "category": "logic",
+      "cold": "components",
+      "general_support": {
+        "components": 0,
+        "whole": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "components": 0.65,
+        "whole": 0.44
+      },
+      "support": {
+        "components": 0,
+        "whole": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1001
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1001
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 1001,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 1001,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "25a2ab5bea442b3eee010cf349cbddf39e6aef33fa5c8cd88064d140662bdda5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ccb10f07f614cda5a276e3925102f869a01370f3f7db289e0436818ddb97629c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "d06d3e5e415782722052faa1d01e2b558c5d3b8ee001325a27f8e39bd3c638e3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 35116,
+      "evidence_weight": 1,
+      "expected_tokens": 1000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 1295,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 1001
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 1001,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "dependencies": [
+        [],
+        []
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "decode",
+        "encode"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "decode",
+        "encode"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "decode",
+        "encode"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "decode"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "encode"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "9f68bfb90c19aa1ba1e3f2a5197b916ec87d4c202bc49a990214e8f04a86e0e7",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "36c206e2c50e7435e371581b0d93967c6eb0bf7f2642ace739d553b6637b5207",
+      "digest": "9f68bfb90c19aa1ba1e3f2a5197b916ec87d4c202bc49a990214e8f04a86e0e7",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "36c206e2c50e7435e371581b0d93967c6eb0bf7f2642ace739d553b6637b5207",
+      "digest": "42811b3844c970f860fe9af11db33fbf10a1dfe0c0d03efd92a0219b974d50f1",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "36c206e2c50e7435e371581b0d93967c6eb0bf7f2642ace739d553b6637b5207",
+      "digest": "6f881395064d9e2c70d433163e502f30c08d337b1d265b97ee24b605c3743656",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -2
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "9f68bfb90c19aa1ba1e3f2a5197b916ec87d4c202bc49a990214e8f04a86e0e7",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 15,
+      "slots": 1,
+      "targets": [
+        "decode"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "decode"
+      ]
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "46f4fde390b54580fd3e29172dfd8f7e32e3a3b96170cae6841607e364af0710",
+      "unique": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 296,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35116,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 293,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 31075,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 291,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 26709,
+      "workers": 2
+    }
+  ],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [
+    [
+      "mind-3",
+      "ProviderUnavailable",
+      429
+    ]
+  ],
+  "public": true,
+  "seconds": 17.806,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00175341,
+    "cost_estimated": false,
+    "failed_requests": 1,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 20017,
+    "tokens_in": 18718,
+    "tokens_out": 1299
+  }
+}

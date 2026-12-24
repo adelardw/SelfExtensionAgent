@@ -1,0 +1,140 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 15219,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 48781,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 9.859,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport typing as t\n\nfrom .core import Command\nfrom .core import Group\nfrom .exceptions import UsageError\n\n\nclass AbbrevGroup(Group):\n    \"\"\"A group that supports abbreviated command names.\n\n    When looking up a command name, this group will:\n    1. First check for an exact match (including hidden commands)\n    2. If no exact match, find the unique visible command with the given\n       case-sensitive prefix\n    3. If multiple visible commands match, raise a UsageError\n    4. Return None if no command matches or if the prefix is empty\n    \"\"\"\n\n    def get_command(self, ctx: Context, cmd_name: str) -> Command | None:\n        # Check for exact match first (including hidden commands)\n        command = super().get_command(ctx, cmd_name)\n        if command is not None:\n            return command\n\n        # No exact match, look for unique visible command with prefix\n        if not cmd_name:\n            return None\n\n        # Find all visible commands that start with the given prefix\n        matching_commands: list[tuple[str, Command]] = []\n        for name in self.list_commands(ctx):\n            command = self.get_command(ctx, name)\n            if command is not None and not command.hidden:\n                if name.startswith(cmd_name):\n                    matching_commands.append((name, command))\n\n        if len(matching_commands) == 0:\n            return None\n        elif len(matching_commands) == 1:\n            return matching_commands[0][1]\n        else:\n            # Ambiguous prefix - raise UsageError with sorted matching names\n            matching_names = sorted(name for name, _ in matching_commands)\n            raise UsageError(\n                f\"ambiguous command prefix {cmd_name!r}. \"\n                f\"Did you mean {', '.join(matching_names)}?\"\n            )\n\n\nContext = t.TypeVar(\"Context\", bound=\"Context\")\n",
+  "source_hash": "28b28f134b8b5fe51f505ccdbc08e9eef5a584fb998ba1dc6235ccaca03bc0f9",
+  "stage": 3,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "28b28f134b8b5fe51f505ccdbc08e9eef5a584fb998ba1dc6235ccaca03bc0f9",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "initial_pass": true,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2644,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2644,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2644,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "5f4f741fcbcb85ca32523083b08877f891db8fef4901847692039555df2e63d5",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "3039201cf963f17ec59d9723cfc3dc544e5800b71f2cd9760a13f251e5a5b2cf",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "5e08a3e457ac7138ac3566dd45b05467a008b94741718eb16dad40c541244ffe",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 2,
+      "replaced": false,
+      "selected": "28b28f134b8b5fe51f505ccdbc08e9eef5a584fb998ba1dc6235ccaca03bc0f9",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 7,
+    "cost": 0.00133417,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 168,
+    "reasoning_usage_calls": 7,
+    "tokens": 15219,
+    "tokens_in": 13906,
+    "tokens_out": 1313,
+    "truncated_outputs": 0
+  }
+}

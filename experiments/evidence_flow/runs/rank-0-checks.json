@@ -1,0 +1,125 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "checks",
+  "budget": {
+    "accounted": 12966,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 3,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 51034,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00124195
+  },
+  "candidates": {
+    "8ea26d19656ce119fbdbde476028d6744797a417fd026167a9316be3c4b6f109": "\"\"\"Within-group weighted concordance.\"\"\"\n\nimport numpy as np\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"Compute weighted concordance within groups.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Prediction scores (finite).\n    group : array-like of shape (n,)\n        Integer group identifiers.\n    weight : array-like of shape (n,)\n        Non-negative finite weights.\n\n    Returns\n    -------\n    float\n        Weighted concordance index.\n\n    Notes\n    -----\n    Compares every positive against every negative in its own group only.\n    A win scores 1, equal scores 0.5. Each pair is weighted by the product\n    of its two weights. The result is the weighted sum divided by total\n    pair weight across all groups. Returns 0 when there are no weighted pairs.\n    \"\"\"\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    weight = np.asarray(weight)\n\n    assert y.shape == score.shape == group.shape == weight.shape\n    assert len(y) > 0\n\n    # Validate inputs\n    if not np.all(np.isfinite(y)) or not np.all(np.isfinite(score)):\n        raise ValueError(\"y and score must be finite.\")\n    if not np.issubdtype(group.dtype, np.integer):\n        raise ValueError(\"group must be integer type.\")\n    if not np.all((weight >= 0) & np.isfinite(weight)):\n        raise ValueError(\"weight must be non-negative and finite.\")\n\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Group indices for positives and negatives\n    pos_mask = y == 1\n    neg_mask = y == 0\n\n    n_pos = np.sum(pos_mask)\n    n_neg = np.sum(neg_mask)\n\n    if n_pos == 0 or n_neg == 0:\n        return 0.0\n\n    # Get unique groups\n    unique_groups = np.unique(group)\n    n_groups = len(unique_groups)\n\n    # Pre-allocate arrays for efficiency\n    # We'll compute contributions per group and sum them up\n    total_weighted_concordance = 0.0\n    total_pair_weight = 0.0\n\n    for g_idx, g_val in enumerate(unique_groups):\n        # Get indices for this group\n        group_mask = group == g_val\n        n_g = np.sum(group_mask)\n\n        if n_g == 0:\n            continue\n\n        # Split into positives and negatives for this group\n        pos_in_group = np.where(group_mask & pos_mask)[0]\n        neg_in_group = np.where(group_mask & neg_mask)[0]\n\n        n_pos_g = len(pos_in_group)\n        n_neg_g = len(neg_in_group)\n\n        if n_pos_g == 0 or n_neg_g == 0:\n            continue\n\n        # Extract relevant data for this group\n        y_pos = y[pos_in_group]\n        y_neg = y[neg_in_group]\n        score_pos = score[pos_in_group]\n        score_neg = score[neg_in_group]\n        weight_pos = weight[pos_in_group]\n        weight_neg = weight[neg_in_group]\n\n        # Compute pairwise comparisons\n        # For each positive i and negative j:\n        # - If score[i] > score[j]: contribution = weight[i] * weight[j]\n        # - If score[i] < score[j]: contribution = 0\n        # - If score[i] == score[j]: contribution = 0.5 * weight[i] * weight[j]\n\n        # Vectorized computation using broadcasting\n        # Create meshgrid for all pairs\n        pos_scores_2d = score_pos[:, None]  # shape (n_pos_g, 1)\n        neg_scores_2d = score_neg[None, :]   # shape (1, n_neg_g)\n        pos_weights_2d = weight_pos[:, None]\n        neg_weights_2d = weight_neg[None, :]\n\n        # Compare scores\n        greater = pos_scores_2d > neg_scores_2d\n        less = pos_scores_2d < neg_scores_2d\n        equal = pos_scores_2d == neg_scores_2d\n\n        # Compute weighted contributions\n        weighted_greater = greater * pos_weights_2d * neg_weights_2d\n        weighted_equal = equal * 0.5 * pos_weights_2d * neg_weights_2d\n\n        # Sum over all pairs\n        group_concordance = np.sum(weighted_greater + weighted_equal)\n        group_pair_weight = np.sum(pos_weights_2d * neg_weights_2d)\n\n        total_weighted_concordance += group_concordance\n        total_pair_weight += group_pair_weight\n\n    if total_pair_weight == 0:\n        return 0.0\n\n    return total_weighted_concordance / total_pair_weight\n"
+  },
+  "case": "rank",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "contract-final": 1,
+    "dispatch": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 4,
+    "verification": 2,
+    "verification-plan": 1
+  },
+  "final": "8ea26d19656ce119fbdbde476028d6744797a417fd026167a9316be3c4b6f109",
+  "initial": "79060e4b3fd608dadab3ae6a325b85a19f012d9b0d90212947d5999b75a90590",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "a53e8c928bf8c0595e53b35a37bbda73c8ce05648ccf587c5a3d0c7f09220b7b",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8285,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "d72b8ed2b2e1f7f9218d52fc5666567db97d1515275553432c061ea74af36b82",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14543,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "9a7e5821f38e097004af01e08d1fb856da120c699b8c8d0db0d4a7299008ec65",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 14543,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 3,
+      "candidate": "8ea26d19656ce119fbdbde476028d6744797a417fd026167a9316be3c4b6f109",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "8ea26d19656ce119fbdbde476028d6744797a417fd026167a9316be3c4b6f109",
+      "ok": true
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 14.5872,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00124195,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 472,
+    "tokens": 12966,
+    "tokens_in": 9470,
+    "tokens_out": 3496,
+    "truncated_outputs": 1
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 51095,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 1,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 12,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 12905,
+    "reserved": 0
+  },
+  "case": "precision",
+  "domain": "ml",
+  "elapsed": 40.022,
+  "peak": 1,
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "import numpy as np\n\n\ndef average_precision(y, scores, weights):\n    \"\"\"\n    Compute non-interpolated weighted average precision.\n\n    Parameters:\n        y: 1-D array of binary labels (0 or 1)\n        scores: 1-D array of finite scores\n        weights: 1-D array of nonnegative finite sample weights\n\n    Returns:\n        Scalar weighted average precision\n    \"\"\"\n    y = np.asarray(y, dtype=float)\n    scores = np.asarray(scores, dtype=float)\n    weights = np.asarray(weights, dtype=float)\n\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Check for invalid inputs\n    if not np.all(np.isfinite(scores)) or not np.all(np.isfinite(weights)):\n        raise ValueError(\"Scores and weights must be finite\")\n    if not np.all((y == 0) | (y == 1)):\n        raise ValueError(\"Labels must be binary (0 or 1)\")\n    if not np.all(weights >= 0):\n        raise ValueError(\"Weights must be non-negative\")\n\n    # Total positive weight\n    total_pos_weight = np.sum(weights[y == 1])\n    if total_pos_weight == 0:\n        return 0.0\n\n    # Create indices sorted by score descending\n    order = np.argsort(-scores)\n\n    # Get labels, scores, and weights in sorted order\n    y_sorted = y[order]\n    w_sorted = weights[order]\n    s_sorted = scores[order]\n\n    # Group equal scores together\n    # Find unique score values and their indices\n    unique_scores, idx = np.unique(s_sorted, return_index=True)\n    # Sort by score descending\n    desc_order = np.argsort(-unique_scores)\n    unique_scores = unique_scores[desc_order]\n    idx = idx[desc_order]\n\n    # For each group of equal scores, compute cumulative statistics\n    cum_pos_weight = 0.0\n    cum_recall = 0.0\n    ap_sum = 0.0\n\n    prev_score = None\n    group_indices = []\n\n    for i in range(n):\n        if s_sorted[i] != prev_score:\n            # Process previous group\n            if group_indices:\n                group_weights = w_sorted[group_indices]\n                group_pos = y_sorted[group_indices]\n                group_w_pos = np.sum(group_weights[group_pos == 1])\n\n                if group_w_pos > 0:\n                    cum_pos_weight += group_w_pos\n                    recall = cum_pos_weight / total_pos_weight\n                    precision = cum_pos_weight / np.sum(w_sorted[:i+1])\n                    ap_sum += precision * (recall - cum_recall)\n\n            cum_recall = recall\n            prev_score = s_sorted[i]\n            group_indices = [i]\n        else:\n            group_indices.append(i)\n\n    # Process the last group\n    if group_indices:\n        group_weights = w_sorted[group_indices]\n        group_pos = y_sorted[group_indices]\n        group_w_pos = np.sum(group_weights[group_pos == 1])\n\n        if group_w_pos > 0:\n            cum_pos_weight += group_w_pos\n            recall = cum_pos_weight / total_pos_weight\n            precision = cum_pos_weight / np.sum(w_sorted[:len(group_indices)+1])\n            ap_sum += precision * (recall - cum_recall)\n\n    return ap_sumted[:i + 1])\n                    ap_sum += precision * (recall - cum_recall)\n                cum_recall = recall\n\n            # Start new group\n            prev_score = scores[i]\n            group_indices = [i]\n        else:\n            group_indices.append(i)\n\n    # Process the last group\n    if group_indices:\n        group_weights = w_sorted[group_indices]\n        group_pos = y_sorted[group_indices]\n        group_w_pos = np.sum(group_weights[group_pos == 1])\n\n        if group_w_pos > 0:\n            cum_pos_weight += group_w_pos\n            recall = cum_pos_weight / total_pos_weight\n            precision = cum_pos_weight / np.sum(w_sorted[:len(group_indices) + 1])\n            ap_sum += precision * (recall - cum_recall)\n\n    return ap_sum\n",
+  "source_hash": "2bfeeab858139e08d70bb32316287bc9542d2bd67a4e5cd0a5de2624fd99fc98",
+  "stage": 3,
+  "status": "paused",
+  "stop": "turn_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.0050076,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 5776,
+    "reasoning_usage_calls": 12,
+    "tokens": 51095,
+    "tokens_in": 34482,
+    "tokens_out": 16613,
+    "truncated_outputs": 1
+  }
+}

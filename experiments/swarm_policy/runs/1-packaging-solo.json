@@ -1,0 +1,30 @@
+{
+  "admitted": 8,
+  "arm": "solo",
+  "case": "packaging",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 15.329,
+  "sha": "28ea4fb3f14f688320cc6ce071b373da81f3c7b76d14c52593006cf157bc0f9f",
+  "source": "\"\"\"Channel selection for package versions.\"\"\"\n\nfrom __future__ import annotations\n\nimport itertools\nfrom typing import Iterable, Iterator, Optional\n\nfrom packaging.specifiers import SpecifierSet\nfrom packaging.version import Version\n\n\ndef choose(\n    tags: Iterable[str],\n    spec: str,\n    *,\n    allow_pre: bool = False,\n) -> Optional[str]:\n    \"\"\"Select the highest version from tags that satisfies the spec.\n\n    Args:\n        tags: An iterable of version strings to choose from.\n        spec: A valid packaging specifier string (e.g., \">=1.0,<2.0\").\n        allow_pre: If False (default), exclude prerelease and dev releases\n            even when the spec mentions one. If True, include them.\n\n    Returns:\n        The original spelling of the highest satisfying version, or None\n        if no version satisfies the spec.\n\n    Raises:\n        ValueError: If spec is not a valid specifier string.\n    \"\"\"\n    try:\n        s = SpecifierSet(spec)\n    except Exception as e:\n        raise ValueError(f\"Invalid specifier: {spec!r}\") from e\n\n    def _is_valid_version(v: str) -> bool:\n        \"\"\"Check if a version string is valid.\"\"\"\n        try:\n            Version(v)\n            return True\n        except Exception:\n            return False\n\n    def _satisfies_spec(v: str, s: SpecifierSet, allow_pre: bool) -> bool:\n        \"\"\"Check if a version satisfies the specifier.\"\"\"\n        ver = Version(v)\n        \n        # If allow_pre is False, filter out pre-release and dev versions\n        if not allow_pre:\n            if ver.is_prerelease or ver.is_devrelease:\n                return False\n        \n        return s.contains(ver)\n\n    def _version_key(v: str) -> tuple:\n        \"\"\"Generate a sort key for version comparison.\"\"\"\n        ver = Version(v)\n        # Use the standard packaging version key which handles all components\n        # in the correct order: epoch, release, pre, post, local\n        return ver._key\n\n    # Filter valid versions and those satisfying the spec\n    candidates: list[tuple[str, Version]] = []\n    \n    for tag in tags:\n        if not _is_valid_version(tag):\n            continue\n        \n        if _satisfies_spec(tag, s, allow_pre):\n            candidates.append((tag, Version(tag)))\n    \n    if not candidates:\n        return None\n    \n    # Sort by version key (descending) to get the highest version first\n    # Python's sort is stable, so we retain the first spelling on ties\n    candidates.sort(key=lambda x: x[1]._key, reverse=True)\n    \n    return candidates[0][0]\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00228946,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 26300,
+    "tokens_in": 24692,
+    "tokens_out": 1608,
+    "truncated_outputs": 0
+  }
+}

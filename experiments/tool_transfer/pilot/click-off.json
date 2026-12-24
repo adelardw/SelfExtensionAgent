@@ -1,0 +1,77 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    }
+  ],
+  "admissions": 11,
+  "author_tools": {},
+  "case": "click",
+  "elapsed": 10.988,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Tuple, Union\n\nfrom .exceptions import BadParameter\nfrom .types import ParamType\n\n\nclass Window(ParamType):\n    \"\"\"A window type that represents a range of time in seconds.\n    \n    Format: LOW..HIGH where each side is an unsigned h,m,s duration.\n    Units must be strictly descending (h > m > s), no repeats.\n    Whitespace allowed around the .. separator but not within durations.\n    \"\"\"\n    \n    name = \"window\"\n    is_composite = True\n    arity = 1\n    \n    # Pattern for parsing h,m,s with optional whitespace around ..\n    _DURATION_PATTERN = re.compile(\n        r'^(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)$'\n    )\n    \n    def convert(\n        self,\n        value: Union[str, int, float, Tuple[int, int]],\n        param: str | None = None,\n        ctx: object | None = None,\n    ) -> Tuple[int, int]:\n        if value is None:\n            return None  # type: ignore[return-value]\n        \n        if isinstance(value, tuple) and len(value) == 2:\n            # Already converted to seconds\n            low, high = value\n            if not isinstance(low, int) or not isinstance(high, int):\n                raise BadParameter(\n                    f\"Window values must be integers, got {type(low).__name__} and {type(high).__name__}\",\n                    ctx=ctx,\n                    param=param,\n                )\n            if low < 0 or high < 0:\n                raise BadParameter(\n                    f\"Window values must be non-negative, got {low} and {high}\",\n                    ctx=ctx,\n                    param=param,\n                )\n            return (low, high)\n        \n        if not isinstance(value, str):\n            raise BadParameter(\n                f\"Window parameter requires a string, got {type(value).__name__}\",\n                ctx=ctx,\n                param=param,\n            )\n        \n        value = value.strip()\n        \n        if '..' not in value:\n            raise BadParameter(\n                f\"Window format requires 'LOW..HIGH', got '{value}'\",\n                ctx=ctx,\n                param=param,\n            )\n        \n        parts = value.split('..')\n        if len(parts) != 2:\n            raise BadParameter(\n                f\"Window format requires exactly one '..', got '{value}'\",\n                ctx=ctx,\n                param=param,\n            )\n        \n        low_str, high_str = parts\n        \n        low_str = low_str.strip()\n        high_str = high_str.strip()\n        \n        if not low_str or not high_str:\n            raise BadParameter(\n                f\"Window endpoints cannot be empty, got '{value}'\",\n                ctx=ctx,\n                param=param,\n            )\n        \n        low_seconds = self._parse_duration(low_str)\n        high_seconds = self._parse_duration(high_str)\n        \n        if low_seconds > high_seconds:\n            raise BadParameter(\n                f\"Window LOW ({low_seconds}s) must be <= HIGH ({high_seconds}s), got '{value}'\",\n                ctx=ctx,\n                param=param,\n            )\n        \n        return (low_seconds, high_seconds)\n    \n    def _parse_duration(self, duration_str: str) -> int:\n        \"\"\"Parse an unsigned h,m,s duration into total seconds.\n        \n        Format: H,M,S where units are strictly descending (H > M > S).\n        No repeats allowed (e.g., 1,0,0 is invalid since 0 is not > 0).\n        Only ASCII digits allowed.\n        \"\"\"\n        duration_str = duration_str.strip()\n        \n        # Check for only ASCII digits\n        if not duration_str.isdigit():\n            raise BadParameter(\n                f\"Duration contains non-digit characters: '{duration_str}'\",\n                ctx=None,\n                param=None,\n            )\n        \n        match = self._DURATION_PATTERN.match(duration_str)\n        if not match:\n            raise BadParameter(\n                f\"Invalid duration format '{duration_str}'. Expected H,M,S format.\",\n                ctx=None,\n                param=None,\n            )\n        \n        try:\n            hours = int(match.group(1))\n            minutes = int(match.group(2))\n            seconds = int(match.group(3))\n        except ValueError:\n            raise BadParameter(\n                f\"Invalid duration format '{duration_str}'\",\n                ctx=None,\n                param=None,\n            )\n        \n        # Validate strictly descending units: H > M > S\n        if not (hours > minutes > seconds):\n            raise BadParameter(\n                f\"Duration units must be strictly descending (H > M > S), got '{duration_str}'\",\n                ctx=None,\n                param=None,\n            )\n        \n        # Calculate total seconds\n        total_seconds = hours * 3600 + minutes * 60 + seconds\n        return total_seconds\n",
+  "source_hash": "cb9f1b729532bd4c062a7a5b0377315844c04dc8108f4192907f2f12f9f13cb3",
+  "stage": 2,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00424536,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 49192,
+    "tokens_in": 47591,
+    "tokens_out": 1601,
+    "truncated_outputs": 0
+  }
+}

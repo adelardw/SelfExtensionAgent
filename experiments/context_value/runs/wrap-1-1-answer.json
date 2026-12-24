@@ -1,0 +1,89 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from click._textwrap import TextWrapper\nimport textwrap\n\ndef paragraphs(text, width, initial_indent=None, subsequent_indent=None, preserve_paragraphs=False):\n    \"\"\"Return wrapped text respecting paragraphs.\n\n    If preserve_paragraphs is True, keep paragraph separators (blank lines) and\n    wrap each paragraph individually. Leading indentation of the first line of\n    each paragraph is preserved via initial_indent and subsequent_indent.\n    A standalone backspace at paragraph start means keep subsequent lines verbatim.\n    \"\"\"\n    # Split into paragraphs by blank lines (one or more empty lines)\n    # Keep empty paragraphs as blank lines between\n    lines = text.splitlines(keepends=False)\n    # Group lines into paragraphs separated by empty lines\n    paras = []\n    cur = []\n    for line in lines:\n        if line == '':\n            if cur:\n                paras.append(cur)\n                cur = []\n            # empty line between paragraphs -> add empty list\n            paras.append([])\n        else:\n            cur.append(line)\n    if cur:\n        paras.append(cur)\n    # If no empty line separator at end, ensure last paragraph not followed by empty\n    # Build result\n    if not preserve_paragraphs:\n        # simple wrap whole text\n        wrapper = TextWrapper(width=width,\n                              initial_indent='',\n                              subsequent_indent='',\n                              expand_tabs=True,\n                              replace_whitespace=False)\n        # join all lines\n        full = '\\n'.join(lines)\n        # expand tabs\n        full = full.expandtabs(8)\n        # wrap\n        return wrapper.fill(full)\n    # preserve paragraphs\n    out_lines = []\n    for i, para_lines in enumerate(paras):\n        if not para_lines:  # empty paragraph (blank line separator)\n            out_lines.append('')\n            continue\n        # Check for standalone backspace at start of paragraph\n        first = para_lines[0]\n        if first.startswith('\\\\b') and len(first) == 1:\n            # keep subsequent lines verbatim without wrapping\n            # join with spaces as per spec\n            joined = ' '.join(para_lines)\n            # preserve leading indentation? spec says keep subsequent lines verbatim\n            # just output joined as a single paragraph line\n            out_lines.append(joined)\n            continue\n        # normal wrapping\n        # join paragraph lines with spaces (preserve_paragraphs join lines in each paragraph with spaces)\n        para_text = ' '.join(para_lines)\n        # expand tabs\n        para_text = para_text.expandtabs(8)\n        # use TextWrapper\n        wrapper = TextWrapper(width=width,\n                              initial_indent=initial_indent or '',\n                              subsequent_indent=subsequent_indent or '',\n                              expand_tabs=True,\n                              replace_whitespace=False)\n        wrapped = wrapper.fill(para_text)\n        # split wrapped into lines\n        wrapped_lines = wrapped.splitlines(keepends=False)\n        # apply indentation: first line gets initial_indent, subsequent get subsequent_indent\n        # TextWrapper already does that if initial_indent/subsequent_indent provided\n        out_lines.extend(wrapped_lines)\n    # join paragraphs with blank line between\n    result = '\\n\\n'.join(out_lines)\n    return result\n\ndef wrap_text(text, width, preserve_paragraphs=False):\n    \"\"\"Public wrapper matching Click's wrap_text behavior.\"\"\"\n    return paragraphs(text, width, None, None, preserve_paragraphs)\n\n# keep original import\nfrom click.formatting import wrap_text as _orig_wrap_text\n# override? just define our wrap_text\n# but keep name wrap_text in module\nwrap_text = wrap_text\n",
+  "cost": 0.00015216,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": true,
+  "problems": [],
+  "public": false,
+  "seconds": 8.979,
+  "sent": true,
+  "tokens": 1435,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "d18f1500f7cd89bf2f3e2ab6c616398099f869d3b99fdac8c93642b898c00ca0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "kind": "experiment-panel",
+      "peers": 0,
+      "size": 20,
+      "split": true
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "index": 14,
+      "kind": "experiment-confirmed"
+    },
+    {
+      "channel": "reference-peer",
+      "kind": "context-assignment",
+      "probability": 1,
+      "send": true,
+      "trial": 1
+    },
+    {
+      "channel": "reference-peer",
+      "kind": "peer-window",
+      "offered": true
+    },
+    {
+      "actor": "mind-2",
+      "edge": "peer_evidence",
+      "fact_bytes": 98,
+      "fact_digest": "cc5ad1c3606cfc82aecda55329e583305d1393a50d381cf48297dcc22b40e7dd",
+      "generation": 0,
+      "kind": "exchange-input",
+      "revision": 0,
+      "source": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "possible_issues"
+      ],
+      "context_bytes": 982,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "9ff3dcd3988533d3f1067602ce38338b43f3bdf5cb9ab2627989741942206773",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": "reference-peer",
+      "delivered": true,
+      "itt": null,
+      "kind": "context-endpoint",
+      "passed": false,
+      "trial": 1
+    }
+  ],
+  "truncations": 0
+}

@@ -1,0 +1,45 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Group ranking metrics for binary classification.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\nfrom sklearn.metrics._ranking import average_precision_score, roc_auc_score\n\n\ndef query_metrics(y, scores, weights):\n    \"\"\"Compute weighted average precision and ROC AUC for a single query.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels.\n    scores : array-like of shape (n_samples,)\n        Predicted scores for each sample.\n    weights : array-like of shape (n_samples,)\n        Sample weights, must be positive finite.\n\n    Returns\n    -------\n    tuple of (float, float) or None\n        Tuple of (weighted average precision, weighted ROC AUC) if both\n        classes are present, None otherwise.\n    \"\"\"\n    # Check if both classes are present\n    unique_labels = np.unique(y)\n    if len(unique_labels) != 2:\n        return None\n\n    # Convert to numpy arrays\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    weights = np.asarray(weights)\n\n    # Compute weighted average precision\n    ap = average_precision_score(y, scores, sample_weight=weights)\n\n    # Compute weighted ROC AUC\n    auc = roc_auc_score(y, scores, sample_weight=weights)\n\n    return (ap, auc)\n\n\ndef macro_metrics(y, scores, weights, groups):\n    \"\"\"Compute macro-averaged ranking metrics across groups.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels.\n    scores : array-like of shape (n_samples,)\n        Predicted scores for each sample.\n    weights : array-like of shape (n_samples,)\n        Sample weights, must be positive finite.\n    groups : array-like of shape (n_samples,)\n        Integer group IDs for each sample.\n\n    Returns\n    -------\n    tuple of (float, float, int)\n        Tuple of (mean average precision, mean ROC AUC, number of valid groups).\n\n    Raises\n    ------\n    ValueError\n        If no valid groups exist (including empty input).\n    \"\"\"\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    weights = np.asarray(weights)\n    groups = np.asarray(groups)\n\n    # Check for empty input\n    if len(y) == 0:\n        raise ValueError(\"No valid groups found\")\n\n    # Get unique groups\n    unique_groups = np.unique(groups)\n\n    if len(unique_groups) == 0:\n        raise ValueError(\"No valid groups found\")\n\n    # Collect results from each group\n    aps = []\n    aucs = []\n\n    for g in unique_groups:\n        mask = groups == g\n        y_g = y[mask]\n        scores_g = scores[mask]\n        weights_g = weights[mask]\n\n        result = query_metrics(y_g, scores_g, weights_g)\n        if result is not None:\n            aps.append(result[0])\n            aucs.append(result[1])\n\n    # Check if any valid groups\n    if len(aps) == 0:\n        raise ValueError(\"No valid groups found\")\n\n    # Return means and count of valid groups\n    return (np.mean(aps), np.mean(aucs), len(aps))\n",
+  "arm": "solo",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "seconds": 13.836,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00142139,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 654,
+    "tokens": 18449,
+    "tokens_in": 16797,
+    "tokens_out": 1652,
+    "truncated_outputs": 0
+  }
+}

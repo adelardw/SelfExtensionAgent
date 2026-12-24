@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from ._types import QueryParamTypes\nfrom ._utils import primitive_value_to_str\nfrom urllib.parse import parse_qs, urlencode\n\nfrom .query_params import QueryParams\n\n\ndef append_query(query: QueryParams, key: str, value: QueryParamTypes) -> QueryParams:\n    \"\"\"Return a new QueryParams with the given key-value pair appended.\n\n    The value is converted using ``primitive_value_to_str`` and inserted\n    after any existing values for the same key, preserving order.\n    \"\"\"\n    # Convert the value to a string using HTTPX's primitive conversion.\n    value_str = primitive_value_to_str(value)\n    # Parse the current query into a dict of lists (preserving order).\n    # parse_qs returns lists and keeps order as of Python 3.8+.\n    parsed = parse_qs(query._qs, keep_blank_values=True, strict_parsing=False)\n    # Ensure the key exists as a list.\n    if key in parsed:\n        # Append the new value at the end of the list.\n        parsed[key].append(value_str)\n    else:\n        parsed[key] = [value_str]\n    # Build the new _qs string using urlencode with doseq=True.\n    # urlencode with doseq=True reproduces the list items in order.\n    new_qs = urlencode(parsed, doseq=True)\n    # Create a new QueryParams instance with the same internal dict.\n    # QueryParams stores _dict mapping keys to lists; we can reuse that.\n    # Simpler: return QueryParams(new_qs).\n    # However QueryParams constructor expects a string or dict.\n    # Use QueryParams(new_qs) to preserve order.\n    return QueryParams(new_qs)\n",
+  "cost": 0.00010482,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 394,
+    "caller": true,
+    "kind": "experiment-read"
+  },
+  "seconds": 4.25,
+  "sent": false,
+  "tokens": 1102,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "190bb3f08d5010ea56250c2627cbc4b2a1117d945e5a1b8297328d8b9044c5c3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1169,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "c7d9761848342a9d620447e2932388c08779cefdebed7227a9030a3b0e552043",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

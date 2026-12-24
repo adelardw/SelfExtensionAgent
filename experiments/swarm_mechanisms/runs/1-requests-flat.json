@@ -1,0 +1,102 @@
+{
+  "admitted": 15,
+  "arm": "flat",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 82.973,
+  "sha": "6c22b7a519cf0ee17c04c395c60b7381e59cb65c437d6fd32725a61337195e82",
+  "source": "\"\"\"Field diff utilities for CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterator, List, Tuple\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef diff(before: CaseInsensitiveDict[str], after: CaseInsensitiveDict[str]) -> List[Tuple[str, Any]]:\n    \"\"\"Return a list of (name, value) edits describing differences between before and after.\n    \n    First lists removed fields in before order using their old spelling and None.\n    Then lists new fields or fields whose value or exact key spelling changed,\n    using the new name and value.\n    \n    Compares field identity case-insensitively as the package does.\n    Reordering alone is not a change.\n    \"\"\"\n    # Build mappings from lowercase key to (original_key, value)\n    before_map = {}\n    for k in before:\n        before_map[k.lower()] = (k, before[k])\n    \n    after_map = {}\n    for k in after:\n        after_map[k.lower()] = (k, after[k])\n    \n    edits: List[Tuple[str, Any]] = []\n    \n    # First, find removed fields in before order\n    for key in before:\n        lower_key = key.lower()\n        if lower_key not in after_map:\n            # Field was removed\n            edits.append((key, None))\n    \n    # Then, find added/changed fields in after order\n    for key in after:\n        lower_key = key.lower()\n        if lower_key not in before_map:\n            # New field\n            edits.append((key, after[key]))\n        else:\n            orig_key, val = before_map[lower_key]\n            new_val = after[key]\n            if orig_key != key or val != new_val:\n                # Spelling changed or value changed\n                edits.append((key, new_val))\n    \n    return edits\n\n\ndef apply(before: CaseInsensitiveDict[str], edits: Iterator[Tuple[str, Any]]) -> CaseInsensitiveDict[str]:\n    \"\"\"Apply a one-shot iterable of edits to before and return a fresh CaseInsensitiveDict.\n    \n    Sets values including empty strings, deletes with None, ignores deletion of absent names.\n    An update keeps its old position with the latest spelling.\n    A removal then addition moves the field to the end.\n    Neither function mutates its inputs.\n    \"\"\"\n    result = before.copy()\n    \n    # Track which fields were removed so we can move them to the end if re-added\n    removed_fields: set[str] = set()\n    \n    # We need to process edits and track state\n    # Since we can't mutate the input, we build a new dict\n    \n    # First pass: identify removals and updates\n    # We need to preserve order, so we'll use the internal _store structure\n    \n    # Convert to mutable form\n    result._store.clear()\n    \n    # Copy existing items maintaining order\n    for key, (cased_key, value) in result._store.items():\n        result._store[cased_key.lower()] = (cased_key, value)\n    \n    # Process edits\n    for name, value in edits:\n        if value is None:\n            # Deletion - only if exists\n            lower_name = name.lower()\n            if lower_name in result._store:\n                del result._store[lower_name]\n                removed_fields.add(name)\n        else:\n            # Update or add\n            lower_name = name.lower()\n            \n            if lower_name in result._store:\n                # Update - keep old position, just update value and possibly spelling\n                _, old_cased_key = result._store[lower_name]\n                if old_cased_key != name:\n                    # Spelling changed - remove old entry, add new\n                    del result._store[lower_name]\n                    result._store[name.lower()] = (name, value)\n                else:\n                    # Same spelling, just update value\n                    result._store[lower_name] = (old_cased_key, value)\n            else:\n                # New field - add to end\n                result._store[name.lower()] = (name, value)\n    \n    return result\n",
+  "status": "paused",
+  "stop": "turn_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "bc28529e4479383b1ee0ea1114f60019be896fd6814553af877c6a7a4e40277b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "c28445cec717f037debd1ab7f7c59c98edd925cb6c3667d7dbc4dd906e11e0a3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "50f086ba565ce024f3e3837c707217fac2f8824572537c9c507234ff44c54555",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "275ec3fe55d64c3b79e40a77a99bbcccaa6501e7c7d7129b30d44aa39d4ea6e5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "bc28529e4479383b1ee0ea1114f60019be896fd6814553af877c6a7a4e40277b",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 4864,
+    "calls": 15,
+    "cost": 0.00429199,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 15
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 50219,
+    "tokens_in": 40392,
+    "tokens_out": 9827,
+    "truncated_outputs": 0
+  }
+}

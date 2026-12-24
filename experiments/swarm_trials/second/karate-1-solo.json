@@ -1,0 +1,94 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 29012,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 9,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 34988,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 10.687,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "import numpy as np\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n    \n    Parameters:\n    - adj: 2D numpy array, adjacency matrix of the graph (unweighted)\n    - labels: 1D numpy array, integer labels for nodes (-1 if unknown)\n    \n    Returns:\n    - 1D numpy array with predictions only for unknown vertices (labels == -1),\n      in ascending row order, using the original arbitrary label codes.\n    \"\"\"\n    n = len(labels)\n    \n    # Create a copy to avoid mutating inputs\n    pred = labels.copy().astype(float)\n    \n    # Identify known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        return labels.copy()\n    \n    # Build degree-normalized transition matrix\n    degrees = np.sum(adj > 0, axis=1)\n    degrees[degrees == 0] = 1  # Avoid division by zero\n    D_inv_sqrt = np.diag(1.0 / np.sqrt(degrees))\n    W = adj * (adj > 0).astype(float)  # Unweighted adjacency\n    S = D_inv_sqrt @ W @ D_inv_sqrt  # Symmetric normalized adjacency\n    \n    # Initialize iteration variables\n    x = pred.copy()\n    x_known = x[known_mask].copy()\n    x_unknown = x[unknown_mask].copy()\n    \n    # Label propagation iterations\n    max_iter = 1000\n    tol = 1e-6\n    \n    for _ in range(max_iter):\n        # Propagate from known to all nodes\n        x_new = S @ x\n        \n        # Keep known labels fixed\n        x_new[known_mask] = x_known\n        \n        # Check convergence on unknown nodes\n        diff = np.abs(x_new[unknown_mask] - x_unknown)\n        if np.max(diff) < tol:\n            break\n        \n        x_unknown = x_new[unknown_mask].copy()\n    \n    # Convert probabilities back to labels using argmax\n    final_probs = S @ x\n    final_probs[known_mask] = x_known\n    \n    # Get predicted labels for unknown nodes\n    predicted_labels = np.argmax(final_probs, axis=1)\n    \n    # Return only predictions for unknown vertices in ascending row order\n    unknown_indices = np.where(unknown_mask)[0]\n    return predicted_labels[unknown_indices].astype(int)\n",
+  "source_hash": "961f8dae4e468fba5250f0fc11a3c99b0b31470148ccc2ca66a382ec979e8372",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00252322,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 9,
+    "tokens": 29012,
+    "tokens_in": 27582,
+    "tokens_out": 1430,
+    "truncated_outputs": 0
+  }
+}

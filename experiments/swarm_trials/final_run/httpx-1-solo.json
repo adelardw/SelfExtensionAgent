@@ -1,0 +1,104 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 41538,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 2,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 11,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 22462,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 23.164,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "from datetime import datetime, timezone\nfrom typing import Optional\n\ndef retry_delay(response: \"httpx.Response\", now: datetime, cap: int) -> Optional[int]:\n    \"\"\"\n    Calculate the delay before retrying a request.\n    \n    Returns None unless status is 429 or 503.\n    Parses Retry-After header as ASCII unsigned whole seconds or a valid timezone-aware HTTP date.\n    Rounds positive waits up to the next whole second and clamps to [0, cap].\n    Missing, duplicate, malformed or timezone-naive values yield None.\n    \"\"\"\n    if response.status_code not in (429, 503):\n        return None\n    \n    headers = response.headers.get(\"Retry-After\")\n    if headers is None:\n        return None\n    \n    # Strip surrounding whitespace\n    headers = headers.strip()\n    if not headers:\n        return None\n    \n    # Try parsing as an integer (seconds)\n    try:\n        # Check if it's all digits (possibly with leading zeros)\n        if headers.isdigit():\n            wait_seconds = int(headers)\n            if wait_seconds < 0:\n                return None\n            # For integer seconds, just use as-is (it's already whole)\n            return max(0, min(wait_seconds, cap))\n    except ValueError:\n        pass\n    \n    # Try parsing as an HTTP date\n    # HTTP date format: Sun, 01 Jan 2024 00:00:00 GMT\n    try:\n        # Parse the HTTP date string\n        parsed_date = datetime.fromisoformat(headers.replace(\"GMT\", \"+00:00\"))\n        # Ensure it's timezone-aware\n        if parsed_date.tzinfo is None:\n            return None\n        # Calculate difference from now\n        delta = parsed_date - now\n        total_seconds = delta.total_seconds()\n        if total_seconds <= 0:\n            return 0\n        # Round up to next whole second\n        wait_seconds = int(total_seconds) + (1 if total_seconds != int(total_seconds) else 0)\n        return max(0, min(wait_seconds, cap))\n    except (ValueError, TypeError):\n        return Nonet we need to verify it's actually timezone-aware (not naive)\n        if dt.tzinfo is None:\n            return None\n        \n        # Calculate the difference\n        delta = dt - now\n        total_seconds = delta.total_seconds()\n        \n        if total_seconds < 0:\n            return None\n        \n        # Round up to the next whole second\n        wait_seconds = int(total_seconds)\n        if total_seconds > wait_seconds:\n            wait_seconds += 1\n        \n        return max(0, min(wait_seconds, cap))\n    except ValueError:\n        return None\n    \n    return None\n",
+  "source_hash": "0a1943c7af910c77a299be00bc688002773e85810de24b4607c0e0942d7adf43",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00384037,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1936,
+    "reasoning_usage_calls": 11,
+    "tokens": 41538,
+    "tokens_in": 33797,
+    "tokens_out": 7741,
+    "truncated_outputs": 0
+  }
+}

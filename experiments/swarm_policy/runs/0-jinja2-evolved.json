@@ -1,0 +1,214 @@
+{
+  "admitted": 14,
+  "arm": "evolved",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "mind-5",
+      "BudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 42.927,
+  "sha": "b5007f4a4d7becfc79dfecc7b9cb7bbd9835bec0ec0c2104a615405576dbbef0",
+  "source": "\"\"\"Jinja2 filter for grouping consecutive items by a key.\"\"\"\n\nfrom typing import Any, Callable, Dict, List, Optional, Tuple, Union\n\nfrom .environment import Environment\nfrom .utils import pass_context\nfrom .utils import pass_environment\nfrom .utils import pass_eval_context\nfrom .utils import make_attrgetter\n\n\ndef runs(\n    self: Any,\n    attribute: Optional[str] = None,\n    default: Optional[Any] = None,\n    case_sensitive: bool = False,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items by a key.\n    \n    Returns a list of (key, list_of_original_items) tuples for consecutive\n    equal keys without sorting.\n    \n    :param attribute: Attribute path to extract as the key (e.g., 'user.name').\n                      If None, each item itself is used as the key.\n    :param default: Value to use when an item is missing/undefined.\n    :param case_sensitive: Whether string comparison should be case-sensitive.\n                           Defaults to True. When False, uses casefold() on strings.\n    :return: List of (key, list_of_items) tuples for consecutive groups.\n    \"\"\"\n    from .runtime import Undefined\n    \n    def get_key(item: Any) -> Any:\n        if attribute is None:\n            return item\n        \n        getter = make_attrgetter(self.environment, attribute)\n        try:\n            value = getter(item)\n        except Exception:\n            # Handle cases where attribute access fails\n            if isinstance(value, Undefined):\n                return default if default is not None else value\n            return value\n        \n        if default is not None and isinstance(value, Undefined):\n            return default\n        \n        # For case-insensitive comparison, convert to lowercase\n        if not case_sensitive and isinstance(value, str):\n            return value.casefold()\n        \n        return value\n    \n    result: List[Tuple[Any, List[Any]]] = []\n    current_key: Optional[Any] = None\n    current_group: List[Any] = []\n    \n    for item in self:\n        key = get_key(item)\n        \n        if current_key is None:\n            current_key = key\n            current_group.append(item)\n        elif key == current_key:\n            current_group.append(item)\n        else:\n            result.append((current_key, current_group))\n            current_key = key\n            current_group = [item]\n    \n    # Don't forget the last group\n    if current_group:\n        result.append((current_key, current_group))\n    \n    return result\n\n\ndef install(env: Environment) -> None:\n    \"\"\"Register the runs filter on the given environment.\"\"\"\n    env.filters['runs'] = runs\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "cd47189d227867ee6d024bffdb2dbfa4c3d31642d75c6fb3baaaab457efa8a48",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4117,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "d27f2fe3949b49d86be5652e8cb26076b76785a44c5c17ac73d5396258b960aa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "3a9d5a0570be09e9c32b9c46c01bc00a187f2db2b91e1a79f704ae2424d1853b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "9589fde4d8fe6b283fe289771bf659d339e8a7dd59d4118e73581f7e0f24fc89",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 2822,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "32aa419df1bb7b8c6ff207ddd3b735e61443a5e697b46f0eaca9c4373a9940f8",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 2,
+      "source_actor": "mind-1"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 4698,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "cd47189d227867ee6d024bffdb2dbfa4c3d31642d75c6fb3baaaab457efa8a48",
+      "unique": 5
+    }
+  ],
+  "usage": {
+    "cached_tokens": 896,
+    "calls": 11,
+    "cost": 0.00575,
+    "cost_estimated": true,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 31075,
+    "tokens_in": 24290,
+    "tokens_out": 6785,
+    "truncated_outputs": 0
+  }
+}

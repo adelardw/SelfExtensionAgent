@@ -1,0 +1,307 @@
+{
+  "admitted": 10,
+  "arm": "utility",
+  "case": "ionosphere",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 48.296,
+  "sha": "4d238d9b9c692240974de9aacc1477b2af70fb62a45271c7c2874cce517bae0a",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Binary classification predictor for radar returns.\n    Fits a simple model on training data (X, y) and predicts labels for X_test.\n    Returns deterministic 1D NumPy vector of predicted integer codes.\n    \"\"\"\n    # Handle constant column if present (first column is typically constant)\n    # Use all features except possibly the first if it's constant\n    n_features = X.shape[1]\n    \n    # Check if first column is constant\n    if n_features > 0:\n        first_col_const = np.all(X[:, 0] == X[0, 0])\n        if first_col_const:\n            X = X[:, 1:]\n            X_test = X_test[:, 1:]\n            n_features -= 1\n    \n    # Normalize features\n    X_mean = X.mean(axis=0)\n    X_std = X.std(axis=0)\n    X_std[X_std == 0] = 1  # Avoid division by zero\n    \n    X_norm = (X - X_mean) / X_std\n    X_test_norm = (X_test - X_mean) / X_std\n    \n    # Encode labels to binary (-1, 1) or (0, 1) based on unique values\n    unique_y = np.unique(y)\n    label_map = {val: i for i, val in enumerate(unique_y)}\n    n_classes = len(unique_y)\n    \n    # One-hot encode labels\n    y_onehot = np.zeros((len(y), n_classes))\n    for i, yi in enumerate(y):\n        y_onehot[i, label_map[yi]] = 1\n    \n    # Train/test split indices for cross-validation style approach\n    # We'll use a simple nearest neighbor with k-fold logic embedded\n    \n    # For simplicity and determinism, use weighted k-NN with k=5\n    # Or better: use logistic regression-like approach with regularization\n    \n    # Let's implement a simple but effective classifier:\n    # 1. Compute class centroids\n    # 2. Assign each test point to nearest centroid\n    \n    centroids = []\n    for c in range(n_classes):\n        mask = y_onehot[:, c] == 1\n        if np.sum(mask) > 0:\n            centroids.append(np.mean(X_norm[mask], axis=0))\n        else:\n            centroids.append(np.zeros_like(X_norm.mean(axis=0)))\n    centroids = np.array(centroids)\n    \n    # Predict using nearest centroid\n    distances = np.zeros((X_test_norm.shape[0], n_classes))\n    for c in range(n_classes):\n        distances[:, c] = np.sum((X_test_norm - centroids[c])**2, axis=1)\n    \n    pred_class = np.argmin(distances, axis=1)\n    pred = np.array([unique_y[p] for p in pred_class])\n    \n    return pred\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "4d238d9b9c692240974de9aacc1477b2af70fb62a45271c7c2874cce517bae0a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "reason",
+      "estimates": [
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 239,
+          "prior_tokens": 2383,
+          "role": "repair",
+          "tried": 0
+        },
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 254,
+          "prior_tokens": 1574,
+          "role": "reason",
+          "tried": 0
+        },
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 210,
+          "prior_tokens": 1568,
+          "role": "implement",
+          "tried": 0
+        }
+      ],
+      "kind": "utility",
+      "stalls": 0,
+      "threshold": 109
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        145
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "main",
+      "tokens_available": 25050,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1521
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1521,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "26151e2ac6e01d4a51009cc3bcc1167225f72e4508fb7b2f3d5ff2c839154e4b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "gain": 600,
+      "kind": "utility-result",
+      "role": "reason",
+      "stalls": 0,
+      "tokens": 2886
+    },
+    {
+      "action": "repair",
+      "estimates": [
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 292,
+          "prior_tokens": 1950,
+          "role": "repair",
+          "tried": 0
+        },
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 210,
+          "prior_tokens": 1568,
+          "role": "implement",
+          "tried": 0
+        }
+      ],
+      "kind": "utility",
+      "stalls": 0,
+      "threshold": 111
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1126
+      ],
+      "kind": "dispatch",
+      "net": [
+        181
+      ],
+      "parent": "mind-1",
+      "reason": "progress",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-1",
+      "tokens_available": 22164,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 2647
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2647,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "934edf990de2e3dc6e6910af7c9e00e7684efaf9ea0481bbdad4357c512b2df3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "gain": 0,
+      "kind": "utility-result",
+      "role": "repair",
+      "stalls": 1,
+      "tokens": 2669
+    },
+    {
+      "action": "implement",
+      "estimates": [
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 210,
+          "prior_tokens": 1568,
+          "role": "implement",
+          "tried": 0
+        }
+      ],
+      "kind": "utility",
+      "stalls": 1,
+      "threshold": 169
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        41
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "mind-1",
+      "tokens_available": 19495,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1521
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1521,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "da90f4938ac7a40c0ff33f9743222a5d89f3557ce6d1a5f2aa28d790f726c1a6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "gain": 0,
+      "kind": "utility-result",
+      "role": "implement",
+      "stalls": 2,
+      "tokens": 888
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "saturated",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "4d238d9b9c692240974de9aacc1477b2af70fb62a45271c7c2874cce517bae0a",
+      "unique": 4
+    },
+    {
+      "checks": 5,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00294275,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29789,
+    "tokens_in": 19522,
+    "tokens_out": 10267,
+    "truncated_outputs": 0
+  }
+}

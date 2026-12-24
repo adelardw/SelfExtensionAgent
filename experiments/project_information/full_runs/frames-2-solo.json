@@ -1,0 +1,46 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "import struct\n\ndef zigzag_encode(x: int) -> int:\n    \"\"\"Encode a signed integer using Zigzag encoding.\"\"\"\n    return x if x >= 0 else -x - 1\n\ndef zigzag_decode(x: int) -> int:\n    \"\"\"Decode a Zigzag-encoded integer.\"\"\"\n    return x // 2 if x % 2 == 0 else -(x + 1) // 2\n\ndef leb128_encode(n: int) -> bytes:\n    \"\"\"Encode an unsigned integer using LEB128.\"\"\"\n    if n == 0:\n        return bytes([0])\n    b = []\n    while n > 0:\n        shift = 7\n        b.append((n & ((1 << shift) - 1)) | 0x80)\n        n >>= shift\n    return bytes(b)\n\ndef leb128_decode(b: bytes) -> int:\n    \"\"\"Decode an LEB128-encoded integer.\"\"\"\n    n = 0\n    shift = 0\n    for byte in b:\n        n |= (byte & 0x7F) << shift\n        shift += 7\n        if (byte & 0x80) == 0:\n            break\n    return n\n\ndef encode(x: int) -> bytes:\n    \"\"\"Encode a signed integer using Zigzag followed by LEB128.\"\"\"\n    zigzag_val = zigzag_encode(x)\n    return leb128_encode(zigzag_val)\n\ndef decode(b: bytes) -> int:\n    \"\"\"Decode bytes back to a signed integer using LEB128 and Zigzag.\"\"\"\n    zigzag_val = leb128_decode(b)\n    return zigzag_decode(zigzag_val)",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs: list[int]) -> bytes:\n    \"\"\"Concatenate encoded integers to bytes.\"\"\"\n    return b''.join(encode(x) for x in xs)\n\ndef parse(b: bytes) -> list[int]:\n    \"\"\"Parse bytes back to a list of integers.\"\"\"\n    result = []\n    i = 0\n    while i < len(b):\n        # Determine the length of the next varint\n        byte = b[i]\n        if byte < 0x80:\n            length = 1\n            i += 1\n        else:\n            length = 0\n            while byte & 0x80:\n                length += 1\n                byte >>= 8\n                i += 1\n            i += 1  # Skip continuation bytes\n        \n        varint_bytes = b[i:i + length]\n        x = decode(varint_bytes)\n        result.append(x)\n        i += length\n    return result"
+  },
+  "arm": "solo",
+  "case": "frames",
+  "domain": "project",
+  "events": [],
+  "model": "mistralai/ministral-3b-2512",
+  "problems": [
+    [
+      "main",
+      "ValidationError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 38.701,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 12032,
+    "calls": 12,
+    "cost": 0.00394502,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 50279,
+    "tokens_in": 42954,
+    "tokens_out": 7325
+  }
+}

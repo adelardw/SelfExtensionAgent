@@ -1,0 +1,18 @@
+{
+  "case": "rational",
+  "error": "",
+  "problems": [],
+  "role": 2,
+  "sha": "a883b6fdfa659b1a98bf82904054fcc3503c3690ac0aa650707cb24369587e0d",
+  "source": "def normal(n, d):\n    if d == 0:\n        raise ValueError('denominator cannot be zero')\n    if n == 0:\n        return (0, 1)\n    g = abs(n)\n    while d != 0:\n        t = d\n        d = n % d\n        n = t\n    g = abs(g) * abs(d)\n    # Wait, the above is Euclidean for gcd of n and d. Let's redo properly.\n    # Actually, let's just compute gcd properly first.\n    pass\n\ndef _gcd(a, b):\n    a, b = abs(a), abs(b)\n    while b:\n        a, b = b, a % b\n    return a\n\ndef normal(n, d):\n    if d == 0:\n        raise ValueError('denominator cannot be zero')\n    if n == 0:\n        return (0, 1)\n    g = _gcd(n, d)\n    num = n // g\n    den = d // g\n    if den < 0:\n        num = -num\n        den = -den\n    return (num, den)\n\ndef nearest(n, d):\n    num, den = normal(n, d)\n    if den == 1:\n        return num\n    q = num // den\n    r = num % den\n    if r == 0:\n        return q\n    two_den = den * 2\n    if r * 2 == two_den:\n        # Tie: round to even\n        if q & 1:\n            return q + 1\n        return q\n    elif r * 2 > two_den:\n        return q + 1\n    else:\n        return q\n\ndef balance(rows):\n    total_num = 0\n    total_den = 1\n    for row in rows:\n        if row is None or len(row) != 2:\n            continue\n        n, d = row\n        if d == 0:\n            raise ValueError('denominator cannot be zero')\n        norm_n, norm_d = normal(n, d)\n        nearest_val = nearest(norm_n, norm_d)\n        # We need to subtract nearest_val from the fraction\n        # So we are computing (norm_n/norm_d) - nearest_val\n        # Which is (norm_n - nearest_val * norm_d) / norm_d\n        diff_num = norm_n - nearest_val * norm_d\n        diff_den = norm_d\n        # Now add this difference to our running total\n        # total = total + diff\n        # total_num/total_den + diff_num/diff_den\n        new_num = total_num * diff_den + diff_num * total_den\n        new_den = total_den * diff_den\n        total_num, total_den = new_num, new_den\n        # Normalize the result after each addition to keep numbers manageable?\n        # The problem says \"returns normalized rational sum\", so we should normalize at the end.\n        # But intermediate normalization might prevent overflow. However, with huge ints, Python handles it.\n        # Let's normalize at the end as per typical interpretation unless specified otherwise.\n        # Actually, let's normalize step by step to avoid extremely large numbers if possible.\n        g = _gcd(total_num, total_den)\n        total_num //= g\n        total_den //= g\n    if total_den == 0:\n        return (0, 1)\n    # Ensure positive denominator\n    if total_den < 0:\n        total_num = -total_num\n        total_den = -total_den\n    return (total_num, total_den)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00012239,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1061,
+    "tokens_in": 256,
+    "tokens_out": 805
+  }
+}

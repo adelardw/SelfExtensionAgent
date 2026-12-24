@@ -1,0 +1,86 @@
+{
+  "delivered": [
+    {
+      "agent": "main",
+      "ids": [
+        "c769436c61e9fdb3",
+        "1e1efc8d29d14cbe"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "c769436c61e9fdb3",
+        "1e1efc8d29d14cbe"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "c769436c61e9fdb3",
+        "1e1efc8d29d14cbe"
+      ]
+    },
+    {
+      "agent": "mind-1",
+      "ids": [
+        "c769436c61e9fdb3",
+        "1e1efc8d29d14cbe"
+      ]
+    },
+    {
+      "agent": "mind-2",
+      "ids": [
+        "c769436c61e9fdb3",
+        "1e1efc8d29d14cbe"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "c769436c61e9fdb3",
+        "1e1efc8d29d14cbe"
+      ]
+    }
+  ],
+  "graph": [
+    {
+      "files": [
+        "spans.py"
+      ],
+      "id": "c769436c61e9fdb3",
+      "needs": []
+    },
+    {
+      "files": [
+        "availability.py"
+      ],
+      "id": "1e1efc8d29d14cbe",
+      "needs": [
+        "c769436c61e9fdb3"
+      ]
+    },
+    {
+      "files": [
+        "booking.py"
+      ],
+      "id": "b711540eb5cbbd68",
+      "needs": [
+        "1e1efc8d29d14cbe"
+      ]
+    }
+  ],
+  "hash": "c9ee16762d0a1a8be8ccff0d5b7cf76f783bc8a7d0f45c77b335ffc171bde17e",
+  "problems": [],
+  "public": true,
+  "source": "from availability import gaps\n\ndef book(busy, start, end, durations):\n    \"\"\"Schedule consecutive requests in order, each starting as early as possible\n    inside [start, end) after all previously scheduled requests.\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals\n        start: Start of the time window (inclusive)\n        end: End of the time window (exclusive)\n        durations: Iterable of positive integer durations\n        \n    Returns:\n        List of (start, end) tuples or None per request\n        \n    Raises:\n        ValueError: If any duration is nonpositive\n    \"\"\"\n    # Materialize iterators to avoid double-consumption\n    busy_list = list(busy)\n    durations_list = list(durations)\n    \n    # Validate durations first\n    for d in durations_list:\n        if d <= 0:\n            raise ValueError(\"durations must be positive\")\n    \n    # Get free windows using existing gaps function\n    free_windows = gaps(busy_list, start, end)\n    \n    # Track current position for scheduling\n    current_pos = start\n    \n    result = []\n    \n    for duration in durations_list:\n        scheduled = False\n        \n        # Try to fit this request in each free window\n        for w_start, w_end in free_windows:\n            # Find earliest start within this window respecting current_pos\n            req_start = max(current_pos, w_start)\n            req_end = req_start + duration\n            \n            # Check if it fits in this window\n            if req_end <= w_end:\n                result.append((req_start, req_end))\n                current_pos = req_end\n                scheduled = True\n                break\n        \n        if not scheduled:\n            result.append(None)\n    \n    return result",
+  "status": "done",
+  "usage": {
+    "calls": 9,
+    "cost": 0.00245442,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 25441
+  },
+  "workers": 4
+}

@@ -1,0 +1,60 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 10,
+    "preview": 1,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import check_array, check_mask\n\ndef probabilities(x, mask):\n    \"\"\"\n    Compute masked probabilities using numerically stable row-wise softmax.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n_samples, n_features)\n        Input data.\n    mask : array-like of shape (n_samples, n_features)\n        Boolean mask broadcastable to x.\n        Only True entries participate.\n\n    Returns\n    -------\n    probs : ndarray of shape (n_samples, n_features)\n        Floating array of probabilities.\n        - Only True entries participate.\n        - Ignores NaNs and negative infinity.\n        - If any participating entries are positive infinity, distributes unit mass uniformly.\n        - Otherwise, applies row-wise softmax to finite participating entries.\n        - Rows with no eligible entries are zero.\n        - Supports empty dimensions.\n\n    Notes\n    -----\n    - Does not change global NumPy error settings.\n    - Uses stable softmax implementation to avoid overflow.\n    \"\"\"\n    x = check_array(x, accept_sparse='csr', ensure_2d=True)\n    mask = check_mask(mask)\n    \n    # Expand mask to match x shape and compute finite participating entries\n    finite_mask = ~np.isfinite(x) * ~mask\n    finite_mask = finite_mask.astype(bool)\n    \n    # Identify rows with no eligible entries\n    no_eligible_rows = np.all(finite_mask, axis=1)\n    \n    # Initialize output array with zeros\n    probs = np.zeros_like(x, dtype=np.float64)\n    \n    for i in range(x.shape[0]):\n        if no_eligible_rows[i]:\n            continue\n            \n        row = x[i]\n        eligible = mask[i] & ~np.isfinite(row)\n        \n        if np.any(np.isinf(row) & mask[i]):\n            # Distribute unit mass uniformly among finite eligible entries\n            finite_eligible = row[eligible] & ~np.isfinite(row[eligible])\n            if np.any(finite_eligible):\n                probs[i, eligible] = 1.0 / np.sum(~np.isfinite(finite_eligible))\n        else:\n            # Apply stable softmax to finite eligible entries\n            finite_values = row[eligible] & ~np.isfinite(row[eligible])\n            if np.any(finite_values):\n                # Use log-sum-exp for numerical stability\n                log_sum_exp = np.logaddexp.reduce(finite_values)\n                probs[i, eligible] = np.exp(log_sum_exp - log_sum_exp[i])\n    \n    return probs",
+  "arm": "solo",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 55.757,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 7680,
+    "calls": 9,
+    "cost": 0.0029609,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 9
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 36521,
+    "tokens_in": 24391,
+    "tokens_out": 12130,
+    "truncated_outputs": 0
+  }
+}

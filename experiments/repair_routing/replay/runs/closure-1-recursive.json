@@ -1,0 +1,130 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 18,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1"
+  ],
+  "answer": "from collections import defaultdict\nfrom typing import Iterable, List, Sequence, Tuple\n\n\ndef order(nodes: Sequence, edges: Iterable[Tuple], targets: Iterable) -> List:\n    \"\"\"\n    Return a list of exactly the targets and their transitive prerequisites\n    respecting edge direction (u, v) meaning u is needed by v.\n\n    Parameters\n    ----------\n    nodes : sequence\n        All keys appear exactly once.  Used for tie-breaking among available\n        nodes (earliest in this sequence is chosen first).\n    edges : iterable of (u, v)\n        Edge (u, v) indicates that u is a prerequisite of v (i.e., v needs u).\n        Duplicate edges are allowed.\n    targets : iterable\n        The desired output nodes.  Only these and their prerequisites are\n        included in the returned list.\n\n    Returns\n    -------\n    list\n        A topological order of the closure of targets respecting edges and\n        tie-breaking by `nodes`.\n\n    Raises\n    ------\n    ValueError\n        If a cycle exists within the closure of targets.\n\n    Notes\n    -----\n    The algorithm performs a single pass using Kahn's method with a priority\n    queue (min-heap) keyed by the index of each node in `nodes`.  This yields\n    O((V+E) log V) time.\n    \"\"\"\n    # Map node -> index in nodes for tie-breaking\n    node_index = {node: idx for idx, node in enumerate(nodes)}\n\n    # Build prerequisite adjacency: v -> list of u where (u, v) in edges\n    prereq_adj = defaultdict(list)\n    for u, v in edges:\n        prereq_adj[v].append(u)\n\n    # Collect closure: all targets and their transitive prerequisites\n    closure_set = set()\n    stack = list(targets)\n    while stack:\n        v = stack.pop()\n        if v in closure_set:\n            continue\n        closure_set.add(v)\n        for u in prereq_adj.get(v, []):\n            if u not in closure_set:\n                stack.append(u)\n\n    # Verify all closure nodes are in nodes (guaranteed by spec)\n    for node in closure_set:\n        if node not in node_index:\n            # Should not happen per spec, but defensive\n            continue\n\n    # Filter edges to only those within closure\n    closure_edges = []\n    for u, v in edges:\n        if u in closure_set and v in closure_set:\n            closure_edges.append((u, v))\n\n    # Build reverse adjacency for dependents: u -> list of v that need u\n    dep_adj = defaultdict(list)\n    indeg = defaultdict(int, {node: 0 for node in closure_set})\n    for u, v in closure_edges:\n        dep_adj[u].append(v)\n        indeg[v] += 1\n\n    # Priority queue (min-heap) using node index for tie-breaking\n    import heapq\n    pq = []\n    for node in closure_set:\n        if indeg[node] == 0:\n            heapq.heappush(pq, (node_index[node], node))\n\n    result = []\n    while pq:\n        _, u = heapq.heappop(pq)\n        result.append(u)\n        for v in dep_adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                heapq.heappush(pq, (node_index[v], v))\n\n    # Check if we included all closure nodes\n    if len(result) != len(closure_set):\n        # There is a cycle in the closure\n        # Find the cycle for better error message (simple detection)\n        # Rebuild graph and detect cycle\n        seen = set()\n        visiting = set()\n        cycle_found = None\n        def dfs_cycle(x):\n            nonlocal cycle_found\n            if cycle_found:\n                return\n            if x in visiting:\n                # cycle detected\n                cycle_found = [x]\n                cur = dep_adj[x][0] if dep_adj[x] else None\n                # simple cycle extraction (may not be full but sufficient for error)\n                return\n            if x in seen:\n                return\n            visiting.add(x)\n            seen.add(x)\n            for y in dep_adj[x]:\n                dfs_cycle(y)\n                if cycle_found:\n                    return\n            visiting.remove(x)\n        for node in closure_set:\n            if node not in seen:\n                dfs_cycle(node)\n                if cycle_found:\n                    break\n        raise ValueError('Cycle detected in dependency closure')\n\n    # Verify result contains exactly closure_set and is in correct order\n    # (topological order with tie-breaking)\n    return result\n",
+  "arm": "recursive",
+  "case": "closure",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "bb748e1a09aae99a2bc2e68949c2832d9ef1585e867f56122e90844c44c6e12d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 949,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5903
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5903,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "83699961433b03f9a1d4f524b317b9a35a17dba12b2f039c657484228ad595e1",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "83699961433b03f9a1d4f524b317b9a35a17dba12b2f039c657484228ad595e1",
+      "unique": 2
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/dependency_order.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 12.839,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 176,
+    "calls": 1,
+    "cost": 0.0002781,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 1
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 0,
+    "tokens": 2952,
+    "tokens_in": 1742,
+    "tokens_out": 1210,
+    "truncated_outputs": 0
+  }
+}

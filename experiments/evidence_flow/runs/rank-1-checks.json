@@ -1,0 +1,229 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 6,
+    "preview": 4,
+    "read": 13,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "checks",
+  "budget": {
+    "accounted": 30545,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 6,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 33455,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00261224
+  },
+  "candidates": {
+    "3bdea7b85e6eae20210c6b3a2fa66bd3f4cc59a07eb6a9276c7c030006cd644a": "import numpy as np\nfrom sklearn.metrics._ranking import _check_positive_scores\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"\n    Compute concordance between binary labels, scores, and group identifiers.\n    \n    Concordance is calculated by comparing every positive label against every negative\n    label within the same group. A win scores 1, a tie scores 0.5. Weights are applied\n    to each pair as the product of their individual weights. The weighted sum is divided\n    by the total weight of all pairs across groups. Returns 0 if no weighted pairs exist.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n_samples,)\n        Finite scores.\n    group : array-like of shape (n_samples,)\n        Integer group identifiers.\n    weight : array-like of shape (n_samples,)\n        Nonnegative finite weights.\n    \n    Returns\n    -------\n    float\n        Concordance score.\n    \n    Notes\n    -----\n    - Uses O(n log n) time or better and linear storage.\n    - Inputs must be finite and nonnegative for weights.\n    \"\"\"\n    y = np.asarray(y, dtype=np.float64)\n    score = np.asarray(score, dtype=np.float64)\n    group = np.asarray(group, dtype=np.intp)\n    weight = np.asarray(weight, dtype=np.float64)\n    \n    # Check for finite scores and weights\n    _check_positive_scores(score, weight)\n    \n    # Group labels and weights by group\n    groups = {g: (y[group == g], weight[group == g]) for g in np.unique(group)}\n    \n    total_weight = 0.0\n    weighted_sum = 0.0\n    \n    for g, (y_g, w_g) in groups.items():\n        # Separate positive and negative labels\n        pos = y_g[y_g == 1]\n        neg = y_g[y_g == 0]\n        \n        # Compute pairwise weights and scores\n        pos_weights = w_g[pos == 1]\n        neg_weights = w_g[neg == 0]\n        \n        # Calculate wins and ties\n        wins = np.sum(pos_weights[np.argsort(-neg_weights)] > 0)\n        ties = np.sum(pos_weights[np.argsort(-neg_weights)] == 0)\n        \n        # Weighted sum and total weight for this group\n        group_weighted_sum = wins + 0.5 * ties\n        group_total_weight = np.sum(pos_weights) * np.sum(neg_weights)\n        \n        weighted_sum += group_weighted_sum\n        total_weight += group_total_weight\n    \n    # Return 0 if no pairs exist\n    if total_weight == 0:\n        return 0.0\n    \n    return weighted_sum / total_weight",
+    "977d22e14943b4ab50a306a2c728825f0296babc348f361dada6dd3ebd4481fc": "# sklearn/metrics/within_auc.py\n\nimport numpy as np\nfrom sklearn.utils.validation import check_array, check_is_finite\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"\n    Compute concordance score for within-group ranking.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels.\n    score : array-like of shape (n_samples,)\n        Finite scores.\n    group : array-like of shape (n_samples,)\n        Integer group identifiers.\n    weight : array-like of shape (n_samples,)\n        Non-negative finite weights.\n\n    Returns\n    -------\n    concordance_score : float\n        Weighted sum of concordance pairs divided by total weight.\n\n    See Also\n    --------\n    sklearn.metrics.roc_auc_score : General AUC computation.\n    \"\"\"\n    y, score, group, weight = check_array(y, score, group, weight, accept_sparse='none')\n    check_is_finite(y, score, group, weight)\n    \n    # Group by unique group IDs\n    groups = np.unique(group)\n    concordance_scores = []\n    \n    for g in groups:\n        mask = group == g\n        y_g, score_g, w_g = y[mask], score[mask], weight[mask]\n        \n        # Count positive and negative labels\n        pos = (y_g == 1).sum()\n        neg = (y_g == 0).sum()\n        \n        # Compute pairwise weights and scores\n        w_total = 0\n        w_sum = 0\n        \n        for i in range(pos):\n            for j in range(i + 1, pos):\n                w_total += w_g[i] * w_g[j]\n                w_sum += (score_g[i] > score_g[j]).astype(float)\n            \n        for i in range(pos, neg):\n            for j in range(i + 1, neg):\n                w_total += w_g[i] * w_g[j]\n                w_sum -= (score_g[i] > score_g[j]).astype(float)\n            \n        if w_total > 0:\n            concordance_scores.append(w_sum / w_total)\n    \n    return np.mean(concordance_scores) if concordance_scores else 0.0\n\n\n# Public tests (to be run externally)\n\nif __name__ == \"__main__\":\n    import doctest\n    doctest.testmod()",
+    "b5e04cca9f288c5a13f675bae284aa7dc8d17e7483fccfaa832fbb1c114491d8": "import numpy as np\nfrom sklearn.metrics._ranking import _check_positive_scores\nfrom sklearn.utils.validation import check_array\n\n\ndef concordance(y, score, group, weight):\n    y = check_array(y, dtype=np.float64, accept_sparse='csr', ensure_2d=False)\n    score = check_array(score, dtype=np.float64, ensure_2d=False)\n    group = check_array(group, dtype=np.intp, ensure_2d=False)\n    weight = check_array(weight, dtype=np.float64, ensure_2d=False)\n    \n    _check_positive_scores(score, weight)\n    \n    groups = {g: (y[group == g], weight[group == g]) for g in np.unique(group)}\n    \n    total_weight = 0.0\n    weighted_sum = 0.0\n    \n    for g, (y_g, w_g) in groups.items():\n        pos = y_g[y_g == 1]\n        neg = y_g[y_g == 0]\n        \n        if len(pos) == 0 or len(neg) == 0:\n            continue\n            \n        pos_weights = w_g[pos == 1]\n        neg_weights = w_g[neg == 0]\n        \n        # Sort negative weights descending and positive weights ascending\n        sorted_neg = np.sort(-neg_weights)\n        sorted_pos = np.sort(pos_weights)\n        \n        wins = np.sum(sorted_pos > sorted_neg)\n        ties = np.sum(sorted_pos == sorted_neg)\n        \n        group_weighted_sum = wins + 0.5 * ties\n        group_total_weight = np.sum(pos_weights) * np.sum(neg_weights)\n        \n        weighted_sum += group_weighted_sum\n        total_weight += group_total_weight\n    \n    return weighted_sum / total_weight if total_weight > 0 else 0.0"
+  },
+  "case": "rank",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "discard-truncation": 1,
+    "diverse-checks": 1,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-return": 1,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 6
+  },
+  "final": "3bdea7b85e6eae20210c6b3a2fa66bd3f4cc59a07eb6a9276c7c030006cd644a",
+  "initial": "79060e4b3fd608dadab3ae6a325b85a19f012d9b0d90212947d5999b75a90590",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "a53e8c928bf8c0595e53b35a37bbda73c8ce05648ccf587c5a3d0c7f09220b7b",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8285,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "31d96cd17a040ac31828016673ca66348dc3737f3d8d5f986dddccd5b34aadc2",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 8107,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "da8f2e9a5b38b0c17d693800206404830fbd696bf1ac31648f5c72c8775f444c",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 6895,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "0882b4c6a8e216e40c30acbfa11e2e05767e7c784ec87b1dbc1b1afb5dbc9e28",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 2017,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "0bea85fcf2c60ec75b7eb37dde94ba8f706caae8f32ffa7e94784c1599a546d3",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 11621,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "1453c66d6ecfbc7fccee68648ff7853ad65e4659fe02dcf55d3662fade3ce5af",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 12488,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "f35d285d6a5599c4071e585ea1476f49d99837e46112a40eefc2e220983ee808",
+      "index": 7,
+      "parent_evidence": false,
+      "payload_bytes": 12719,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "f9eb52e5f769638c90628a5ecf83f813bf39c1d65d28e7ae426e10bdc5b8ca23",
+      "index": 8,
+      "parent_evidence": false,
+      "payload_bytes": 12797,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "3bdea7b85e6eae20210c6b3a2fa66bd3f4cc59a07eb6a9276c7c030006cd644a",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "b5e04cca9f288c5a13f675bae284aa7dc8d17e7483fccfaa832fbb1c114491d8",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "977d22e14943b4ab50a306a2c728825f0296babc348f361dada6dd3ebd4481fc",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "3bdea7b85e6eae20210c6b3a2fa66bd3f4cc59a07eb6a9276c7c030006cd644a",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 88.3708,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 4914,
+    "calls": 8,
+    "cost": 0.00261224,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 8
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 30545,
+    "tokens_in": 18418,
+    "tokens_out": 12127,
+    "truncated_outputs": 2
+  }
+}

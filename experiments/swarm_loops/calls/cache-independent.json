@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "c44ae952af27ebb9fde9d095e04a67f32e8d79fe732cb1e3fd1757085e72249f",
+  "source": "def decode(s):\n    if not (s.startswith('R:') or s.startswith('W:')):\n        raise ValueError()\n    op = s[0]\n    name = s[2:]\n    if len(name) < 1 or len(name) > 16:\n        raise ValueError()\n    for ch in name:\n        if not ('a' <= ch <= 'z' or '0' <= ch <= '9'):\n            raise ValueError()\n    return (op, name)\n\ndef touch(state, key, cap):\n    if cap < 0:\n        raise ValueError()\n    if cap == 0:\n        return ((), False)\n    \n    keys = list(state)\n    hit = False\n    \n    # Check if key exists and is most recent\n    if key in keys:\n        hit = True\n        keys.remove(key)\n    \n    # Add new key at the end (most recent)\n    keys.append(key)\n    \n    # Trim to capacity\n    while len(keys) > cap:\n        keys.pop(0)\n    \n    return (tuple(keys), hit)\n\ndef tally(rows, cap):\n    if cap < 0:\n        raise ValueError()\n    \n    state = ()\n    hits = 0\n    misses = 0\n    \n    for row in rows:\n        decoded = decode(row)\n        op = decoded[0]\n        key = decoded[1]\n        \n        result = touch(state, key, cap)\n        new_state, hit = result\n        \n        if op == 'R':\n            if hit:\n                hits += 1\n            else:\n                misses += 1\n        # If op == 'W', it refreshes but doesn't count as read hit/miss\n        \n        state = new_state\n    \n    return (hits, misses, state)",
+  "usage": {
+    "calls": 1,
+    "cost": 9.212e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 880
+  }
+}

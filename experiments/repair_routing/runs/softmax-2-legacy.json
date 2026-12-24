@@ -1,0 +1,504 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 8,
+    "preview": 7,
+    "read": 16,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\ndef probabilities(x, mask):\n    \"\"\"\n    Compute masked probabilities for each row of the input matrix.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples, n_features)\n        Input data.\n    mask : array-like of shape (n_samples, n_features)\n        Boolean mask indicating which entries to consider.\n\n    Returns\n    -------\n    probs : ndarray of shape (n_samples, n_features)\n        Probability distribution for each row, with zeros for non-masked entries.\n    \"\"\"\n    x = check_array(x)\n    mask = mask.astype(bool)\n    \n    # Broadcast mask to x shape and compute finite participating entries\n    finite_mask = np.isfinite(x) & mask\n    finite_values = x[finite_mask]\n\n    # Handle empty finite values (all zeros or no finite values)\n    if finite_values.size == 0:\n        return np.zeros_like(x)\n\n    # Check for positive infinity in finite values\n    is_inf = np.isinf(finite_values)\n    if is_inf.any():\n        # Uniform distribution among finite entries with positive infinity\n        finite_mask_inf = finite_mask & is_inf\n        if finite_mask_inf.any():\n            # Count participating entries with positive infinity\n            count_inf = finite_mask_inf.sum(axis=1)\n            # Create uniform distribution for each row\n            probs = np.zeros_like(x)\n            probs[finite_mask] = 1.0 / count_inf[:, np.newaxis]\n        else:\n            # No positive infinity, proceed with softmax\n            probs = _stable_softmax(x[finite_mask])\n            probs = probs.reshape(x.shape)\n    else:\n        # No positive infinity, apply softmax\n        probs = _stable_softmax(x[finite_mask])\n        probs = probs.reshape(x.shape)\n\n    # Ensure rows with no eligible entries are zero\n    probs[~finite_mask] = 0.0\n    return probs\n\ndef _stable_softmax(x):\n    \"\"\"Numerically stable softmax implementation.\"\"\"\n    x -= np.max(x, axis=1, keepdims=True)\n    exp_x = np.exp(x)\n    return exp_x / np.sum(exp_x, axis=1, keepdims=True)",
+  "arm": "legacy",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "7c88d860d62a530fa3d789fef90a41dda8aa0491678d25f39f05ccca7fb5595e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 39145,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 14,
+      "context_bytes": 1681,
+      "kind": "reference",
+      "path": "sklearn/metrics/pairwise.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2658
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2730
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2658,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2730,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "03a2c35db27154be5eee5b38f480718959defaf8c432436e9438b49f36e296b8",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "f282267e107d1d7b629e587913dd82ced6d184a0f83d354d8e8214a63301d26d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "4a54f310c3c1ad5d323a0772e684455fd4f4ea810dad74b13d6477dcac83703c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 36878,
+      "evidence_weight": 1,
+      "expected_tokens": 1134,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 2267,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3451
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3451,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "4a44825f687813f9afe953d170e5c8c740263e00328d3f0c6cdcc20739eaad2f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 35657,
+      "evidence_weight": 1,
+      "expected_tokens": 1221,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1221,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4198
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4198,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "813e32faad3259c6537d4fca194c83a17cb633fb4e81579cd9a41e5bbd11c417",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "_stable_softmax"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "_stable_softmax",
+        "probabilities"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "_stable_softmax",
+        "probabilities"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "_stable_softmax",
+        "probabilities"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "_stable_softmax"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "probabilities"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "31df98924b04b4f2b7399fb6376ab04cd804524ab51697c48ea9311db1770fe1",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "ed6fd81788ed7d1f97cd87b22490fdb79552fbcde1caa013fb3c468340fd131e",
+      "digest": "31df98924b04b4f2b7399fb6376ab04cd804524ab51697c48ea9311db1770fe1",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "ed6fd81788ed7d1f97cd87b22490fdb79552fbcde1caa013fb3c468340fd131e",
+      "digest": "5ebe39312700b3e7209206986e0d188d4de7d775896b49c5eed408c48b387f4a",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "ed6fd81788ed7d1f97cd87b22490fdb79552fbcde1caa013fb3c468340fd131e",
+      "digest": "d373915ee19eff56be5ce02bb2f845c2461ca0040fe0ad9804c2e1174c18186d",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1,
+        "implement/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "31df98924b04b4f2b7399fb6376ab04cd804524ab51697c48ea9311db1770fe1",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 15,
+      "slots": 1,
+      "targets": [
+        "_stable_softmax"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "_stable_softmax"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "_stable_softmax"
+    },
+    {
+      "actors": [
+        "mind-3"
+      ],
+      "digest": "41dc0b13a34ee2d04c2a80efc2d0383610cb77a027d643922ba39dc2d934d95b",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-3",
+      "base": "31df98924b04b4f2b7399fb6376ab04cd804524ab51697c48ea9311db1770fe1",
+      "digest": "41dc0b13a34ee2d04c2a80efc2d0383610cb77a027d643922ba39dc2d934d95b",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [],
+      "digest": "41dc0b13a34ee2d04c2a80efc2d0383610cb77a027d643922ba39dc2d934d95b",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-4",
+      "base": "41dc0b13a34ee2d04c2a80efc2d0383610cb77a027d643922ba39dc2d934d95b",
+      "digest": "50055686f0bfd1838aa95a8375e12d51277130f125c5047043de67fa214875ee",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "50055686f0bfd1838aa95a8375e12d51277130f125c5047043de67fa214875ee",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "7c88d860d62a530fa3d789fef90a41dda8aa0491678d25f39f05ccca7fb5595e",
+      "unique": 6
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 47.699,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 8548,
+    "calls": 12,
+    "cost": 0.00316058,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 12
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 39299,
+    "tokens_in": 29986,
+    "tokens_out": 9313,
+    "truncated_outputs": 0
+  }
+}

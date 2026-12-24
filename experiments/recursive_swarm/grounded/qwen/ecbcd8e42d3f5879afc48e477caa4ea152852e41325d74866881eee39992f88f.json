@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from __future__ import annotations\nimport math\nfrom datetime import datetime, timezone\nfrom httpx import Response\nfrom email.utils import parsedate_to_datetime\n\ndef _parse_retry_after(value: str) -> int | None:\n    value = value.strip()\n    if not value:\n        return None\n    try:\n        dt = parsedate_to_datetime(value)\n        now = datetime.now(timezone.utc)\n        diff = dt - now\n        total_seconds = diff.total_seconds()\n        if total_seconds < 0:\n            return 0\n        return math.ceil(total_seconds)\n    except Exception:\n        return None\n\ndef schedule(responses: Iterable[Response], now: datetime, cap: int, total: int) -> list[int]:\n    delays: list[int] = []\n    consumed_total = 0\n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            break\n        retry_after_raw = resp.headers.get('Retry-After', '')\n        retry_after_val = _parse_retry_after(retry_after_raw)\n        if retry_after_val is None:\n            break\n        wait = retry_after_val\n        if wait < 0:\n            wait = 0\n        wait = min(wait, cap)\n        if consumed_total + wait > total:\n            break\n        delays.append(wait)\n        consumed_total += wait\n    while consumed_total <= total:\n        delays.append(0)\n        consumed_total += 1\n    return delays",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00014857,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1587
+  }
+}

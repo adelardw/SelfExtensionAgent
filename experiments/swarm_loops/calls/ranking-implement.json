@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "1d9df12e318591b0ec7cc2a0c040e9456a9640ba95627f51dd914ecfdb8e7d52",
+  "source": "def blocks(rows):\n    if not rows:\n        return []\n    score_to_data = {}\n    for s, l in rows:\n        if s not in score_to_data:\n            score_to_data[s] = {'pos': 0, 'count': 0}\n        score_to_data[s]['count'] += 1\n        if l == 1:\n            score_to_data[s]['pos'] += 1\n    result = []\n    for s in sorted(score_to_data.keys(), reverse=True):\n        data = score_to_data[s]\n        result.append((s, data['pos'], data['count']))\n    return result\n\ndef ap(groups):\n    if not groups:\n        return 0.0\n    total_positives = 0\n    hits_at_current_score = 0\n    precision_sum = 0.0\n    recall_denom = 0\n    \n    for score, positives, count in groups:\n        total_positives += positives\n        recall_denom = total_positives\n        \n        # Whole ties enter together\n        # We process all items at this score level as a batch\n        # Precision is calculated after processing the entire batch\n        if positives > 0:\n            hits_at_current_score += positives\n            precision_sum += (hits_at_current_score / count)\n    \n    if total_positives == 0:\n        return 0.0\n    \n    return precision_sum / len(groups) / (total_positives / recall_denom)\n\ndef macro(stream):\n    aps = []\n    for query, score, label in stream:\n        # Filter by query to get only relevant scores/labels for this query\n        # But the spec says \"iterable of (query,score,label)\" and we group by equal score\n        # This implies we need to group ALL items in the stream first? No, that doesn't make sense.\n        # Re-reading: \"calls both functions per query on iterable of (query,score,label)\"\n        # This means the input to macro is an iterable where each element is a tuple (query_id, score, label)\n        # We need to group by query_id first, then for each query, call blocks and ap\n        pass\n    \n    # Let's re-implement macro properly\n    # Group items by query\n    queries = {}\n    for q, s, l in stream:\n        if q not in queries:\n            queries[q] = []\n        queries[q].append((s, l))\n    \n    total_ap = 0.0\n    count_queries = 0\n    \n    for q, items in queries.items():\n        # Sort items by score descending? No, blocks handles grouping\n        # blocks takes an iterable of (score, binary label) pairs\n        groups = blocks(items)\n        ap_val = ap(groups)\n        total_ap += ap_val\n        count_queries += 1\n    \n    if count_queries == 0:\n        return 0.0\n    return total_ap / count_queries",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00012104,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1104
+  }
+}

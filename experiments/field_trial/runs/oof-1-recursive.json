@@ -1,0 +1,79 @@
+{
+  "activity": {
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Out-of-fold prediction utilities for grouped data.\n\nThis module provides leak-free multiclass out-of-fold predictions respecting\ngroup constraints. It implements :func:`aligned` and :func:`out_of_fold`\nfunctions.\n\nPublic API\n----------\n- aligned\n- out_of_fold\n\"\"\"\n\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom sklearn.base import clone\nfrom sklearn.model_selection import LeaveOneGroupOut\n\n\ndef aligned(estimator, X, classes) -> np.ndarray:\n    \"\"\"Return probabilities in the requested class order with zero columns\n    for absent classes.\n\n    Parameters\n    ----------\n    estimator : estimator object\n        A fitted estimator that implements ``predict_proba`` and has a\n        ``classes_`` attribute containing the sorted unique class labels.\n    X : array-like of shape (n_samples, n_features)\n        The input data (unused for prediction).\n    classes : array-like of shape (n_classes,)\n        The global sorted unique class labels (as returned by\n        ``estimator.classes_``).\n\n    Returns\n    -------\n    probs : ndarray of shape (n_samples, n_classes)\n        Predicted probabilities for each sample and each class in the order\n        given by ``classes``. If a class is absent from the training data,\n        the corresponding column is zero.\n    \"\"\"\n    # Ensure classes is a 1-D array of unique sorted labels\n    classes = np.asarray(classes)\n    # Get predictions from the estimator\n    pred = estimator.predict_proba(X)\n    # pred shape (n_samples, n_estimator_classes) where estimator.classes_\n    # may be a subset of `classes`. We need to map to the global order.\n    est_classes = np.asarray(estimator.classes_)\n    # Find indices of estimator classes in global classes\n    # Use np.isin with searchsorted for stable mapping\n    # Build a mapping from estimator class index to global class index\n    # Only classes present in estimator have non-zero probabilities\n    # Align by matching values\n    # Find positions where est_classes appear in classes\n    # Since both are sorted unique, we can use searchsorted\n    global_idx = np.searchsorted(classes, est_classes, side='left')\n    # Verify that the found positions correspond exactly\n    # (classes are unique and sorted, est_classes subset)\n    mask = np.isin(classes[global_idx], est_classes)\n    # Initialize output with zeros\n    out = np.zeros((pred.shape[0], len(classes)), dtype=pred.dtype)\n    # Assign probabilities for present classes\n    for i in range(pred.shape[1]):\n        cls = est_classes[i]\n        # Find global index of cls\n        # Since classes are sorted and unique, searchsorted gives correct index\n        # but need to ensure cls exists in classes (it should)\n        idx = np.searchsorted(classes, cls, side='left')\n        if idx < len(classes) and classes[idx] == cls:\n            out[:, idx] = pred[:, i]\n    return out\n\n\ndef out_of_fold(estimator, X, y, groups) -> np.ndarray:\n    \"\"\"Compute out-of-fold predictions using LeaveOneGroupOut.\n\n    Parameters\n    ----------\n    estimator : estimator object\n        Base estimator that implements ``fit``, ``predict_proba``, and\n        ``classes_`` attribute. Will be cloned per fold.\n    X : array-like of shape (n_samples, n_features)\n        Feature matrix.\n    y : array-like of shape (n_samples,)\n        Target labels (arbitrary integers).\n    groups : array-like of shape (n_samples,)\n        Group labels for each sample. At least two groups.\n\n    Returns\n    -------\n    oof_probs : ndarray of shape (n_samples, n_classes)\n        Out-of-fold predicted probabilities in the global sorted class order\n        (as determined by the union of all classes appearing in any fold).\n        The rows are ordered exactly as the input rows (original row order).\n    \"\"\"\n    # Get global unique sorted classes from y\n    y = np.asarray(y)\n    classes_all = np.sort(np.unique(y))\n    # Use LeaveOneGroupOut splitter\n    loo = LeaveOneGroupOut()\n    # Prepare storage for fold predictions in original order\n    n_samples = len(y)\n    # We'll collect predictions per fold and then combine\n    # Initialize array of None for each sample\n    fold_probs = [None] * n_samples\n\n    # Iterate over folds\n    for train_idx, test_idx in loo.split(X, y, groups):\n        # Clone estimator for this fold\n        fold_est = clone(estimator)\n        # Fit on training data\n        fold_est.fit(X[train_idx], y[train_idx])\n        # Get predictions for test samples in this fold\n        # Use aligned to ensure correct class ordering\n        test_probs = aligned(fold_est, X[test_idx], classes_all)\n        # Store in original order (test_idx are indices into original X)\n        for i, idx in enumerate(test_idx):\n            fold_probs[idx] = test_probs[i]\n\n    # Combine: fold_probs should now contain arrays for each test sample\n    # Convert to final array\n    oof_probs = np.array([p for p in fold_probs])\n    return oof_probs",
+  "arm": "recursive",
+  "case": "oof",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a3d19363328726f60996d1e44f48d6cbdfb879ce5e30f6370d696c22af88a73c",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "a3d19363328726f60996d1e44f48d6cbdfb879ce5e30f6370d696c22af88a73c",
+      "unique": 1
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 16.676,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 11168,
+    "calls": 5,
+    "cost": 0.00063441,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 18,
+    "tokens": 16671,
+    "tokens_in": 15152,
+    "tokens_out": 1519,
+    "truncated_outputs": 0
+  }
+}

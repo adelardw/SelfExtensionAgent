@@ -1,0 +1,23 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "e2463c1413968b17b8fcd8de2336aca8e2d5c5986e6ac6c080edceff44f4678c",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from availability import gaps\n\n\ndef book(busy, start, end, durations):\n    \"\"\"Schedule consecutive requests in order, each starting as early as possible\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: The start of the scheduling window (inclusive).\n        end: The end of the scheduling window (exclusive).\n        durations: Iterable of positive integers representing request durations.\n        \n    Returns:\n        List of (start, end) tuples for scheduled requests, or None for skipped requests.\n        \n    Raises:\n        ValueError: If any duration is nonpositive.\n    \"\"\"\n    # Validate durations first - reject nonpositive durations\n    durations_list = list(durations)\n    for d in durations_list:\n        if d <= 0:\n            raise ValueError(\"Durations must be positive\")\n    \n    # Get the free windows within [start, end)\n    free_windows = gaps(busy, start, end)\n    \n    # Track current time position\n    current_time = start\n    \n    result = []\n    \n    for duration in durations_list:\n        # Find the earliest available slot for this duration\n        scheduled = False\n        \n        for free_start, free_end in free_windows:\n            # Check if we can fit this duration in the current free window\n            if current_time < free_end and (free_end - current_time) >= duration:\n                # Schedule the request\n                scheduled_start = current_time\n                scheduled_end = current_time + duration\n                \n                result.append((scheduled_start, scheduled_end))\n                \n                # Update current time to after this scheduled request\n                current_time = scheduled_end\n                scheduled = True\n                break\n        \n        if not scheduled:\n            # Request doesn't fit, record None without consuming time\n            result.append(None)\n    \n    return result\n",
+  "status": "paused",
+  "usage": {
+    "calls": 13,
+    "cost": 0.00349782,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 38783
+  },
+  "workers": 3
+}

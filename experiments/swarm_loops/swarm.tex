@@ -1,0 +1,240 @@
+\documentclass[11pt]{article}
+\usepackage{amssymb,booktabs,xcolor,graphicx,hyperref,times}
+\usepackage[cmex10]{amsmath}
+\DeclareFontShape{OMX}{cmex}{m}{n}{<->cmex10}{}
+\definecolor{ink}{HTML}{153149}
+\definecolor{teal}{HTML}{006A66}
+\definecolor{muted}{HTML}{475F72}
+\definecolor{panel}{HTML}{E7F4F0}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,pdftitle={What Should a Swarm Remember?},pdfauthor={}}
+\setlength{\textwidth}{450pt}\setlength{\oddsidemargin}{9pt}
+\setlength{\topmargin}{-30pt}\setlength{\textheight}{655pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{14pt}
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\newcommand{\head}[1]{\par{\color{teal}\sffamily\bfseries\large #1}\par}
+\newcommand{\kicker}[1]{{\sffamily\color{muted}\small FOUNDATIONAL HARNESS \hfill #1}\par\vspace{3pt}{\color{teal}\hrule}\vspace{7pt}}
+\newcommand{\page}[2]{\newpage\kicker{#1}{\color{ink}\bfseries\LARGE #2\par}\vspace{3pt}}
+\newcommand{\pre}[2]{\href{https://arxiv.org/abs/#1}{#2}}
+\newcommand{\note}[1]{{\small\color{muted}#1\par}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\panel}[1]{\par\begingroup\setlength{\fboxsep}{9pt}\colorbox{panel}{\parbox{431pt}{#1}}\par\endgroup}
+\newcommand{\refitem}[2]{\par\noindent\hangindent=24pt\makebox[24pt][l]{[#1]}#2\par}
+\begin{document}
+\kicker{RESEARCH MANUSCRIPT \quad / \quad PILOT STUDY}
+{\fontsize{26}{29}\selectfont\color{ink}\bfseries What Should a Swarm Remember?\par}
+{\large\color{muted}Component reuse and selective repair under a fixed inference budget\par}
+\head{Abstract}
+Four programs fail a cache implementation task. Their functions yield 64 combinations, four of which pass the held-out tests. All four depend on the same faulty state transition. This example motivates a controller that tracks the exact versions behind each result as it alternates between composition, targeted repair and independent attempts. We study which evidence can be reused, when a repair message preserves the information needed downstream and how to locate failures in that search.
+
+We run five controllers on one 9B model, sharing identical initial proposals across conditions. Across six new Python tasks, selective repair solves one, matching four independent drafts. A fallback that combines those exact drafts solves two. The extra success disappears under a post hoc test for an initially oversized cache. Exhaustive evaluation of the selective controller's saved components finds a passing assembly on three tasks. One is missed during search and another is displaced by a false positive. In a separate replay on fixed banks across 15 tasks, a modified observer cuts public checks from 576 to 309 with identical submissions. The results locate specific losses in coordination and verification. They provide no evidence of a stable accuracy advantage.
+\head{1\quad What does retaining a failed draft buy?}
+A worker may produce a correct parser and an incorrect state transition. Another worker may get the transition right. Sending both entire programs to a third worker spends inference on recovering information already present in the proposals. Keeping only the highest scoring draft may discard the only usable transition. A controller can instead preserve versions and ask which combinations are still worth checking.
+
+We treat the swarm as a scheduler with two resources. Model calls acquire candidate code. Executable checks buy evidence about that code. These resources have different costs and cannot generally be exchanged at a fixed rate. This distinction matters even with identical model outputs. In the cache example, assembly uses nineteen more public checks than selecting whole files.
+
+\panel{\textbf{Research question.} At a common inference ceiling, can a controller use dependency information to recover useful work from failed attempts? We separate the existence of a usable mixture, its discovery within budget and its acceptance by an imperfect verifier.}
+\note{The artifact includes prompts, model outputs, provenance traces, offline enumeration, a standard-library audit and eleven Lean statements. This pilot studies small modules with specified interfaces.}
+
+\page{ARCHITECTURE}{2\quad A controller with two return paths}
+\includegraphics[width=\linewidth]{controller.pdf}
+\note{Figure 1. The observer is deterministic. A worker receives the goal, public examples, targets and its own feedback packet. Only the controller sees all worker outputs.}
+
+\head{Shared state}
+Each task names a set of functions $I$. Worker $j$ returns some definitions. We parse a restricted Python module and index each function by its name and a digest of its normalized syntax. The bank retains variants from failed files. We infer edges to other target functions from references in each proposed body. A candidate $a$ chooses one version per available name. A mutually recursive group is eligible only if one draft supplied those versions together. This rule protects an interface the scheduler cannot evaluate independently. It can also exclude a useful combination.
+
+For label $i$, let $D_i(a)$ contain $i$ and every target reachable from it. The observer checks only that projection and caches the result under the label and the versions in $D_i(a)$. All checks belong to one immutable task epoch. A changed input requires a new epoch. Missing dependencies cannot supply a pass. An inconclusive execution invalidates the run. A whole-file check has its own key and must pass before any submission. Projection-based pruning can miss solutions if the inferred scope omits a dependency.
+
+\head{Vertical repair and horizontal return}
+Two isolated workers start with implementation and invariant prompts. After testing complete drafts, the observer enumerates mixtures, taking newer versions first on each axis. It evaluates local checks and tries integration when all pass. Among failures it prefers the most passing labels, then more supplied functions. It asks for a repair of an upstream failed strongly connected component. A joint failure after local success reopens the entire module.
+
+The repair request points back to the producer of the first targeted function. A repeated target and feedback digest redirects the next call to a new whole-file attempt focused on boundaries. This returns search to the root while retaining prior versions. Both paths consume the same remaining budget. A new complete proposal can terminate search immediately. The implementation caps each enumeration at 512 products. The largest product in our trial has 64.
+
+\note{The present implementation exposes a Python API. It supports concurrent proposals and sequential recovery. No additional inference runs in the observer, and no new roles are learned during the study.}
+
+\page{FORMAL MODEL}{3\quad How much context must cross a boundary?}
+\head{A criterion for lossless routing}
+Fix the environment and tests. Let $x\in X$ denote a version or upstream state, $y\in Y$ a possible downstream continuation and $V(x,y)\in\{0,1\}$ the verdict of their composition. A packet $m(x)$ is exact for this decision if a decoder $d$ satisfies $d(m(x),y)=V(x,y)$ for all $x,y$.
+
+\panel{\textbf{Proposition 1.} An exact decoder exists if and only if
+\[
+ m(x)=m(x')\quad\Longrightarrow\quad
+ \forall y\in Y,\quad V(x,y)=V(x',y).
+\]
+For a nonempty finite set of $r$ distinct verdict rows, the optimal fixed-length one-way message uses $\lceil\log_2 r\rceil$ bits with a shared codebook.}
+
+\textit{Argument.} Equal packets force equal decoder outputs for each continuation. Conversely, for a given packet and continuation return true if some upstream state with that packet passes. Row equality makes this well defined on reachable packets. Distinct rows require distinct messages. Sending the row index attains the counting bound. This is the deterministic one-way communication argument [6]. The Lean file proves the equivalence, separation, the row-valued construction and restriction to fewer continuations.
+
+The condition concerns verdicts on a specified continuation set. A signature may preserve syntax while losing behavior. A repair worker may need substantially more information to generate a useful continuation than a decoder needs to classify a known one. Constructing the codebook itself can require the checks we hope to save. Our controller therefore caches exact source scopes and uses signatures only as a heuristic for generation.
+
+\head{When does repair suffice?}
+Suppose each component $i$ has a set $B_i$ of versions and an independent acceptance predicate $v_i$. A passing assembly exists in the product exactly when
+\[
+ \forall i\in I,\quad \exists b\in B_i,\quad v_i(b)=1 .
+\]
+Necessity follows by projection. Sufficiency follows by choosing a witness per component. If all slots have feasible versions in the ambient space, a set of slots may be reopened to admit a solution exactly when it contains every slot lacking a witness. This is an existence result without a generation bound.
+
+Two slots that respectively require zero and one defeat both constant drafts and admit the mixture $(0,1)$. Adding a joint equality constraint defeats that mixture too. These statements, including the counterexample, are checked in Lean. They motivate keeping a separate integration test even after every local check passes.
+
+\page{EXPERIMENT}{4\quad Holding the proposals fixed}
+\head{Paired design}
+One model, \code{qwen/qwen3.5-9b}, served all requests through OpenRouter with a PrimeIntellect BF16 route, low reasoning effort, temperature 0.55 and a 2,048-token output limit. Each controller had at most four requests, 24 public evaluations and a 36,000-token ceiling. Per-request ceilings were 9,000 tokens and \$0.0015. At most two calls were in flight. A public evaluation charges one unit for a whole suite or one projection, including a rejected source. An identical cached result is free. The independent final assessment is outside the search budget.
+
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}p{319pt}@{}}
+\toprule
+Controller & Allocation and feedback \\
+\midrule
+Solo & One initial draft, then serial whole-file repairs with source and public labels. Only the latest complete draft is reconsidered.\\[3pt]
+Flat & Four role prompts. Take the first complete public pass in dispatch order.\\[3pt]
+Pool & Reuse all four Flat proposals. Only after Flat abstains, search their function combinations. No calls remain.\\[3pt]
+Broadcast & Two initial drafts, then up to two repairs or restarts. A repair receives the current source and labels.\\[3pt]
+Selective & Same rule, replacing the source with direct input signatures for local repairs. Joint repairs retain full source.\\
+\bottomrule
+\end{tabular*}
+
+Every request includes the full task, public examples and requested targets. Identical initial requests share one sampled response across controllers. All share the first proposal. The four concurrent conditions share the second. Flat and Pool share all four. Each controller is charged for its own use of shared proposals. Different repair histories can induce different request counts. Coupling controls sampling variation only on the shared prefix.
+
+\head{Tasks and evaluation}
+Six new tasks cover escaped fields, cache accounting, weighted quantiles, grouped folds, integer equations and finite differences. Each is a Python module with three named functions. Nine earlier tasks form a separate development diagnostic. We rotate controller order and freeze all 75 selections before evaluating additional assertions. The harness tests submitted code in fresh sandbox directories. No failed proposal is retried or removed from the denominator.
+
+The local manifest binds the initial source tree digest, task and evaluator files, and model settings. The investigators authored both tasks and checks. This design provides a reproducible pilot with no external registration or independent benchmark authority.
+
+\page{RESULTS}{5\quad What changed under the same ceilings?}
+\head{Primary cohort \hfill six new tasks}
+\begingroup\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+& Public & Strict & Calls & Tokens & Checks & Feedback B & USD $\times 10^3$\\
+\midrule
+Solo & 0 & 0 & 24 & 26,565 & 29 & 21,723 & 2.566\\
+Flat & 3 & 1 & 24 & 26,654 & 18 & 0 & 2.922\\
+Pool & 4 & 2 & 24 & 26,654 & 66 & 0 & 2.922\\
+Broadcast & 2 & 1 & 22 & 21,542 & 102 & 7,847 & 2.212\\
+Selective & 2 & 1 & 21 & 17,885 & 110 & 265 & 1.866\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\note{Table 1. Public counts submissions. Strict counts submissions passing public and held-out assertions. Other columns are totals. Feedback counts only dynamic UTF-8 bytes added to repair requests. Dollar amounts are attributed model costs.}
+
+Selective wins one paired task against Solo, loses none and ties five. The one-sided exact sign test on one discordant pair gives $p=0.5$. All six strict outcomes match Flat, with no discordant pair. The sole extra Pool success over Flat is the cache task ($p=0.5$). These descriptive comparisons provide little power. The task is the unit of analysis. Reusing an output across controllers does not create independent trials.
+
+Selective requests five repairs and four fresh boundary attempts. Two repairs reference direct inputs. Broadcast requests six repairs and four restarts. The smaller packets coincide with 3,657 fewer tokens overall and eight more checks. Different sampled repairs and stopping times prevent attributing the token difference solely to compression.
+
+\head{Development cohort \hfill nine previous tasks}
+\begingroup\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+& Public & Strict & Calls & Tokens & Checks & Feedback B & USD $\times 10^3$\\
+\midrule
+Solo & 3 & 3 & 27 & 30,876 & 32 & 22,046 & 3.044\\
+Flat & 4 & 4 & 36 & 36,218 & 24 & 0 & 3.891\\
+Pool & 4 & 4 & 36 & 36,218 & 120 & 0 & 3.891\\
+Broadcast & 4 & 4 & 28 & 29,918 & 106 & 7,199 & 3.145\\
+Selective & 4 & 4 & 27 & 30,208 & 115 & 251 & 3.287\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\note{Table 2. All four cooperative controllers solve the same four tasks. Serial search solves three. The proposed routing rule yields no additional success here.}
+
+Across both cohorts, physical metering records 134 calls, 147,278 tokens and \$0.01514941. Three output-limit failures affect the shared Flat and Pool proposals. The figures exclude sandbox CPU, subsequent analysis and development. They cannot establish a latency or total compute improvement.
+
+\page{DIAGNOSIS}{6\quad Where did the solutions go?}
+After scoring, we enumerate eligible assemblies of the saved versions. We also evaluate the original complete drafts. The census includes 455 distinct task--source pairs on new tasks and 655 on development tasks, including hypothetical combinations of serial attempts. These extra checks have no path back to the controller.
+
+Write $C=1$ if at least one candidate in the relevant bank passes the strict suite, $P=1$ if the controller submits a public pass, and $Y=1$ if that submission passes the strict suite. Since $Y\le C$ and $Y\le P$, the error partitions exactly as
+\[
+ 1-Y=\underbrace{1-C}_{\text{no cover}}+
+ \underbrace{C(1-P)}_{\text{search miss}}+
+ \underbrace{CP(1-Y)}_{\text{wrong pass}} .
+\]
+This accounting attributes a false positive with no viable alternative to missing coverage. The bank itself depends on the trajectory. The decomposition is diagnostic and cannot identify the effect of replacing a single repair.
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+New tasks & Files & Passing & No cover & Miss & Wrong pass & Solved\\
+\midrule
+Solo originals & 8 & 0 & 6 & 0 & 0 & 0\\
+Flat originals & 21 & 2 & 5 & 0 & 0 & 1\\
+Pool & 291 & 28 & 3 & 0 & 1 & 2\\
+Broadcast & 119 & 4 & 4 & 1 & 0 & 1\\
+Selective & 143 & 7 & 3 & 1 & 1 & 1\\
+\bottomrule
+\end{tabular*}
+\note{Table 3. The first two columns count distinct complete sources within each task and bank. The last four count tasks. Banks overlap. Missing or inadmissible drafts produce no complete source.}
+
+\head{A missed solution}
+Selective's cache bank contains a passing assembly. Its online observer spends 23 checks across successive versions and returns nothing. When the complete bank is available at the outset, even the original observer succeeds with a fresh allowance of 24 checks. The timing of search matters.
+
+\head{A false positive}
+For the integer equation, Selective combines a repaired extended Euclidean algorithm from worker 3 with worker 2's solver and aggregator. The solver reduces $x$ modulo $|b|/g$ without adjusting $y$. For $2x+3y=1$ it turns $(-1,1)$ into $(2,1)$, yielding 7. A valid assembly exists in the same bank. The controller stops at the public pass before finding it.
+
+On the nine development tasks all four cooperative banks cover exactly four tasks, all solved. The Pool bank contains 53 passing files among 483, yet covers the same four tasks as the original 33 files with six passes.
+
+\page{DEPENDENCIES}{7\quad Four passes, one point of failure}
+\head{A controlled comparison}
+Flat and Pool see the same four cache drafts. Each draft fails the public suite. Pool changes only the choice of function versions. Its 23 public checks include the four whole-file failures, local checks and a successful integration. It submits a parser and aggregator from draft 4 with the state transition from draft 1.
+
+\includegraphics[width=\linewidth]{witness.pdf}
+\note{Figure 2. Census of the $4^3$ combinations. Each marked version occurs in a strict pass. The four triples in parser, transition, aggregator order are $(3,1,2)$, $(3,1,4)$, $(4,1,2)$ and $(4,1,4)$.}
+
+Fix one function as $x$ and the other two as $y$. For each of the three choices of $x$, the four versions yield exactly two distinct 16-entry strict verdict rows. On this finite product, a shared codebook needs only one bit to identify the response class on each axis. The result is retrospective. Inferring those classes before execution is an open problem.
+
+\head{A shared weakness}
+The contract requires the transition to evict entries until the capacity is respected. It does not explicitly require the incoming state to fit the capacity. The original held-out suite exercises sequences starting empty at fixed capacity. We added two post hoc assertions for a different use case. Start from $(a,b)$ with capacity one and access either $a$ or $c$. The first access should produce $(a)$ and a hit. The second, starting again from $(a,b)$, should produce $(c)$ and a miss.
+
+All four passing mixtures fail this additional suite. The common transition keeps the entire list on a hit and removes at most one element on a miss. Under the broader interpretation of the interface, Pool loses its only additional strict success. The locked scores remain unchanged. The extra assertions were chosen after inspecting the code and do not estimate the incidence of such faults elsewhere.
+
+\panel{\textbf{Implication for the observer.} If every surviving assembly contains the same version at a given slot, a conclusive counterexample to that version under every continuation defeats the entire family. Rechecking that shared assumption can have higher reach than sampling one more downstream variant. The scope of the counterexample is essential.}
+
+\page{OBSERVER REPLAY}{8\quad Spending fewer checks on a fixed bank}
+\head{An intervention after the primary study}
+The initial observer scores all local labels on a candidate even after one has failed. This provides a repair signal, but consumes checks that could be spent after the next proposal arrives. We implemented a second observer. It visits dependencies before consumers and stops a combination at the first failing local contract. It still requires a whole-file pass. After a failed joint check, it continues with the next combination. This last change also affects the search policy.
+
+We give each observer the same final bank from each of Pool, Broadcast and Selective, in proposal order. Both first test the complete original drafts. They start with an empty verdict cache and a fresh limit of 24 public evaluations. Strict labels are joined only after selection. Both observers produce the same source digest or the same abstention in every one of the 45 comparisons.
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Tasks & Source bank & Original checks & Modified checks & Solved by each\\
+\midrule
+New & Pool & 66 & 35 & 2/6\\
+    & Broadcast & 81 & 52 & 2/6\\
+    & Selective & 88 & 62 & 2/6\\
+\midrule
+Development & Pool & 120 & 58 & 4/9\\
+    & Broadcast & 106 & 48 & 4/9\\
+    & Selective & 115 & 54 & 4/9\\
+\bottomrule
+\end{tabular*}
+\note{Table 4. Total checks fall from 576 to 309, a 46.4\% reduction. Rows reuse tasks and proposals. These are paired replays of stored banks with no new inference.}
+
+This experiment measures the cost of searching already available versions. It removes the interaction between partial feedback and subsequent generation. Fewer labels might worsen the next repair or free enough budget to try another mixture. The replay cannot tell which outcome would prevail online. It measures neither runtime nor model savings.
+
+\head{What a fallback guarantees}
+Let $G$ give a fixed binary grade with $G(\varnothing)=0$. Define $a\triangleright b$ to keep submission $a$ if present and otherwise take $b$. Then
+\[
+ G(a\triangleright b)=G(a)+\mathbf{1}[a=\varnothing]\,G(b).
+\]
+The two cases prove the identity. It explains why Pool cannot lose a Flat success under a shared prefix with preserved budget for that prefix. It also explains why Pool inherits every early false positive. This limited guarantee breaks when a controller reallocates an original call to a repair.
+
+\page{SCOPE AND PRIOR WORK}{9\quad What would establish a swarm advantage?}
+\head{Relation to previous work}
+Parsel [1] explores combinations of implementations under executable constraints. FunCoder [2] decomposes code generation and uses functional consensus. GPTSwarm [3] optimizes graphs of language agents. Work on communication pruning [4,5] asks which messages or edges can be removed. Our experiment fixes the initial proposals across controllers, records the dependency versions supporting each decision and exhaustively measures the gap between available and submitted solutions. The comparison adds a diagnosis of a small controller to these established ideas. It makes no claim to have originated compositional program search.
+
+The routing criterion applies a standard communication bound [6] to the interface between versions. The additional cache test illustrates the evaluation problem studied by EvalPlus [7]. The finite census shows exactly how related assemblies can inherit the same defect.
+
+\head{A falsifiable next experiment}
+Freeze the observer before sampling new tasks. Compare online pruning with full local scoring, selective repair and a serial baseline. Give every arm the same inference ceiling, executable budget and deadline. Include a baseline that spends the saved checks on independent property tests. Measure accepted task completions, actual tokens, verifier time and how often a previously shared defect survives. Repeat on independently selected repositories, ML pipelines and theorem proofs with externally fixed specifications. Pair by task and cluster related tasks by project. The present evidence covers only short Python programs with supplied function boundaries and one model sample per request.
+
+\head{References}
+\begingroup\small\setlength{\parskip}{3pt}
+\refitem{1}{E. Zelikman et al. \pre{2212.10561}{Parsel: Algorithmic Reasoning with Language Models by Composing Decompositions}.}
+\refitem{2}{J. Chen et al. \pre{2405.20092}{Divide-and-Conquer Meets Consensus: Unleashing the Power of Functions in Code Generation}.}
+\refitem{3}{M. Zhuge et al. \pre{2402.16823}{Language Agents as Optimizable Graphs}.}
+\refitem{4}{G. Zhang et al. \pre{2410.02506}{Cut the Crap: An Economical Communication Pipeline for LLM-based Multi-Agent Systems}.}
+\refitem{5}{B. Li et al. \pre{2506.02951}{Adaptive Graph Pruning for Multi-Agent Communication}.}
+\refitem{6}{\href{https://eccc.weizmann.ac.il/report/2021/065/revision/1/download/}{ECCC TR21-065, revision 1, Sec.\ 2.5}. Distinct rows and deterministic one-way communication.}
+\refitem{7}{J. Liu et al. \pre{2305.01210}{Is Your Code Generated by ChatGPT Really Correct? Rigorous Evaluation of Large Language Models for Code Generation}.}
+\endgroup
+
+\note{AI assistance was used in study design, implementation, checking and writing. The Lean results concern mathematical abstractions. They do not certify the Python controller, generated programs or experimental conclusions.}
+\end{document}

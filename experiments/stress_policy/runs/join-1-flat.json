@@ -1,0 +1,115 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "\"\"\"Utilities for merging batches of sorted integer streams with run-length encoding.\n\nFunctions\n---------\npack(stream)\n    Yield (value, multiplicity) for each run in a single-pass sorted stream\n    of integers. Consume at most one element beyond a run before emitting.\n\nintersect(left, right)\n    Yield the sorted multiset intersection as individual integers from two\n    single-pass sorted streams of integers. Uses pack on each stream and\n    merges lazily.\n\"\"\"\nfrom itertools import groupby\nfrom sympy.utilities.iterables import groupby\n\n\ndef pack(stream):\n    \"\"\"\n    Yield (value, multiplicity) for each run in a single-pass sorted stream\n    of integers. Consume at most one element beyond a run before emitting.\n\n    Parameters\n    ----------\n    stream : iterable of int\n        A sorted stream of integers (finite or infinite). Each equal-value\n        run is finite.\n\n    Yields\n    ------\n    tuple (int, int)\n        (value, multiplicity) for each run in order.\n\n    Notes\n    -----\n    The function consumes the stream lazily and uses constant extra storage.\n    It looks at at most one element beyond the current run before emitting\n    the run's multiplicity.\n    \"\"\"\n    # groupby groups consecutive equal elements\n    for value, group_iter in groupby(stream):\n        # count the elements in the current run\n        # we need to consume the group iterator to count\n        count = 0\n        for _ in group_iter:\n            count += 1\n        yield (value, count)\n\n\ndef intersect(left, right):\n    \"\"\"\n    Yield the sorted multiset intersection as individual integers from two\n    single-pass sorted streams of integers.\n\n    Parameters\n    ----------\n    left, right : iterable of int\n        Sorted streams of integers (finite or infinite). Each equal-value\n        run is finite.\n\n    Yields\n    ------\n    int\n        The intersection elements in sorted order, with multiplicity.\n\n    Notes\n    -----\n    Uses pack on each stream and merges lazily with constant extra storage.\n    \"\"\"\n    # pack each stream into runs\n    left_runs = pack(left)\n    right_runs = pack(right)\n\n    # lazy merge of runs\n    left_iter = iter(left_runs)\n    right_iter = iter(right_runs)\n\n    try:\n        left_val, left_mult = next(left_iter)\n    except StopIteration:\n        # left stream exhausted\n        return\n\n    try:\n        right_val, right_mult = next(right_iter)\n    except StopIteration:\n        # right stream exhausted\n        return\n\n    # merge runs in order\n    while True:\n        # advance the smaller value\n        if left_val < right_val:\n            # only left run contributes no intersection\n            # move to next left run\n            try:\n                left_val, left_mult = next(left_iter)\n            except StopIteration:\n                return\n        elif left_val > right_val:\n            # only right run contributes no intersection\n            try:\n                right_val, right_mult = next(right_iter)\n            except StopIteration:\n                return\n        else:\n            # equal values, intersect multiplicities\n            common_mult = min(left_mult, right_mult)\n            # yield the value common_mult times\n            for _ in range(common_mult):\n                yield left_val\n            # consume the used part of both runs\n            left_mult -= common_mult\n            right_mult -= common_mult\n            if left_mult == 0:\n                try:\n                    left_val, left_mult = next(left_iter)\n                except StopIteration:\n                    # left exhausted, try to consume remaining right run?\n                    # but we still need to continue if right has more runs\n                    # we just continue loop; right run still has right_mult>0\n                    pass\n            if right_mult == 0:\n                try:\n                    right_val, right_mult = next(right_iter)\n                except StopIteration:\n                    pass\n            # if both left_mult and right_mult are zero after subtraction,\n            # we have consumed both runs fully; continue loop will fetch next runs\n            # continue loop without advancing iterators that still have remaining multiplicity\n            # (they already have zero multiplicity, so we need to fetch next runs)\n            # Actually, if left_mult>0 after subtraction, we keep left_val same and continue\n            # similarly for right. So we just loop again.",
+  "arm": "flat",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "5a38c722a1e0bdd1578c65aa7acc4cbf1a2deb40c689aef914563858b3915e74",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2155,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2155,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2155,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "0e272f0187ac859b5a4a029e3d0b0a555bb50b635d530591ac28eb8e53cae9fa",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "d1497067783fc21d2fc64df205d85ec751d13e8efaa11b255215f066751677e5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "7c8279d6e667fcb16629654bd1ae6b2aa501ac5b39a778630d6f456624b997bf",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 3,
+      "replaced": false,
+      "selected": "5a38c722a1e0bdd1578c65aa7acc4cbf1a2deb40c689aef914563858b3915e74",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 51.352,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2336,
+    "calls": 5,
+    "cost": 0.00087294,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 19,
+    "tokens": 12107,
+    "tokens_in": 9311,
+    "tokens_out": 2796,
+    "truncated_outputs": 0
+  }
+}

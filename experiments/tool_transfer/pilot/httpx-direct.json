@@ -1,0 +1,78 @@
+{
+  "actions": [
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 11, in <module>\n    assert run(429,'12')==12\n           ~~~^^^^^^^^^^\n  File \"/privatePROJECT/test_entry.py\", line 10, in run\n    return retry_delay(httpx.Response(s,headers={'Retry-After':x}),t,60)\n  File \"/privatePROJECT/httpx/backoff.py\", line 19, in retry_delay\n    if response.status not in (429, 503):\n       ^^^^^^^^^^^^^^^\nAttributeError: 'Response' object has no attribute 'status'\n"
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    }
+  ],
+  "admissions": 12,
+  "author_tools": {},
+  "case": "httpx",
+  "elapsed": 13.877,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Backoff utilities for HTTP retries.\"\"\"\n\nimport datetime\nfrom typing import Optional\n\n\ndef retry_delay(response: \"httpx.Response\", now: datetime.datetime, cap: int) -> Optional[int]:\n    \"\"\"\n    Calculate the delay before retrying a request.\n    \n    Returns None unless status is 429 or 503.\n    Parses Retry-After header (case insensitive) as ASCII unsigned whole seconds\n    or a valid timezone-aware HTTP date.\n    \n    Round positive waits up to the next whole second and clamp to [0, cap].\n    Missing, duplicate, malformed or timezone-naive values yield None.\n    \"\"\"\n    # Only process 429 or 503 status codes\n    if response.status not in (429, 503):\n        return None\n    \n    headers = response.headers\n    retry_after = headers.get(\"Retry-After\")\n    \n    if retry_after is None:\n        return None\n    \n    # Strip whitespace from the value\n    retry_after = retry_after.strip()\n    \n    if not retry_after:\n        return None\n    \n    # Try parsing as seconds first (ASCII unsigned whole seconds)\n    try:\n        # Check if it's all digits (possibly with leading zeros)\n        if retry_after.isdigit():\n            seconds = int(retry_after)\n            # Round up positive waits to next whole second\n            if seconds > 0:\n                seconds = -(-seconds)  # Ceiling division by 1 (no change, but explicit)\n            # Clamp to [0, cap]\n            result = max(0, min(seconds, cap))\n            return result\n        else:\n            raise ValueError(\"Not a digit string\")\n    except (ValueError, AttributeError):\n        pass\n    \n    # Try parsing as HTTP date\n    # HTTP date format: RFC 1123, e.g., \"Mon, 01 Jan 2024 00:01:30 GMT\"\n    try:\n        parsed_date = datetime.datetime.strptime(retry_after, \"%a, %d %b %Y %H:%M:%S %Z\")\n        # The parsed date might be naive if %Z doesn't set timezone\n        # We need to check if it has timezone info\n        if parsed_date.tzinfo is None:\n            return None\n        \n        # Calculate the difference\n        delta = parsed_date - now\n        total_seconds = delta.total_seconds()\n        \n        # If the date is in the past, we don't wait (return 0)\n        if total_seconds <= 0:\n            return 0\n        \n        # Round up to next whole second\n        seconds = -(-int(total_seconds))  # Ceiling\n        \n        # Clamp to [0, cap]\n        result = max(0, min(seconds, cap))\n        return result\n    except (ValueError, TypeError):\n        return None\n",
+  "source_hash": "81458c6070afbf0bd7ac36cbe8c123402e0df881769bd2aa02b2a7a8f354d2a6",
+  "stage": 1,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00504851,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 58823,
+    "tokens_in": 57609,
+    "tokens_out": 1214,
+    "truncated_outputs": 0
+  }
+}

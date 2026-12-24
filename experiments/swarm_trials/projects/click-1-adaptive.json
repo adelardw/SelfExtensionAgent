@@ -1,0 +1,155 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 31267,
+    "auxiliary_calls": 4,
+    "auxiliary_left": 3,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 6,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 32733,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 10.801,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from typing import Any, Optional\nimport click\n\n\nclass Duration(click.ParamType):\n    \"\"\"Converts a duration string like '2h3m4s' to an integer number of seconds.\n    \n    Supported units: h (hours), m (minutes), s (seconds).\n    Units must appear in strictly decreasing order with no repeats.\n    Only ASCII digits are allowed for numeric values.\n    Outer whitespace is stripped.\n    Non-negative integers are accepted unchanged.\n    Booleans are rejected.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    def convert(self, value: Any, param: Optional[click.Parameter], ctx: Optional[click.Context]) -> int:\n        if isinstance(value, bool):\n            self.fail(\"invalid duration\", param, ctx)\n        \n        if isinstance(value, int) and not isinstance(value, bool):\n            return value\n        \n        if isinstance(value, str):\n            value = value.strip()\n            if not value:\n                self.fail(\"invalid duration\", param, ctx)\n            \n            # Parse the duration string\n            total_seconds = 0\n            multiplier = 1\n            seen_units = set()\n            \n            i = 0\n            while i < len(value):\n                # Check for digit\n                if value[i].isdigit():\n                    # Read all consecutive digits\n                    j = i\n                    while j < len(value) and value[j].isdigit():\n                        j += 1\n                    num_str = value[i:j]\n                    num = int(num_str)\n                    \n                    # Determine unit based on current position\n                    if j >= len(value):\n                        # No unit specified after digits - treat as seconds\n                        unit = 's'\n                    else:\n                        unit = value[j]\n                    \n                    # Validate unit\n                    if unit not in ('h', 'm', 's'):\n                        self.fail(f\"invalid duration: '{value}'\", param, ctx)\n                    \n                    # Check for duplicate units\n                    if unit in seen_units:\n                        self.fail(f\"invalid duration: duplicate unit '{unit}'\", param, ctx)\n                    \n                    seen_units.add(unit)\n                    \n                    # Calculate seconds contribution\n                    if unit == 'h':\n                        seconds = num * 3600\n                    elif unit == 'm':\n                        seconds = num * 60\n                    else:  # 's'\n                        seconds = num\n                    \n                    total_seconds += seconds\n                    \n                    # Move to next character\n                    i = j + 1\n                    continue\n                else:\n                    # Not a digit, check if it's a unit\n                    if value[i] in ('h', 'm', 's'):\n                        # Unit without preceding number means 1 of that unit\n                        if value[i] in seen_units:\n                            self.fail(f\"invalid duration: duplicate unit '{value[i]}'\", param, ctx)\n                        seen_units.add(value[i])\n                        \n                        if value[i] == 'h':\n                            total_seconds += 3600\n                        elif value[i] == 'm':\n                            total_seconds += 60\n                        else:  # 's'\n                            total_seconds += 1\n                        i += 1\n                        continue\n                    else:\n                        self.fail(f\"invalid duration: '{value}'\", param, ctx)\n            \n            return total_seconds\n        \n        self.fail(\"invalid duration\", param, ctx)\n",
+  "source_hash": "ffeecd60a819c7f78e9161a4c4678f0c0aff88662f03ea18a5ca2976d174c6b1",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "65bc433db0969f88e94b219573cc1812b780a37ca5be574f1417e2461502770f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6833,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2421,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2421,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "text": "skip-draft"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "88235a25426778f9f8dd5f70ba03e8ff28adc18429b33d9dfcc77b85a4e81bd3",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "ffeecd60a819c7f78e9161a4c4678f0c0aff88662f03ea18a5ca2976d174c6b1",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "candidates"
+      ],
+      "context_bytes": 8172,
+      "mode": "review",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "selected": "mind-3",
+      "text": "comparison"
+    },
+    {
+      "passed": 2,
+      "replaced": true,
+      "selected": "ffeecd60a819c7f78e9161a4c4678f0c0aff88662f03ea18a5ca2976d174c6b1",
+      "text": "selection",
+      "unique": 3
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00280417,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 10,
+    "tokens": 31267,
+    "tokens_in": 27605,
+    "tokens_out": 3662,
+    "truncated_outputs": 0
+  }
+}

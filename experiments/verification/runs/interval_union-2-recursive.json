@@ -1,0 +1,93 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main"
+  ],
+  "answer": "import numpy as np\n\ndef segments(pairs, k):\n    \"\"\"\n    Compute maximal nonempty half-open integer intervals where the count of covering input intervals is at least k.\n\n    Args:\n        pairs: An iterator of (a, b) tuples, where each tuple represents the interval [a, b).\n        k: A positive integer.\n\n    Returns:\n        A list of maximal nonempty half-open integer intervals (lo, hi) where the coverage is at least k.\n        Intervals are merged if they touch and ordered by their lower bound.\n    \"\"\"\n    intervals = list(pairs)\n    coords = set()\n    for a, b in intervals:\n        coords.add(a)\n        coords.add(b - 1)\n    coords = sorted(coords)\n    \n    coverage = np.zeros(len(coords), dtype=int)\n    \n    for a, b in intervals:\n        left = coords.index(a)\n        right = coords.index(b - 1)\n        coverage[left:right + 1] += 1\n    \n    result = []\n    current_lo = None\n    current_hi = None\n    \n    for i in range(len(coords)):\n        if coverage[i] >= k:\n            if current_lo is None:\n                current_lo = coords[i]\n            current_hi = coords[i]\n        else:\n            if current_lo is not None:\n                if current_hi > current_lo:\n                    result.append((current_lo, current_hi + 1))\n                current_lo = None\n                current_hi = None\n    \n    if current_lo is not None and current_hi is not None:\n        result.append((current_lo, current_hi + 1))\n    \n    result.sort()\n    merged = []\n    for interval in result:\n        if not merged:\n            merged.append(interval)\n        else:\n            last_lo, last_hi = merged[-1]\n            current_lo, current_hi = interval\n            if current_lo <= last_hi:\n                new_lo = last_lo\n                new_hi = max(last_hi, current_hi)\n                merged[-1] = (new_lo, new_hi)\n            else:\n                merged.append(interval)\n    \n    return merged",
+  "arm": "recursive",
+  "case": "interval_union",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a302419ec55a1104be422bf826dbf5939a10b60126dc1459540cb1e8343b666f",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 2,
+      "families": [
+        "fixture_iter",
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "a302419ec55a1104be422bf826dbf5939a10b60126dc1459540cb1e8343b666f",
+      "unique": 1
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/depth_segments.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.155,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1920,
+    "calls": 1,
+    "cost": 0.0001819,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 3547,
+    "tokens_in": 1962,
+    "tokens_out": 1585,
+    "truncated_outputs": 0
+  }
+}

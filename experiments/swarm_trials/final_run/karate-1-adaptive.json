@@ -1,0 +1,201 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 50462,
+    "auxiliary_calls": 4,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 10,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 13538,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 36.003,
+  "peak": 3,
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "import numpy as np\n\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n    \n    Args:\n        adj: NumPy adjacency matrix (n x n), unweighted graph\n        labels: NumPy array of shape (n,), integer labels (-1 if unknown)\n    \n    Returns:\n        pred: 1D integer array with predicted labels for unknown vertices only,\n               in ascending row order\n    \"\"\"\n    n = len(labels)\n    \n    # Get unique labels (excluding -1) and create mapping\n    unique_labels = np.unique(labels[labels != -1])\n    num_classes = len(unique_labels)\n    label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n    idx_to_label = {idx: label for idx, label in enumerate(unique_labels)}\n    \n    # Handle edge case: no labeled nodes\n    if num_classes == 0:\n        return np.array([], dtype=int)\n    \n    # Initialize probability matrix: n nodes x num_classes\n    probs = np.zeros((n, num_classes))\n    \n    # Set known labels to one-hot encoding\n    for i in range(n):\n        if labels[i] != -1:\n            probs[i, label_to_idx[labels[i]]] = 1.0\n    \n    # Normalize adjacency matrix to be row-stochastic\n    row_sums = adj.sum(axis=1, keepdims=True)\n    row_sums[row_sums == 0] = 1.0  # Avoid division by zero\n    D_inv = np.diag(1.0 / row_sums.flatten())\n    \n    # Label propagation iterations\n    max_iter = 100\n    tol = 1e-6\n    \n    for _ in range(max_iter):\n        new_probs = probs.copy()\n        \n        # For each node, compute weighted average of neighbors' probabilities\n        for i in range(n):\n            neighbors = np.where(adj[i] > 0)[0]\n            if len(neighbors) > 0:\n                neighbor_probs = probs[neighbors]\n                weights = D_inv[i, neighbors]\n                new_probs[i] = np.dot(weights, neighbor_probs)\n            else:\n                new_probs[i] = probs[i]\n        \n        # Check for convergence\n        diff = np.abs(new_probs - probs).max()\n        probs = new_probs\n        \n        if diff < tol:\n            break\n    \n    # Convert probabilities to integer labels (argmax along class axis)\n    final_labels = probs.argmax(axis=1).astype(int)\n    \n    # Map back to original label codes\n    final_labels = np.array([idx_to_label[idx] for idx in final_labels])\n    \n    # Return predictions only for unknown vertices (-1) in ascending row order\n    unknown_mask = labels == -1\n    pred = final_labels[unknown_mask]\n    \n    return pred\n",
+  "source_hash": "6f1c053d93e7e945a21ed7187e7b885c67c2fc4dabccc30c9ff336a5aa6379cb",
+  "stage": 1,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "048b81f67eec3b4dc4cc5f0bc4fa5a1b2ba498bd4bc7948555b39297d301ae6f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5274,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 3012,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 3012,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "7504d989f141c4fdeb1a6b19e7d0256bdebc692fd10726374fc327a943bcb888",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "395cc915f999a1f1f03d7464ec83d0a1f750ba31b5a84ca5351037021d2c8e06",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "82091388b89f7783fdbc24d73176dd2cde978b41d6c39e00eac676fd8b0168a2",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 4689,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "mind-3",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-4",
+      "digest": "35796789f39a911a7db9ac13c7a510946abbbf03e8c46edab3114a59f9e9dc83",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "048b81f67eec3b4dc4cc5f0bc4fa5a1b2ba498bd4bc7948555b39297d301ae6f",
+      "text": "selection",
+      "unique": 5
+    }
+  ],
+  "usage": {
+    "cached_tokens": 5888,
+    "calls": 14,
+    "cost": 0.0048147,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 7915,
+    "reasoning_usage_calls": 14,
+    "tokens": 50462,
+    "tokens_in": 36075,
+    "tokens_out": 14387,
+    "truncated_outputs": 0
+  }
+}

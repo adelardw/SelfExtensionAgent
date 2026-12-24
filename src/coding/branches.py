@@ -46,9 +46,9 @@ class BranchStore:
             result[name] = path.read_bytes()
         return result
 
-    def fork(self, parent, owner, parent_id):
+    def fork(self, parent, owner, parent_id, *, check_dir=None):
         from .harness import Workspace
-        directory = self.root.directory/'branches'/owner
+        directory = check_dir if check_dir is not None else self.root.directory/'branches'/owner
         root = directory/'workspace'
         if root.exists():
             raise ValueError('Branch workspace already exists')
@@ -245,8 +245,11 @@ class BranchStore:
                     path.unlink()
                 else:
                     _atomic(path,data.decode())
+            from .lean import register as lean_checks
+            staging.changed.update(proposal['files'])
+            lean_checks(staging, parent.checks)
             verification = []
-            for name in parent.checks:
+            for name in staging.checks:
                 result = await staging.execute('check',{'name':name})
                 eid = self.root.record(result)
                 verification.append({'name':name,'ok':result['ok'],'evidence_id':eid})

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Три архитектуры на Qwen3.5‑9B · 162 запуска</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132a33;--muted:#4e646d;--line:#d6e0e0;--paper:#f4f7f6;--teal:#086956;--warn:#923a11}
+body{margin:0;color:var(--ink);font:15px/1.5 system-ui,sans-serif;background:var(--paper);font-variant-numeric:tabular-nums}
+main{width:min(1190px,94%);margin:32px auto}
+h1,h2,h3,p{margin:0 0 10px}
+h1{font-size:clamp(27px,4vw,47px);letter-spacing:-.04em;line-height:1.13}
+h2{font-size:20px;letter-spacing:-.02em}
+h3{font-size:16px}
+small,.small{font-size:13px;color:var(--muted)}
+.label{font-size:12px;letter-spacing:.11em;text-transform:uppercase;font-weight:700;color:var(--teal);margin-bottom:9px}
+header{margin-bottom:21px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #134f9a}
+button:hover,select:hover{border-color:var(--ink)}
+button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#note{padding:10px 14px;background:#e3efec;border-left:3px solid var(--teal);border-radius:0 6px 6px 0}
+#note.alert{background:#ffefdf;border-color:var(--warn)}
+.cards,.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:14px 0}
+.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}
+section,article{background:white;border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0}
+article b{font-size:28px;display:inline-block;margin-right:8px}
+.track{border-radius:3px;background:#e3eaea;height:8px;overflow:hidden;margin:6px 0 14px}
+.fill{height:100%;background:var(--teal)}
+.metrics{display:flex;flex-wrap:wrap;gap:6px 15px;color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:9px 0}
+th,td{text-align:center;border-bottom:1px solid var(--line);padding:7px 3px}
+th:first-child{text-align:left}
+thead th{font-weight:500;color:var(--muted);font-size:13px}
+tbody th{font-weight:550}
+.grouprow th{color:var(--muted);background:#f4f7f6;font-weight:500;font-size:12px;padding:4px 7px}
+td button{border:1px solid #dde5e4;background:#f6f7f8;border-radius:6px;margin:2px;color:#5a6a72;font-size:15px;width:32px;height:31px;padding:0}
+td button.pass{color:#00634c;background:#ccefe2;border-color:#95d5bb}
+td button.probe{background:#fff0d6;color:#994403;border-color:#e4b46e}
+td button.selected{outline:2px solid var(--ink);outline-offset:1px}
+#result{font-weight:650;color:var(--teal);font-size:17px}
+#result.bad,.warn{color:var(--warn)}
+#details{min-width:0;overflow-wrap:anywhere}
+pre{margin:5px 0 12px;padding:15px;max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#102832;color:#edf6f6;border-radius:8px;font:13px/1.55 ui-monospace,monospace}
+summary{cursor:pointer;font-weight:550;margin:12px 0 6px}
+#hash{word-break:break-all;font-family:monospace;font-size:11px}
+#trace{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 13px}
+#trace span{font:12px/1.45 ui-monospace,monospace;background:#edf4f2;border-radius:4px;padding:3px 6px}
+#trace .warn{background:#fceddf}
+#pairs{margin-top:16px}
+hr{border:0;border-bottom:1px solid var(--line);margin:16px 0}
+footer{padding-bottom:20px;color:var(--muted);max-width:90ch}
+@media(max-width:850px){.grid{grid-template-columns:1fr}section,article{padding:12px}.cards{gap:7px}.metrics{gap:4px;display:grid}}
+@media(max-width:620px){.cards{grid-template-columns:1fr}article b{font-size:21px}.metrics{display:flex;gap:10px}.track{margin:3px 0 6px}th,td{font-size:12px;padding:6px 0}td button{width:24px;margin:2px}thead th{font-size:11px}nav button{font-size:13px;padding:7px}article h3{margin-bottom:0}section{padding:10px}}
+</style></head>
+<body><main>
+<header>
+<div class="label">Foundational Harness &nbsp; / &nbsp; Сравнительный эксперимент</div>
+<h1>Три архитектуры на Qwen3.5‑9B</h1>
+<p>9 задач × 2 повтора × 3 архитектуры в каждой серии. Устойчивого преимущества адаптивного роя не обнаружено.</p>
+<div class="small">OpenRouter · PrimeIntellect BF16 · На попытку до 16 обращений, 96 000 токенов, $0,014 и 24 часов на всех участников вместе.</div>
+</header>
+<nav aria-label="Серия">
+<button data-name="primary">1 · Основная</button>
+<button data-name="diagnostic">2 · Диагностика с ошибками</button>
+<button data-name="corrected">3 · После исправления</button>
+</nav>
+<div id="note"></div>
+<div class="cards" id="cards"></div>
+<div class="grid">
+<section>
+<h2>Итоговая проверка</h2>
+<p class="small">Выбери попытку для просмотра кода. Слева первый повтор, справа второй. ✓ принято &nbsp; × отклонено &nbsp; — файла нет &nbsp; ! принято, но дополнительный тест выявил ошибку.</p>
+<table><thead><tr><th scope="col">Задача</th><th scope="col">Один</th><th scope="col">Обычный</th><th scope="col">Адаптивный</th></tr></thead><tbody id="matrix"></tbody></table>
+<h3 id="pairs">Разница в доле принятых решений</h3>
+<div id="stats"></div>
+<p class="small">Двусторонняя перестановка знаков на уровне 9 задач. Поправка Холма на два сравнения. Обе попытки одной задачи образуют пару повторов.</p>
+<hr>
+<h3>Как дошли до решения</h3>
+<table><thead><tr><th>Из 18 попыток</th><th>Один</th><th>Обычный</th><th>Адапт.</th></tr></thead><tbody id="pipeline"></tbody></table>
+<p class="small">Завершение требует статуса done, открытой и итоговой проверки. Наличие находок означает, что контекст передан модели. Их влияние на ответ отдельно не измерялось.</p>
+</section>
+<section id="details" aria-live="polite">
+<div class="label" id="kind"></div><h2 id="heading"></h2>
+<p id="result"></p>
+<p id="metrics" class="small"></p>
+<p id="grade"></p><p id="probe" class="warn"></p>
+<details><summary>Исходное задание</summary><pre id="goal"></pre></details>
+<details><summary>Участники и бюджет</summary><pre id="actors"></pre></details>
+<h3>Вызовы инструментов</h3>
+<div id="trace"></div>
+<h3 id="target"></h3><pre id="answer"></pre><div id="hash" class="small"></div>
+</section></div>
+<footer class="small">Все три серии использовали одни и те же задачи. Основная серия зафиксирована первой. Серии 2 и 3 исследовательские. Выводы ограничены небольшими расширениями проектов и единственным исполнителем с правом записи. Дополнительные тесты разработаны после просмотра решений и не меняют оценки. Расход включает оценку незавершённых запросов. Полные условия и воспроизведение приведены в README.md и replay.md.</footer>
+</main>
+<script type="application/json" id="data">@@STUDY@@</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const db=JSON.parse(byId('data').textContent);
+const names={solo:'Один агент',flat:'Обычный рой',adaptive:'Адаптивный рой'};
+const cases={iris:'Iris',wine:'Wine',karate:'Karate Club',httpx:'HTTPX',starlette:'Starlette',click:'Click',portfolio:'Portfolio',scaling:'Scaling',transfer:'Transfer'};
+const titles={swe:'Разработка',ml:'Машинное обучение',math:'Математика · Lean 4'};
+const notes={
+primary:'Основная серия. Рои начинали с трёх советников. В 13 из 18 попыток адаптивного роя основной агент не создал файл.',
+diagnostic:'Только для диагностики. В экспериментальном адаптере мог исчезнуть список инструментов. Зафиксировано 9 ответов HTTP 400. Причина ответов не подтверждена.',
+corrected:'Повтор на знакомых задачах. Основному агенту зарезервировали 10 из 16 обращений, исправили меню инструментов и упростили отчёты. Обе команды завершили все 54 поручения каждая.'};
+const reasons={pass:'Принято',proof:'Доказательство не прошло проверку',missing:'Файл отсутствует или слишком велик',threshold:'Точность ниже порога',syntax:'Ошибка синтаксиса',static:'Ограничение среды',assertion:'Не выполнено условие теста',runtime:'Ошибка при исполнении'};
+const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
+const money=n=>'$'+n.toFixed(5).replace('.',',');
+function add(parent,tag,text,css){
+ const el=document.createElement(tag);el.textContent=text;if(css)el.className=css;parent.append(el);return el;
+}
+function choose(r,button){
+ document.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+ button.classList.add('selected');
+ const p=db.projects[r.case];
+ byId('kind').textContent=titles[r.domain]+'  /  Повтор '+(1+r.rep);
+ byId('heading').textContent=cases[r.case]+' · '+names[r.arm];
+ byId('result').textContent=reasons[r.reason];
+ byId('result').className=r.accepted?'':'bad';
+ byId('metrics').textContent=[r.status+' / '+r.stop,fmt(r.seconds)+' с',r.calls+' выз.',fmt(r.tokens)+' ток.',(r.estimated?'≈ ':'')+money(r.cost)].join(' · ');
+ byId('grade').textContent='Открытая проверка '+(r.public?'пройдена':r.checks?'не пройдена':'не вызвана')+'. '+
+ (r.scores?'Точность на четырёх разбиениях '+r.scores.map(n=>fmt(100*n)+'%').join(' / ')+'.':r.axioms?'Зависимости от аксиом — '+(r.axioms.join(', ')||'нет')+'.':'');
+ byId('probe').textContent=r.probe&&!r.probe.passed?(r.case==='httpx'?'После дедлайна на 0,5 с код вернул 1 вместо 0.':'При отрицательных метках классов создан массив с недопустимым размером.')+' Дополнительная проверка после эксперимента.':'';
+ byId('goal').textContent=p.goal;
+ byId('actors').textContent=r.actors.map(x=>[x.id,x.profile,x.status,x.context].join(' · ')).join('\n')+'\n\nСлоты по порядку\n'+r.admitted.join(' → ');
+ byId('trace').replaceChildren();
+ for(const [a,t,ok] of r.trace)add(byId('trace'),'span',(a==='main'?'':a+' ')+t+(ok?' ✓':' ×'),ok?'':'warn');
+ if(!r.trace.length)add(byId('trace'),'span','Вызовов нет');
+ byId('target').textContent=p.target;
+ byId('answer').textContent=r.answer||'Итогового файла нет';
+ byId('answer').scrollTop=0;byId('hash').textContent='SHA-256 · '+r.sha256;
+}
+function show(series){
+ const {summary,rows}=db.series[series];
+ const groups=summary.groups.all;
+ const rr=a=>rows.filter(r=>r.arm===a);
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.name===series)));
+ byId('note').textContent=notes[series];byId('note').className=series==='diagnostic'?'alert':'';
+ for(const id of ['cards','matrix','stats','pipeline'])byId(id).replaceChildren();
+ for(const a of db.arms){
+  const g=groups[a],card=add(byId('cards'),'article','');
+  add(card,'h3',names[a]);add(card,'b',g.accepted+' / '+g.n);
+  add(card,'small',fmt(g.accepted*100/g.n)+'% принято');
+  add(add(card,'div','','track'),'div','','fill').style.width=g.accepted*100/g.n+'%';
+  const foot=add(card,'div','','metrics');
+  for(const text of [money(g.cost),fmt(g.tokens_in+g.tokens_out)+' ток.',fmt(g.median_seconds)+' с · медиана'])add(foot,'span',text);
+ }
+ let initial;
+ for(const [domain,title] of Object.entries(titles)){
+  const th=add(add(byId('matrix'),'tr','','grouprow'),'th',title+'   ·   '+db.arms.map(a=>summary.groups[domain][a].accepted+'/6').join('    /    '));th.colSpan=4;
+  for(const c of db.cases.filter(c=>db.projects[c].domain===domain)){
+   const tr=add(byId('matrix'),'tr','');add(tr,'th',cases[c]).scope='row';
+   for(const a of db.arms){
+    const td=add(tr,'td','');
+    for(let i=0;i<2;i++){
+     const r=rows.find(x=>x.case===c&&x.arm===a&&x.rep===i),flag=r.probe&&!r.probe.passed;
+     const b=add(td,'button',flag?'!':r.accepted?'✓':r.file?'×':'—',flag?'probe':r.accepted?'pass':'');
+     b.title=[cases[c],names[a],'повтор '+(i+1),reasons[r.reason]].join(' · ');
+     b.setAttribute('aria-label',b.title);
+     b.onclick=()=>{choose(r,b);if(window.innerWidth<=850)byId('details').scrollIntoView();};
+     if(a==='adaptive'&&r.accepted&&(!initial||c==='wine'))initial=[r,b];
+    }
+   }
+  }
+ }
+ for(const a of ['solo','flat']){
+  const p=summary.paired[a];
+  add(byId('stats'),'p','Адаптивный против '+(a==='solo'?'одного агента':'обычного роя')+'   '+fmt(100*p.delta)+' п. п. · p = '+fmt(p.holm));
+ }
+ for(const [label,metric] of [
+  ['Файл создан',a=>rr(a).filter(r=>r.file).length],['Проверка вызвана',a=>rr(a).filter(r=>r.checks).length],
+  ['Открытый тест',a=>groups[a].public],['Итоговый тест',a=>groups[a].accepted],['Завершено',a=>groups[a].verified_done],
+  ['Общие находки',a=>groups[a].with_findings],['Ошибки API',a=>groups[a].failed_requests]]){
+  const tr=add(byId('pipeline'),'tr','');add(tr,'th',label);for(const a of db.arms)add(tr,'td',metric(a));
+ }
+ choose(...initial);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.name));
+show('primary');
+</script>
+</body></html>

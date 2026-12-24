@@ -1,0 +1,30 @@
+{
+  "admitted": 11,
+  "arm": "solo",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 77.686,
+  "sha": "57d4f4737adef2433f649da9f6ee5169e6d5eaf63058870610f2030ad2f86626",
+  "source": "\"\"\"Field diff utilities for requests.structures.CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterable, List, Tuple\n\n\ndef diff(before: \"structures.CaseInsensitiveDict[str]\", after: \"structures.CaseInsensitiveDict[str]\") -> List[Tuple[str, Any]]:\n    \"\"\"Compute differences between two CaseInsensitiveDicts.\n    \n    Returns a list of (name, value) edits where:\n    - Removed fields appear first in their original order from 'before'\n    - New or changed fields appear next in their order from 'after'\n    - Comparison is case-insensitive for field identity\n    \n    Args:\n        before: Original request headers\n        after: Modified request headers\n        \n    Returns:\n        List of (name, value) tuples representing edits\n    \"\"\"\n    from requests import structures\n    \n    # Build lowercase lookup maps for case-insensitive comparison\n    before_lower = {k.lower(): k for k in before._store.keys()}\n    after_lower = {k.lower(): k for k in after._store.keys()}\n    \n    all_keys_lower = set(before_lower.keys()) | set(after_lower.keys())\n    \n    edits = []\n    \n    # Track which keys have been processed\n    processed_before = set()\n    processed_after = set()\n    \n    # First pass: find removed fields (in before order)\n    for lower_key in before_lower.keys():\n        if lower_key not in after_lower:\n            # Field was removed\n            cased_key = before_lower[lower_key]\n            edits.append((cased_key, None))\n            processed_before.add(lower_key)\n    \n    # Second pass: find added or changed fields (in after order)\n    for lower_key in after_lower.keys():\n        if lower_key in processed_before:\n            continue  # Already handled as removal\n        \n        if lower_key not in before_lower:\n            # New field\n            cased_key = after_lower[lower_key]\n            edits.append((cased_key, after[cased_key]))\n            processed_after.add(lower_key)\n        else:\n            # Check if value or spelling changed\n            before_cased = before_lower[lower_key]\n            after_cased = after_lower[lower_key]\n            \n            if before_cased != after_cased or before[before_cased] != after[after_cased]:\n                # Spelling changed or value changed\n                edits.append((after_cased, after[after_cased]))\n                processed_after.add(lower_key)\n    \n    return edits\n\n\ndef apply(before: \"structures.CaseInsensitiveDict[str]\", edits: Iterable[Tuple[str, Any]]) -> \"structures.CaseInsensitiveDict[str]\":\n    \"\"\"Apply edits to a copy of the given CaseInsensitiveDict.\n    \n    Edits are applied in order:\n    - Setting a value keeps its old position with latest spelling\n    - Deletion with None removes the field\n    - Removal followed by addition moves field to end\n    \n    Args:\n        before: Original request headers (not mutated)\n        edits: One-shot iterable of (name, value) tuples\n        \n    Returns:\n        Fresh CaseInsensitiveDict with edits applied\n    \"\"\"\n    from requests import structures\n    \n    result = before.copy()\n    \n    # Track deletions to handle removal-then-addition moving to end\n    deleted_fields = set()\n    \n    # First pass: identify all deletions\n    for name, value in edits:\n        if value is None:\n            # Check if field exists (case-insensitive)\n            if name.lower() in result._store:\n                deleted_fields.add(name.lower())\n    \n    # Second pass: apply edits\n    for name, value in edits:\n        lower_name = name.lower()\n        \n        if value is None:\n            # Deletion - only if field exists\n            if lower_name in result._store:\n                del result._store[lower_name]\n        else:\n            # Update or add\n            # If this was previously deleted and we're re-adding, move to end\n            if lower_name in deleted_fields:\n                # Remove from current position if present\n                if lower_name in result._store:\n                    del result._store[lower_name]\n                # Add to end (new position)\n                result._store[lower_name] = (name, value)\n            else:\n                # Keep old position, just update spelling/value\n                result._store[lower_name] = (name, value)\n    \n    return result",
+  "status": "paused",
+  "stop": "no_progress",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00477117,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 52189,
+    "tokens_in": 34669,
+    "tokens_out": 17520,
+    "truncated_outputs": 0
+  }
+}

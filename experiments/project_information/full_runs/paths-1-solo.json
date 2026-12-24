@@ -1,0 +1,56 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "columns.py": "from escaping import escape, unescape\n\ndef pack(xs):\n    \"\"\"Pack a list of strings into a slash-separated string of escaped fields.\"\"\"\n    # Empty list maps to empty string\n    if not xs:\n        return \"\"\n    # Each field is escaped, then prefixed with '/'\n    # The first field does not need an extra leading slash? The spec says \"concatenate slash-prefixed escaped fields\"\n    # Example: pack([\"a/b\", \"~\"]) should equal \"/a~1b/~0\"\n    # So we escape each field, then join with '/'? Actually \"slash-prefixed escaped fields\" means each field is prefixed with '/' and then the escaped field.\n    # But the example: fields [\"a/b\", \"~\"] -> escaped [\"a~1b\", \"~0\"] -> slash-prefixed [\" /a~1b\", \"/~0\"]? That would give \"/a~1b/~0\" if we join without extra slash? Let's compute:\n    # If we prefix each field with '/', we get \"/a~1b\" and \"/~0\". Concatenating them gives \"/a~1b/~0\". That matches.\n    # So pack = '/' + escaped(field1) + '/' + escaped(field2) + ...? Actually concatenation of slash-prefixed fields means each field is prefixed with '/' and then we concatenate them in order.\n    # So result = ''.join(f'/{escape(x)}' for x in xs)\n    # But for empty list, we return empty string.\n    return ''.join(f'/{escape(x)}' for x in xs)\n\ndef unpack(s):\n    \"\"\"Unpack a slash-separated string of escaped fields into a list of strings.\"\"\"\n    # Split by '/' but careful: the string starts with '/'? The packed string always starts with '/' because first field is slash-prefixed.\n    # Example: \"/a~1b/~0\" splits into ['', 'a~1b', '~0'] if we split by '/'. We need to skip the empty first element.\n    # Actually the format is: '/' + escaped(field1) + '/' + escaped(field2) + ... So splitting by '/' yields ['', escaped(field1), escaped(field2), ...]\n    # So we can split by '/' and ignore the first empty element.\n    if s == \"\":\n        return []\n    parts = s.split('/')\n    # parts[0] should be empty because string starts with '/', e.g., \"/a~1b\" -> ['', 'a~1b']\n    # So we take parts[1:] and unescape each.\n    return [unescape(p) for p in parts[1:]]\n\ndef single(s):\n    \"\"\"Return unpack(pack([s]))[0].\"\"\"\n    return unpack(pack([s]))[0]",
+    "escaping.py": "def escape(s: str) -> str:\n    \"\"\"Escape a single field: replace ~ with ~0 and / with ~1.\"\"\"\n    # Replace ~ with ~0 first, then / with ~1 to avoid double escaping\n    # Since ~0 does not contain ~ or /, order matters: replace ~ first\n    return s.replace('~', '~0').replace('/', '~1')\n\ndef unescape(s: str) -> str:\n    \"\"\"Inverse of escape: replace ~0 with ~ and ~1 with /.\"\"\"\n    # Replace ~1 first because ~1 could appear as part of ~0? No, ~0 does not contain 1 as a tilde sequence.\n    # Actually ~0 is two chars: '~' '0', ~1 is two chars: '~' '1'.\n    # We need to replace ~1 with / and ~0 with ~.\n    # Since ~1 and ~0 are distinct, we can replace ~1 first then ~0, or vice versa? \n    # If we replace ~1 first, then ~0 remains unchanged because it doesn't contain '1' after tilde? \n    # Example: \"~0\" -> if we replace ~1 first, it stays \"~0\". Then replace ~0 with \"~\". That works.\n    # If we replace ~0 first, \"~0\" becomes \"~\", then \"~1\" would become \"/\". That also works.\n    # However, we must ensure that we don't replace substrings like \"~01\" incorrectly.\n    # The spec says replace ~ with ~0 and / with ~1. So the inverse should replace ~0 with ~ and ~1 with /.\n    # We'll do a simple replace: first replace ~1 with /, then ~0 with ~.\n    # Because ~1 appears as two chars, and ~0 also two chars, and they don't overlap.\n    return s.replace('~1', '/').replace('~0', '~')"
+  },
+  "arm": "solo",
+  "case": "paths",
+  "domain": "project",
+  "events": [],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 20.683,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 21904,
+    "calls": 11,
+    "cost": 0.00203745,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 48251,
+    "tokens_in": 46828,
+    "tokens_out": 1423
+  }
+}

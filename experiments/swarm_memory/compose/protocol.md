@@ -1,0 +1,3 @@
+# Follow-up with typed composition
+
+After pilot 1. New inputs, targets and hidden cases. The three arms all use the same adapter. The harness binds total to unit exactly once and asks for a transformation of already normalized data. Unit checks and integration remain mandatory. No memory, positive memory, positive plus counterexamples. One calibration then four tasks per family, 12 evaluation tasks. Identical limits and sharing rules as in pilot 1. Up to 156 physical generations and USD 0.234. Compare within this cohort only. No causal comparison with the first cohort. Primary metric is public and hidden success per task, paired by arm. The score driver also checks original unit on held-out examples.

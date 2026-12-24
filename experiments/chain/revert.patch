@@ -1,0 +1,674 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -823,7 +823,2 @@
+                     ws.swarm_receipt = lambda: swarm_search.project.receipt(swarm_search)
+-        chain = None
+-        if (swarm_search and swarm_search.hierarchy and swarm_search.joint.collective.control
+-                and self.config.get('swarm_chain', True) is True and execution == 'auto'):
+-            from src.harness.chain import RecoveryChain
+-            chain = RecoveryChain(graph, swarm_search)
+         invalid_responses = 0
+@@ -843,5 +838,2 @@
+         failed_checks: set[str] = set(saved.get("failed_checks", [])) & set(ws.checks) if resume else set()
+-        if chain and resume:
+-            chain.invalidate(failed_checks, failed=True)
+-            chain.invalidate(saved.get('chain_pending', []))
+         _atomic(directory / "0.json", json.dumps({"task": query}, ensure_ascii=False, indent=2))
+@@ -874,3 +866,2 @@
+                     "notes": notes, "phase": phase, "status": status, "changed": sorted(ws.changed), "revision": ws.revision, "pending_action": pending_action,
+-                    "chain_pending": sorted(chain.pending) if chain else [],
+                     "failed_checks": sorted(failed_checks), "checks":ws.checks, "seen_context": sorted(self.seen_context),
+@@ -984,4 +975,2 @@
+             if lost:
+-                if chain:
+-                    chain.invalidate(lost)
+                 ws.passed.difference_update(lost)
+@@ -1203,4 +1192,2 @@
+             if graph and 'read' in offered and execution == 'auto' and not context['verified']:
+-                if chain and chain.pending:
+-                    context['dependency_recovery'] = chain.packet()
+                 graph_packet = graph.packet(query + ' ' + ' '.join(plan))
+@@ -1361,20 +1348,2 @@
+                                 pass  # The current scope or repetition guard vetoed it.
+-            if (chain and chain.pending and execution == 'auto' and not receipt_only
+-                    and self.turn_schema is Turn and self.planning == 'adaptive'
+-                    and hitl.full_auto() and not hitl.is_plan() and not ws.browser_runtime
+-                    and {'read','check'} <= main_mind.tools and 'check' in effective_tools
+-                    and not (self.control.pending or self.control.version() or main_mind.override
+-                             or interrupted_operation or pending_review or pending_operation
+-                             or main_mind.needs_followup or main_mind.inbox or self.control.pause
+-                             or steer_gap or ws.attention.pending() or completion_blockers
+-                             or context['pending_proposals'] or stale)):
+-                rerun = chain.next_check(read_hashes, query, self.control.version())
+-                if rerun in initial_checks and rerun in missing_checks:
+-                    try:
+-                        mandatory_check = turn_schema.model_validate({
+-                            'action':'tool', 'tool':'check', 'args':{'name':rerun}})
+-                    except ValueError:
+-                        pass
+-                    else:
+-                        chain.schedule(rerun)
+             if (swarm_search and swarm_search.recursive and execution == 'auto'
+@@ -1482,3 +1451,3 @@
+                 elif mandatory_check is not None:
+-                    supervisor.event('main', 'mandatory-check', turn.args['name'])
++                    supervisor.event('main', 'mandatory-check', missing_checks[0])
+                 elif orchestration:
+@@ -2078,4 +2047,2 @@
+                                             if swarm_search.reference_unavailable() else 'unresolved-disagreement')
+-                if chain and turn.tool == 'check' and (not result.get('ok') or not result.get('swarm_disputed')):
+-                    chain.observe(turn.args.get('name'), result)
+                 if main_mind:
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -262,3 +262,3 @@
+             from src.harness.integration_contract import diagnostic
+-            from src.harness.representation_runtime import challenge, failure
++            from src.harness.representation_runtime import challenge, DIAGNOSTIC
+             path = pending[0]
+@@ -281,8 +281,3 @@
+                     return {**result, "ok": False, "swarm_disputed": True,
+-                            "output": warning or failure(self, name)}
+-                if outcome is None and any(code in getattr(self, "law_types", {})
+-                        for code in self.representations.get(name, (None, ()))[1]):
+-                    self.record("law-unavailable", check=name)
+-                    result = {**result, "swarm_disputed": True,
+-                              "output": str(result.get("output", "")) + "\nIndependent check unavailable. No reusable evidence."}
++                            "output": warning or DIAGNOSTIC}
+                 if self.disputed(path, digest):
+@@ -608,3 +603,3 @@
+             if self.stage_preview and name in self.representations and result.get('ok') is True:
+-                from src.harness.representation_runtime import challenge, failure
++                from src.harness.representation_runtime import challenge, DIAGNOSTIC
+                 outcome = await challenge(self, name, self.path, artifact, actor)
+@@ -612,3 +607,3 @@
+                     # Do not reward an incompatible candidate on its public panel.
+-                    result = {'ok': False, 'exit_code': 1, 'output': failure(self, name)}
++                    result = {'ok': False, 'exit_code': 1, 'output': DIAGNOSTIC}
+             if self.evidence and self.evidence.ledger:
+--- a/src/harness/chain.py
++++ /dev/null
+@@ -1,119 +0,0 @@
+-"""Rebuild revoked DAG receipts through the normal owner check path."""
+-
+-
+-class RecoveryChain:
+-    def __init__(self, graph, search):
+-        self.graph = graph
+-        self.search = search
+-        self.pending = set()
+-        self.blocked = {}
+-        self.scheduled = {}
+-        self.needs = {k: set(spec["needs"]) for k, spec in graph.plan.items()}
+-        self.capture()
+-
+-    def capture(self):
+-        # graph.end can physically remove descendants. Keep the edges before
+-        # that happens, including dependencies inferred from module imports.
+-        rows = getattr(self.graph, "nodes", ())
+-        index = {n["id"]: n["name"] for n in rows}
+-        for n in rows:
+-            name = n["name"]
+-            if name in self.needs:
+-                self.needs[name] = set(self.graph.plan[name]["needs"]) | {
+-                    index[key]
+-                    for key in n["needs"]
+-                    if index.get(key) in self.needs and index[key] != name
+-                }
+-
+-    def closure(self, roots, *, upstream=False):
+-        result = set(roots)
+-        while True:
+-            size = len(result)
+-            for k, deps in self.needs.items():
+-                if upstream and k in result:
+-                    result.update(deps)
+-                elif not upstream and result.intersection(deps):
+-                    result.add(k)
+-            if len(result) == size:
+-                return result
+-
+-    def invalidate(self, names, *, failed=False):
+-        graph = self.graph
+-        roots = set(names).intersection(graph.plan)
+-        if not roots:
+-            return
+-        affected = self.closure(roots)
+-        self.pending.update(affected)
+-        graph.ws.passed.difference_update(affected)
+-        graph.ws.verified_revision = -1
+-        self.search.attempted.difference_update(affected)
+-        if failed:
+-            self.blocked.update(dict.fromkeys(roots, graph.ws.revision))
+-        self.search.record(
+-            "chain-invalidate",
+-            roots=sorted(roots),
+-            failed=failed,
+-            affected=[k for k in graph.plan if k in affected],
+-        )
+-
+-    def observe(self, name, result):
+-        g = self.graph
+-        self.capture()
+-        if name not in g.plan:
+-            return
+-        if result.get("ok") is False or (
+-            name in self.pending and self.pending.intersection(self.needs[name])
+-        ):
+-            self.invalidate([name], failed=True)
+-            return
+-        if name not in self.pending:
+-            return
+-        key = g.observed.get(name)
+-        if (
+-            result.get("ok") is True
+-            and name in g.ws.passed
+-            and key
+-            and key[0] == g.ws.revision
+-            and key[1] in g.valid()
+-        ):
+-            self.pending.remove(name)
+-            self.blocked.pop(name, None)
+-            self.search.record("chain-restored", check=name)
+-        else:
+-            self.invalidate([name], failed=True)
+-
+-    def packet(self):
+-        plan = self.graph.plan
+-        return {
+-            "recheck": [k for k in plan if k in self.pending],
+-            "repair_before_retry": [
+-                k for k in plan if self.blocked.get(k) == self.graph.ws.revision
+-            ],
+-        }
+-
+-    def next_check(self, reads, task, steering):
+-        g = self.graph
+-        if g.damaged or not self.pending:
+-            return
+-        active = g._active(g.valid())
+-        # Expand upstream for a missing prerequisite, including a shared ancestor
+-        # lost while rebuilding a second branch. Never manufacture a pass.
+-        missing = (
+-            self.closure(self.pending, upstream=True) - active.keys() - self.pending
+-        )
+-        if missing:
+-            self.invalidate(missing)
+-        for k in g.plan:
+-            if (
+-                k not in self.pending
+-                or self.blocked.get(k) == g.ws.revision
+-                or self.scheduled.get(k) == g.ws.revision
+-                or self.pending.intersection(self.needs[k])
+-            ):
+-                continue
+-            if g.begin({"name": k}, reads, task, steering):
+-                return k
+-
+-    def schedule(self, name):
+-        self.scheduled[name] = self.graph.ws.revision
+-        self.search.record("chain-recheck", check=name)
+--- a/src/harness/independent.py
++++ /dev/null
+@@ -1,149 +0,0 @@
+-"""Compile explicit public laws before seeing candidates. No eval or inferred vetoes."""
+-
+-import ast
+-import itertools
+-import operator
+-import re
+-
+-from src.security.sensitive import guard_text
+-
+-from .representation_check import _example, _identifier
+-
+-_OPS = {
+-    ast.Add: operator.add,
+-    ast.Sub: operator.sub,
+-    ast.Mult: operator.mul,
+-    ast.FloorDiv: operator.floordiv,
+-    ast.Mod: operator.mod,
+-}
+-
+-
+-def _integer(node, env):
+-    if isinstance(node, ast.Name) and node.id in env:
+-        value = env[node.id]
+-    elif isinstance(node, ast.Constant) and type(node.value) is int:
+-        value = node.value
+-    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+-        value = -_integer(node.operand, env)
+-    elif isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+-        value = _OPS[type(node.op)](_integer(node.left, env), _integer(node.right, env))
+-    else:
+-        raise ValueError
+-    if value.bit_length() > 48:
+-        raise ValueError
+-    return value
+-
+-
+-def _reference(name, lines, examples):
+-    matches = [
+-        m
+-        for line in lines
+-        if (
+-            m := re.fullmatch(
+-                rf"For all integers? ([A-Za-z, ]+), {name}\(([A-Za-z, ]+)\) = ([A-Za-z0-9 +*/%()-]+)",
+-                line,
+-            )
+-        )
+-    ]
+-    if len(matches) != 1:
+-        return
+-    variables, params, expr = matches[0].groups()
+-    keys = [k.strip() for k in params.split(",")]
+-    if (
+-        len(keys) not in (1, 2)
+-        or len(set(keys)) != len(keys)
+-        or not all(_identifier(k) for k in keys)
+-        or keys != [k.strip() for k in variables.split(",")]
+-        or len(expr) > 160
+-    ):
+-        return
+-    try:
+-        tree = ast.parse(expr.strip(), mode="eval").body
+-        if sum(1 for _ in ast.walk(tree)) > 40:
+-            return
+-
+-        def reference(args):
+-            return _integer(tree, dict(zip(keys, args, strict=True)))
+-
+-        # A conflicting public witness means the contract is ambiguous.
+-        seen = set()
+-        for args, _, suffix, op, expected in examples:
+-            values = tuple(ast.literal_eval(a) for a in args)
+-            if (
+-                suffix
+-                or op != "=="
+-                or any(type(v) is not int for v in values)
+-                or reference(values) != ast.literal_eval(expected)
+-            ):
+-                return
+-            seen.add(values)
+-        cases = [
+-            (args, reference(args))
+-            for args in itertools.product((0, 1, -1, 2, -3, 11), repeat=len(keys))
+-            if args not in seen
+-        ]
+-    except (ValueError, SyntaxError, ArithmeticError, RecursionError, TypeError):
+-        return
+-    if cases:
+-        return (
+-            f"for _args, _expected in {cases!r}:\n"
+-            "    if _subject(*_args) != _expected:\n"
+-            "        raise AssertionError('integer equation')\n"
+-        )
+-
+-
+-def laws(path, task, rows):
+-    if (
+-        not isinstance(task, str)
+-        or len(task) > 16000
+-        or not path.endswith(".py")
+-        or not _identifier(path[:-3])
+-    ):
+-        return {}
+-    name = path[:-3]
+-    lines = [line.strip().removesuffix(".") for line in task.splitlines()]
+-    examples = [e for row in rows[:16] if (e := _example(row, name, name))]
+-    checks = {}
+-    code = _reference(name, lines, examples)
+-    if code:
+-        checks["integer equation"] = code
+-    pure = f"{name} must not mutate its inputs" in lines or bool(
+-        re.search(r"(?:^|[.!]\s+|\n)(?:Never|Do not) mutate inputs(?:[.!]|$)", task)
+-    )
+-    # Require an affirmative clause. Never infer a property from a sample.
+-    for args, seq, suffix, op, expected in examples:
+-        if any(a.startswith("iter(") for a in args):
+-            continue
+-        if pure and any(a.startswith(("[", "{")) for a in args):
+-            checks.setdefault(
+-                "input preservation",
+-                (
+-                    f"_args = [{', '.join(args)}]\n_before = repr(_args)\n"
+-                    "_subject(*_args)\nif repr(_args) != _before:\n"
+-                    "    raise AssertionError('input changed')\n"
+-                ),
+-            )
+-        if (
+-            len(args) != 1
+-            or 0 not in seq
+-            or f"{name} is permutation invariant" not in lines
+-        ):
+-            continue
+-        values = ast.literal_eval(args[0])
+-        variants = [v for v in (values[::-1], values[1:] + values[:1]) if v != values]
+-        if variants:
+-            checks.setdefault(
+-                "permutation invariance",
+-                "".join(
+-                    f"if not (_subject({v!r}){suffix} {op} {expected}):\n"
+-                    "    raise AssertionError('order changed result')\n"
+-                    for v in variants
+-                ),
+-            )
+-    out = {}
+-    for kind, body in checks.items():
+-        code = f"from {name} import {name} as _subject\n" + body
+-        if len(code.encode()) <= 4096:
+-            guard_text(code)
+-            out[code] = kind
+-    return out
+--- a/src/harness/peer_sequence.py
++++ /dev/null
+@@ -1,107 +0,0 @@
+-"""Evaluate the first sibling before allocating the second single-slot request."""
+-
+-from dataclasses import replace
+-
+-from .collective_policy import residual
+-from .peer_examples import public_delta
+-
+-
+-def eligible(controller, search, jobs):
+-    if len(jobs) != 2 or not controller._addressed():
+-        return False
+-    scheduler = search.o.scheduler
+-    return (
+-        search.o.harness.config.get("swarm_chain", True) is True
+-        and getattr(scheduler, "slot_limit", 0) == 1
+-        and not getattr(getattr(scheduler, "harnesses", None), "enabled", False)
+-        and not search.o.control.version()
+-        and not search.o.control.pending
+-        and search.joint.collective.control
+-    )
+-
+-
+-def witness(controller, donor):
+-    """Distinguish solved, broken and remaining public cases without copying a draft."""
+-    feedback = controller.feedback
+-    if not donor or not controller.shareable(donor.actor):
+-        return None
+-    remaining = residual(feedback, donor)
+-    if not remaining:
+-        return None
+-    search = feedback.search
+-    name = search.checks[0]
+-    original = feedback.ledger.baseline[name].failed
+-    fixed = original - remaining
+-    broken = remaining - original
+-    # Prefer a concrete outstanding challenge. The example is evidence of a
+-    # requirement, never of the correctness of the sibling's implementation.
+-    example = public_delta(search, name, remaining, fixed)
+-    if not example and not fixed and not broken:
+-        return None
+-    return dict(
+-        actor=donor.actor,
+-        remaining=len(remaining),
+-        fixed=len(fixed),
+-        regressions=len(broken),
+-        **example,
+-    )
+-
+-
+-async def sequential(controller, search, jobs, run):
+-    first = await run(jobs[0])
+-    if not search.current():
+-        return None
+-    if first and first.passed and controller.shareable(first.actor):
+-        search.record("peer-saved", actor=first.actor)
+-        return [first, None]
+-    job = jobs[1]
+-    issues = job.context.get("possible_issues", {})
+-    trial = None
+-    channel = search.joint.collective.context
+-    card = None
+-    if (
+-        controller.lattice.ceiling & 1
+-        and "peer_evidence" not in issues
+-        and not search.o.control.pending
+-        and not search.o.control.version()
+-        and search.o.harness.config.get("swarm_sequential_peer", True) is True
+-    ):
+-        card = witness(controller, first)
+-    start = len(search.trace)
+-    if card:
+-        trial, send = channel.assign("peer_evidence")
+-        if send:
+-            job = replace(
+-                job,
+-                context={
+-                    **job.context,
+-                    "possible_issues": {**issues, "peer_evidence": card},
+-                },
+-            )
+-            # This packet was assigned after pricing. Do not reward the old lattice.
+-            controller.decision = None
+-    search.record("peer-window", offered=bool(card))
+-    try:
+-        second = await run(job)
+-    except BaseException:
+-        if trial is not None:
+-            channel.pending.pop(trial, None)
+-        raise
+-    if trial is not None:
+-        if (
+-            not search.current()
+-            or not controller.shareable(first.actor)
+-            or (second and not controller.shareable(second.actor))
+-        ):
+-            channel.pending.pop(trial, None)
+-            return None
+-        delivered = any(
+-            second is not None
+-            and e.get("actor") == second.actor
+-            and e["kind"] == "exchange-input"
+-            and e["edge"] == "peer_evidence"
+-            and e["source"] == first.actor
+-            for e in search.trace[start:]
+-        )
+-        channel.close(trial, delivered, bool(second and second.passed))
+-    return [first, second]
+--- a/src/harness/recursive.py
++++ b/src/harness/recursive.py
+@@ -865,26 +865,8 @@
+         nonlocal isolated
+-        from .peer_sequence import eligible, sequential
+-
+-        async def batch(group):
+-            rows = await search.wave(
+-                [(j.role, j.instruction, j.context) for j in group],
+-                parent,
+-                profiles=[j.effort for j in group],
+-            )
+-            if rows is None or len(rows) != len(group) or not search.current():
+-                return None
+-            return [
+-                await evaluate(row["id"], row["result"].content) if row else None
+-                for row in rows
+-            ]
+-
+-        async def single(job):
+-            rows = await batch([job])
+-            return rows[0] if rows else None
+-
+-        if eligible(controller, search, jobs):
+-            results = await sequential(controller, search, jobs, single)
+-        else:
+-            results = await batch(jobs)
+-        if results is None or not search.current():
++        rows = await search.wave(
++            [(j.role, j.instruction, j.context) for j in jobs],
++            parent,
++            profiles=[j.effort for j in jobs],
++        )
++        if rows is None or len(rows) != len(jobs) or not search.current():
+             if getattr(router, "recovery", None):
+@@ -892,2 +874,6 @@
+             return None
++        results = [
++            await evaluate(row["id"], row["result"].content) if row else None
++            for row in rows
++        ]
+         if router:
+--- a/src/harness/representation_runtime.py
++++ b/src/harness/representation_runtime.py
+@@ -1,5 +1,4 @@
+-"""Compile supplementary probes from explicit laws and published examples."""
++"""Host-side supplemental checks. Only explicit public catalogues are eligible."""
+ 
+ import ast
+-import hashlib
+ import sys
+@@ -26,11 +25,7 @@
+         catalog = cfg.get("public_case_examples")
+-    from .independent import laws
+-
+-    search.law_types = {}
+-    search.law_errors = {}
+     if type(catalog) is not dict:
+-        catalog = {}
++        return {}
+     out = {}
+     for name, spec in search.hierarchy.graph.plan.items():
+-        rows = catalog.get(name, {})
++        rows = catalog.get(name)
+         if len(spec["outputs"]) != 1 or type(rows) is not dict:
+@@ -39,6 +34,2 @@
+         codes = derive_checks(path, task, list(rows.values())[:16], limit=2)
+-        if cfg.get("swarm_chain", True) is True:
+-            independent = laws(path, task, list(rows.values())[:16])
+-            search.law_types.update(independent)
+-            codes = tuple(independent) + codes
+         if codes:
+@@ -48,61 +39,6 @@
+ 
+-def imports(search, name, tree):
+-    """Only copy explicitly needed Python outputs with currently valid receipts."""
+-    from .representation_check import _identifier
+-
+-    allowed = {"math", "itertools", "collections", "functools", "fractions"}
+-    names = set()
+-    for n in ast.walk(tree):
+-        if isinstance(n, ast.ImportFrom):
+-            if n.level or not n.module:
+-                return None
+-            names.add(n.module)
+-        elif isinstance(n, ast.Import):
+-            names.update(alias.name for alias in n.names)
+-    if not names - allowed:
+-        return {}
+-    if not getattr(search, "law_types", {}):
+-        return None
+-    graph = search.hierarchy.graph
+-    if graph.damaged:
+-        return None
+-    live = graph.valid()
+-    active = graph._active(live)
+-    spec = graph.plan[name]
+-    pending = list(spec["needs"])
+-    seen, modules = set(), {}
+-    while pending:
+-        k = pending.pop()
+-        if k in seen:
+-            continue
+-        seen.add(k)
+-        if k not in active:
+-            return None
+-        pending.extend(graph.plan[k]["needs"])
+-        for path in graph.plan[k]["outputs"]:
+-            if (
+-                not path.endswith(".py")
+-                or not _identifier(path[:-3])
+-                or path[:-3] in allowed
+-                or len(modules) >= 8
+-            ):
+-                return None
+-            file = graph.ws.path(path)
+-            if file != graph.ws.root / path or file.stat().st_size > 16000:
+-                return None
+-            data = file.read_bytes()
+-            if len(data) > 16000 or hashlib.sha256(data).hexdigest() != active[k][
+-                "files"
+-            ].get(path):
+-                return None
+-            modules[path] = data
+-    if any(n + ".py" not in modules for n in names - allowed):
+-        return None
+-    return modules
+-
+-
+-async def run_one(path, source, check, modules=None):
++async def run_one(path, source, check):
+     from src.coding.harness import Workspace
+ 
+-    # No workspace mount, credentials, or model-supplied test runner.
++    # No project files, credentials, or model-supplied test runner.
+     require_integrity()
+@@ -116,6 +52,2 @@
+         root = Path(d).resolve()
+-        for key, data in (modules or {}).items():
+-            if not key.endswith(".py") or not key[:-3].isidentifier() or key == path:
+-                return None
+-            (root / key).write_bytes(data)
+         (root / path).write_text(source)
+@@ -138,3 +70,3 @@
+ async def challenge(search, name, path, source, actor):
+-    """Probe only self-contained modules or attested dependency snapshots. No new permissions."""
++    """Probe only self-contained modules and usable snapshots. No new permissions."""
+     pair = search.representations.get(name)
+@@ -147,10 +79,5 @@
+         return None
+-    try:
+-        modules = imports(search, name, tree)
+-    except (OSError, ValueError, KeyError):
+-        return None
+-    if modules is None:
++    if any(isinstance(n, (ast.Import, ast.ImportFrom)) for n in ast.walk(tree)):
+         return None
+     for i, check in enumerate(pair[1]):
+-        law = getattr(search, "law_types", {}).get(check)
+         if not hitl.full_auto() or hitl.is_plan():
+@@ -162,11 +89,3 @@
+         search.rep_left -= 1
+-        result = await control.call(
+-            lambda check=check: run_one(path, source, check, modules)
+-        )
+-        if modules:
+-            try:
+-                if imports(search, name, tree) != modules:
+-                    return None
+-            except (OSError, ValueError, KeyError):
+-                return None
++        result = await control.call(lambda check=check: run_one(path, source, check))
+         if control.version() or control.pending:
+@@ -174,25 +93,7 @@
+         search.record(
+-            "representation-probe",
+-            check=name,
+-            actor=actor,
+-            index=i,
+-            consistent=result,
+-            law=law,
++            "representation-probe", check=name, actor=actor, index=i, consistent=result
+         )
+-        if result is False:
+-            if hasattr(search, "law_errors"):
+-                search.law_errors[name] = law
+-            return False
+-        if result is None:
+-            return None
++        if result is not True:
++            return result
+     return True
+-
+-
+-def failure(search, name):
+-    law = getattr(search, "law_errors", {}).get(name)
+-    return (
+-        f"Independent check failed: {law}. Revisit the declared contract."
+-        if law
+-        else DIAGNOSTIC
+-    )
+ 

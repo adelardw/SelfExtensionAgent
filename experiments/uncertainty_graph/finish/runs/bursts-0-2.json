@@ -1,0 +1,501 @@
+{
+  "job": [
+    "bursts",
+    0,
+    2
+  ],
+  "answer": {
+    "peaks": "def peak(xs):\n    if not xs:\n        return 0\n    max_so_far = current_max = xs[0]\n    for x in xs[1:]:\n        current_max += x\n        if current_max > max_so_far:\n            max_so_far = current_max\n        if current_max < 0:\n            current_max = 0\n    return max_so_far",
+    "ring": "from peaks import peak\n\ndef circular(xs):\n    if not xs:\n        return 0\n    n = len(xs)\n    total_sum = sum(xs)\n    \n    # Case 1: Max subarray is entirely within a linear segment\n    max_linear = peak(xs)\n    \n    # Case 2: Max subarray wraps around (complement is minimum subarray in the middle)\n    # Compute minimum subarray using negated values\n    min_subarray = peak([-x for x in xs]) * -1\n    \n    max_circular = total_sum - min_subarray\n    \n    # The answer is the maximum of the two cases\n    # However, we must ensure that the circular case doesn't select an empty subarray\n    # which would correspond to taking the entire array as the \"middle\" part.\n    # If all numbers are negative, max_linear will be the largest single element (closest to 0),\n    # and max_circular might incorrectly suggest 0 (empty) or a very small number.\n    # We need to handle the case where the best solution is actually just a single element.\n    \n    # Special handling: if all numbers are negative, the answer should be the maximum single element\n    # (which is what peak returns). In this case, max_circular could be wrong.\n    # Check if max_linear is less than or equal to the maximum possible single element\n    # Actually, peak already handles all-negative correctly by returning the max single element.\n    # The issue is when max_circular < max_linear but max_circular represents an invalid wrap-around.\n    # This happens when the \"minimum subarray\" is the entire array, meaning we'd take nothing.\n    # But since we require non-empty, we should only consider max_circular if it's valid.\n    # A wrap-around subarray is valid if the minimum subarray is NOT the entire array.\n    # The minimum subarray is the entire array iff all elements are positive (min subarray = whole array).\n    # Wait, that's not right. Let's reconsider.\n    \n    # If all elements are positive: min_subarray = total_sum (entire array), so max_circular = 0\n    # But peak would return total_sum, which is correct.\n    # So we should return max(max_linear, max_circular) but ensure max_circular is valid.\n    # max_circular is valid if there exists a non-empty subarray that wraps around.\n    # This is always true unless n=1, in which case wrap-around doesn't make sense.\n    # For n > 1, wrap-around is always possible.\n    # However, if the computed max_circular corresponds to taking the entire array as the \"gap\",\n    # then the result is 0, which is only valid if the input is empty (but we handled that).\n    # Since we require non-empty, and 0 is only returned for empty input, we need to be careful.\n    # Actually, the problem states \"zero for empty only\", meaning if input is non-empty, return > 0? \n    # No, it means return 0 only if the input list is empty. If input is non-empty but all negatives,\n    # we should return the max single element (which is negative).\n    \n    # Let's re-examine: if all numbers are negative, peak returns the max single element (negative).\n    # min_subarray (of negated) would be the sum of all (since all negated are positive), so min_subarray = total_sum.\n    # Then max_circular = total_sum - total_sum = 0.\n    # But 0 is not correct; we should return the max single element.\n    # So we need to check if max_circular is actually a valid wrap-around.\n    # It's valid if the minimum subarray is not the entire array.\n    # How do we know if min_subarray is the entire array?\n    # If all elements are positive, then the minimum subarray IS the entire array.\n    # But if some elements are negative, the minimum subarray won't be the entire array.\n    # Actually, let's think differently.\n    # The wrap-around case gives us a candidate answer. We should only use it if it's better than max_linear.\n    # But we also need to ensure it's a valid non-empty subarray.\n    # The only time max_circular could be invalid is when it equals 0 and the input is non-empty with all negatives.\n    # In that case, max_linear (the max single element) is the correct answer.\n    # So we can simply return max(max_linear, max_circular) EXCEPT when max_circular == 0 and max_linear < 0.\n    # But wait, if max_linear < 0 and max_circular == 0, then max(max_linear, max_circular) = 0, which is wrong.\n    # So we need: if max_circular == 0 and max_linear < 0, return max_linear.\n    # Otherwise, return max(max_linear, max_circular).\n    \n    # Actually, there's a simpler approach: the wrap-around case is only valid if the minimum subarray\n    # is not the entire array. The minimum subarray is the entire array if and only if all elements are positive.\n    # But even then, if all elements are positive, max_linear = total_sum, and max_circular = 0, so max_linear wins.\n    # The problematic case is when all elements are negative: max_linear = max single element (negative),\n    # min_subarray = total_sum (all negated are positive, so min subarray is entire array),\n    # max_circular = 0, which is wrong.\n    # So the fix is: if max_circular == 0 and max_linear < 0, return max_linear.\n    # But actually, we can just compute both and take the max, but ensure we don't pick 0 when it's not valid.\n    # A cleaner approach: the circular max is valid if there's at least one negative number OR if n > 1 and not all positive.\n    # Actually, let's just implement the standard algorithm properly.\n    \n    # Standard algorithm for circular max subarray:\n    # 1. Find max subarray in linear case (using Kadane's)\n    # 2. Find min subarray in linear case (using modified Kadane's on negated array)\n    # 3. Circular max = total_sum - min_subarray\n    # 4. Answer = max(linear_max, circular_max)\n    # BUT: if all numbers are negative, circular_max will be 0 (invalid), so we should return linear_max.\n    # How to detect all negative? If linear_max < 0, then all numbers are negative.\n    # In that case, return linear_max.\n    # Otherwise, return max(linear_max, circular_max).\n    \n    if max_linear < 0:\n        return max_linear\n    else:\n        return max(max_linear, max_circular)\n"
+  },
+  "error": "",
+  "seconds": 23.273040457861498,
+  "status": "paused",
+  "admitted": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 14,
+    "tokens_in": 29782,
+    "tokens_out": 3506,
+    "tokens": 33288,
+    "model": "qwen/qwen3.5-9b",
+    "provider": "openrouter",
+    "cost": 0.00294537,
+    "cost_estimated": false,
+    "cached_tokens": 1664,
+    "endpoints_used": {
+      "PrimeIntellect": 12,
+      "Darkbloom": 1,
+      "SiliconFlow": 1
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 14,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 1941,
+      "completion_tokens": 61,
+      "reasoning_tokens": 0,
+      "visible_chars": 225,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "passed": [
+    "peaks"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "peaks",
+        "owner": "main",
+        "outputs": [
+          "peaks.py"
+        ],
+        "needs": [],
+        "state": "pending",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "ring",
+        "owner": "main",
+        "outputs": [
+          "ring.py"
+        ],
+        "needs": [],
+        "state": "failed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "owner": "main",
+        "outputs": [
+          "test_ring.py"
+        ],
+        "state": "unmapped",
+        "check": null,
+        "origin": "plan",
+        "revision": 2
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "peaks",
+          "ring"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "peaks"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "peaks",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "ring"
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 3
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 4
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "peaks",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "ring",
+        "passed": false,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 2,
+        "step": 7
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 2,
+        "step": 8
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 2,
+        "step": 9
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 10
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 11
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 12
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 13
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 14,
+      "tokens_in": 29782,
+      "tokens_out": 3506,
+      "tokens": 33288,
+      "model": "qwen/qwen3.5-9b",
+      "provider": "openrouter",
+      "cost": 0.00294537,
+      "cost_estimated": false,
+      "cached_tokens": 1664,
+      "endpoints_used": {
+        "PrimeIntellect": 12,
+        "Darkbloom": 1,
+        "SiliconFlow": 1
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 14,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 1941,
+        "completion_tokens": 61,
+        "reasoning_tokens": 0,
+        "visible_chars": 225,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 33288
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": true,
+      "swarm_panel_errors": 1
+    },
+    "edges": [
+      {
+        "kind": "exchange-input",
+        "actor": "mind-3",
+        "source": "main",
+        "edge": "parent_evidence",
+        "fact_digest": "8e4d4611a063dba623d272ed3094741a7f9da924d672d0a192ca56b90ddc46a2",
+        "fact_bytes": 63,
+        "revision": 1,
+        "generation": 0,
+        "returned": true
+      },
+      {
+        "kind": "exchange-input",
+        "actor": "mind-4",
+        "source": "main",
+        "edge": "parent_evidence",
+        "fact_digest": "8e4d4611a063dba623d272ed3094741a7f9da924d672d0a192ca56b90ddc46a2",
+        "fact_bytes": 63,
+        "revision": 1,
+        "generation": 0,
+        "returned": true
+      }
+    ],
+    "claims": [],
+    "prepared_edges": 2,
+    "returned_edges": 2,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "unverified",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "repair-symptom",
+    "marginal",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "marginal-worker",
+    "graph-menu",
+    "recovery-choice",
+    "hypothesis-assigned",
+    "joint-plan",
+    "diverse-plan",
+    "graph-dispatch",
+    "delivery",
+    "branch",
+    "joint-cap",
+    "draft-channel",
+    "branch-return",
+    "stage-source",
+    "preview",
+    "repair-symptom",
+    "repair-delta",
+    "hypothesis-result",
+    "graph-credit",
+    "joint-outcome",
+    "joint-outcome",
+    "recovery-result",
+    "marginal",
+    "recovery-stall",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "graph-menu",
+    "recovery-choice",
+    "hypothesis-assigned",
+    "joint-plan",
+    "diverse-plan",
+    "graph-dispatch",
+    "delivery",
+    "branch",
+    "draft-channel",
+    "branch-return",
+    "stage-source",
+    "diverse-checks",
+    "preview",
+    "recovery-choice",
+    "diverse-checks",
+    "joint-stability",
+    "repair-delta",
+    "hypothesis-result",
+    "graph-credit",
+    "joint-outcome",
+    "joint-outcome",
+    "recovery-result",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-group",
+    "recursive-lattice-result",
+    "recursive-return",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-group",
+    "recursive-lattice-result",
+    "hierarchy-nominee",
+    "selection",
+    "repair-feedback",
+    "repair-feedback",
+    "swarm-choice",
+    "draft-channel",
+    "swarm-choice",
+    "swarm-choice",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "branch-progress",
+    "preview",
+    "repair-symptom",
+    "marginal",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "marginal-worker",
+    "graph-menu",
+    "recovery-choice",
+    "branch-graph",
+    "joint-plan",
+    "diverse-plan",
+    "context-assignment",
+    "graph-dispatch",
+    "exchange-input",
+    "delivery",
+    "branch",
+    "joint-cap",
+    "draft-channel",
+    "branch-return",
+    "stage-source",
+    "branch-progress",
+    "preview",
+    "repair-symptom",
+    "repair-delta",
+    "context-endpoint",
+    "graph-credit",
+    "joint-outcome",
+    "joint-outcome",
+    "recovery-result",
+    "marginal",
+    "recovery-stall",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "graph-menu",
+    "recovery-choice",
+    "branch-graph",
+    "joint-plan",
+    "diverse-plan",
+    "context-assignment",
+    "graph-dispatch",
+    "exchange-input",
+    "delivery",
+    "branch",
+    "draft-channel",
+    "branch-return",
+    "stage-source",
+    "diverse-checks",
+    "branch-progress",
+    "preview",
+    "repair-symptom",
+    "repair-delta",
+    "context-endpoint",
+    "graph-credit",
+    "joint-outcome",
+    "joint-outcome",
+    "recovery-result",
+    "marginal",
+    "recovery-stall",
+    "recovery-choice",
+    "recursive-peer-market",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-group",
+    "recursive-lattice-result",
+    "recursive-return",
+    "recursive-peer-market",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-lattice-override",
+    "recursive-group",
+    "recursive-return",
+    "recursive-peer-market",
+    "recursive-lattice",
+    "recursive-topology",
+    "selection",
+    "chain-invalidate",
+    "repair-feedback",
+    "repair-feedback",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice"
+  ]
+}

@@ -1,0 +1,130 @@
+--- a/src/coding/model.py
++++ b/src/coding/model.py
+@@ -2,7 +2,6 @@
+ from __future__ import annotations
+ 
+ import json
+-from contextvars import ContextVar
+ import re
+ import asyncio
+ import time
+@@ -277,10 +276,6 @@
+                          '; checkpoint retained. Adjust reasoning/output allocation within the total spend limit before resuming.')
+ 
+ 
+-# Per-task override for validated draft data only. Never change a shared model's config.
+-draft_text_transport = ContextVar("draft_text_transport", default=False)
+-
+-
+ class OpenRouterModel(LocalModel):
+     """Explicit cheap cloud profile. No local inference or model-name fallback."""
+     def __init__(self, config=None):
+@@ -439,15 +434,7 @@
+             if not self.ready:
+                 await self.prepare(client)
+             transport='tools' if native else response_transport(self.config,self.supported_parameters)
+-            soft_draft = False
+-            if (draft_text_transport.get() and not native
+-                    and self.config.get('structured_output','auto') == 'auto'):
+-                from .swarm_search import Draft, LineDraft
+-                from src.harness.compact_edit import Changes
+-                soft_draft = schema in (Draft, LineDraft, Changes)
+-                if soft_draft:
+-                    transport = 'text'
+-            structured_native=(not native and not soft_draft and self.config.get('action_protocol')=='tools'
++            structured_native=(not native and self.config.get('action_protocol')=='tools'
+                 and self.config.get('structured_output','auto')=='auto'
+                 and transport in {'text','json_object'} and 'tools' in (self.supported_parameters or [])
+                 and schema.model_json_schema().get('type')=='object')
+--- a/src/harness/continual.py
++++ b/src/harness/continual.py
+@@ -15,11 +15,10 @@
+ from pydantic import ValidationError
+ 
+ from src.coding.context import memory_items, memory_update
+-from src.coding.model import OpenRouterModel, OutputBudgetExceeded, draft_text_transport
++from src.coding.model import OutputBudgetExceeded
+ from src.security.sensitive import SecurityViolation
+ 
+ FORMATS = ("body", "lines", "patch")
+-WIRE = ("default-api", "text-api")
+ OUTCOMES = ("valid", "schema", "invalid", "truncated")
+ LIMIT = 128
+ HINTS = {
+@@ -59,7 +58,7 @@
+     def _validate(kind, choice, status):
+         if (
+             kind not in ("py", "lean", "worker-py", "worker-lean")
+-            or choice not in FORMATS + WIRE
++            or choice not in FORMATS
+             or status not in OUTCOMES
+         ):
+             raise ValueError("invalid format observation")
+@@ -70,27 +69,10 @@
+         self.rows = (self.rows + [row])[-LIMIT:]
+         self.pending = (self.pending + [row])[-LIMIT:]
+ 
+-    def prefer_text(self, kind):
+-        """Conservative switch. A good schema history never forces exploration."""
+-        recent = [r for r in self.rows if r["kind"] == kind and r["choice"] in WIRE][
+-            -32:
+-        ]
+-        counts = {
+-            wire: Counter(r["status"] for r in recent if r["choice"] == wire)
+-            for wire in WIRE
+-        }
+-        constrained, soft = (counts[k] for k in WIRE)
+-        bad = constrained["schema"] + constrained["invalid"]
+-        if bad < 2 or bad * 4 < constrained.total():
+-            return False
+-        return (1 + soft["valid"]) / (2 + soft.total()) + 0.1 >= (
+-            1 + constrained["valid"]
+-        ) / (2 + constrained.total()) or not soft
+-
+     def choose(self, kind, default="body", allowed=("body", "lines")):
+         if not allowed or any(c not in FORMATS for c in allowed):
+             raise ValueError("no admissible representation")
+-        rows = [r for r in self.rows if r["kind"] == kind and r["choice"] in FORMATS]
++        rows = [r for r in self.rows if r["kind"] == kind]
+         # Sample an untried interface only after ten comparable observations.
+         # This also permits recovery from a stale preference as the window rolls.
+         if len(rows) >= 10:
+@@ -131,12 +113,6 @@
+                 "max_output_tokens",
+             )
+         ]
+-        self.transport = (
+-            isinstance(host.model, OpenRouterModel)
+-            and cfg.get("structured_output", "auto") == "auto"
+-            and host.model.config.get("structured_output", "auto") == "auto"
+-            and cfg.get("swarm_adapt_transport", True) is True
+-        )
+         self.path = None
+         self.last = None
+         self.retry_used = False
+@@ -207,11 +183,6 @@
+         return result, reason
+ 
+     async def observe(self, call, kind, choice, chunk=None):
+-        wire = None
+-        if self.transport:
+-            wire = "text-api" if self.profile.prefer_text(kind) else "default-api"
+-            self.search.record("profile-transport", language=kind, selected=wire)
+-        token = draft_text_transport.set(wire == "text-api")
+         try:
+             answer = await call()
+         except SecurityViolation:
+@@ -227,13 +198,7 @@
+             if chunk is not None:
+                 self.last = (chunk, choice, status)
+             self.note(kind, choice, status)
+-            if wire:
+-                self.note(kind, wire, status)
+             raise
+-        finally:
+-            draft_text_transport.reset(token)
+-        if wire:
+-            self.note(kind, wire, "valid")
+         if chunk is not None:
+             self.last = None
+         self.note(kind, choice, "valid")

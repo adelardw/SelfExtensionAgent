@@ -1,0 +1,61 @@
+{
+  "calls": 1,
+  "checked": true,
+  "code": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit\n\ndef include(url, fields):\n    \"\"\"Return a new URL with query parameters updated according to Starlette's MultiDict.update semantics.\n\n    `url` is a starlette.datastructures.URL.\n    `fields` is a dict of query key -> value (values can be strings or numbers).\n    The update replaces existing keys, keeps blank values and duplicates of untouched keys,\n    and form-encodes the result.\n    \"\"\"\n    # Parse the current query string preserving order and blank values\n    query_pairs = parse_qsl(url.query, keep_blank_values=True)\n    # Apply the update: replace existing keys with the new value\n    # We need to preserve duplicates of untouched keys, so we first filter out keys that appear in fields\n    # but keep all occurrences of other keys.\n    # Build a dict of the new values for keys in fields (last value wins as per dict)\n    new_values = {k: str(v) for k, v in fields.items()}\n    # Iterate over parsed pairs and collect pairs for keys not in fields, and for keys in fields keep only the new value\n    # However, if a key appears multiple times in the original query and it is in fields, only the last occurrence should be replaced?\n    # Starlette MultiDict.update semantics: update replaces existing keys, duplicates of untouched keys are kept.\n    # So for keys in fields, we should replace all occurrences with the single new value.\n    # Therefore we can simply drop all original pairs with keys in fields and add the new pair.\n    # But we must preserve order: all untouched pairs keep their relative order, and the new pair should appear after the last occurrence?\n    # Simpler: reconstruct query by iterating pairs, skipping those whose key in fields, then append the new pair at the end.\n    # However, if the key already existed, the new value should replace it, not append duplicate.\n    # The reference says use parse_qsl and urlencode which keeps duplicates.\n    # We'll follow: drop all original pairs with keys in fields, then add one pair for each field key.\n    # Order: keep original order of untouched pairs, then append field pairs in the order they appear in fields? fields is dict (unordered).\n    # Use dict insertion order (Python 3.7+).\n    # Build list of pairs for untouched keys\n    untouched = []\n    for key, value in query_pairs:\n        if key in new_values:\n            continue\n        untouched.append((key, value))\n    # Add new pairs\n    new_pairs = [(k, new_values[k]) for k in new_values]\n    # Combine\n    all_pairs = untouched + new_pairs\n    # Encode\n    new_query = urlencode(all_pairs, doseq=False)  # values are strings, no need doseq\n    # Rebuild URL\n    # Use urlsplit to replace query\n    parts = urlsplit(str(url))\n    new_parts = parts._replace(query=new_query)\n    new_url = new_parts.geturl()\n    # Return as starlette URL\n    return URL(new_url)\n",
+  "cost": 0.00012696,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": true,
+  "offered": false,
+  "problems": [],
+  "public": true,
+  "search": {
+    "api_bytes": 407,
+    "caller": false,
+    "kind": "experiment-read"
+  },
+  "seconds": 6.759,
+  "sent": false,
+  "tokens": 1402,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "f82e082cae223cb434bebd7aa9d6c81012d1e21874085a11eaed16deb298003d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1332,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "kind": "experiment-panel",
+      "peers": 0,
+      "size": 15,
+      "split": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "c5790949368a919348f9971948024b8e0aa168435ebd9b276a877874c0d72cdc",
+      "kind": "preview",
+      "ok": true
+    }
+  ],
+  "truncations": 0
+}

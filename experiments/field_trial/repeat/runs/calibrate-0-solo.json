@@ -1,0 +1,48 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 2,
+    "failed_edit": 6,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Threshold curve computation for binary classification.\"\"\"\n\nfrom sklearn.utils.validation import check_consistent_length, _check_array\n\ndef curve(y, scores, weights):\n    \"\"\"Compute weighted F1 scores for different classification thresholds.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary integer ground truth labels (0 or 1).\n    scores : array-like of shape (n_samples,)\n        Finite real-valued scores for each sample.\n    weights : array-like of shape (n_samples,)\n        Positive float sample weights.\n\n    Returns\n    -------\n    distinct_scores : ndarray of shape (n_unique_scores,)\n        Distinct scores in decreasing order.\n    f1_scores : ndarray of shape (n_unique_scores,)\n        Corresponding weighted F1 scores.\n    \"\"\"\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    weights = np.asarray(weights)\n\n    check_consistent_length(y, scores, weights)\n    _check_array(weights, accept_sparse=False, ensure_2d=False)\n\n    # Ensure binary labels\n    if not np.all((y == 0) | (y == 1)):\n        raise ValueError(\"y must contain only binary values (0 or 1)\")\n\n    # Sort indices by scores in descending order\n    sort_idx = np.argsort(-scores)\n    sorted_y = y[sort_idx]\n    sorted_weights = weights[sort_idx]\n\n    # Find unique scores in decreasing order\n    unique_scores = np.unique(scores, return_index=True)[0][::-1]\n\n    # Compute cumulative sums for efficiency\n    cumsum_pos = np.cumsum(sorted_weights[sorted_y == 1])\n    cumsum_neg = np.cumsum(sorted_weights[sorted_y == 0])\n\n    f1_scores = np.empty(len(unique_scores), dtype=np.float64)\n\n    for i, threshold in enumerate(unique_scores):\n        # Find position where score >= threshold\n        pos_mask = scores >= threshold\n        neg_mask = ~pos_mask\n\n        tp = np.sum(weights[pos_mask] & (y == 1))\n        fp = np.sum(weights[neg_mask] & (y == 0))\n        fn = np.sum(weights[pos_mask] & (y == 0))\n        tn = np.sum(weights[neg_mask] & (y == 1))\n\n        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n\n        if precision + recall > 0:\n            f1 = 2 * precision * recall / (precision + recall)\n        else:\n            f1 = 0.0\n        f1_scores[i] = f1\n\n    return unique_scores, f1_scoresl)\n        else:\n            f1 = 0.0\n\n        f1_scores[i] = f1\n\n    return unique_scores, f1_scores\n\n\ndef cutoff(y, scores, weights):\n    \"\"\"Find the largest observed score attaining maximal F1.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary integer ground truth labels (0 or 1).\n    scores : array-like of shape (n_samples,)\n        Finite real-valued scores for each sample.\n    weights : array-like of shape (n_samples,)\n        Positive float sample weights.\n\n    Returns\n    -------\n    cutoff_score : float\n        The largest observed score attaining maximal F1.\n    \"\"\"\n    distinct_scores, f1_scores = curve(y, scores, weights)\n\n    max_f1 = np.max(f1_scores)\n    tolerance = 1e-12\n\n    # Find all scores within tolerance of max F1\n    best_indices = np.where(np.abs(f1_scores - max_f1) <= tolerance)[0]\n\n    # Return the largest score among those achieving max F1\n    return float(distinct_scores[best_indices[-1]])\n",
+  "arm": "solo",
+  "case": "calibrate",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "seconds": 42.487,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00424741,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 4560,
+    "tokens": 42841,
+    "tokens_in": 27693,
+    "tokens_out": 15148,
+    "truncated_outputs": 0
+  }
+}

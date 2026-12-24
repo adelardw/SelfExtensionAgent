@@ -1,0 +1,206 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 7,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 13848,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 6,
+    "estimated": 0,
+    "limit": 48000,
+    "main_calls": 3,
+    "main_floor": 3,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 34152,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00126884
+  },
+  "candidates": {
+    "95c8c193f21d8d8b97fa4907cacc00796dfe5d25e02f9fa297df25362d294e85": "\"\"\"\nAsof join positions utilities for finding previous matching rows.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom pandas import DataFrame, Index, Series\nfrom pandas.core.reshape.merge import merge_asof\n\n\ndef previous(\n    events: DataFrame,\n    queries: DataFrame,\n    lag: int,\n) -> np.ndarray:\n    \"\"\"\n    Find the latest strictly earlier event in the same group with time gap at most lag.\n\n    Parameters\n    ----------\n    events : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    queries : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    lag : int\n        Nonnegative integer representing maximum allowed time gap.\n\n    Returns\n    -------\n    np.ndarray\n        1D array of zero-based positional indices in events for each query.\n        Returns -1 if no matching event exists.\n    \"\"\"\n    # Handle empty frames\n    if len(events) == 0 or len(queries) == 0:\n        return np.empty(len(queries), dtype=np.intp)\n\n    # Add position column to events for tracking original positions\n    events_with_pos = events.copy()\n    events_with_pos[\"_pos\"] = range(len(events))\n\n    # Sort both dataframes by group and t for merge_asof\n    events_sorted = events_with_pos.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n    queries_sorted = queries.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Perform asof merge to find the latest event before each query\n    merged = merge_asof(\n        queries_sorted,\n        events_sorted,\n        left_on=\"t\",\n        right_on=\"t\",\n        left_by=\"group\",\n        right_by=\"group\",\n        direction=\"backward\",\n    )\n\n    # Filter to only include matches where the time gap is within lag\n    # and the event is strictly earlier than the query\n    result_indices = np.empty(len(queries), dtype=np.intp)\n\n    for i, (_, row) in enumerate(merged.iterrows()):\n        event_t = row[\"t_r\"]\n        query_t = row[\"t_l\"]\n        pos = row[\"_pos\"]\n        gap = query_t - event_t\n\n        # Check if strictly earlier and within lag\n        if gap > 0 and gap <= lag:\n            result_indices[i] = pos\n        else:\n            result_indices[i] = -1\n\n    # Reorder results to match original query order\n    # We need to track original query positions\n    queries_with_orig_idx = queries.copy()\n    queries_with_orig_idx[\"_orig_idx\"] = range(len(queries))\n\n    # Re-sort queries to match the sorted order used in merge\n    queries_for_merge = queries_with_orig_idx.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Map back to original order\n    result_map = {idx: i for i, idx in enumerate(range(len(queries)))}\n\n    # Build result in original query order\n    result = np.empty(len(queries), dtype=np.intp)\n    for orig_idx in range(len(queries)):\n        # Find the corresponding merged row for this query\n        query_row = queries_for_merge.iloc[orig_idx]\n        # Find matching row in merged dataframe\n        mask = (merged[\"t_y\"] == query_row[\"t\"]) & (merged[\"group_y\"] == query_row[\"group\"])\n        if len(mask[mask]) > 0:\n            merged_row = merged[mask][0]\n            gap = query_row[\"t\"] - merged_row[\"t_x\"]\n            if gap > 0 and gap <= lag:\n                result[orig_idx] = merged_row[\"_pos\"]\n            else:\n                result[orig_idx] = -1\n        else:\n            result[orig_idx] = -1\n\n    return result\n",
+    "992d6f81d526a3e3f60d64b03832c8f992e1d476cb0a6b069680c4221a372ba8": "from typing import Any\nimport numpy as np\nimport pandas as pd\n\ndef previous(events: pd.DataFrame, queries: pd.DataFrame, lag: int) -> np.ndarray:\n    \"\"\"\n    For each query, find the zero-based positional index in events of the latest strictly earlier event\n    in the same group with time gap at most lag. On ties use the last input position.\n    Return -1 if absent.\n    \"\"\"\n    if events.empty or queries.empty:\n        return np.full(len(queries), -1, dtype=np.intp)\n\n    # Ensure 't' is integer for merge_asof compatibility\n    events = events.copy()\n    queries = queries.copy()\n    events['t'] = events['t'].astype(np.int64)\n    queries['t'] = queries['t'].astype(np.int64)\n\n    # Sort both by group and t to prepare for merge_asof\n    events_sorted = events.sort_values(['group', 't']).reset_index(drop=True)\n    queries_sorted = queries.sort_values(['group', 't']).reset_index(drop=True)\n\n    # Create a mapping from original index to sorted index for events\n    event_idx_map = events_sorted.set_index('original_idx')['sorted_idx'].to_dict()\n\n    # Perform merge_asof to find the closest previous event within the lag\n    merged = pd.merge_asof(\n        queries_sorted,\n        events_sorted[['group', 't', 'sorted_idx']],\n        on=['group', 't'],\n        direction='backward',\n        tolerance=lag\n    )\n\n    # Filter out rows where no match was found (NaN in sorted_idx)\n    matched = merged.dropna(subset=['sorted_idx'])\n\n    # Map back to original event indices\n    result_indices = matched['sorted_idx'].map(event_idx_map).values\n\n    # Initialize result array with -1\n    result = np.full(len(queries), -1, dtype=np.intp)\n\n    # Fill in the matched indices\n    query_order = queries_sorted.index.get_indexer(queries_sorted.index)\n    for i, idx in enumerate(matched.index):\n        orig_query_idx = queries_sorted.loc[idx, 'original_idx']\n        result[orig_query_idx] = result_indices[i]\n\n    return result\n",
+    "9cea6cad255e4a59ddcd050193cb5d9bc4c39feb7830a6deeabdeb8578e9f29f": "\"\"\"\nAsof join positions utilities for finding previous matching rows.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom pandas import DataFrame, Index, Series\nfrom pandas.core.reshape.merge import merge_asof\n\n\ndef previous(\n    events: DataFrame,\n    queries: DataFrame,\n    lag: int,\n) -> np.ndarray:\n    \"\"\"\n    Find the latest strictly earlier event in the same group with time gap at most lag.\n\n    Parameters\n    ----------\n    events : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    queries : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    lag : int\n        Nonnegative integer representing maximum allowed time gap.\n\n    Returns\n    -------\n    np.ndarray\n        1D array of zero-based positional indices in events for each query.\n        Returns -1 if no matching event exists.\n    \"\"\"\n    # Handle empty frames\n    if len(events) == 0 or len(queries) == 0:\n        return np.empty(len(queries), dtype=np.intp)\n\n    # Add position column to events for tracking original positions\n    events_with_pos = events.copy()\n    events_with_pos[\"_pos\"] = range(len(events))\n\n    # Sort both dataframes by group and t for merge_asof\n    events_sorted = events_with_pos.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n    queries_sorted = queries.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Perform asof merge to find the latest event before each query\n    merged = _asof_merge(\n        left=events_sorted,\n        right=queries_sorted,\n        left_on=\"t\",\n        right_on=\"t\",\n        left_by=\"group\",\n        right_by=\"group\",\n        direction=\"backward\",\n    )\n\n    # Filter to only include matches where the time gap is within lag\n    # and the event is strictly earlier than the query\n    result_indices = []\n\n    for _, row in merged.iterrows():\n        event_t = row[\"t_x\"]\n        query_t = row[\"t_y\"]\n        pos = row[\"_pos\"]\n        gap = query_t - event_t\n\n        # Check if strictly earlier and within lag\n        if gap > 0 and gap <= lag:\n            result_indices.append(pos)\n        else:\n            result_indices.append(-1)\n\n    # Reorder results to match original query order\n    # We need to track original query positions\n    queries_with_orig_idx = queries.copy()\n    queries_with_orig_idx[\"_orig_idx\"] = range(len(queries))\n\n    # Re-sort queries to match the sorted order used in merge\n    queries_for_merge = queries_with_orig_idx.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Map back to original order\n    result_map = {idx: i for i, idx in enumerate(range(len(queries)))}\n\n    # Build result in original query order\n    result = np.empty(len(queries), dtype=np.intp)\n    for orig_idx in range(len(queries)):\n        # Find the corresponding merged row for this query\n        query_row = queries_for_merge.iloc[orig_idx]\n        # Find matching row in merged dataframe\n        mask = (merged[\"t_y\"] == query_row[\"t\"]) & (merged[\"group_y\"] == query_row[\"group\"])\n        if len(mask[mask]) > 0:\n            merged_row = merged[mask][0]\n            gap = query_row[\"t\"] - merged_row[\"t_x\"]\n            if gap > 0 and gap <= lag:\n                result[orig_idx] = merged_row[\"_pos\"]\n            else:\n                result[orig_idx] = -1\n        else:\n            result[orig_idx] = -1\n\n    return result\n",
+    "ac16c2354a7843679ef4d663e4203130a442c150992c649bda331b48c0841614": "\"\"\"\nAsof join positions utilities for finding previous matching rows.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom pandas import DataFrame, Index, Series\nfrom pandas.core.reshape.merge import _asof_merge\n\n\ndef previous(\n    events: DataFrame,\n    queries: DataFrame,\n    lag: int,\n) -> np.ndarray:\n    \"\"\"\n    Find the latest strictly earlier event in the same group with time gap at most lag.\n\n    Parameters\n    ----------\n    events : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    queries : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    lag : int\n        Nonnegative integer representing maximum allowed time gap.\n\n    Returns\n    -------\n    np.ndarray\n        1D array of zero-based positional indices in events for each query.\n        Returns -1 if no matching event exists.\n    \"\"\"\n    # Handle empty frames\n    if len(events) == 0 or len(queries) == 0:\n        return np.empty(len(queries), dtype=np.intp)\n\n    # Add position column to events for tracking original positions\n    events_with_pos = events.copy()\n    events_with_pos[\"_pos\"] = range(len(events))\n\n    # Sort both dataframes by group and t for merge_asof\n    events_sorted = events_with_pos.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n    queries_sorted = queries.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Perform asof merge to find the latest event before each query\n    merged = _asof_merge(\n        left=events_sorted,\n        right=queries_sorted,\n        left_on=\"t\",\n        right_on=\"t\",\n        left_by=\"group\",\n        right_by=\"group\",\n        direction=\"backward\",\n    )\n\n    # Filter to only include matches where the time gap is within lag\n    # and the event is strictly earlier than the query\n    result_indices = []\n\n    for _, row in merged.iterrows():\n        event_t = row[\"t_x\"]\n        query_t = row[\"t_y\"]\n        pos = row[\"_pos\"]\n        gap = query_t - event_t\n\n        # Check if strictly earlier and within lag\n        if gap > 0 and gap <= lag:\n            result_indices.append(pos)\n        else:\n            result_indices.append(-1)\n\n    # Reorder results to match original query order\n    # We need to track original query positions\n    queries_with_orig_idx = queries.copy()\n    queries_with_orig_idx[\"_orig_idx\"] = range(len(queries))\n\n    # Re-sort queries to match the sorted order used in merge\n    queries_for_merge = queries_with_orig_idx.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Map back to original order\n    result_map = {idx: i for i, idx in enumerate(range(len(queries)))}\n\n    # Build result in original query order\n    result = np.empty(len(queries), dtype=np.intp)\n    for orig_idx in range(len(queries)):\n        # Find the corresponding merged row for this query\n        query_row = queries_for_merge.iloc[orig_idx]\n        # Find matching row in merged dataframe\n        mask = (merged[\"t_y\"] == query_row[\"t\"]) & (merged[\"group_y\"] == query_row[\"group\"])\n        if len(mask[mask]) > 0:\n            merged_row = merged[mask][0]\n            gap = query_row[\"t\"] - merged_row[\"t_x\"]\n            if gap > 0 and gap <= lag:\n                result[orig_idx] = merged_row[\"_pos\"]\n            else:\n                result[orig_idx] = -1\n        else:\n            result[orig_idx] = -1\n\n    return result\n",
+    "b6093c33f41553a45e078b9d50ead051324e284c5dfd79eaec1b2aec7df58586": "\"\"\"\nAsof join positions utilities for finding previous matching rows.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom pandas import DataFrame, Index, Series\nfrom pandas.core.reshape.merge import merge_asof\n\n\ndef previous(\n    events: DataFrame,\n    queries: DataFrame,\n    lag: int,\n) -> np.ndarray:\n    \"\"\"\n    Find the latest strictly earlier event in the same group with time gap at most lag.\n\n    Parameters\n    ----------\n    events : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    queries : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    lag : int\n        Nonnegative integer representing maximum allowed time gap.\n\n    Returns\n    -------\n    np.ndarray\n        1D array of zero-based positional indices in events for each query.\n        Returns -1 if no matching event exists.\n    \"\"\"\n    # Handle empty frames\n    if len(events) == 0 or len(queries) == 0:\n        return np.empty(len(queries), dtype=np.intp)\n\n    # Add position column to events for tracking original positions\n    events_with_pos = events.copy()\n    events_with_pos[\"_pos\"] = range(len(events))\n\n    # Sort both dataframes by group and t for merge_asof\n    events_sorted = events_with_pos.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n    queries_sorted = queries.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Perform asof merge to find the latest event before or equal to each query\n    merged = merge_asof(\n        left=events_sorted,\n        right=queries_sorted,\n        left_on=\"t\",\n        right_on=\"t\",\n        left_by=\"group\",\n        right_by=\"group\",\n        direction=\"backward\",\n    )\n\n    # Filter to only include matches where the time gap is within lag\n    # and the event is strictly earlier than the query\n    result_indices = []\n\n    for _, row in merged.iterrows():\n        event_t = row[\"t_x\"]\n        query_t = row[\"t_y\"]\n        pos = row[\"_pos\"]\n        gap = query_t - event_t\n\n        # Check if strictly earlier and within lag\n        if gap > 0 and gap <= lag:\n            result_indices.append(pos)\n        else:\n            result_indices.append(-1)\n\n    # Reorder results to match original query order\n    queries_with_orig_idx = queries.copy()\n    queries_with_orig_idx[\"_orig_idx\"] = range(len(queries))\n\n    # Re-sort queries to match the sorted order used in merge\n    queries_for_merge = queries_with_orig_idx.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Map back to original order\n    result_map = {idx: i for i, idx in enumerate(range(len(queries)))}\n\n    # Build result in original query order\n    result = np.empty(len(queries), dtype=np.intp)\n    for orig_idx in range(len(queries)):\n        # Find the corresponding merged row for this query\n        query_row = queries_for_merge.iloc[orig_idx]\n        # Find matching row in merged dataframe\n        mask = (merged[\"t_y\"] == query_row[\"t\"]) & (merged[\"group_y\"] == query_row[\"group\"])\n        if len(mask[mask]) > 0:\n            merged_row = merged[mask][0]\n            gap = query_row[\"t\"] - merged_row[\"t_x\"]\n            if gap > 0 and gap <= lag:\n                result[orig_idx] = merged_row[\"_pos\"]\n            else:\n                result[orig_idx] = -1\n        else:\n            result[orig_idx] = -1\n\n    return result",
+    "b717ed2e0eec7a3e2b19919dc6e2c158a9b018a8ea2c23b2df118c3526b9ee5f": "\"\"\"\nAsof join positions utilities for finding previous matching rows.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom pandas import DataFrame, Index, Series\nfrom pandas.core.reshape.merge import merge_asof\n\n\ndef previous(\n    events: DataFrame,\n    queries: DataFrame,\n    lag: int,\n) -> np.ndarray:\n    \"\"\"\n    Find the latest strictly earlier event in the same group with time gap at most lag.\n\n    Parameters\n    ----------\n    events : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    queries : DataFrame\n        DataFrame with columns 'group' (string) and 't' (int).\n    lag : int\n        Nonnegative integer representing maximum allowed time gap.\n\n    Returns\n    -------\n    np.ndarray\n        1D array of zero-based positional indices in events for each query.\n        Returns -1 if no matching event exists.\n    \"\"\"\n    # Handle empty frames\n    if len(events) == 0 or len(queries) == 0:\n        return np.empty(len(queries), dtype=np.intp)\n\n    # Add position column to events for tracking original positions\n    events_with_pos = events.copy()\n    events_with_pos[\"_pos\"] = range(len(events))\n\n    # Sort both dataframes by group and t for merge_asof\n    events_sorted = events_with_pos.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n    queries_sorted = queries.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Perform asof merge to find the latest event before each query\n    merged = merge_asof(\n        events_sorted,\n        queries_sorted,\n        left_on=\"t\",\n        right_on=\"t\",\n        left_by=\"group\",\n        right_by=\"group\",\n        direction=\"backward\",\n    )\n\n    # Filter to only include matches where the time gap is within lag\n    # and the event is strictly earlier than the query\n    result_indices = []\n\n    for _, row in merged.iterrows():\n        event_t = row[\"t_x\"]\n        query_t = row[\"t_y\"]\n        pos = row[\"_pos\"]\n        gap = query_t - event_t\n\n        # Check if strictly earlier and within lag\n        if gap > 0 and gap <= lag:\n            result_indices.append(pos)\n        else:\n            result_indices.append(-1)\n\n    # Reorder results to match original query order\n    # We need to track original query positions\n    queries_with_orig_idx = queries.copy()\n    queries_with_orig_idx[\"_orig_idx\"] = range(len(queries))\n\n    # Re-sort queries to match the sorted order used in merge\n    queries_for_merge = queries_with_orig_idx.sort_values([\"group\", \"t\"]).reset_index(drop=True)\n\n    # Map back to original order\n    result_map = {idx: i for i, idx in enumerate(range(len(queries)))}\n\n    # Build result in original query order\n    result = np.empty(len(queries), dtype=np.intp)\n    for orig_idx in range(len(queries)):\n        # Find the corresponding merged row for this query\n        query_row = queries_for_merge.iloc[orig_idx]\n        # Find matching row in merged dataframe\n        mask = (merged[\"t_y\"] == query_row[\"t\"]) & (merged[\"group_y\"] == query_row[\"group\"])\n        if len(mask[mask]) > 0:\n            merged_row = merged[mask][0]\n            gap = query_row[\"t\"] - merged_row[\"t_x\"]\n            if gap > 0 and gap <= lag:\n                result[orig_idx] = merged_row[\"_pos\"]\n            else:\n                result[orig_idx] = -1\n        else:\n            result[orig_idx] = -1\n\n    return result\n"
+  },
+  "case": "backfill",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-override": 1,
+    "recursive-lattice-result": 1,
+    "recursive-return": 2,
+    "recursive-topology": 3,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "final": "95c8c193f21d8d8b97fa4907cacc00796dfe5d25e02f9fa297df25362d294e85",
+  "initial": "394b6b8c18ec9bc000e995f4a998de31fb7fb9c1b8cd10784e3ac84c148f830a",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "mind-1",
+      "digest": "c6e4d76c4a1149993f6cd44e40970c2e674848c2350b1d150760efa702d9fbae",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 6737,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "b68aba1b014aada222f3444c500e4415f83bc6473520d3dbc3fa156007490d4e",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 2078,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "70cf7d7a79ec70182350199f61f922028dfdee6534edde0b563bb1ef6276f374",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 11913,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "dfb1a01dd252cf13fac70e0254da3d6ef9af0899006af171997a0faa5f33a32d",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 12490,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "4850728df0c53544edcf1779a6eea0da08c9975a3fec7fc285dd8b8c294c8965",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 13514,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 0,
+      "candidate": "ac16c2354a7843679ef4d663e4203130a442c150992c649bda331b48c0841614",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 1,
+      "candidate": "b6093c33f41553a45e078b9d50ead051324e284c5dfd79eaec1b2aec7df58586",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 2,
+      "candidate": "992d6f81d526a3e3f60d64b03832c8f992e1d476cb0a6b069680c4221a372ba8",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "ac16c2354a7843679ef4d663e4203130a442c150992c649bda331b48c0841614",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "9cea6cad255e4a59ddcd050193cb5d9bc4c39feb7830a6deeabdeb8578e9f29f",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "b717ed2e0eec7a3e2b19919dc6e2c158a9b018a8ea2c23b2df118c3526b9ee5f",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "95c8c193f21d8d8b97fa4907cacc00796dfe5d25e02f9fa297df25362d294e85",
+      "ok": false
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 14.4399,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00126884,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 255,
+    "tokens": 13848,
+    "tokens_in": 11554,
+    "tokens_out": 2294,
+    "truncated_outputs": 0
+  }
+}

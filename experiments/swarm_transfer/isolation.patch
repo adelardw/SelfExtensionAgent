@@ -1,0 +1,13 @@
+--- a/transfer.py
++++ b/transfer.py
+@@ -140,7 +140,9 @@
+                     result = await o.scheduler.call(actor, lambda: model(messages, Answer, 'low'))
+                 attempt['answer'] = result.text
+                 attempt['received'] = sup.agents[actor.id]['receipt'].get('peer_findings', [])
+-                attempt['grade'] = await grade(ws, result.text, case['checks'])
++                # Grading never writes candidates or evaluator inputs into the retrieval corpus.
++                with TemporaryDirectory() as grading_dir:
++                    attempt['grade'] = await grade(workspace(Path(grading_dir)), result.text, case['checks'])
+             except (ValueError, OSError) as exc:
+                 attempt['error'] = type(exc).__name__
+             attempt.update(delta(model, start), seconds=round(time.monotonic()-t, 3))

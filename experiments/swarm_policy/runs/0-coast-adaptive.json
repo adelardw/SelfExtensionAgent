@@ -1,0 +1,167 @@
+{
+  "admitted": 13,
+  "arm": "adaptive",
+  "case": "coast",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "ProviderUnavailable",
+      429
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 64.646,
+  "sha": "0af6116484245546ed129b30b05a90fd5020183118e879945f8182f057b2b0c7",
+  "source": "import numpy as np\nfrom collections import Counter\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Classify land vs water using local spatial information from coordinates.\n    \n    Args:\n        X: float array of 1000 training (row, column) coordinates, shape (n_samples, 2)\n        y: 1D training target array, shape (n_samples,)\n        X_test: array of unseen coordinates, shape (m, 2)\n    \n    Returns:\n        1D NumPy vector of predicted labels in test row order\n    \"\"\"\n    n_train = len(y)\n    n_test = len(X_test)\n    \n    # Build a spatial index using KDTree-like approach for efficiency\n    # Store training points with their labels\n    train_points = list(zip(X[:, 0], X[:, 1], y))\n    \n    # For each test point, find nearest neighbors with spatial locality\n    predictions = np.zeros(n_test, dtype=np.int64)\n    \n    for i in range(n_test):\n        test_point = X_test[i]\n        test_row, test_col = test_point\n        \n        # Compute distances to all training points\n        rows_diff = X[:, 0] - test_row\n        cols_diff = X[:, 1] - test_col\n        dists = np.sqrt(rows_diff**2 + cols_diff**2)\n        \n        # Use k nearest neighbors with k tuned for better accuracy\n        k = 30\n        neighbor_indices = np.argpartition(dists, k)[:k]\n        neighbor_dists = dists[neighbor_indices]\n        \n        # Distance-weighted voting with inverse square decay for stronger locality\n        weights = 1.0 / (neighbor_dists**2 + 1e-8)\n        weights /= weights.sum()\n        \n        # Weighted voting by label\n        neighbor_labels = y[neighbor_indices]\n        weighted_sum = np.sum(weights * neighbor_labels)\n        \n        # Round to nearest integer label\n        predictions[i] = int(round(weighted_sum))\n    \n    return predictions\n\nif __name__ == \"__main__\":\n    # Simple test\n    X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])\n    y = np.array([0, 1, 0])\n    X_test = np.array([[0.5, 0.5], [1.5, 1.5]])\n    result = predict(X, y, X_test)\n    print(f\"Test predictions: {result}\")\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "ee38103c42bb22c69ce0793ce4273f4ff2b53d828d035103d42f74f9d5826d9e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3445,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1500,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1500,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "555059ae1600b280664ee8dd51a1bbd84117c315a4449bea51f656fdd53cc9cb",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "e3ec2f9c2675f7dd7662410fb9a4eea91244e6caaa718fd5688fcd7350f57196",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "ba41a4b5421ced00651b6da629d37f924d288920fc439f4c3669e855aea33150",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 3275,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "ab6b9bba76445c1a92f1059e45a50792616eea1d9ad305e205ed396251364477",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 2,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 2113,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "4b5a3c63dc0676e1323385f0eb2ba363341d66b194cb7d67fbe81043e590597d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "ee38103c42bb22c69ce0793ce4273f4ff2b53d828d035103d42f74f9d5826d9e",
+      "unique": 6
+    }
+  ],
+  "usage": {
+    "cached_tokens": 2432,
+    "calls": 12,
+    "cost": 0.00312625,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 1,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 32496,
+    "tokens_in": 22877,
+    "tokens_out": 9619,
+    "truncated_outputs": 0
+  }
+}

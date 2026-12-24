@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Leave-one-out target statistics for leakage-free encoding.\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Any, Iterable, List, Sequence\n\n\ndef encode(keys: Sequence[Any], y: np.ndarray, alpha: float) -> np.ndarray:\n    \"\"\"\n    Compute leakage-free leave-one-out target encoding.\n\n    Parameters\n    ----------\n    keys : Sequence[Any]\n        List of arbitrary hashable categories (possibly mixed types and None).\n    y : np.ndarray\n        1-D finite real NumPy vector of shape (n_samples,).\n    alpha : float\n        Regularization strength, alpha >= 0.\n\n    Returns\n    -------\n    np.ndarray\n        Float array of shape (n_samples,) in input order.\n\n    Notes\n    -----\n    For row i (with category key_i), compute:\n\n    .. math::\n\n       \\\\frac{\\\\sum_{j \\\\neq i, key_j = key_i} y_j + \\\\alpha \\\\cdot \\\\bar{y}_{-i}}\n              {\\\\#_{j \\\\neq i, key_j = key_i} + \\\\alpha}\n\n    where :math:`\\\\bar{y}_{-i}` is the global mean of y excluding row i.\n\n    If denominator is zero (i.e., no other rows share the same category),\n    return :math:`\\\\bar{y}_{-i}`.\n\n    For a single row, return [nan]. For empty input, return an empty array.\n\n    The implementation runs in O(n) expected time.\n    \"\"\"\n    n = len(keys)\n    if n == 0:\n        return np.empty(0, dtype=float)\n\n    # Handle single row case\n    if n == 1:\n        return np.array([np.nan], dtype=float)\n\n    # Validate y shape and finiteness\n    if y.ndim != 1 or y.shape[0] != n:\n        raise ValueError(\"y must be a 1-D array of length equal to len(keys)\")\n    if not np.all(np.isfinite(y)):\n        raise ValueError(\"y must contain only finite values\")\n\n    # Compute global mean of y\n    global_mean = y.mean()\n\n    # Build dict mapping key -> list of indices and sum of y values for that key\n    key_to_indices = {}\n    key_to_sum = {}\n    for idx, key in enumerate(keys):\n        if key in key_to_indices:\n            key_to_indices[key].append(idx)\n            key_to_sum[key] = key_to_sum[key] + y[idx]\n        else:\n            key_to_indices[key] = [idx]\n            key_to_sum[key] = y[idx]\n\n    # Precompute per-key counts and sums\n    key_counts = {k: len(indices) for k, indices in key_to_indices.items()}\n    key_sums = key_to_sum\n\n    # Result array\n    result = np.empty(n, dtype=float)\n\n    # For each row i, compute global mean excluding i and the category-specific stats excluding i\n    for i in range(n):\n        key_i = keys[i]\n        # Global mean excluding i\n        if n == 1:\n            # Already handled above, but keep consistent\n            result[i] = np.nan\n            continue\n\n        # Compute global mean excluding i\n        if n == 1:\n            global_mean_excl_i = np.nan\n        else:\n            # Efficient: global_mean_excl_i = (total_sum - y[i]) / (n - 1)\n            total_sum = y.sum()\n            global_mean_excl_i = (total_sum - y[i]) / (n - 1)\n\n        # Category-specific count and sum excluding i\n        if key_i in key_counts:\n            count_i = key_counts[key_i]\n            sum_i = key_sums[key_i]\n            # Exclude row i from category stats\n            if count_i == 1:\n                # No other rows in this category\n                denom = alpha\n                numer = alpha * global_mean_excl_i\n            else:\n                # There is at least one other row in the category\n                # Find sum of y for key_i excluding i\n                # We can compute: sum_i - y[i]\n                sum_other = sum_i - y[i]\n                count_other = count_i - 1\n                denom = count_other + alpha\n                numer = sum_other + alpha * global_mean_excl_i\n            # Avoid division by zero (denom >= alpha >= 0, but if alpha=0 and count_other=0, denom=0)\n            if denom == 0:\n                # Use global_mean_excluding_i as per spec\n                result[i] = global_mean_excl_i\n            else:\n                result[i] = numer / denom\n        else:\n            # key_i not in dict? should not happen\n            result[i] = global_mean_excl_i\n\n    return result",
+  "arm": "cold",
+  "case": "smoothing",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "61344f03a11b38f4750582c71f07e34077018d9ce435e14624faa0874d59a570",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "61344f03a11b38f4750582c71f07e34077018d9ce435e14624faa0874d59a570",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/loo_stats.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 12.52,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2288,
+    "calls": 2,
+    "cost": 0.00036738,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 10,
+    "tokens": 5868,
+    "tokens_in": 4554,
+    "tokens_out": 1314,
+    "truncated_outputs": 0
+  }
+}

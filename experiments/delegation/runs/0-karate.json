@@ -1,0 +1,710 @@
+[
+  {
+    "accepted": false,
+    "admissions": [
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "advice": "",
+    "adviser_inputs": [],
+    "answer": "import numpy as np\n\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n\n    Parameters\n    ----------\n    adj : np.ndarray\n        Adjacency matrix of the graph (0/1 for unweighted).\n    labels : np.ndarray\n        Array of integer labels for all nodes. -1 indicates unknown.\n\n    Returns\n    -------\n    predictions : np.ndarray\n        1D array of predicted labels for unknown vertices only, in ascending row order.\n        Uses the original arbitrary label codes from the input.\n    \"\"\"\n    n = len(labels)\n    \n    # Identify known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        return np.array([], dtype=np.int64)\n    \n    # Get indices of unknown nodes\n    unknown_indices = np.where(unknown_mask)[0]\n    \n    # Build normalized adjacency matrix for diffusion\n    # For unweighted graph: D[i,i] = degree(i), A_norm[i,j] = A[i,j] / sqrt(D[i]*D[j])\n    degrees = np.sum(adj, axis=1, dtype=np.float64)\n    degrees[degrees == 0] = 1  # Avoid division by zero\n    \n    d_inv_sqrt = 1.0 / np.sqrt(degrees)\n    d_inv_sqrt[np.isinf(d_inv_sqrt)] = 0.0\n    \n    # Normalized adjacency: S = D^(-1/2) * A * D^(-1/2)\n    s = adj * d_inv_sqrt[:, np.newaxis] * d_inv_sqrt[np.newaxis, :]\n    \n    # Initialize prediction vector with known labels\n    # We'll work with a copy to avoid mutating inputs\n    y = labels.copy().astype(np.float64)\n    \n    # Label propagation iterations\n    # Use symmetric normalization and iterate until convergence or max iterations\n    max_iter = 100\n    tol = 1e-6\n    \n    for _ in range(max_iter):\n        y_new = np.zeros_like(y)\n        \n        # Propagate labels through the graph\n        # y_new[i] = sum_j(S[i,j] * y[j]) for neighbors j\n        y_new = s @ y\n        \n        # Keep known labels fixed\n        y_new[known_mask] = y[known_mask]\n        \n        # Check convergence\n        diff = np.abs(y_new - y)\n        if np.max(diff) < tol:\n            break\n        \n        y = y_new\n    \n    # Extract predictions for unknown nodes\n    predictions = y[unknown_mask].astype(np.int64)\n    \n    return predictions\n",
+    "arm": "solo",
+    "axioms": null,
+    "budget": {
+      "accounted": 53192,
+      "auxiliary_calls": 0,
+      "auxiliary_left": 0,
+      "call_limit": 16,
+      "estimated": 0,
+      "limit": 96000,
+      "main_calls": 14,
+      "main_floor": 10,
+      "provider_bound_overruns": 0,
+      "remaining": 42808,
+      "reserved": 0
+    },
+    "calls": 14,
+    "case": "karate",
+    "choices": [
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 0,
+        "gain": 0.09,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.11,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 5,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.1,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 3,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.1667,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 2,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.25,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 1,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.5,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 0,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.5,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      }
+    ],
+    "cost": 0.004685,
+    "delivered": 0,
+    "domain": "ml",
+    "endpoints": {
+      "PrimeIntellect": 14
+    },
+    "estimated": false,
+    "failed_requests": 0,
+    "matched_text": 0,
+    "problems": [
+      [
+        "main",
+        "ValueError",
+        null
+      ],
+      [
+        "main",
+        "ValueError",
+        null
+      ]
+    ],
+    "public": false,
+    "rep": 0,
+    "replay": {
+      "calls": 0,
+      "cost": 0.0,
+      "tokens": 0
+    },
+    "scores": [
+      0.038461538461538464,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sha256": "6f82c12b009b7951278456a89dbf8b216966886f7779fcac2b2322323f72e2b6",
+    "source": "6f82c12b009b7951278456a89dbf8b216966886f7779fcac2b2322323f72e2b6",
+    "status": "paused",
+    "stop": "failed_check_limit",
+    "tokens": 53192,
+    "trace": [
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ]
+    ]
+  },
+  {
+    "accepted": false,
+    "admissions": [
+      "main",
+      "mind-1",
+      "mind-1",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "advice": "Diagnosis: The current implementation uses symmetric normalization (S = D^(-1/2) * A * D^(-1/2)) which is appropriate for random walks but not for label propagation. Label propagation typically uses row-normalization (D^(-1) * A) to ensure probabilities sum to 1 at each step, preventing label dilution and improving convergence. This causes the model to fail to converge properly on the Karate Club ",
+    "adviser_inputs": [
+      "19ca93238d298aec3a67b906b6f0ef052c646ceef28d4bf42c93d2ca48354a8f",
+      "ca25b4f6fc144597e2f60e7f069759f6cdbeea92609708106e58cd6960643e5f"
+    ],
+    "answer": "import numpy as np\n\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n\n    Parameters\n    ----------\n    adj : np.ndarray\n        Adjacency matrix of the graph (0/1 for unweighted).\n    labels : np.ndarray\n        Array of integer labels for all nodes. -1 indicates unknown.\n\n    Returns\n    -------\n    predictions : np.ndarray\n        1D array of predicted labels for unknown vertices only, in ascending row order.\n        Uses the original arbitrary label codes from the input.\n    \"\"\"\n    n = len(labels)\n    \n    # Identify known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        return np.array([], dtype=np.int64)\n    \n    # Get indices of unknown nodes\n    unknown_indices = np.where(unknown_mask)[0]\n    \n    # Build normalized adjacency matrix for diffusion\n    # For unweighted graph: D[i,i] = degree(i), A_norm[i,j] = A[i,j] / sqrt(D[i]*D[j])\n    degrees = np.sum(adj, axis=1, dtype=np.float64)\n    degrees[degrees == 0] = 1  # Avoid division by zero\n    \n    d_inv_sqrt = 1.0 / np.sqrt(degrees)\n    d_inv_sqrt[np.isinf(d_inv_sqrt)] = 0.0\n    \n    # Normalized adjacency: S = D^(-1/2) * A * D^(-1/2)\n    s = adj * d_inv_sqrt[:, np.newaxis] * d_inv_sqrt[np.newaxis, :]\n    \n    # Initialize prediction vector with known labels\n    # We'll work with a copy to avoid mutating inputs\n    y = labels.copy().astype(np.float64)\n    \n    # Label propagation iterations\n    # Use symmetric normalization and iterate until convergence or max iterations\n    max_iter = 100\n    tol = 1e-6\n    \n    for _ in range(max_iter):\n        y_new = np.zeros_like(y)\n        \n        # Propagate labels through the graph\n        # y_new[i] = sum_j(S[i,j] * y[j]) for neighbors j\n        y_new = s @ y\n        \n        # Keep known labels fixed\n        y_new[known_mask] = y[known_mask]\n        \n        # Check convergence\n        diff = np.abs(y_new - y)\n        if np.max(diff) < tol:\n            break\n        \n        y = y_new\n    \n    # Extract predictions for unknown nodes\n    predictions = y[unknown_mask].astype(np.int64)\n    \n    return predictions\n",
+    "arm": "masked",
+    "axioms": null,
+    "budget": {
+      "accounted": 44001,
+      "auxiliary_calls": 2,
+      "auxiliary_left": 1,
+      "call_limit": 16,
+      "estimated": 0,
+      "limit": 96000,
+      "main_calls": 10,
+      "main_floor": 10,
+      "provider_bound_overruns": 0,
+      "remaining": 51999,
+      "reserved": 0
+    },
+    "calls": 12,
+    "case": "karate",
+    "choices": [
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 0,
+        "gain": 0.09,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.11,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "check_id": "4",
+        "kind": "consultation",
+        "reports": [
+          "mind-1"
+        ],
+        "started": true,
+        "text": "review"
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.11,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 3,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.1667,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 2,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.25,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      }
+    ],
+    "cost": 0.00380736,
+    "delivered": 0,
+    "domain": "ml",
+    "endpoints": {
+      "PrimeIntellect": 12
+    },
+    "estimated": false,
+    "failed_requests": 0,
+    "matched_text": 0,
+    "problems": [],
+    "public": false,
+    "rep": 0,
+    "replay": {
+      "calls": 0,
+      "cost": 0.0,
+      "tokens": 0
+    },
+    "scores": [
+      0.038461538461538464,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sha256": "6f82c12b009b7951278456a89dbf8b216966886f7779fcac2b2322323f72e2b6",
+    "source": "6f82c12b009b7951278456a89dbf8b216966886f7779fcac2b2322323f72e2b6",
+    "status": "paused",
+    "stop": "failed_check_limit",
+    "tokens": 44001,
+    "trace": [
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "mind-1",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ]
+    ]
+  },
+  {
+    "accepted": false,
+    "admissions": [
+      "main",
+      "mind-1",
+      "mind-1",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "advice": "Diagnosis: The current implementation uses symmetric normalization (S = D^(-1/2) * A * D^(-1/2)) which is appropriate for random walks but not for label propagation. Label propagation typically uses row-normalization (D^(-1) * A) to ensure probabilities sum to 1 at each step, preventing label dilution and improving convergence. This causes the model to fail to converge properly on the Karate Club ",
+    "adviser_inputs": [
+      "19ca93238d298aec3a67b906b6f0ef052c646ceef28d4bf42c93d2ca48354a8f",
+      "ca25b4f6fc144597e2f60e7f069759f6cdbeea92609708106e58cd6960643e5f"
+    ],
+    "answer": "import numpy as np\n\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n\n    Parameters\n    ----------\n    adj : np.ndarray\n        Adjacency matrix of the graph (0/1 for unweighted).\n    labels : np.ndarray\n        Array of integer labels for all nodes. -1 indicates unknown.\n\n    Returns\n    -------\n    predictions : np.ndarray\n        1D array of predicted labels for unknown vertices only, in ascending row order.\n        Uses the original arbitrary label codes from the input.\n    \"\"\"\n    n = len(labels)\n    \n    # Identify known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        return np.array([], dtype=np.int64)\n    \n    # Get indices of unknown nodes\n    unknown_indices = np.where(unknown_mask)[0]\n    \n    # Build normalized adjacency matrix for diffusion\n    # For label propagation, use symmetric normalization: D^(-0.5) * A * D^(-0.5)\n    degrees = np.sum(adj, axis=1, dtype=np.float64)\n    degrees[degrees == 0] = 1  # Avoid division by zero\n    \n    d_inv_sqrt = 1.0 / np.sqrt(degrees)\n    d_inv_sqrt[np.isinf(d_inv_sqrt)] = 0.0\n    \n    # Symmetrically normalized adjacency: S = D^(-0.5) * A * D^(-0.5)\n    s = adj * d_inv_sqrt[:, np.newaxis] * d_inv_sqrt[np.newaxis, :]\n    \n    # Initialize prediction vector with known labels\n    # We'll work with a copy to avoid mutating inputs\n    y = labels.copy().astype(np.float64)\n    \n    # Label propagation iterations\n    # Use symmetric normalization and iterate until convergence or max iterations\n    max_iter = 100\n    tol = 1e-6\n    \n    for _ in range(max_iter):\n        y_new = np.zeros_like(y)\n        \n        # Propagate labels through the graph\n        # y_new[i] = sum_j(R[i,j] * y[j]) for neighbors j\n        y_new = r @ y\n        \n        # Keep known labels fixed\n        y_new[known_mask] = y[known_mask]\n        \n        # Check convergence\n        diff = np.abs(y_new - y)\n        if np.max(diff) < tol:\n            break\n        \n        y = y_new\n    \n    # Extract predictions for unknown nodes\n    predictions = y[unknown_mask].astype(np.int64)\n    \n    return predictions\n",
+    "arm": "advice",
+    "axioms": null,
+    "budget": {
+      "accounted": 40319,
+      "auxiliary_calls": 2,
+      "auxiliary_left": 1,
+      "call_limit": 16,
+      "estimated": 7141,
+      "limit": 96000,
+      "main_calls": 10,
+      "main_floor": 10,
+      "provider_bound_overruns": 0,
+      "remaining": 55681,
+      "reserved": 0
+    },
+    "calls": 12,
+    "case": "karate",
+    "choices": [
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 0,
+        "gain": 0.09,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "auxiliary_left": 6,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.11,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.0833,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "delegate",
+        "width": 1
+      },
+      {
+        "check_id": "4",
+        "kind": "consultation",
+        "reports": [
+          "mind-1"
+        ],
+        "started": true,
+        "text": "review"
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 1,
+        "gain": 0.11,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 2,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 4,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.125,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 3,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.1667,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      },
+      {
+        "auxiliary_left": 2,
+        "basis": "heuristic",
+        "failed_checks": 3,
+        "gain": 0.22,
+        "kind": "team-choice",
+        "pairs": 0,
+        "price": 0.25,
+        "solo_passes": 0,
+        "solo_tasks": 0,
+        "text": "solo",
+        "width": 0
+      }
+    ],
+    "cost": 0.00344626,
+    "delivered": 2,
+    "domain": "ml",
+    "endpoints": {
+      "PrimeIntellect": 10
+    },
+    "estimated": false,
+    "failed_requests": 0,
+    "matched_text": 2,
+    "problems": [],
+    "public": false,
+    "rep": 0,
+    "replay": {
+      "calls": 2,
+      "cost": 0.00061518,
+      "tokens": 7141
+    },
+    "scores": null,
+    "sha256": "e70610968fbced1094df2f149b98773b590c2ec9f16d722d4c0881e1329680e1",
+    "source": "6f82c12b009b7951278456a89dbf8b216966886f7779fcac2b2322323f72e2b6",
+    "status": "paused",
+    "stop": "failed_check_limit",
+    "tokens": 40319,
+    "trace": [
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "mind-1",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ],
+      [
+        "main",
+        "read",
+        true
+      ],
+      [
+        "main",
+        "edit",
+        true
+      ],
+      [
+        "main",
+        "check",
+        false
+      ]
+    ]
+  }
+]

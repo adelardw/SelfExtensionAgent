@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nSigned blocks utilities for canonical ordering of integers.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List, Tuple\n\n\ndef canonical(x: List[int]) -> List[int]:\n    \"\"\"\n    Return a new list sorted by absolute value, with negative before positive ties.\n\n    For integers, this means:\n    - Sort by absolute value ascending.\n    - For equal absolute values (i.e., x and -x), place the negative value before the positive.\n    - Zero is treated as non-negative (ties with 0? only 0 has abs 0, no negative -0), so zero comes first among zeros.\n\n    Example:\n        canonical([2, -1, 0, -2]) -> [0, -1, -2, 2]\n    \"\"\"\n    # Pair each value with its sign and absolute value\n    # We'll sort by (abs(value), sign) where sign = 0 for negative, 1 for non-negative?\n    # Want negative before positive for same abs. So assign key = (abs(v), 0 if v < 0 else 1)\n    # But zero is not negative; zero should come before positive? For abs tie between 0 and 0? only zero.\n    # So key = (abs(v), 0 if v < 0 else 1) works: negative gets 0, zero and positive get 1, but zero < positive? both 1 tie, order among zeros and positives with same abs? only zero vs zero? fine.\n    # However zero vs positive with same abs? zero abs 0, positive abs >0, no tie.\n    # So implement:\n    items = [(abs(v), 0 if v < 0 else 1, v) for v in x]\n    # sort by key (abs, sign)\n    items.sort(key=lambda t: (t[0], t[1]))\n    return [v for _, _, v in items]\n\n\ndef offsets(x: List[int]) -> List[Tuple[int, int, int]]:\n    \"\"\"\n    Return a list of (absolute value, inclusive start, exclusive stop) tuples for the runs\n    in canonical(x).\n\n    A run is a maximal contiguous segment in canonical(x) where all elements have the same\n    absolute value. The tuple (abs_val, start, stop) indicates that in canonical(x),\n    the elements with absolute value abs_val appear in positions start:stop (Python slice).\n\n    The runs are returned in the order they appear in canonical(x).\n    \"\"\"\n    cx = canonical(x)\n    n = len(cx)\n    if n == 0:\n        return []\n\n    # Find runs of equal absolute value in cx\n    runs = []\n    i = 0\n    while i < n:\n        abs_val = abs(cx[i])\n        j = i\n        while j < n and abs(cx[j]) == abs_val:\n            j += 1\n        runs.append((abs_val, i, j))\n        i = j\n\n    return runs",
+  "arm": "solo",
+  "case": "dense",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 8.815,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 944,
+    "calls": 2,
+    "cost": 0.00045159,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 20,
+    "tokens": 7021,
+    "tokens_in": 6212,
+    "tokens_out": 809,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode, urlunparse, parse_qs, urlsplit, urlencode_qsl\n\ndef overlay(url_obj: URL, changes: iter) -> URL:\n    split = urlsplit(url_obj)\n    query_pairs = parse_qsl(split.query, keep_blank_values=True)\n    updated_pairs = {}\n    \n    for key, value in changes:\n        if isinstance(value, (str, tuple)):\n            if key in updated_pairs:\n                updated_pairs[key].extend(value)\n            else:\n                updated_pairs[key] = list(value)\n        elif value is None:\n            if key in updated_pairs:\n                del updated_pairs[key]\n        else:\n            updated_pairs[key] = [value]\n    \n    for key, values in updated_pairs.items():\n        if key not in query_pairs:\n            query_pairs.extend([(key, v) for v in values])\n    \n    for key, values in query_pairs:\n        if key in updated_pairs:\n            query_pairs.remove((key, values))\n            for v in updated_pairs[key]:\n                query_pairs.append((key, v))\n    \n    new_query = urlencode_qsl(query_pairs, doseq=True)\n    return url_obj._replace(query=new_query).geturl()",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001025,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1025
+  }
+}

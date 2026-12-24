@@ -1,0 +1,377 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 6,
+    "preview": 5,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Empirical Cumulative Distribution Function utilities.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef percentiles(x):\n    \"\"\"Compute empirical CDF values (percentile ranks) for each observation.\n\n    For each value v in x, returns (number strictly smaller + half the number equal) / len(x).\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Nonempty finite real vector.\n\n    Returns\n    -------\n    result : ndarray of shape (n,), dtype=float64\n        Percentile ranks in the original order of x.\n\n    Notes\n    -----\n    - Time complexity: O(n log n) due to sorting.\n    - Permutation equivariant: reordering x reorders result accordingly.\n    - Translation invariant: adding a constant to all x values doesn't change result.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics.empirical_cdf import percentiles\n    >>> x = np.array([4., 1., 3., 5.])\n    >>> percentiles(x)\n    array([0.625, 0.125, 0.375, 0.875])\n    \"\"\"\n    x = np.asarray(x, dtype=np.float64)\n\n    if x.size == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    if not np.all(np.isfinite(x)):\n        raise ValueError(\"Input must contain only finite values\")\n\n    # Sort indices to get the rank of each element\n    sorted_indices = np.argsort(x)\n    sorted_values = x[sorted_indices]\n\n    # Compute cumulative counts\n    # For each position i in sorted array:\n    # - count strictly smaller = i (elements before position i)\n    # - count equal = number of consecutive elements with same value starting at i\n    # We need to find, for each original element, its percentile rank\n\n    # Use argsort twice: first to get sorted order, second to map back\n    # Then compute ranks based on strict inequality\n\n    # More efficient approach: use numpy searchsorted\n    # For each unique value, find where it would be inserted\n    # Rank = (strictly_smaller + 0.5 * equal_count) / n\n\n    # Get sorted unique values and their counts\n    unique_vals, unique_counts = np.unique(sorted_values, return_counts=True)\n\n    # Compute cumulative counts for strictly smaller\n    cumsum_strict = np.cumsum(unique_counts[:-1])\n\n    # Map each original value to its percentile rank\n    result = np.empty_like(x, dtype=np.float64)\n\n    for i, val in enumerate(x):\n        # Find index of this value in unique_vals\n        idx = np.searchsorted(unique_vals, val)\n        # Strictly smaller count + 0.5 * equal count\n        rank = cumsum_strict[idx] + 0.5 * unique_counts[idx]\n        result[i] = rank / len(x)\n\n    return result\n",
+  "arm": "legacy",
+  "case": "midrank",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "741db4762308cff283669e6fdef1363ddefffcb18576c8a8ed2828411c19bbe5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35506,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1521,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "action": "repair",
+      "category": "boundary",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 2,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5125,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6912
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6912,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "279e38a7385cc7e4156592da406bdc93f3255d3cb89c0ca3dcde2cbfb6dc2e8e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 33056,
+      "evidence_weight": 1,
+      "expected_tokens": 2450,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2450,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3724
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 6112
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "review",
+      "parent": "mind-1",
+      "payload_bytes": 6431
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 3724,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6112,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft"
+      ],
+      "context_bytes": 6431,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "review",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "2cfd463c9213ff56c6f6ef0fa44a94442e9c0aed9f1e3a99cbc3ffabfad37c75",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "kind": "skip-draft"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "skip-draft"
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 26095,
+      "evidence_weight": 2,
+      "expected_tokens": 2321,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 6961,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 3
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 3724
+    },
+    {
+      "actor": "mind-5",
+      "channels": [],
+      "context_bytes": 3724,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "7fb640a9b977639712c24d71589b49135d5a3a3bcb4dd1cb239a6b0edcd0ec80",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 24203,
+      "evidence_weight": 2,
+      "expected_tokens": 1892,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1892,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 1,
+      "stalls": 3,
+      "workers": 1
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason",
+        "repair",
+        "review"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "recursive-repeat",
+      "ref": "97662101beb2271235e020f2ea5bbe86412a850a576313cabc1f5a9e65ee06ee"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "recursive-repeat",
+      "ref": "97662101beb2271235e020f2ea5bbe86412a850a576313cabc1f5a9e65ee06ee"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 1,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason"
+      ],
+      "source": "mind-2"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "741db4762308cff283669e6fdef1363ddefffcb18576c8a8ed2828411c19bbe5",
+      "unique": 4
+    },
+    {
+      "action": "repair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "7d91cacf8f25a5af34b615531c97b27e129609d049d8bc490d389b320787d4da",
+      "tokens": 2450,
+      "won": false
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 58.234,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 2176,
+    "calls": 12,
+    "cost": 0.00420425,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3280,
+    "tokens": 43237,
+    "tokens_in": 29547,
+    "tokens_out": 13690,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "failed_edit": 2,
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency layer execution utilities for parallel task scheduling.\"\"\"\n\nfrom collections import defaultdict\nfrom sympy.utilities.iterables import strongly_connected_components\n\n\ndef _build_adjacency(edges):\n    \"\"\"Build adjacency list from edges iterator.\"\"\"\n    adj = defaultdict(list)\n    for u, v in edges:\n        adj[u].append(v)\n    return adj\n\n\ndef _get_all_vertices(vertices, edges):\n    \"\"\"Get all unique vertices from both inputs.\"\"\"\n    all_v = set(vertices)\n    for u, v in edges:\n        all_v.add(u)\n        all_v.add(v)\n    return all_v\n\n\ndef blocks(vertices, edges):\n    \"\"\"\n    Return strongly connected components sorted by first vertex position.\n    \n    Parameters\n    ----------\n    vertices : iterable\n        Ordered distinct string IDs\n    edges : iterable\n        Edges (u,v) meaning u must precede v\n    \n    Returns\n    -------\n    list of lists\n        Strongly connected components, each sorted internally,\n        components ordered by first vertex position in original vertices list\n    \n    Raises\n    ------\n    ValueError\n        If unknown endpoints appear in edges\n    \"\"\"\n    # Validate edges and build vertex set\n    vertex_set = set(vertices)\n    for u, v in edges:\n        if u not in vertex_set:\n            raise ValueError(f\"Unknown endpoint {u}\")\n        if v not in vertex_set:\n            raise ValueError(f\"Unknown endpoint {v}\")\n    \n    # Build adjacency list\n    adj = _build_adjacency(edges)\n    \n    # Get all vertices involved in edges\n    all_vertices = _get_all_vertices(vertices, edges)\n    \n    # Convert to list preserving order\n    vertices_list = list(all_vertices)\n    \n    # Compute SCCs\n    sccs = strongly_connected_components(vertices_list, adj)\n    \n    # Create position map for sorting\n    pos = {v: i for i, v in enumerate(vertices)}\n    \n    # Sort each component internally\n    sorted_sccs = [sorted(scc) for scc in sccs]\n    \n    # Sort components by first vertex position in original vertices list\n    def sort_key(scc):\n        return pos[scc[0]]\n    \n    sorted_sccs.sort(key=sort_key)\n    \n    return sorted_sccs\n\n\ndef layers(vertices, edges):\n    \"\"\"\n    Return waves of components where each wave removes predecessor-free components.\n    \n    Parameters\n    ----------\n    vertices : iterable\n        Ordered distinct string IDs\n    edges : iterable\n        Edges (u,v) meaning u must precede v\n    \n    Returns\n    -------\n    list of lists\n        Each inner list contains components processed in that wave,\n        ordered by first vertex position. Empty graph gives [].\n    \n    Raises\n    ------\n    ValueError\n        If unknown endpoints appear in edges\n    \"\"\"\n    # Handle empty case\n    if not vertices:\n        return []\n    \n    # Get blocks (SCCs)\n    components = blocks(vertices, edges)\n    \n    if not components:\n        return []\n    \n    # Build reverse adjacency (who depends on whom)\n    # For component C, predecessors are components that have edges TO C\n    remaining = set()\n    for comp in components:\n        for v in comp:\n            remaining.add(v)\n    \n    result = []\n    \n    while remaining:\n        # Find all components with no predecessors among remaining\n        wave = []\n        \n        for comp in components:\n            if not any(v in remaining for v in comp):\n                # Check if this component has any incoming edges from remaining vertices\n                has_predecessor = False\n                for v in comp:\n                    for u, w in edges:\n                        if u in remaining and w == v:\n                            has_predecessor = True\n                            break\n                    if has_predecessor:\n                        break\n                \n                if not has_predecessor:\n                    wave.append(comp)\n        \n        if not wave:\n            # Shouldn't happen in valid DAG, but handle cycles\n            break\n        \n        # Sort wave by first vertex position\n        pos = {v: i for i, v in enumerate(vertices)}\n        wave.sort(key=lambda c: pos[c[0]])\n        \n        result.append(wave)\n        \n        # Remove processed components\n        for comp in wave:\n            for v in comp:\n                remaining.discard(v)\n    \n    return result\n",
+  "arm": "solo",
+  "case": "components",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "seconds": 17.971,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.0026953,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1334,
+    "tokens": 35086,
+    "tokens_in": 32176,
+    "tokens_out": 2910,
+    "truncated_outputs": 0
+  }
+}

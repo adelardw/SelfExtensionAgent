@@ -1,0 +1,76 @@
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -347,4 +347,2 @@
+         slots = min(o.scheduler.remaining, budget.auxiliary_left, max(0, remaining // 3000))
+-        if getattr(self, "stage_preview", False) and self.hierarchy.worker_limit is not None:
+-            slots = min(slots, max(0, self.hierarchy.worker_limit - budget.aux_calls))
+         binding = getattr(o.scheduler.nodes[parent], 'binding', None)
+@@ -533,9 +531,2 @@
+             return
+-        if self.stage_preview and actor != 'main':
+-            try:
+-                ast.parse(artifact)
+-                shape = 'parseable'
+-            except (SyntaxError, ValueError, RecursionError):
+-                shape = 'collapsed' if collapsed_python(artifact) else 'invalid'
+-            self.record('stage-source', actor=actor, shape=shape)
+         self.seen.add(digest)
+@@ -728,9 +719,2 @@
+                 use_lines = use_lines or adaptive.profile.choose(kind) == 'lines'
+-            if (self.stage_preview and not selection and not adaptive and node.mode == 'reason'
+-                    and o.scheduler.harnesses.recipes[node.binding.agent].driver == 'native'):
+-                # Diversify the independent worker's wire format without
+-                # exporting any isolated worker history to other sessions.
+-                from .model import OpenRouterModel
+-                if isinstance(o.model, OpenRouterModel):
+-                    use_lines = True
+             draft_schema = LineDraft if use_lines else Draft
+--- a/src/harness/hierarchy.py
++++ b/src/harness/hierarchy.py
+@@ -74,3 +74,2 @@
+         self.stage = None
+-        self.worker_limit = None
+         self.proposals = {}
+@@ -147,34 +146,2 @@
+ 
+-    def reserve(self, name):
+-        """Protect one edit and check per missing output, final gates and finish.
+-
+-        Main has already paid for the current edit. A live receipt does not
+-        waive rechecking the assembled tree. Never relax an operator floor.
+-        """
+-        budget = self.s.o.policy.budget
+-        if not budget.call_limit:
+-            return
+-        g = self.graph
+-        missing = sum(
+-            key != name and any(not g.ws.path(p).is_file() for p in spec["outputs"])
+-            for key, spec in g.plan.items()
+-        )
+-        remaining = 1 + 2 * missing + len(g.checks) + 1
+-        budget.call_floor = max(
+-            budget.call_floor,
+-            min(budget.call_limit, budget.main_calls + remaining),
+-        )
+-        # Leave at least one proposal for each later module when possible.
+-        available = min(budget.auxiliary_left, self.s.o.scheduler.remaining)
+-        share = (available + missing) // (missing + 1)
+-        self.worker_limit = budget.aux_calls + share
+-        self.s.record(
+-            "hierarchy-budget",
+-            check=name,
+-            future=missing,
+-            owner_floor=budget.call_floor,
+-            available=available,
+-            share=share,
+-        )
+-
+     def begin(self, path, checks):
+@@ -182,3 +149,2 @@
+         self.stage = None
+-        self.worker_limit = None
+         self.picks.clear()
+@@ -201,3 +167,2 @@
+             return False
+-        self.reserve(name)
+         self.stage = name

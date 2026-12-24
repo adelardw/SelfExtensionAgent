@@ -1,0 +1,18 @@
+{
+  "case": "residues",
+  "error": "",
+  "problems": [],
+  "role": 3,
+  "sha": "bc95141e5ad6cc7e1e7009a406701d4773a4630075d7d510c456cb7ee86a9b70",
+  "source": "def inverse(a,m):\n    if m == 1:\n        return 0\n    if a < 0:\n        a = a % m\n    if a == 0:\n        raise ValueError(\"Inverse undefined for a=0\")\n    old_r, r = m, a\n    old_s, s = 1, 0\n    while r != 0:\n        q = old_r // r\n        old_r, r = r, old_r - q * r\n        old_s, s = s, old_s - q * s\n    if old_r != 1:\n        raise ValueError(\"Inverse undefined\")\n    result = old_s\n    if result < 0:\n        result += m\n    return result\n\ndef merge(x,y):\n    rx, mx = x\n    ry, my = y\n    if mx <= 0 or my <= 0:\n        raise ValueError(\"Modulus must be positive\")\n    # Normalize residues to be non-negative\n    rx = rx % mx\n    ry = ry % my\n    \n    # Find LCM and GCD\n    def gcd(a,b):\n        while b:\n            a, b = b, a % b\n        return a\n    \n    g = gcd(mx, my)\n    lcm_val = (mx * my) // g\n    \n    # Check consistency: rx ≡ ry (mod g)\n    if (rx - ry) % g != 0:\n        return None\n    \n    # Solve: rx + mx*k = ry (mod lcm_val)\n    # This is equivalent to: mx*k ≡ (ry - rx) (mod lcm_val)\n    # Divide by g: (mx/g)*k ≡ ((ry-rx)/g) (mod (lcm_val/g))\n    \n    mod_reduced = lcm_val // g\n    rhs_reduced = (ry - rx) // g\n    coef_reduced = mx // g\n    \n    # Now solve: coef_reduced * k ≡ rhs_reduced (mod mod_reduced)\n    # Since coef_reduced and mod_reduced are coprime, inverse exists\n    k = (rhs_reduced * inverse(coef_reduced, mod_reduced)) % mod_reduced\n    \n    solution = rx + mx * k\n    return (solution % lcm_val, lcm_val)\n\ndef system(rows):\n    if not rows:\n        return (0, 1)\n    \n    result = None\n    for r in rows:\n        if result is None:\n            result = r\n        else:\n            merged = merge(result, r)\n            if merged is None:\n                return None\n            result = merged\n    \n    return result\n",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 9.949e-05,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 881,
+    "tokens_in": 266,
+    "tokens_out": 615
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode signed integer x using ZigZag then unsigned LEB128.\"\"\"\n    # ZigZag: map signed to unsigned\n    # 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 2 -> 4, ...\n    # formula: (x << 1) ^ (x >> 63) for 64-bit, but we need arbitrary precision\n    # For arbitrary precision: if x < 0: -(x*2-1) else: x*2\n    zigzag = (x << 1) ^ (x >> ((x.bit_length() + 7) // 8 * 8))\n    # Actually simpler: zigzag = (x & ~((x >> 63) & 1)) | ((x >> 63) & 1)\n    # Let me use a cleaner approach for arbitrary precision\n    if x >= 0:\n        zigzag = x * 2\n    else:\n        zigzag = -(x * 2 - 1)\n    \n    # Encode as unsigned LEB128 (little-endian group first)\n    result = []\n    while True:\n        byte = zigzag & 0x7F\n        zigzag >>= 7\n        if zigzag != 0:\n            byte |= 0x80\n        result.append(byte)\n        if zigzag == 0:\n            break\n    return bytes(result)\n\ndef decode(b):\n    \"\"\"Decode unsigned LEB128 bytes back to signed integer using ZigZag.\"\"\"\n    result = 0\n    shift = 0\n    for byte in b:\n        result |= (byte & 0x7F) << shift\n        shift += 7\n        if not (byte & 0x80):\n            break\n    # ZigZag decode: if result is odd, it was negative\n    # result = -(result >> 1) - 1 if result % 2 == 1 else result >> 1\n    if result & 1:\n        return -(result >> 1) - 1\n    else:\n        return result >> 1\n",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs):\n    \"\"\"Concatenate encoded integers to bytes.\"\"\"\n    result = b''\n    for x in xs:\n        result += encode(x)\n    return result\n\ndef parse(b):\n    \"\"\"Parse bytes into list of integers. Incomplete trailing varint raises ValueError.\"\"\"\n    result = []\n    i = 0\n    while i < len(b):\n        byte = b[i]\n        value = byte & 0x7F\n        i += 1\n        if not (byte & 0x80):\n            # Complete byte\n            result.append(decode(bytes([value])))\n            continue\n        # More bytes follow\n        shift = 7\n        while True:\n            if i >= len(b):\n                raise ValueError(\"Incomplete trailing varint\")\n            byte = b[i]\n            value |= (byte & 0x7F) << shift\n            i += 1\n            shift += 7\n            if not (byte & 0x80):\n                break\n        result.append(decode(bytes([value])))\n    return result\n"
+  },
+  "arm": "solo",
+  "case": "frames",
+  "domain": "project",
+  "events": [],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 38.912,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00430326,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 48331,
+    "tokens_in": 43453,
+    "tokens_out": 4878
+  }
+}

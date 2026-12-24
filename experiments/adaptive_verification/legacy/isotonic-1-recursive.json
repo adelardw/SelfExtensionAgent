@@ -1,0 +1,238 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from numbers import Real\nimport numpy as np\n\ndef monotone_fit(x):\n    \"\"\"Return the least-squares non-decreasing fit of a 1D array.\n\n    Uses the pool adjacent violators algorithm (PAVA) in linear time.\n    Only finite values are considered; non-finite inputs raise ValueError.\n    The result has the same shape as x.\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input array must be non-empty\")\n    # Check for non-finite values\n    if not np.all(np.isfinite(x)):\n        raise ValueError(\"Input must contain only finite values\")\n    \n    # PAVA implementation for isotonic regression with equal weights\n    # Each point initially is a block with value x[i] and weight 1\n    blocks = []  # each block: (start_idx, end_idx_exclusive, value, weight)\n    for i, val in enumerate(x):\n        blocks.append([i, i + 1, val, 1.0])\n    \n    # Merge adjacent violating blocks\n    i = 0\n    while i < len(blocks) - 1:\n        cur = blocks[i]\n        nxt = blocks[i + 1]\n        # Check if current block value > next block value (violation)\n        if cur[2] > nxt[2]:\n            # Merge cur and nxt\n            merged_start = cur[0]\n            merged_end = nxt[1]\n            merged_weight = cur[3] + nxt[3]\n            # Weighted average of values\n            merged_val = (cur[3] * cur[2] + nxt[3] * nxt[2]) / merged_weight\n            # Replace cur with merged block, delete nxt\n            cur[1] = merged_end\n            cur[2] = merged_val\n            cur[3] = merged_weight\n            blocks.pop(i + 1)\n            # No need to increment i because we may need to check merged block with previous\n            # Continue checking from the same index i (since merged block may violate with previous)\n        else:\n            i += 1\n    \n    # Build output array\n    out = np.empty_like(x)\n    for blk in blocks:\n        start, end, val, _ = blk\n        out[start:end] = val\n    return out\n",
+  "arm": "recursive",
+  "case": "isotonic",
+  "domain": "ml",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.67125,
+        "subswarm": 0.7225
+      },
+      "seconds": 307,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "ecba5b47ff1ae9a9f2d471875658d26e59903b6bc7fbb2de1b83a46dd95f5887",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "monotone_fit",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.63333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 303,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 648,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "format",
+      "role": "verify"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.468,
+        "expression": 0.616,
+        "retain": 0.18
+      },
+      "seconds": 296,
+      "selected": "expression",
+      "stage": "verify",
+      "tokens": 41665,
+      "workers": 5
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 648,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "invalid-source",
+      "role": "verify"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.455,
+        "retain": 0.18
+      },
+      "seconds": 292,
+      "selected": "blind",
+      "stage": "verify",
+      "tokens": 40968,
+      "workers": 4
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "input_type",
+        "probe_inputs",
+        "specification"
+      ],
+      "context_bytes": 686,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "invalid-prediction",
+      "role": "reason"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "ecba5b47ff1ae9a9f2d471875658d26e59903b6bc7fbb2de1b83a46dd95f5887",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 291,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40573,
+      "workers": 3
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/monotone_fit.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 287,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 40573,
+      "workers": 3
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 21.649,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 448,
+    "calls": 3,
+    "cost": 0.00021123,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 0,
+    "tokens": 2094,
+    "tokens_in": 919,
+    "tokens_out": 1175,
+    "truncated_outputs": 0
+  }
+}

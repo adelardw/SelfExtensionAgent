@@ -1,0 +1,48 @@
+{
+  "admitted": 6,
+  "arm": "solo",
+  "case": "packaging",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 26.132,
+  "sha": "10f3c25706a0c6a1a5439a99b05988c2ca08ea49536236c53046a6b155e531f7",
+  "source": "\"\"\"Channel selection utilities for packaging.\"\"\"\n\nfrom __future__ import annotations\n\nimport itertools\nfrom typing import Iterable, Optional\n\nfrom packaging.specifiers import SpecifierSet\nfrom packaging.version import Version\n\n\ndef choose(tags: Iterable[str], spec: str, *, allow_pre: bool = False) -> Optional[str]:\n    \"\"\"Choose the best matching version from tags based on a specifier.\n\n    Args:\n        tags: An iterable of version strings to choose from.\n        spec: A packaging specifier string (e.g., \">=1.0,<2.0\").\n        allow_pre: If False (default), exclude prerelease and dev releases.\n                   If True, include them.\n\n    Returns:\n        The original spelling of the highest satisfying version, or None if no\n        version matches. On ties, returns the first spelling encountered.\n\n    Examples:\n        >>> list(choose([\"1.0\", \"1.1\", \"2.0\"], \">=1.0\"))\n        ['2.0']\n        >>> list(choose([\"1.0a1\", \"1.0\", \"1.1\"], \">=1.0\", allow_pre=True))\n        ['1.1']\n        >>> list(choose([\"1.0a1\", \"1.0b1\", \"1.0rc1\", \"1.0\"], \">=1.0a1\", allow_pre=True))\n        ['1.0']\n    \"\"\"\n    try:\n        spec_set = SpecifierSet(spec)\n    except Exception:\n        return None\n\n    candidates: list[tuple[Version, str, int]] = []\n\n    for idx, tag in enumerate(tags):\n        try:\n            version = Version(tag)\n        except Exception:\n            continue\n\n        # Check if version satisfies the spec\n        if not spec_set.contains(version.public, prereleases=None):\n            continue\n\n        # Handle prerelease/dev filtering\n        if not allow_pre:\n            # Exclude prerelease and dev releases\n            if version.is_prerelease or version.is_devrelease:\n                continue\n\n        candidates.append((version, tag, idx))\n\n    if not candidates:\n        return None\n\n    # Sort by version descending; stable sort preserves first occurrence on ties\n    candidates.sort(key=lambda x: x[0], reverse=True)\n\n    return candidates[0][1]\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "checks": 3,
+      "contexts": {
+        "main": {
+          "archived_observations_removed": 0,
+          "archived_sources": 5,
+          "over_target_calls": 1,
+          "packet_bytes_after": 53339,
+          "packet_bytes_before": 56630,
+          "peak_packet_bytes": 8608,
+          "policy": "adaptive",
+          "prepared_calls": 7
+        }
+      },
+      "kind": "replay",
+      "sha": "7345ada04ead6db3be88454e11b560dd0b4cdf348f157aee3965bfd94c4ff880"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00169031,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 21109,
+    "tokens_in": 18133,
+    "tokens_out": 2976,
+    "truncated_outputs": 0
+  }
+}

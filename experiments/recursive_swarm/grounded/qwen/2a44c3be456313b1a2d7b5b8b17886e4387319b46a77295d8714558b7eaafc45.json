@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    if len(y.shape) == 1:\n        y = y.reshape(-1, 1)\n    n_cols = X.shape[1]\n    noise_start = 8\n    const_start = 16\n    pixel_cols = X[:, :noise_start]\n    noise_cols = X[:, noise_start:const_start]\n    const_cols = X[:, const_start:]\n    \n    mean_pixel = pixel_cols.mean(axis=0)\n    std_pixel = pixel_cols.std(axis=0) + 1e-8\n    mean_noise = noise_cols.mean(axis=0)\n    std_noise = noise_cols.std(axis=0) + 1e-8\n    mean_const = const_cols.mean(axis=0)\n    std_const = const_cols.std(axis=0) + 1e-8\n    \n    def normalize(data, m, s):\n        return (data - m) / s\n    \n    X_norm = np.column_stack([\n        normalize(pixel_cols, mean_pixel, std_pixel),\n        normalize(noise_cols, mean_noise, std_noise),\n        normalize(const_cols, mean_const, std_const)\n    ])\n    \n    X_test_norm = np.column_stack([\n        normalize(X_test[:, :noise_start], mean_pixel, std_pixel),\n        normalize(X_test[:, noise_start:const_start], mean_noise, std_noise),\n        normalize(X_test[:, const_start:], mean_const, std_const)\n    ])\n    \n    dists = np.sum((X_norm[:, None] - X_test_norm[None]) ** 2, axis=2)\n    preds = np.argmin(dists, axis=1)\n    \n    unique_labels = np.unique(y)\n    label_map = {label: i for i, label in enumerate(unique_labels)}\n    pred_indices = [label_map[p] for p in preds]\n    \n    return unique_labels[pred_indices]",
+  "usage": {
+    "calls": 1,
+    "cost": 9.128e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 864
+  }
+}

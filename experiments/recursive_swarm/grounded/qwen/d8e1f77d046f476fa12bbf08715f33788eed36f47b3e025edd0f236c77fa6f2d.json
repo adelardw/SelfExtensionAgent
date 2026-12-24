@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    if len(y.shape) == 1:\n        y = y.reshape(-1, 1)\n    n_cols = X.shape[1]\n    pixel_start = 0\n    noise_end = 8\n    const_end = n_cols\n    \n    mask_pixel = slice(pixel_start, noise_end)\n    mask_noise = slice(noise_end, const_end)\n    mask_const = slice(const_end, None)\n    \n    X_train = X[:len(y)]\n    X_test_full = X_test\n    \n    X_p = X_train[:, mask_pixel].copy()\n    X_np = X_train[:, mask_noise].copy()\n    X_c = X_train[:, mask_const].copy()\n    \n    X_t_p = X_test_full[:, mask_pixel].copy()\n    X_t_n = X_test_full[:, mask_noise].copy()\n    X_t_c = X_test_full[:, mask_const].copy()\n    \n    mean_p = X_p.mean(axis=0)\n    std_p = X_p.std(axis=0)\n    std_p[std_p == 0] = 1.0\n    \n    X_p_norm = (X_p - mean_p) / std_p\n    X_t_p_norm = (X_t_p - mean_p) / std_p\n    \n    X_np_scaled = X_np * 10.0\n    X_t_n_scaled = X_t_n * 10.0\n    \n    X_c_mean = X_c.mean(axis=0)\n    X_c_std = X_c.std(axis=0)\n    X_c_std[X_c_std == 0] = 1.0\n    \n    X_c_norm = (X_c - X_c_mean) / X_c_std\n    X_t_c_norm = (X_t_c - X_c_mean) / X_c_std\n    \n    X_train_adj = np.hstack([X_p_norm, X_np_scaled, X_c_norm])\n    X_test_adj = np.hstack([X_t_p_norm, X_t_n_scaled, X_t_c_norm])\n    \n    dists = np.sum((X_train_adj[:, None, :] - X_test_adj[None, :, :]) ** 2, axis=2)\n    preds_idx = np.argmin(dists, axis=1)\n    return y[preds_idx].ravel()",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010007,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 963
+  }
+}

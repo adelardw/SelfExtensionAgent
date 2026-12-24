@@ -1,0 +1,203 @@
+{
+  "activity": {
+    "edit": 4,
+    "failed_check": 4,
+    "preview": 6,
+    "read": 5,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 14550,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 6,
+    "estimated": 0,
+    "limit": 48000,
+    "main_calls": 3,
+    "main_floor": 3,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 33450,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00134983
+  },
+  "candidates": {
+    "60024897ef7d97fd26b3e7d3543dbd6e3afd388187562247d43ef7f8647309fc": "# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"Grouped leakage-free target encoding for categorical features.\n\n    This function encodes each category based on the average target value of\n    observations from OTHER groups (excluding all rows belonging to the same\n    group as the current observation). This prevents data leakage within groups.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Categorical feature values.\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group labels (integer). All rows with the same group label are\n        excluded when computing the encoding for any row in that group.\n\n    alpha : float\n        Smoothing parameter. Must be non-negative and finite. A larger alpha\n        puts more weight on the global mean across all groups.\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded values in the original order.\n\n    Raises\n    ------\n    ValueError\n        If there are fewer than two groups or if alpha is negative.\n\n    See Also\n    --------\n    sklearn.preprocessing.TargetEncoder\n        Standard target encoder without group exclusion.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing.excluded_means import encode\n    >>> x = np.array([0, 0, 1, 1, 2, 2])\n    >>> y = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    >>> group = np.array([0, 1, 0, 1, 0, 1])\n    >>> encoded = encode(x, y, group, alpha=1.0)\n    >>> print(encoded)\n    [2.5 3.5 2.5 3.5 2.5 3.5]\n    \"\"\"\n    # Validate inputs\n    x = np.asarray(x)\n    y = np.asarray(y)\n    group = np.asarray(group)\n\n    if len(x) != len(y) or len(x) != len(group):\n        raise ValueError(\"x, y, and group must have the same length\")\n\n    # Convert group to integer (handles np.arange returning float64)\n    group = group.astype(np.intp)\n\n    if not np.issubdtype(group.dtype, Integral):\n        raise ValueError(\"group must contain integer labels\")\n\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    # Get unique groups\n    unique_groups = np.unique(group)\n    n_groups = len(unique_groups)\n\n    if n_groups < 2:\n        raise ValueError(\"There must be at least two groups\")\n\n    # Compute global mean across all data (for alpha weighting)\n    global_mean = np.mean(y)\n\n    # For each sample, find its group and exclude all samples from that group\n    # Then compute the encoding based on remaining samples of the same category\n    encoded = np.empty(len(x), dtype=np.float64)\n\n    for i in range(len(x)):\n        cat = x[i]\n        grp = group[i]\n\n        # Find indices of samples NOT in the same group as current sample\n        mask = group != grp\n\n        # Among those, find samples with the same category\n        cat_mask = x[mask] == cat\n        remaining_indices = np.where(mask & cat_mask)[0]\n\n        if len(remaining_indices) > 0:\n            S = np.sum(y[remaining_indices])\n            n = len(remaining_indices)\n            m = S / n\n            encoded[i] = (S + alpha * m) / (n + alpha)\n        else:\n            # No other samples in this category from other groups\n            encoded[i] = global_mean\n\n    return encoded\n",
+    "a1b663f343779ac7787a67cee16754afaa6c6352e214f0cae831bde48c1b86d8": "# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"Grouped leakage-free target encoding for categorical features.\n\n    This function encodes each category based on the average target value of\n    observations from OTHER groups (excluding all rows belonging to the same\n    group as the current observation). This prevents data leakage within groups.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Categorical feature values.\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group labels (integer). All rows with the same group label are\n        excluded when computing the encoding for any row in that group.\n\n    alpha : float\n        Smoothing parameter. Must be non-negative and finite. A larger alpha\n        puts more weight on the global mean across all groups.\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded values in the original order.\n\n    Raises\n    ------\n    ValueError\n        If there are fewer than two groups or if alpha is negative.\n\n    See Also\n    --------\n    sklearn.preprocessing.TargetEncoder\n        Standard target encoder without group exclusion.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing.excluded_means import encode\n    >>> x = np.array([0, 0, 1, 1, 2, 2])\n    >>> y = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    >>> group = np.array([0, 1, 0, 1, 0, 1])\n    >>> encoded = encode(x, y, group, alpha=1.0)\n    >>> print(encoded)\n    [2.5 3.5 2.5 3.5 2.5 3.5]\n    \"\"\"\n    # Validate inputs\n    x = np.asarray(x)\n    y = np.asarray(y)\n    group = np.asarray(group)\n\n    if len(x) != len(y) or len(x) != len(group):\n        raise ValueError(\"x, y, and group must have the same length\")\n\n    # Convert group to integer (handles np.arange returning float64)\n    group = group.astype(np.intp)\n\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    # Get unique groups\n    unique_groups = np.unique(group)\n    n_groups = len(unique_groups)\n\n    if n_groups < 2:\n        raise ValueError(\"There must be at least two groups\")\n\n    # Compute global mean across all data (for alpha weighting)\n    global_mean = np.mean(y)\n\n    # For each sample, find its group and exclude all samples from that group\n    # Then compute the encoding based on remaining samples of the same category\n    encoded = np.empty(len(x), dtype=np.float64)\n\n    for i in range(len(x)):\n        cat = x[i]\n        grp = group[i]\n\n        # Find indices of samples NOT in the same group as current sample\n        mask = group != grp\n\n        # Among those, find samples with the same category\n        cat_mask = x[mask] == cat\n        remaining_indices = np.where(mask & cat_mask)[0]\n\n        if len(remaining_indices) > 0:\n            S = np.sum(y[remaining_indices])\n            n = len(remaining_indices)\n            m = S / n\n            encoded[i] = (S + alpha * m) / (n + alpha)\n        else:\n            # No other samples in this category from other groups\n            encoded[i] = global_mean\n\n    return encoded\n",
+    "c86a925d4d2b2fea3d8d2a866e5e27f66f289829de1f7ee0374c9ce2fe04aeb0": "from typing import Union\nimport numpy as np\nfrom sklearn.utils.validation import check_array, check_consistent_length\n\ndef encode(x: np.ndarray, y: np.ndarray, group: np.ndarray, alpha: float) -> np.ndarray:\n    \"\"\"\n    Compute leakage-free target encoding for grouped data.\n    \n    For each row i, the prediction is based on the mean of y for category x[i],\n    excluding all rows where group equals group[i].\n    \n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Feature values defining categories.\n    y : array-like of shape (n_samples,)\n        Target values.\n    group : array-like of shape (n_samples,)\n        Group labels. All rows with the same group label are excluded together.\n    alpha : float\n        Smoothing parameter. Must be non-negative.\n    \n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded target values.\n    \"\"\"\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n    \n    # Check that we have at least two groups to avoid trivial cases\n    unique_groups = np.unique(group)\n    if len(unique_groups) < 2:\n        raise ValueError(\"Need at least two distinct groups\")\n    \n    x = check_array(x, ensure_2d=False)\n    y = check_array(y, ensure_2d=False)\n    group = check_array(group, ensure_2d=False)\n    \n    check_consistent_length(x, y, group)\n    \n    n_samples = len(x)\n    encoded = np.empty(n_samples, dtype=np.float64)\n    \n    # Precompute group masks for efficiency\n    unique_group_values = np.sort(np.unique(group))\n    group_to_mask = {g: (group == g) for g in unique_group_values}\n    \n    for i in range(n_samples):\n        current_group = group[i]\n        mask = ~group_to_mask[current_group]\n        \n        # Filter out current group including self\n        filtered_x = x[mask]\n        filtered_y = y[mask]\n        \n        if len(filtered_y) == 0:\n            # Should not happen given validation, but handle gracefully\n            encoded[i] = 0.0\n        else:\n            S = np.sum(filtered_y)\n            n = len(filtered_y)\n            m = np.mean(filtered_y)\n            \n            if n + alpha == 0:\n                encoded[i] = m\n            else:\n                encoded[i] = (S + alpha * m) / (n + alpha)\n    \n    return encoded\n",
+    "cd6cd73bf0432c36a0c85df0a0ae09139e5f3b2e3ad276fc067ff67f30c4eb4b": "# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"Grouped leakage-free target encoding for categorical features.\n\n    This function encodes each category based on the average target value of\n    observations from OTHER groups (excluding all rows belonging to the same\n    group as the current observation). This prevents data leakage within groups.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Categorical feature values.\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group labels (integer). All rows with the same group label are\n        excluded when computing the encoding for any row in that group.\n\n    alpha : float\n        Smoothing parameter. Must be non-negative and finite. A larger alpha\n        puts more weight on the global mean across all groups.\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded values in the original order.\n\n    Raises\n    ------\n    ValueError\n        If there are fewer than two groups or if alpha is negative.\n\n    See Also\n    --------\n    sklearn.preprocessing.TargetEncoder\n        Standard target encoder without group exclusion.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing.excluded_means import encode\n    >>> x = np.array([0, 0, 1, 1, 2, 2])\n    >>> y = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    >>> group = np.array([0, 1, 0, 1, 0, 1])\n    >>> encoded = encode(x, y, group, alpha=1.0)\n    >>> print(encoded)\n    [2.5 3.5 2.5 3.5 2.5 3.5]\n    \"\"\"\n    # Validate inputs\n    x = np.asarray(x)\n    y = np.asarray(y)\n    group = np.asarray(group)\n\n    if len(x) != len(y) or len(x) != len(group):\n        raise ValueError(\"x, y, and group must have the same length\")\n\n    if not np.issubdtype(group.dtype, Integral):\n        raise ValueError(\"group must contain integer labels\")\n\n    # Convert group to integer (handles np.arange returning float64)\n    group = group.astype(np.intp)\n\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    # Get unique groups\n    unique_groups = np.unique(group)\n    n_groups = len(unique_groups)\n\n    if n_groups < 2:\n        raise ValueError(\"There must be at least two groups\")\n\n    # Compute global mean across all data (for alpha weighting)\n    global_mean = np.mean(y)\n\n    # For each sample, find its group and exclude all samples from that group\n    # Then compute the encoding based on remaining samples of the same category\n    encoded = np.empty(len(x), dtype=np.float64)\n\n    for i in range(len(x)):\n        cat = x[i]\n        grp = group[i]\n\n        # Find indices of samples NOT in the same group as current sample\n        mask = group != grp\n\n        # Among those, find samples with the same category\n        cat_mask = x[mask] == cat\n        remaining_indices = np.where(mask & cat_mask)[0]\n\n        if len(remaining_indices) > 0:\n            S = np.sum(y[remaining_indices])\n            n = len(remaining_indices)\n            m = S / n\n            encoded[i] = (S + alpha * m) / (n + alpha)\n        else:\n            # No other samples in this category from other groups\n            encoded[i] = global_mean\n\n    return encoded\n",
+    "cf2f319bd3e5fce00abdde0b137366090f589e1c1860e28208f0c5c5eb0797cd": "# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"Grouped leakage-free target encoding for categorical features.\n\n    This function encodes each category based on the average target value of\n    observations from OTHER groups (excluding all rows belonging to the same\n    group as the current observation). This prevents data leakage within groups.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Categorical feature values.\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group labels (integer). All rows with the same group label are\n        excluded when computing the encoding for any row in that group.\n\n    alpha : float\n        Smoothing parameter. Must be non-negative and finite. A larger alpha\n        puts more weight on the global mean across all groups.\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded values in the original order.\n\n    Raises\n    ------\n    ValueError\n        If there are fewer than two groups or if alpha is negative.\n\n    See Also\n    --------\n    sklearn.preprocessing.TargetEncoder\n        Standard target encoder without group exclusion.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing.excluded_means import encode\n    >>> x = np.array([0, 0, 1, 1, 2, 2])\n    >>> y = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    >>> group = np.array([0, 1, 0, 1, 0, 1])\n    >>> encoded = encode(x, y, group, alpha=1.0)\n    >>> print(encoded)\n    [2.5 3.5 2.5 3.5 2.5 3.5]\n    \"\"\"\n    # Validate inputs\n    x = np.asarray(x)\n    y = np.asarray(y)\n    group = np.asarray(group)\n\n    if len(x) != len(y) or len(x) != len(group):\n        raise ValueError(\"x, y, and group must have the same length\")\n\n    if not np.issubdtype(group.dtype, Integral):\n        raise ValueError(\"group must contain integer labels\")\n\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    # Get unique groups\n    unique_groups = np.unique(group)\n    n_groups = len(unique_groups)\n\n    if n_groups < 2:\n        raise ValueError(\"There must be at least two groups\")\n\n    # Compute global mean across all data (for alpha weighting)\n    global_mean = np.mean(y)\n\n    # For each sample, find its group and exclude all samples from that group\n    # Then compute the encoding based on remaining samples of the same category\n    encoded = np.empty(len(x), dtype=np.float64)\n\n    for i in range(len(x)):\n        cat = x[i]\n        grp = group[i]\n\n        # Find indices of samples NOT in the same group as current sample\n        mask = group != grp\n\n        # Among those, find samples with the same category\n        cat_mask = x[mask] == cat\n        remaining_indices = np.where(mask & cat_mask)[0]\n\n        if len(remaining_indices) > 0:\n            S = np.sum(y[remaining_indices])\n            n = len(remaining_indices)\n            m = S / n\n            encoded[i] = (S + alpha * m) / (n + alpha)\n        else:\n            # No other samples in this category from other groups\n            encoded[i] = global_mean\n\n    return encoded\n"
+  },
+  "case": "target",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-checks": 1,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 2,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-repeat": 1,
+    "recursive-return": 1,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 2,
+    "selection": 1,
+    "skip-draft": 1,
+    "swarm-choice": 4
+  },
+  "final": "a1b663f343779ac7787a67cee16754afaa6c6352e214f0cae831bde48c1b86d8",
+  "initial": "27b965b6e61e806fcf6b2d9ddfd669548919aaf6223cc13b67fe6ad969e61983",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "mind-1",
+      "digest": "b81a7e4fee4a79c5219877376d2a3a48ad6ab579df5e7411ecce6ec612b0fc85",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 6792,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "fa0b8fe2523a94f9ccabf6a4211f22430f78c1beeb90e4add3182eeca23547ab",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 2045,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "07ad01f70f71fe773acd46a1cc7dc327cdb603cb3252103e6c9334ca178e07e9",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 11848,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "7e4d53537f8633137984ee2e88b0a0d5893aabe05ed2f7efd47827ca7b6da7f1",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 12769,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "65986edfe48a739953e48e107d88c2baafbf0c7f81ce3371b04427aa9758466a",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 13342,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 0,
+      "candidate": "cf2f319bd3e5fce00abdde0b137366090f589e1c1860e28208f0c5c5eb0797cd",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 2,
+      "candidate": "c86a925d4d2b2fea3d8d2a866e5e27f66f289829de1f7ee0374c9ce2fe04aeb0",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "cf2f319bd3e5fce00abdde0b137366090f589e1c1860e28208f0c5c5eb0797cd",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "60024897ef7d97fd26b3e7d3543dbd6e3afd388187562247d43ef7f8647309fc",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "cd6cd73bf0432c36a0c85df0a0ae09139e5f3b2e3ad276fc067ff67f30c4eb4b",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "a1b663f343779ac7787a67cee16754afaa6c6352e214f0cae831bde48c1b86d8",
+      "ok": false
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 12.8303,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00134983,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 798,
+    "tokens": 14550,
+    "tokens_in": 11723,
+    "tokens_out": 2827,
+    "truncated_outputs": 0
+  }
+}

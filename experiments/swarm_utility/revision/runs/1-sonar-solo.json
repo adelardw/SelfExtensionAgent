@@ -1,0 +1,48 @@
+{
+  "admitted": 8,
+  "arm": "solo",
+  "case": "sonar",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 21.496,
+  "sha": "d4f1195b2457ff93f1bae6ae5b1c546d5557deaaa306a446efd4015e98ae948b",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Binary classifier using logistic regression with gradient descent.\n    \n    Args:\n        X: Training features (n_samples, n_features)\n        y: Training labels (n_samples,) - arbitrary integer codes\n        X_test: Test features (m_samples, n_features)\n    \n    Returns:\n        Predictions (m_samples,) - original integer codes\n    \"\"\"\n    # Map labels to {0, 1} for logistic regression, then map back\n    unique_labels = np.unique(y)\n    label_to_idx = {label: i for i, label in enumerate(unique_labels)}\n    idx_to_label = {i: label for i, label in enumerate(unique_labels)}\n    \n    # Convert to binary targets\n    y_binary = np.array([label_to_idx[label] for label in y])\n    \n    # Feature normalization (mean=0, std=1) for better convergence\n    mean = X.mean(axis=0)\n    std = X.std(axis=0) + 1e-8\n    X_norm = (X - mean) / std\n    X_test_norm = (X_test - mean) / std\n    \n    # Add bias term\n    X_b = np.column_stack([np.ones(X_norm.shape[0]), X_norm])\n    X_test_b = np.column_stack([np.ones(X_test_norm.shape[0]), X_test_norm])\n    \n    # Initialize weights\n    weights = np.zeros(X_b.shape[1])\n    \n    # Gradient descent with lower learning rate for stability\n    lr = 0.01\n    for _ in range(10000):\n        logits = X_b @ weights\n        probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -500, 500)))\n        error = probs - y_binary\n        grad = X_b.T @ error / len(y)\n        weights -= lr * grad\n    \n    # Predict probabilities\n    logits_test = X_test_b @ weights\n    probs_test = 1.0 / (1.0 + np.exp(-np.clip(logits_test, -500, 500)))\n    \n    # Threshold at 0.5\n    preds_binary = (probs_test >= 0.5).astype(int)\n    \n    # Map back to original labels\n    return np.array([idx_to_label[p] for p in preds_binary])\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "budget": {
+        "accounted": 25123,
+        "auxiliary_calls": 0,
+        "auxiliary_left": 0,
+        "call_limit": 10,
+        "estimated": 0,
+        "limit": 42000,
+        "main_calls": 8,
+        "main_floor": 5,
+        "provider_bound_overruns": 0,
+        "remaining": 16877,
+        "reserved": 0
+      },
+      "checks": 3,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00230618,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 25123,
+    "tokens_in": 20855,
+    "tokens_out": 4268,
+    "truncated_outputs": 0
+  }
+}

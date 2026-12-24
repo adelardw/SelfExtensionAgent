@@ -1,0 +1,279 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.metrics import average_precision_score, roc_auc_score\n\ndef _check_classes_present(y):\n    \"\"\"Check if both classes are present.\"\"\"\n    unique = np.unique(y)\n    return len(unique) == 2\n\ndef query_metrics(y, scores, weights):\n    \"\"\"Compute query-level weighted ranking metrics.\"\"\"\n    if not _check_classes_present(y):\n        return None\n    \n    ap = average_precision_score(y, scores, sample_weight=weights)\n    auc = roc_auc_score(y, scores, sample_weight=weights)\n    \n    return (ap, auc)\n\ndef macro_metrics(y, scores, weights, groups):\n    \"\"\"Compute macro-averaged metrics across groups.\"\"\"\n    unique_groups = np.unique(groups)\n    ap_values = []\n    auc_values = []\n    \n    for g in unique_groups:\n        mask = groups == g\n        y_g = y[mask]\n        s_g = scores[mask]\n        w_g = weights[mask]\n        \n        result = query_metrics(y_g, s_g, w_g)\n        if result is not None:\n            ap_values.append(result[0])\n            auc_values.append(result[1])\n    \n    if not ap_values:\n        raise ValueError(\"No valid groups found\")\n    \n    return (np.mean(ap_values), np.mean(auc_values), len(ap_values))",
+  "arm": "recursive",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "36564c5a831d466f739b0f3448339debe5dd13e59bdb801b485fa20c64869d56",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1516,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2045
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2140
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2045,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2140,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "numerics",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 3178
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 3178,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "61ec8f5b4b5885215d6b2c5776fc38bea3f250392df98afe993723a2611e9b93",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "query_metrics"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "query_metrics",
+        "macro_metrics"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "query_metrics",
+        "macro_metrics"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "query_metrics",
+        "macro_metrics"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "query_metrics"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "macro_metrics"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "contract-rejected_patch",
+      "unit": "query_metrics"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "contract-rejected_patch",
+      "unit": "macro_metrics"
+    },
+    {
+      "count": 1,
+      "kind": "contract-stalled"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-3",
+      "base": "25e474f5966dbb7d8b31ae56e4f91e71e4557f0de7bde456ed03b062b587be0d",
+      "digest": "0bab589c496263a813bb7cb50c362006f92b6aad11cb3054acdf277fe2bc9be2",
+      "gained": [
+        "public"
+      ],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": []
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "61ec8f5b4b5885215d6b2c5776fc38bea3f250392df98afe993723a2611e9b93",
+      "unique": 2
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/group_ranking.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 21.987,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 5760,
+    "calls": 7,
+    "cost": 0.0013953,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2174,
+    "tokens": 17485,
+    "tokens_in": 13147,
+    "tokens_out": 4338,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main"
+  ],
+  "answer": "\"\"\"\nGrouped backward nearest-time join.\n\nThis module provides a function to perform a backward nearest-time join on two\nunsorted iterables of (key, time) pairs. For each row in the left input, it finds\nthe right row with the same key and greatest time <= left time, breaking ties by\nLAST original right position. Missing matches return -1.\n\"\"\"\n\nfrom typing import Any, Iterable, List, Optional, Tuple\n\n\ndef indexer(left: Iterable[Tuple[Any, int]], \n            right: Iterable[Tuple[Any, int]], \n            tolerance: Optional[int] = None) -> List[int]:\n    \"\"\"\n    Perform a grouped backward nearest-time join.\n    \n    Parameters\n    ----------\n    left : iterable of (key, time) pairs\n        The left input iterable. Keys are hashable, times are arbitrary precision integers.\n    right : iterable of (key, time) pairs\n        The right input iterable. Keys are hashable, times are arbitrary precision integers.\n    tolerance : int or None, default None\n        If provided, accept gaps at most that nonnegative integer.\n        \n    Returns\n    -------\n    list of int\n        A list of right positions in left input order. For each row pick the same key\n        with greatest time <= left time, breaking ties by LAST original right position.\n        Missing gives -1.\n        \n    Complexity\n    ----------\n    O((L+R) log(R+2)) time where L is len(left) and R is len(right).\n    \"\"\"\n    # Convert to lists for indexing\n    left_list = list(left)\n    right_list = list(right)\n    \n    L = len(left_list)\n    R = len(right_list)\n    \n    if R == 0:\n        return [-1] * L\n    \n    # Build a dictionary mapping keys to sorted lists of (time, original_index)\n    # We sort by time ascending, so we can use binary search\n    key_to_entries: dict = {}\n    for i, (key, time) in enumerate(right_list):\n        if key not in key_to_entries:\n            key_to_entries[key] = []\n        key_to_entries[key].append((time, i))\n    \n    # Sort each list by time (and index as tiebreaker for stability)\n    for key in key_to_entries:\n        key_to_entries[key].sort(key=lambda x: x[0])\n    \n    result = []\n    \n    for key_left, time_left in left_list:\n        if key_left not in key_to_entries:\n            result.append(-1)\n            continue\n        \n        entries = key_to_entries[key_left]\n        \n        # Binary search for the largest time <= time_left\n        # We want the last entry with time <= time_left\n        lo, hi = 0, len(entries)\n        \n        while lo < hi:\n            mid = (lo + hi) // 2\n            if entries[mid][0] <= time_left:\n                lo = mid + 1\n            else:\n                hi = mid\n        \n        # lo is now the first index where time > time_left\n        # So lo-1 is the last index where time <= time_left\n        best_idx = lo - 1\n        \n        if best_idx < 0:\n            result.append(-1)\n        else:\n            time_best, orig_idx = entries[best_idx]\n            \n            # Check tolerance if provided\n            if tolerance is not None:\n                gap = time_left - time_best\n                if gap > tolerance:\n                    result.append(-1)\n                else:\n                    result.append(orig_idx)\n            else:\n                result.append(orig_idx)\n    \n    return result\n",
+  "arm": "recursive",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "69397f04fb93160a43e35df0b1163cb888e641ff19bbe69f8d9a5db911f0cf74",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "69397f04fb93160a43e35df0b1163cb888e641ff19bbe69f8d9a5db911f0cf74",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/temporal_match.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 4.053,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00034668,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 4303,
+    "tokens_in": 3472,
+    "tokens_out": 831,
+    "truncated_outputs": 0
+  }
+}

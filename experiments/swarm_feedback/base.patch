@@ -1,0 +1,395 @@
+--- a/src/coding/cli.py
++++ b/src/coding/cli.py
+@@ -24,8 +24,8 @@
+                         help='Allow bounded JS functions. Project mode retains used functions after successful checks.')
+     parser.add_argument('--bounded-build', action='store_true',
+                         help='Focus a single-file build with a required check. Limits helper setup and repetitive reads.')
+-    parser.add_argument('--swarm', choices=['off', 'flat', 'adaptive'],
+-                        help='Check alternative drafts for a new file or a failing edit (--auto --require-check NAME)')
++    parser.add_argument('--swarm', choices=['off', 'flat', 'adaptive', 'feedback'],
++                        help='Check alternative drafts. feedback re-plans after each batch (--auto --require-check NAME)')
+     parser.add_argument('--swarm-memory', choices=['off', 'session', 'project'],
+                         help='Reuse checked artifact interfaces with --swarm adaptive')
+     parser.add_argument("--plan", action="store_true")
+@@ -75,7 +75,11 @@
+     if opts.swarm_memory:
+         config['swarm_memory'] = opts.swarm_memory
+     if opts.swarm:
+-        config['swarm_search'] = opts.swarm
++        if opts.swarm == 'feedback':
++            config.update(swarm_search='adaptive', swarm_policy='feedback')
++            config.setdefault('orchestration', {})['same_model'] = True
++        else:
++            config['swarm_search'] = opts.swarm
+     if opts.focused_repair:
+         config.setdefault('orchestration', {})['focused_repair'] = True
+     if opts.require_check:
+--- a/src/coding/minds.py
++++ b/src/coding/minds.py
+@@ -249,17 +249,19 @@
+             with self.supervisor.scope(node.id):
+                 return await self.control.call(factory, node.id)
+ 
+-    async def group(self, parent, branches, runner):
++    async def group(self, parent, branches, runner, *, packets=None):
+         # One wave reserves nodes atomically before yielding to a sibling.
+         count = min(max(0, int(self.config.get('max_branches', 3))), self.remaining)
++        if packets is not None and len(packets) != len(branches):
++            raise ValueError('Each branch requires its own context')
+         nodes = [self.create(parent, b) for b in branches[:count]]
+         if not nodes:
+             return [{'status':'budget_exhausted', 'reason':'No new cognitive nodes available; continue in parent.'}]
+ 
+-        async def one(node):
++        async def one(index, node):
+             node.status = 'running'
+             try:
+-                result = await runner(node)
++                result = await (runner(node) if packets is None else runner(node, packets[index]))
+                 if node.status != 'partial':
+                     node.status = 'done'
+                 self.supervisor.finish(node.id, node.status)
+@@ -280,4 +282,4 @@
+                 return {'id':node.id, 'status':'error', 'error':str(exc)[:300]}
+             finally:
+                 self.persist()
+-        return await asyncio.gather(*(one(n) for n in nodes))
++        return await asyncio.gather(*(one(i, n) for i, n in enumerate(nodes)))
+--- a/src/coding/swarm_compose.py
++++ b/src/coding/swarm_compose.py
+@@ -94,7 +94,7 @@
+         for (_, dependents, size), peer, unit, merged in options or ():
+             if search.digest_seen(merged):
+                 continue
+-            actor = f"mix-{attempts}"
++            actor = f"mix-{attempts}" if not getattr(search, "feedback", False) else f"mix-{len(search.seen)}"
+             attempts += 1
+             search.record(
+                 "crossover",
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -80,6 +80,7 @@
+         self.used = self.spawned = False
+         self.trace = []
+         self.attempted = set()
++        self.feedback = mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'feedback'
+ 
+     def record(self, kind, **fields):
+         self.trace.append(dict(kind=kind, **fields))
+@@ -235,16 +236,18 @@
+             return []
+         branches = [Branch(mode=mode, context='isolated', task=instruction, tools=[])
+                     for mode, instruction, _ in requests]
+-        packets = {b.task: data for b, (_, _, data) in zip(branches, requests)}
++        packets = [data for _, _, data in requests]
++        targets = {}
+         self.spawned = o.policy.assisted = True
+ 
+-        async def run(node):
++        async def run(node, data):
++            if 'target_function' in data:
++                targets[node.id] = data['target_function']
+             node.ceiling = frozenset()
+             node.advisory = True
+             o.supervisor.agents[node.id]['tools'] = []
+             key = (node.generation, o.control.version(node.id))
+             selection = node.task == SELECT
+-            data = packets[node.task]
+             payload = dict(task=self.task, target=self.path, **data)
+             if self.expected:
+                 payload['replacement_region'] = self.region
+@@ -272,6 +275,11 @@
+                     hints = registry.examples_for_repair()
+                     if hints:
+                         payload['untrusted_examples'] = hints
++            if self.feedback:
++                from .swarm_feedback import pack
++                payload = pack(payload, node.mode, o.policy.budget.packet()['remaining'] - o.parent_reserve)
++                self.record('delivery', actor=node.id, parent=parent, mode=node.mode,
++                            fields=sorted(payload), payload_bytes=len(json.dumps(payload, ensure_ascii=False).encode()))
+             text = json.dumps(payload, ensure_ascii=False)
+             guard_text(text)
+             instruction = RULES + node.task
+@@ -319,8 +327,10 @@
+                 raise Steered()
+             return answer
+ 
+-        rows = await o.scheduler.group(parent, branches, run)
++        rows = await o.scheduler.group(parent, branches, run, packets=packets)
+         for r in rows:
++            if r.get('id') in targets:
++                r['target_function'] = targets[r['id']]
+             if r['status'] != 'done':
+                 self.record('unavailable', actor=r.get('id'), status=r['status'])
+         return [r for r in rows if r['status'] == 'done']
+@@ -379,6 +389,9 @@
+         await self.evaluate('main', source)
+         passed = bool(self.passing)
+         policy = portfolio(self.o.harness.config, self.family) if self.mode == 'adaptive' else None
++        if self.feedback and passed and not self.notes.get(source):
++            self.record('dispatch', action='accept', workers=0, reason='clean')
++            return source
+         if policy:
+             if passed and self.iterator_attempts:
+                 self.record('policy', family=self.family, support=policy.support, action='local-repair')
+@@ -404,7 +417,8 @@
+                 count = 0
+         if policy and not passed:
+             count = len(policy.next_wave(set(), count))
+-        self.record('allocation', requested=count, initial_pass=passed)
++        if not self.feedback:
++            self.record('allocation', requested=count, initial_pass=passed)
+         if not count and not (policy and not passed and (self.proof_block or self.proof_prefix)):
+             return
+         if self.mode == 'adaptive':
+@@ -417,7 +431,7 @@
+                     if self.passing:
+                         return self.passing[0]
+             if not passed and (self.proof_block or self.proof_prefix):
+-                if policy:
++                if policy or self.feedback:
+                     for n, body in enumerate(proof_plans(self.declarations, self.proof_prefix or self.task)):
+                         self.record('policy-step', action='compose-proof')
+                         await self.evaluate(f'lean-term-{n}', (self.proof_prefix or '') + body)
+@@ -436,6 +450,9 @@
+                     if self.passing:
+                         self.record('local-proof', attempts=n+1)
+                         return self.passing[0]
++        if self.feedback:
++            from .swarm_feedback import search
++            return await search(self, STRATEGIES)
+         shared = {'draft': source}
+         if self.notes.get(source):
+             shared['possible_issues'] = self.notes[source]
+--- /dev/null
++++ b/src/coding/swarm_feedback.py
+@@ -0,0 +1,229 @@
++"""Adaptive delegation for checked edits. No model is used to route a request."""
++
++from __future__ import annotations
++
++import json
++from dataclasses import dataclass
++
++from .swarm_compose import combine_python
++from .swarm_evidence import python_risks
++from .swarm_policy import contract, graft
++
++
++def size(packet):
++    return len(json.dumps(packet, ensure_ascii=False).encode())
++
++
++def pack(payload, role, available):
++    """Protect the goal, edit boundaries and function signatures as atomic fields."""
++    required = (
++        "task",
++        "target",
++        "replacement_region",
++        "target_function",
++        "interfaces",
++        "numerics",
++        "possible_issues",
++    )
++    if role in {"repair", "review"}:
++        required += ("draft",)
++    if role == "repair":
++        required += ("failure",)
++    packet = {key: payload[key] for key in required if key in payload}
++    # The optional context allowance shrinks with the unreserved token budget.
++    # This is an upper bound on added serialized bytes, not a tokenizer.
++    extra = max(0, min(available // 3, 4800 if role == "repair" else 3200))
++    limit = size(packet) + extra
++    keys = {
++        "repair": (
++            "api",
++            "observed_definitions",
++            "reference",
++            "excerpts",
++            "swarm_graph",
++            "untrusted_examples",
++        ),
++        "review": ("excerpts", "api", "swarm_graph", "reference"),
++        "reason": ("reference", "api", "swarm_graph", "excerpts"),
++        "implement": ("excerpts", "observed_definitions", "reference"),
++    }
++    for key in keys[role]:
++        value = payload.get(key)
++        if value and size({**packet, key: value}) <= limit:
++            packet[key] = value
++    return packet
++
++
++@dataclass(frozen=True)
++class Offer:
++    role: str
++    benefit: int
++    context: dict
++    instruction: str
++
++
++def score(offer):
++    return offer.benefit - size(offer.context) // 512
++
++
++def marginals(offers, available):
++    """Charge overlap only within an obligation. Keep equal scores in prefix order."""
++    if available <= 0:
++        return
++    groups = {}
++    pressure = 1 + 8000 // available
++    for offer in sorted(offers, key=score, reverse=True):
++        group = offer.context.get("target_function", "*")
++        i = groups.get(group, 0)
++        groups[group] = i + 1
++        gain = score(offer) - pressure - 4 * i
++        if gain > 0:
++            yield offer, gain
++
++
++def choose(offers, capacity, available):
++    """Top positive marginal gains for unit-cost generation slots."""
++    if capacity <= 0:
++        return []
++    ranked = sorted(marginals(offers, available), key=lambda x: x[1], reverse=True)
++    return ranked[:capacity]
++
++
++def options(s, strategies, actor, draft, error, advanced):
++    index = s.progress[actor][0]
++    if not s.expected and s.path.endswith(".py"):
++        # Independent failing diagnostics may justify several disjoint targets.
++        # An SCC with several functions needs a whole-file proposal.
++        failures = [(error, index)] + [
++            (msg, s.progress[who][0]) for who, _, msg in s.failed[-8:] if who != actor
++        ]
++        targets = set()
++        for message, check in failures:
++            specific = contract(draft, message, s.checks[check])
++            if specific and specific["target_function"] not in targets:
++                targets.add(specific["target_function"])
++                yield Offer(
++                    "implement",
++                    11 if check == index else 6,
++                    specific,
++                    "Rebuild just the requested function from its interface.",
++                )
++    if advanced and error:
++        yield Offer(
++            "repair",
++            10,
++            {"draft": draft, "failure": error},
++            strategies["repair"],
++        )
++    issues = (
++        python_risks(s.materialize(draft), s.task) if s.path.endswith(".py") else []
++    )
++    # Independent work gets no other implementation or raw diagnostic.
++    yield Offer(
++        "reason",
++        9 if not advanced or s.family == "proof" else 4,
++        {"possible_issues": issues} if issues else {},
++        strategies["reason"],
++    )
++    yield Offer("implement", 7 if not advanced else 3, {}, strategies["implement"])
++    if issues:
++        yield Offer(
++            "review",
++            8,
++            {"possible_issues": issues, "draft": draft},
++            strategies["review"],
++        )
++
++
++async def search(s, strategies):
++    """Return control on saturation. The main actor owns every write and final check."""
++    o = s.o
++    dispatched = False
++    attempted = set()
++    best = None
++    while s.current():
++        available = o.policy.budget.packet()["remaining"] - o.parent_reserve
++        parent = "main"
++        if s.passing:
++            draft = min(s.passing, key=lambda x: len(s.notes.get(x, ())))
++            if not s.notes.get(draft) or dispatched:
++                s.record("dispatch", action="accept", workers=0, reason="preview")
++                return draft
++            actor = s.origins[draft]
++            offers = [
++                Offer(
++                    "review",
++                    8,
++                    {"draft": draft, "possible_issues": s.notes[draft]},
++                    strategies["review"],
++                )
++            ]
++            reason = "warning"
++        else:
++            actor, draft, error = max(s.failed, key=lambda r: s.progress[r[0]])
++            rank = s.progress[actor]
++            advanced = best is None or rank > best
++            reason = "progress" if advanced else "plateau"
++            best = rank
++            offers = options(s, strategies, actor, draft, error, advanced)
++            if advanced and actor in o.scheduler.nodes and s.capacity(actor):
++                parent = actor
++        capacity = min(
++            s.capacity(parent),
++            o.scheduler.slot_limit,
++            int(o.config.get("max_branches", 3)),
++        )
++
++        # Count each distinct prompt at most once in this selection.
++        def identity(a):
++            return a.role, a.instruction, json.dumps(a.context, sort_keys=True)
++
++        choices = [a for a in offers if identity(a) not in attempted]
++        picked = choose(choices, capacity, available)
++        wave = [offer for offer, _ in picked]
++        if not wave:
++            s.record(
++                "dispatch",
++                action="return",
++                workers=0,
++                reason="budget" if not capacity else "saturated",
++            )
++            return s.passing[0] if s.passing else None
++        attempted.update(identity(a) for a in wave)
++        dispatched = True
++        s.record(
++            "dispatch",
++            action="delegate",
++            workers=len(wave),
++            roles=[a.role for a in wave],
++            reason=reason,
++            parent=parent,
++            source_actor=actor,
++            capacity=capacity,
++            tokens_available=available,
++            context_bytes=[size(a.context) for a in wave],
++            net=[gain for _, gain in picked],
++        )
++        jobs = [(a.role, a.instruction, a.context) for a in wave]
++        rows = await s.wave(jobs, parent)
++        if not s.current():
++            return None
++        if not rows:
++            return s.passing[0] if s.passing else None
++        for row in rows:
++            # Failed or interrupted siblings may be absent from the returned batch.
++            target = row.get("target_function")
++            if target:
++                merged = graft(draft, row["result"].content, target)
++                if merged:
++                    await s.evaluate(row["id"], merged)
++            else:
++                await s.evaluate_child(row)
++        if (
++            not s.passing
++            and s.path.endswith(".py")
++            and not s.expected
++            and len(s.failed) > 1
++        ):
++            await combine_python(s, limit=2)
++    return None

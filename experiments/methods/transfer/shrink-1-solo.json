@@ -1,0 +1,64 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Isotonic regression fitting for unit weights.\n\nThis module provides `isotonic_fit`, which computes the isotonic regression\nsolution minimizing the sum of squared errors subject to non-decreasing\nconstraints.\n\nThe algorithm runs in O(n) time and O(n) space using the Pool Adjacent\nViolators Algorithm (PAVA).\n\nAttributes\n----------\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom sklearn.utils import check_array\n\n\ndef isotonic_fit(x) -> np.ndarray:\n    \"\"\"Return the isotonic regression solution for unit weights.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Input data. Must be 1-dimensional and non-empty.\n\n    Returns\n    -------\n    y : ndarray of shape (n_samples,)\n        Isotonic regression output, i.e., the vector minimizing\n        :math:`\\sum_{i=1}^n (x_i - y_i)^2` subject to\n        :math:`y_1 \\le y_2 \\le \\dots \\le y_n`.\n\n    Raises\n    ------\n    ValueError\n        If ``x`` is empty or not 1-dimensional.\n\n    Notes\n    -----\n    The implementation uses the Pool Adjacent Violators Algorithm (PAVA)\n    which runs in linear time and space.\n    \"\"\"\n    x = check_array(x, ensure_1d=True, dtype=None, order='C')\n    if x.size == 0:\n        raise ValueError(\"Input array must be non-empty.\")\n    if x.ndim != 1:\n        raise ValueError(\"Input array must be 1-dimensional.\")\n\n    # PAVA implementation for unit weights\n    # Each block stores (start_idx, end_idx, value)\n    blocks = []\n    for i in range(len(x)):\n        block_val = x[i]\n        block_start = i\n        # Merge backwards while violating monotonicity\n        while blocks and blocks[-1][2] > block_val:\n            prev_start, prev_end, prev_val = blocks.pop()\n            # Merge previous block with current point\n            merged_start = prev_start\n            merged_end = i\n            # Average of the merged block (since weights are unit)\n            merged_val = (prev_val * (prev_end - prev_start + 1) +\n                          block_val * (i - prev_start + 1)) / (i - prev_start + 2)\n            # Actually simpler: average of all points in merged block\n            # We'll recompute from start to i\n            # Collect all values in the merged segment\n            seg_vals = x[merged_start:i+1]\n            merged_val = np.mean(seg_vals)\n            block_start = merged_start\n            block_val = merged_val\n            # After merging, continue checking with new block_val\n        blocks.append((block_start, i, block_val))\n\n    # After forward pass, we may still have violations due to merging\n    # Standard PAVA requires a backward pass or repeated merging.\n    # Simpler: use the classic PAVA with list of (value, count)\n    # Reimplement correctly:\n\n    # Clear and redo with classic PAVA\n    # Use list of (value, weight) where weight = number of points\n    fits = []\n    for xi in x:\n        fits.append([float(xi), 1])\n        while len(fits) >= 2 and fits[-2][0] > fits[-1][0]:\n            # Merge last two blocks\n            v1, w1 = fits[-2]\n            v2, w2 = fits[-1]\n            v_merged = (v1 * w1 + v2 * w2) / (w1 + w2)\n            fits.pop()\n            fits.pop()\n            fits.append([v_merged, w1 + w2])\n\n    # Reconstruct y\n    y = np.empty_like(x, dtype=float)\n    idx = 0\n    for val, weight in fits:\n        y[idx:idx + weight] = val\n        idx += weight\n\n    return y",
+  "arm": "solo",
+  "case": "shrink",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 57.422,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 12576,
+    "calls": 8,
+    "cost": 0.00154098,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3109,
+    "tokens": 28266,
+    "tokens_in": 23700,
+    "tokens_out": 4566,
+    "truncated_outputs": 1
+  }
+}

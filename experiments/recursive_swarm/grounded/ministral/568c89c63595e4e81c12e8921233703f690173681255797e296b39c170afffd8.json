@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\nclass Predictor:\n    def __init__(self):\n        self.coef = None\n        self.intercept = None\n        self.scaler = None\n\n    def fit(self, X, y):\n        X = np.hstack([X, np.ones((X.shape[0], 1))])\n        X = X[:, :-1]  # Remove redundant copy of first column\n        X = X[:, [0, 1, 3, 4, 5]]  # Select specified columns\n        X_poly = np.column_stack([X[:, :2], np.power(X[:, 2:], 2)])\n        X_std = (X_poly - X_poly.mean(axis=0)) / X_poly.std(axis=0)\n        self.scaler = X_poly\n        self.coef = np.linalg.lstsq(X_std, y, rcond=None)[0]\n        self.intercept = y.mean() - np.dot(X_std.mean(axis=0), self.coef)\n\n    def predict(self, X_test):\n        X_test = np.hstack([X_test, np.ones((X_test.shape[0], 1))])\n        X_test = X_test[:, :-1]\n        X_test_poly = np.column_stack([X_test[:, :2], np.power(X_test[:, 2:], 2)])\n        X_test_std = (X_test_poly - self.scaler.mean(axis=0)) / self.scaler.std(axis=0)\n        return self.intercept + np.dot(X_test_std, self.coef)\n\ndef predict(X, y, X_test):\n    predictor = Predictor()\n    predictor.fit(X, y)\n    return predictor.predict(X_test)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011821,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1228
+  }
+}

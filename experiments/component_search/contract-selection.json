@@ -1,0 +1,230 @@
+{
+  "calibration": {
+    "contract": {
+      "focus": "bin_id",
+      "same_ast": false,
+      "source": "",
+      "usage": {
+        "calls": 1,
+        "cost": 4.649e-05,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 526
+      }
+    },
+    "focused": {
+      "focus": "bin_id",
+      "same_ast": false,
+      "source": "def bin_id(p, k):\n    if not isinstance(k, int) or k <= 0:\n        raise ValueError('k must be a positive integer')\n    if not (0.0 <= p <= 1.0):\n        raise ValueError('p must be in [0, 1]')\n    return int(p * k)\n\ndef ece(rows, k):\n    if k <= 0:\n        raise ValueError('k must be positive')\n    bins = [0.0] * k\n    bin_counts = [0] * k\n    for prob, label, weight in rows:\n        try:\n            bid = bin_id(prob, k)\n        except ValueError:\n            continue\n        bins[bid] += weight * label\n        bin_counts[bid] += weight\n    total_weight = sum(bin_counts)\n    if total_weight == 0:\n        return 0.0\n    error = 0.0\n    for i in range(k):\n        if bin_counts[i] > 0:\n            avg_prob = bins[i] / bin_counts[i]\n            avg_label = bins[i] / bin_counts[i]\n            # Correction: bins[i] stores sum of labels, so avg_label is just bins[i]/count\n            # But we need to recompute avg_label correctly based on stored sums\n            pass\n    # Re-implement loop properly\n    bins_sum_labels = [0.0] * k\n    bins_sum_weights = [0.0] * k\n    for prob, label, weight in rows:\n        try:\n            bid = bin_id(prob, k)\n        except ValueError:\n            continue\n        bins_sum_labels[bid] += label * weight\n        bins_sum_weights[bid] += weight\n    \n    total_weight = sum(bins_sum_weights)\n    if total_weight == 0:\n        return 0.0\n    \n    error = 0.0\n    for i in range(k):\n        w = bins_sum_weights[i]\n        if w > 0:\n            avg_prob = bins_sum_weights[i] / w  # This is wrong, should be average probability\n            # Actually, we didn't store sum of probabilities per bin\n            # Need to fix logic\n    # Fix: accumulate both prob and label sums\n    bins_sum_probs = [0.0] * k\n    bins_sum_labels = [0.0] * k\n    bins_sum_weights = [0.0] * k\n    \n    for prob, label, weight in rows:\n        try:\n            bid = bin_id(prob, k)\n        except ValueError:\n            continue\n        bins_sum_probs[bid] += prob * weight\n        bins_sum_labels[bid] += label * weight\n        bins_sum_weights[bid] += weight\n    \n    total_weight = sum(bins_sum_weights)\n    if total_weight == 0:\n        return 0.0\n    \n    error = 0.0\n    for i in range(k):\n        w = bins_sum_weights[i]\n        if w > 0:\n            avg_prob = bins_sum_probs[i] / w\n            avg_label = bins_sum_labels[i] / w\n            diff = abs(avg_prob - avg_label)\n            error += w * diff\n    return error / total_weight\n\ndef stats(rows):\n    total_weight = 0.0\n    weighted_prob_sum = 0.0\n    weighted_label_sum = 0.0\n    for prob, label, weight in rows:\n        total_weight += weight\n        weighted_prob_sum += prob * weight\n        weighted_label_sum += label * weight\n    if total_weight == 0.0:\n        return (0.0, 0.0, 0.0)\n    mean_prob = weighted_prob_sum / total_weight\n    mean_label = weighted_label_sum / total_weight\n    return (total_weight, mean_prob, mean_label)\n",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00011509,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1365
+      }
+    },
+    "full": {
+      "focus": "bin_id",
+      "same_ast": false,
+      "source": "def bin_id(p, k):\n    if not isinstance(k, int) or k <= 0:\n        raise ValueError('k must be a positive integer')\n    if not isinstance(p, float) or p != p or p < 0.0 or p > 1.0:\n        raise ValueError('p must be in [0, 1]')\n    return int(p * k)\n\ndef stats(rows):\n    total_weight = 0.0\n    weighted_prob_sum = 0.0\n    weighted_label_sum = 0.0\n    for prob, label, weight in rows:\n        total_weight += weight\n        weighted_prob_sum += prob * weight\n        weighted_label_sum += label * weight\n    if total_weight == 0.0:\n        return (0.0, 0.0, 0.0)\n    mean_prob = weighted_prob_sum / total_weight\n    mean_label = weighted_label_sum / total_weight\n    return (total_weight, mean_prob, mean_label)\n\ndef ece(rows, k):\n    if not isinstance(k, int) or k <= 0:\n        raise ValueError('k must be a positive integer')\n    bins_sum_probs = [0.0] * k\n    bins_sum_labels = [0.0] * k\n    bins_sum_weights = [0.0] * k\n    \n    for prob, label, weight in rows:\n        try:\n            bid = bin_id(prob, k)\n        except ValueError:\n            continue\n        bins_sum_probs[bid] += prob * weight\n        bins_sum_labels[bid] += label * weight\n        bins_sum_weights[bid] += weight\n    \n    total_weight = sum(bins_sum_weights)\n    if total_weight == 0.0:\n        return 0.0\n    \n    error = 0.0\n    for i in range(k):\n        w = bins_sum_weights[i]\n        if w > 0:\n            avg_prob = bins_sum_probs[i] / w\n            avg_label = bins_sum_labels[i] / w\n            diff = abs(avg_prob - avg_label)\n            error += w * diff\n    return error / total_weight",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00016376,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1764
+      }
+    }
+  },
+  "f1": {
+    "contract": {
+      "focus": "counts",
+      "same_ast": false,
+      "source": "def aggregate(pairs, beta):\n    counts_result = counts(pairs)\n    if not counts_result:\n        return (0.0, 0.0)\n    micro_tp = 0\n    micro_fp = 0\n    micro_fn = 0\n    unweighted_scores = []\n    for label in counts_result:\n        tp, fp, fn = counts_result[label]\n        micro_tp += tp\n        micro_fp += fp\n        micro_fn += fn\n        score = fbeta(tp, fp, fn, beta)\n        unweighted_scores.append(score)\n    micro_fbeta = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    macro_fbeta = sum(unweighted_scores) / len(unweighted_scores)\n    return (micro_fbeta, macro_fbeta)\n\ndef counts(pairs):\n    d = {}\n    for true_, pred in pairs:\n        if true_ not in d:\n            d[true_] = [0, 0, 0]\n        if pred not in d:\n            d[pred] = [0, 0, 0]\n        if true_ == pred:\n            d[true_][0] += 1\n        else:\n            d[true_][2] += 1\n            d[pred][1] += 1\n    return {k: tuple(v) for k, v in d.items()}\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"Beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    return (1 + beta**2) * precision * recall / (beta**2 * precision + recall)\n",
+      "usage": {
+        "calls": 1,
+        "cost": 5.192e-05,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 567
+      }
+    },
+    "focused": {
+      "focus": "counts",
+      "same_ast": true,
+      "source": "def aggregate(pairs, beta):\n    counts_result = counts(pairs)\n    if not counts_result:\n        return (0.0, 0.0)\n    micro_tp = 0\n    micro_fp = 0\n    micro_fn = 0\n    unweighted_scores = []\n    for label in counts_result:\n        tp, fp, fn = counts_result[label]\n        micro_tp += tp\n        micro_fp += fp\n        micro_fn += fn\n        score = fbeta(tp, fp, fn, beta)\n        unweighted_scores.append(score)\n    micro_fbeta = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    macro_fbeta = sum(unweighted_scores) / len(unweighted_scores)\n    return (micro_fbeta, macro_fbeta)\n\ndef counts(pairs):\n    result = {}\n    for true, predicted in pairs:\n        if true not in result:\n            result[true] = (0, 0, 0)\n        if predicted not in result:\n            result[predicted] = (0, 0, 0)\n        if true == predicted:\n            result[true] = (result[true][0] + 1, result[true][1], result[true][2])\n        else:\n            if true in result:\n                result[true] = (result[true][0], result[true][1] + 1, result[true][2] + 1)\n            if predicted in result:\n                result[predicted] = (result[predicted][0], result[predicted][1] + 1, result[predicted][2])\n    return result\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"Beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    return (1 + beta**2) * precision * recall / (beta**2 * precision + recall)\n",
+      "usage": {
+        "calls": 1,
+        "cost": 9.824e-05,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1102
+      }
+    },
+    "full": {
+      "focus": "counts",
+      "same_ast": true,
+      "source": "def aggregate(pairs, beta):\n    counts_result = counts(pairs)\n    if not counts_result:\n        return (0.0, 0.0)\n    micro_tp = 0\n    micro_fp = 0\n    micro_fn = 0\n    unweighted_scores = []\n    for label in counts_result:\n        tp, fp, fn = counts_result[label]\n        micro_tp += tp\n        micro_fp += fp\n        micro_fn += fn\n        score = fbeta(tp, fp, fn, beta)\n        unweighted_scores.append(score)\n    micro_fbeta = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    macro_fbeta = sum(unweighted_scores) / len(unweighted_scores)\n    return (micro_fbeta, macro_fbeta)\n\ndef counts(pairs):\n    result = {}\n    for true, predicted in pairs:\n        if true not in result:\n            result[true] = (0, 0, 0)\n        if predicted not in result:\n            result[predicted] = (0, 0, 0)\n        if true == predicted:\n            result[true] = (result[true][0] + 1, result[true][1], result[true][2])\n        else:\n            if true in result:\n                result[true] = (result[true][0], result[true][1] + 1, result[true][2] + 1)\n            if predicted in result:\n                result[predicted] = (result[predicted][0], result[predicted][1] + 1, result[predicted][2])\n    return result\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"Beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    return (1 + beta**2) * precision * recall / (beta**2 * precision + recall)",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00013368,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1392
+      }
+    }
+  },
+  "ledger": {
+    "contract": {
+      "focus": "cents",
+      "same_ast": false,
+      "source": "def cents(s):\n    if not isinstance(s, str):\n        raise ValueError\n    s = s.strip()\n    if not s:\n        raise ValueError\n    neg = False\n    if s[0] == '-':\n        neg = True\n        s = s[1:]\n    elif s[0] == '+':\n        s = s[1:]\n    if not s:\n        raise ValueError\n    i = 0\n    while i < len(s) and s[i].isdigit():\n        i += 1\n    if i == 0:\n        raise ValueError\n    has_dot = False\n    frac_len = 0\n    while i < len(s):\n        c = s[i]\n        if c == '.':\n            if has_dot:\n                raise ValueError\n            has_dot = True\n            i += 1\n            continue\n        if c.isdigit():\n            frac_len += 1\n            i += 1\n            continue\n        raise ValueError\n    if not has_dot:\n        val = int(s)\n    else:\n        if frac_len == 0:\n            raise ValueError\n        if frac_len > 2:\n            raise ValueError\n        whole = s[:s.index('.')] if '.' in s else ''\n        frac = s[s.index('.')+1:]\n        if len(frac) == 1:\n            frac = frac + '0'\n        val = int(whole + frac)\n    if neg:\n        val = -val\n    return val\n\ndef shares(rows, k):\n    if k <= 0:\n        raise ValueError('k must be positive')\n    sums = [0] * k\n    for row in rows:\n        parts = split(cents(row), k)\n        for i, p in enumerate(parts):\n            sums[i] += p\n    return [x // 100 for x in sums]\n\ndef split(n, k):\n    if k <= 0:\n        raise ValueError('k must be positive')\n    base = n // k\n    remainder = abs(n) % k\n    result = [base] * k\n    if n >= 0:\n        for i in range(remainder):\n            result[i] += 1\n    else:\n        for i in range(remainder):\n            result[i] -= 1\n    return result\n",
+      "usage": {
+        "calls": 1,
+        "cost": 7.705e-05,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 776
+      }
+    },
+    "focused": {
+      "focus": "cents",
+      "same_ast": true,
+      "source": "def cents(s):\n    if not isinstance(s, str):\n        raise ValueError('Input must be a string')\n    s = s.strip()\n    if not s:\n        raise ValueError('Empty string')\n    sign = 1\n    if s[0] == '-':\n        sign = -1\n        s = s[1:]\n    elif s[0] == '+':\n        s = s[1:]\n    if not s:\n        raise ValueError('No digits after sign')\n    parts = []\n    i = 0\n    while i < len(s) and s[i].isdigit():\n        parts.append(s[i])\n        i += 1\n    if not parts:\n        raise ValueError('No integer digits')\n    if i < len(s) and s[i] == '.':\n        i += 1\n        frac_digits = []\n        while i < len(s) and s[i].isdigit():\n            frac_digits.append(s[i])\n            i += 1\n        if not frac_digits:\n            raise ValueError('No fractional digits after decimal point')\n        if len(frac_digits) > 2:\n            raise ValueError('Too many fractional digits')\n        frac_val = int(''.join(frac_digits))\n        total_cents = int(''.join(parts)) * 100 + frac_val\n    else:\n        total_cents = int(''.join(parts)) * 100\n    return sign * total_cents\n\ndef shares(rows, k):\n    if k <= 0:\n        raise ValueError('k must be positive')\n    sums = [0] * k\n    for row in rows:\n        parts = split(cents(row), k)\n        for i, p in enumerate(parts):\n            sums[i] += p\n    return [x // 100 for x in sums]\n\ndef split(n, k):\n    if k <= 0:\n        raise ValueError('k must be positive')\n    base = n // k\n    remainder = abs(n) % k\n    result = [base] * k\n    if n >= 0:\n        for i in range(remainder):\n            result[i] += 1\n    else:\n        for i in range(remainder):\n            result[i] -= 1\n    return result\n",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00011867,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1284
+      }
+    },
+    "full": {
+      "focus": "cents",
+      "same_ast": true,
+      "source": "def cents(s):\n    if not isinstance(s, str):\n        raise ValueError('Input must be a string')\n    s = s.strip()\n    if not s:\n        raise ValueError('Empty string')\n    sign = 1\n    if s[0] == '-':\n        sign = -1\n        s = s[1:]\n    elif s[0] == '+':\n        s = s[1:]\n    if not s:\n        raise ValueError('No digits after sign')\n    parts = []\n    i = 0\n    while i < len(s) and s[i].isdigit():\n        parts.append(s[i])\n        i += 1\n    if not parts:\n        raise ValueError('No integer digits')\n    if i < len(s) and s[i] == '.':\n        i += 1\n        frac_digits = []\n        while i < len(s) and s[i].isdigit():\n            frac_digits.append(s[i])\n            i += 1\n        if not frac_digits:\n            raise ValueError('No fractional digits after decimal point')\n        if len(frac_digits) > 2:\n            raise ValueError('Too many fractional digits')\n        frac_val = int(''.join(frac_digits))\n        total_cents = int(''.join(parts)) * 100 + frac_val\n    else:\n        total_cents = int(''.join(parts)) * 100\n    return sign * total_cents\n\ndef shares(rows, k):\n    if k <= 0:\n        raise ValueError('k must be positive')\n    sums = [0] * k\n    for row in rows:\n        parts = split(cents(row), k)\n        for i, p in enumerate(parts):\n            sums[i] += p\n    return [x // 100 for x in sums]\n\ndef split(n, k):\n    if k <= 0:\n        raise ValueError('k must be positive')\n    base = n // k\n    remainder = abs(n) % k\n    result = [base] * k\n    if n >= 0:\n        for i in range(remainder):\n            result[i] += 1\n    else:\n        for i in range(remainder):\n            result[i] -= 1\n    return result",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00014067,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1463
+      }
+    }
+  },
+  "ranking": {
+    "contract": {
+      "focus": "blocks",
+      "same_ast": false,
+      "source": "",
+      "usage": {
+        "calls": 1,
+        "cost": 7.391e-05,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 742
+      }
+    },
+    "focused": {
+      "focus": "blocks",
+      "same_ast": false,
+      "source": "",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00011046,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1163
+      }
+    },
+    "full": {
+      "focus": "blocks",
+      "same_ast": true,
+      "source": "def ap(groups):\n    if not groups:\n        return 0.0\n    total_positives = sum(g[1] for g in groups)\n    if total_positives == 0:\n        return 0.0\n    hits = 0\n    precision_sum = 0.0\n    count = 0\n    for score, positives, count_in_group in groups:\n        hits += positives\n        count += count_in_group\n        precision_sum += (hits / count) * positives\n    return precision_sum / total_positives\n\ndef blocks(rows):\n    if not rows:\n        return []\n    sorted_rows = sorted(rows, key=lambda x: -x[0])\n    result = []\n    current_score = None\n    current_positives = 0\n    current_count = 0\n    for score, label in sorted_rows:\n        if current_score is None or score != current_score:\n            if current_score is not None:\n                result.append((current_score, current_positives, current_count))\n            current_score = score\n            current_positives = 0\n            current_count = 0\n        if label == 1:\n            current_positives += 1\n        current_count += 1\n    if current_score is not None:\n        result.append((current_score, current_positives, current_count))\n    return result\n\ndef macro(stream):\n    if not stream:\n        return 0.0\n    aps = []\n    for query, scores, labels in stream:\n        pairs = list(zip(scores, labels))\n        groups = blocks(pairs)\n        ap_val = ap(groups)\n        aps.append(ap_val)\n    return sum(aps) / len(aps)",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00010972,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1154
+      }
+    }
+  },
+  "residues": {
+    "contract": {
+      "focus": "inverse",
+      "same_ast": false,
+      "source": "",
+      "usage": {
+        "calls": 1,
+        "cost": 7.413e-05,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 739
+      }
+    },
+    "focused": {
+      "focus": "inverse",
+      "same_ast": true,
+      "source": "def inverse(a, m):\n    if m == 1:\n        return 0\n    a = a % m\n    if a < 0:\n        a += m\n    if a == 0:\n        raise ValueError(\"No modular inverse exists for 0\")\n    old_r, r = m, a\n    old_s, s = 1, 0\n    while r != 0:\n        quotient = old_r // r\n        old_r, r = r, old_r - quotient * r\n        old_s, s = s, old_s - quotient * s\n    if old_r != 1:\n        raise ValueError(\"No modular inverse exists\")\n    result = old_s\n    if result < 0:\n        result += m\n    return result\n\ndef merge(x, y):\n    res_x, mod_x = x\n    res_y, mod_y = y\n    # Normalize residues to be non-negative\n    res_x = res_x % mod_x\n    res_y = res_y % mod_y\n    \n    # Check consistency: res_x ≡ res_y (mod gcd(mod_x, mod_y))\n    g = math.gcd(mod_x, mod_y)\n    diff = res_x - res_y\n    if diff % g != 0:\n        return None\n    \n    # Use extended Euclidean algorithm to find coefficients\n    # We want to solve: k * mod_x + l * mod_y = g\n    # Then solution is: res_x + k * mod_x = res_y + l * mod_y\n    # The combined modulus will be lcm(mod_x, mod_y) = (mod_x * mod_y) / g\n    \n    def extended_gcd(a, b):\n        if a == 0:\n            return b, 0, 1\n        d, x1, y1 = extended_gcd(b % a, a)\n        x = y1 - (b // a) * x1\n        y = x1\n        return d, x, y\n    \n    _, u, v = extended_gcd(mod_x, mod_y)\n    \n    # Scale to get actual equation with g\n    # u * mod_x + v * mod_y = g\n    # Multiply by diff/g to match residues\n    scale = diff // g\n    \n    # Solution: res_x + u * scale * mod_x = res_y + v * scale * mod_y\n    # Let's use the form: res = res_x + u * scale * mod_x\n    # This satisfies: res ≡ res_x (mod mod_x)\n    # And res ≡ res_y (mod mod_y) because:\n    # res = res_x + u * scale * mod_x\n    # res - res_y = res_x - res_y + u * scale * mod_x\n    #           = diff + u * (diff/g) * mod_x\n    #           = diff * (1 + u * mod_x / g)\n    # Since u * mod_x + v * mod_y = g, we have u * mod_x = g - v * mod_y\n    # So u * mod_x / g = 1 - v * mod_y / g\n    # Therefore 1 + u * mod_x / g = 2 - v * mod_y / g ... this is getting messy\n    \n    # Simpler approach:\n    # We know that res = res_x + t * mod_x for some t\n    # We need res ≡ res_y (mod mod_y)\n    # res_x + t * mod_x ≡ res_y (mod mod_y)\n    # t * mod_x ≡ res_y - res_x (mod mod_y)\n    # t * mod_x ≡ -diff (mod mod_y)\n    # t ≡ -diff * inv(mod_x, mod_y) (mod mod_y/g)\n    \n    # Actually, let's use the standard CRT formula:\n    # M = lcm(mod_x, mod_y)\n    # M_x = M / mod_x\n    # M_y = M / mod_y\n    # res = res_x + M_x * ((res_y - res_x) * inverse(M_x, mod_y) % mod_y)\n    # But this requires mod_x and mod_y to be coprime for simple inverse\n    \n    # General case:\n    # We have: res = res_x (mod mod_x) and res = res_y (mod mod_y)\n    # Let L = lcm(mod_x, mod_y) = (mod_x * mod_y) // g\n    # We can write: res = res_x + k * mod_x\n    # Substitute: res_x + k * mod_x ≡ res_y (mod mod_y)\n    # k * mod_x ≡ res_y - res_x (mod mod_y)\n    # k * mod_x ≡ -diff (mod mod_y)\n    # Divide by g: k * (mod_x/g) ≡ (-diff/g) (mod mod_y/g)\n    # Let mod_x' = mod_x // g, mod_y' = mod_y // g, diff' = diff // g\n    # k * mod_x' ≡ -diff' (mod mod_y')\n    # Since gcd(mod_x', mod_y') = 1, we can invert mod_x' modulo mod_y'\n    \n    mod_x_prime = mod_x // g\n    mod_y_prime = mod_y // g\n    diff_prime = diff // g\n    \n    # We need k such that k * mod_x' ≡ -diff' (mod mod_y')\n    # k ≡ -diff' * inverse(mod_x', mod_y') (mod mod_y')\n    \n    inv = inverse(mod_x_prime, mod_y_prime)\n    k = (-diff_prime * inv) % mod_y_prime\n    \n    res = res_x + k * mod_x\n    \n    # Ensure result is non-negative and minimal\n    L = (mod_x * mod_y) // g\n    res = res % L\n    \n    return (res, L)\n\ndef system(rows):\n    if not rows:\n        return (0, 1)\n    \n    result = None\n    for row in rows:\n        res, mod = row\n        if result is None:\n            result = (res, mod)\n        else:\n            merged = merge(result, (res, mod))\n            if merged is None:\n                return None\n            result = merged\n    \n    return result\n",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00017049,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1995
+      }
+    },
+    "full": {
+      "focus": "inverse",
+      "same_ast": true,
+      "source": "def inverse(a, m):\n    if m == 1:\n        return 0\n    a = a % m\n    if a < 0:\n        a += m\n    if a == 0:\n        raise ValueError(\"No modular inverse exists for 0\")\n    old_r, r = m, a\n    old_s, s = 1, 0\n    while r != 0:\n        quotient = old_r // r\n        old_r, r = r, old_r - quotient * r\n        old_s, s = s, old_s - quotient * s\n    if old_r != 1:\n        raise ValueError(\"No modular inverse exists\")\n    result = old_s\n    if result < 0:\n        result += m\n    return result\n\ndef merge(x, y):\n    res_x, mod_x = x\n    res_y, mod_y = y\n    # Normalize residues to be non-negative\n    res_x = res_x % mod_x\n    res_y = res_y % mod_y\n    \n    # Check consistency: res_x ≡ res_y (mod gcd(mod_x, mod_y))\n    g = math.gcd(mod_x, mod_y)\n    diff = res_x - res_y\n    if diff % g != 0:\n        return None\n    \n    # Use extended Euclidean algorithm to find coefficients\n    # We want to solve: k * mod_x + l * mod_y = g\n    # Then solution is: res_x + k * mod_x = res_y + l * mod_y\n    # The combined modulus will be lcm(mod_x, mod_y) = (mod_x * mod_y) / g\n    \n    def extended_gcd(a, b):\n        if a == 0:\n            return b, 0, 1\n        d, x1, y1 = extended_gcd(b % a, a)\n        x = y1 - (b // a) * x1\n        y = x1\n        return d, x, y\n    \n    _, u, v = extended_gcd(mod_x, mod_y)\n    \n    # Scale to get actual equation with g\n    # u * mod_x + v * mod_y = g\n    # Multiply by diff/g to match residues\n    scale = diff // g\n    \n    # Solution: res_x + u * scale * mod_x = res_y + v * scale * mod_y\n    # Let's use the form: res = res_x + u * scale * mod_x\n    # This satisfies: res ≡ res_x (mod mod_x)\n    # And res ≡ res_y (mod mod_y) because:\n    # res = res_x + u * scale * mod_x\n    # res - res_y = res_x - res_y + u * scale * mod_x\n    #           = diff + u * (diff/g) * mod_x\n    #           = diff * (1 + u * mod_x / g)\n    # Since u * mod_x + v * mod_y = g, we have u * mod_x = g - v * mod_y\n    # So u * mod_x / g = 1 - v * mod_y / g\n    # Therefore 1 + u * mod_x / g = 2 - v * mod_y / g ... this is getting messy\n    \n    # Simpler approach:\n    # We know that res = res_x + t * mod_x for some t\n    # We need res ≡ res_y (mod mod_y)\n    # res_x + t * mod_x ≡ res_y (mod mod_y)\n    # t * mod_x ≡ res_y - res_x (mod mod_y)\n    # t * mod_x ≡ -diff (mod mod_y)\n    # t ≡ -diff * inv(mod_x, mod_y) (mod mod_y/g)\n    \n    # Actually, let's use the standard CRT formula:\n    # M = lcm(mod_x, mod_y)\n    # M_x = M / mod_x\n    # M_y = M / mod_y\n    # res = res_x + M_x * ((res_y - res_x) * inverse(M_x, mod_y) % mod_y)\n    # But this requires mod_x and mod_y to be coprime for simple inverse\n    \n    # General case:\n    # We have: res = res_x (mod mod_x) and res = res_y (mod mod_y)\n    # Let L = lcm(mod_x, mod_y) = (mod_x * mod_y) // g\n    # We can write: res = res_x + k * mod_x\n    # Substitute: res_x + k * mod_x ≡ res_y (mod mod_y)\n    # k * mod_x ≡ res_y - res_x (mod mod_y)\n    # k * mod_x ≡ -diff (mod mod_y)\n    # Divide by g: k * (mod_x/g) ≡ (-diff/g) (mod mod_y/g)\n    # Let mod_x' = mod_x // g, mod_y' = mod_y // g, diff' = diff // g\n    # k * mod_x' ≡ -diff' (mod mod_y')\n    # Since gcd(mod_x', mod_y') = 1, we can invert mod_x' modulo mod_y'\n    \n    mod_x_prime = mod_x // g\n    mod_y_prime = mod_y // g\n    diff_prime = diff // g\n    \n    # We need k such that k * mod_x' ≡ -diff' (mod mod_y')\n    # k ≡ -diff' * inverse(mod_x', mod_y') (mod mod_y')\n    \n    inv = inverse(mod_x_prime, mod_y_prime)\n    k = (-diff_prime * inv) % mod_y_prime\n    \n    res = res_x + k * mod_x\n    \n    # Ensure result is non-negative and minimal\n    L = (mod_x * mod_y) // g\n    res = res % L\n    \n    return (res, L)\n\ndef system(rows):\n    if not rows:\n        return (0, 1)\n    \n    result = None\n    for row in rows:\n        res, mod = row\n        if result is None:\n            result = (res, mod)\n        else:\n            merged = merge(result, (res, mod))\n            if merged is None:\n                return None\n            result = merged\n    \n    return result",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00032355,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 3257
+      }
+    }
+  },
+  "traffic": {
+    "contract": {
+      "focus": "parse",
+      "same_ast": false,
+      "source": "",
+      "usage": {
+        "calls": 1,
+        "cost": 8.101e-05,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 811
+      }
+    },
+    "focused": {
+      "focus": "parse",
+      "same_ast": false,
+      "source": "def parse(s):\n    s = s.strip()\n    if not s:\n        raise ValueError(\"Empty string\")\n    if len(s) > 1 and s[0] == '0':\n        raise ValueError(\"Leading zeros not allowed except for zero itself\")\n    if '.' in s:\n        raise ValueError(\"Decimals not supported\")\n    if s.endswith('ms'):\n        num_str = s[:-2]\n        if not num_str:\n            raise ValueError(\"Missing number before ms\")\n        try:\n            value = int(num_str)\n            return value\n        except ValueError:\n            raise ValueError(\"Invalid integer format\")\n    elif s.endswith('s'):\n        num_str = s[:-1]\n        if not num_str:\n            raise ValueError(\"Missing number before s\")\n        try:\n            value = int(num_str)\n            return value * 1000\n        except ValueError:\n            raise ValueError(\"Invalid integer format\")\n    else:\n        raise ValueError(\"String must end with 'ms' or 's'\")\n\ndef retry(attempt, base, cap):\n    result = base << attempt\n    if result > cap:\n        return cap\n    return result\n\ndef schedule(start, delays, cap):\n    results = []\n    current_time = start\n    for delay_str in delays:\n        delay_ms = parse(delay_str)\n        next_deadline = current_time + delay_ms\n        results.append(next_deadline)\n        current_time = next_deadline\n    return results\n",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00011882,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1333
+      }
+    },
+    "full": {
+      "focus": "parse",
+      "same_ast": false,
+      "source": "def parse(s):\n    if not isinstance(s, str):\n        raise ValueError(\"Input must be a string\")\n    s = s.strip()\n    if not s:\n        raise ValueError(\"Empty string\")\n    \n    if s.endswith('ms'):\n        num_str = s[:-2]\n    elif s.endswith('s'):\n        num_str = s[:-1]\n    else:\n        raise ValueError(\"String must end with 'ms' or 's'\")\n    \n    if not num_str:\n        raise ValueError(\"Missing number before unit\")\n    \n    if len(num_str) > 1 and num_str[0] == '0':\n        raise ValueError(\"Leading zeros not allowed except for zero itself\")\n    \n    try:\n        value = int(num_str)\n    except ValueError:\n        raise ValueError(\"Invalid numeric characters\")\n    \n    if value < 0:\n        raise ValueError(\"Negative value not allowed\")\n    \n    if s.endswith('ms'):\n        return value\n    elif s.endswith('s'):\n        return value * 1000\n    else:\n        raise ValueError(\"Invalid unit\")\n\ndef retry(attempt, base, cap):\n    if attempt >= 63:\n        return cap\n    result = base << attempt\n    if result > cap:\n        return cap\n    return result\n\ndef schedule(start, delays, cap):\n    results = []\n    current_time = start\n    for delay_str in delays:\n        delay_ms = parse(delay_str)\n        next_deadline = current_time + delay_ms\n        results.append(next_deadline)\n        current_time = next_deadline\n    return results\n",
+      "usage": {
+        "calls": 1,
+        "cost": 0.00013575,
+        "cost_estimated": false,
+        "model": "qwen/qwen3.5-9b",
+        "tokens": 1470
+      }
+    }
+  }
+}

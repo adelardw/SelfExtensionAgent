@@ -1,0 +1,48 @@
+{
+  "actions": [
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 3,
+  "author_tools": {
+    "events": [],
+    "mode": "session",
+    "saved": []
+  },
+  "case": "click",
+  "elapsed": 3.659,
+  "exported": [],
+  "label": "session",
+  "mode": "session",
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Optional, Tuple\n\nfrom .exceptions import BadParameter\nfrom .types import ParamType\n\n\nclass Window(ParamType):\n    name = 'window'\n\n    def convert(self, value, param, ctx):\n        if not isinstance(value, str):\n            raise BadParameter('Expected a string.', param=param)\n\n        # Strip whitespace from endpoints\n        parts = value.strip().split('..')\n        if len(parts) != 2:\n            raise BadParameter('Expected format \"LOW..HIGH\".', param=param)\n\n        low_str, high_str = parts[0].strip(), parts[1].strip()\n\n        def parse_duration(s):\n            if not s:\n                raise BadParameter('Duration cannot be empty.', param=param)\n            \n            # Match pattern: digits followed by unit (h, m, s), strictly descending units\n            # e.g., \"1h\", \"30m\", \"5s\" - no repeats, no other units\n            match = re.fullmatch(r'(\\d+)([hms])', s)\n            if not match:\n                raise BadParameter(f'Invalid duration format: {s}', param=param)\n            \n            num = int(match.group(1))\n            unit = match.group(2)\n            \n            if num == 0:\n                raise BadParameter('Duration must be non-zero.', param=param)\n            \n            return {'h': 3600, 'm': 60, 's': 1}[unit] * num\n        \n        try:\n            low = parse_duration(low_str)\n            high = parse_duration(high_str)\n        except BadParameter:\n            raise\n        \n        if low > high:\n            raise BadParameter('LOW must be <= HIGH.', param=param)\n        \n        return (low, high)\n",
+  "source_hash": "89e42890b920e1628a042507e95860ac0cb4171461a3b13d4d59f08d1df2a5e1",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00073268,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 3,
+    "tokens": 8351,
+    "tokens_in": 7780,
+    "tokens_out": 571,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,606 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 2,
+    "preview": 8,
+    "read": 16,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Nearest class centroid rule for integer labels.\n\nThis module implements a simple nearest class centroid classifier for integer\nlabels without class priors. The class centroids are the arithmetic means of\ntraining points for each unique label, returned in sorted order of labels.\n\nThe :func:`predict` function chooses the class label with minimum squared\nEuclidean distance to the query point, breaking ties by selecting the smallest\nnumeric label.\n\nThe implementation avoids allocating 3D arrays and handles large integer\ncoordinates safely.\n\nAttributes\n----------\nNone\n\nFunctions\n---------\ncenters(X, y)\n    Return sorted unique labels and the arithmetic class centroids.\n\npredict(X, y, Z)\n    Predict class labels for query points using the nearest class centroid.\n\n\"\"\"\nfrom typing import Union\nimport numpy as np\n\nfrom sklearn.utils import check_array\nfrom sklearn.utils.validation import check_is_fitted\n\n\ndef centers(X: Union[np.ndarray, list], y: Union[np.ndarray, list]) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Return sorted unique labels and the arithmetic class centroids.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data.\n    y : array-like of shape (n_samples,)\n        Integer class labels.\n\n    Returns\n    -------\n    labels : ndarray of shape (n_classes,)\n        Sorted unique integer labels present in y.\n    centroids : ndarray of shape (n_classes, n_features)\n        Float array of arithmetic class means in the order of `labels`.\n\n    Raises\n    ------\n    ValueError\n        If X and y have different numbers of samples.\n    \"\"\"\n    X = check_array(X, dtype=float, ensure_2d=True)\n    y = check_array(y, dtype=int)\n    y = y.ravel()\n\n    if X.shape[0] != y.shape[0]:\n        raise ValueError(\"X and y must have the same number of samples.\")\n\n    # Get unique labels and sort them\n    unique_labels = np.unique(y)\n\n    # Compute centroids: mean of X rows for each label\n    # Avoid 3D allocation by iterating over labels or using binning\n    n_samples, n_features = X.shape\n    n_classes = len(unique_labels)\n\n    # Initialize centroid array\n    centroids = np.empty((n_classes, n_features), dtype=float)\n\n    # Accumulate sums per label using a dictionary mapping label to index\n    label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n    sums = np.zeros((n_classes, n_features), dtype=float)\n    counts = np.zeros(n_classes, dtype=int)\n\n    for i in range(n_samples):\n        label = y[i]\n        idx = label_to_idx[label]\n        sums[idx] += X[i]\n        counts[idx] += 1\n\n    # Compute centroids as sums / counts\n    for idx in range(n_classes):\n        if counts[idx] > 0:\n            centroids[idx] = sums[idx] / counts[idx]\n        else:\n            # Should not happen because unique_labels are from y\n            centroids[idx] = 0.0\n\n    return unique_labels, centroidse sums and counts per label\n    sums = np.zeros((n_classes, n_features), dtype=float)\n    counts = np.zeros(n_classes, dtype=int)\n\n    # Map label to index\n    label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n\n    for i in range(n_samples):\n        label = y[i]\n        idx = label_to_idx[label]\n        sums[idx] += X[i]\n        counts[idx] += 1\n\n    # Compute means; avoid division by zero (at least one training row per class by definition)\n    for idx in range(n_classes):\n        cnt = counts[idx]\n        if cnt > 0:\n            centroids[idx] = sums[idx] / cnt\n        else:\n            # Should not happen because unique_labels only includes labels present\n            centroids[idx] = 0.0\n\n    return unique_labels, centroids\n\n\ndef predict(X: Union[np.ndarray, list], y: Union[np.ndarray, list], Z: Union[np.ndarray, list]) -> np.ndarray:\n    \"\"\"Predict class labels for query points using the nearest class centroid.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data.\n    y : array-like of shape (n_samples,)\n        Integer class labels for training data.\n    Z : array-like of shape (n_query, n_features) or None\n        Query points. If None, uses X as the only training set and predicts for y?\n        According to the task signature, Z is provided; we compute centroids from (X, y)\n        and then predict for Z.\n\n    Returns\n    -------\n    predictions : ndarray of shape (n_query,)\n        Predicted integer class labels for each query point.\n\n    Notes\n    -----\n    The function calls `centers` internally to obtain class centroids.\n    It selects the class with minimum squared Euclidean distance and, on an exact tie,\n    the smallest numeric label.\n    \"\"\"\n    # Ensure inputs are arrays\n    X = check_array(X, dtype=float, ensure_2d=True)\n    y = check_array(y, dtype=int, ensure_1d=True)\n    if Z is None:\n        Z = np.empty((0, X.shape[1]), dtype=float)  # empty query\n    else:\n        Z = check_array(Z, dtype=float, ensure_2d=True)\n\n    # Get centroids from training data (X, y)\n    labels, centroids = centers(X, y)\n\n    # Compute squared Euclidean distances from each query point to each centroid\n    # Use broadcasting efficiently: (n_query, n_features) vs (n_classes, n_features)\n    # Compute (Z - centroids[:, None, :])^2 and sum over features\n    # Avoid 3D allocation by computing row-wise\n    n_query, n_features = Z.shape\n    n_classes = centroids.shape[0]\n\n    # Compute squared distances: shape (n_query, n_classes)\n    # Use np.sum((Z[:, None, :] - centroids[None, :, :]) ** 2, axis=2) would create 3D temporarily,\n    # but we can compute without explicit 3D by looping or using einsum.\n    # Loop over classes is safe for moderate n_classes; avoids large intermediate 3D.\n    # However, we can use broadcasting with temporary 2D difference per class in a loop.\n    # For simplicity and clarity, compute distances in a vectorized way without 3D:\n    # dists = np.sum((Z[:, None, :] - centroids[None, :, :]) ** 2, axis=2) would allocate (n_query, n_classes, n_features) temporarily.\n    # Instead compute per class:\n    dists = np.empty((n_query, n_classes), dtype=float)\n    for c in range(n_classes):\n        diff = Z - centroids[c]  # shape (n_query,)\n        dists[:, c] = np.sum(diff * diff, axis=0)  # actually diff is 1D, sum over features? Wait diff is (n_query,) if n_features=1? No.\n\n    # Correction: Z is (n_query, n_features), centroids[c] is (n_features,).\n    # diff = Z - centroids[c] gives (n_query, n_features)\n    # Then squared Euclidean distance per query to centroid c is np.sum(diff**2, axis=1)\n    # Let's recompute correctly:\n\n    # Recompute dists correctly:\n    dists = np.empty((n_query, n_classes), dtype=float)\n    for c in range(n_classes):\n        diff = Z - centroids[c]  # (n_query, n_features)\n        dists[:, c] = np.sum(diff ** 2, axis=1)  # (n_query,)\n\n    # Find argmin over classes for each query\n    # Use np.argmin along axis=1, but need tie-breaking: smallest label on exact tie.\n    # First get minimal distance value per query\n    min_dists = np.min(dists, axis=1)  # (n_query,)\n\n    # Candidate classes that achieve min_dists\n    candidates = np.where(dists == min_dists[:, None])[1]  # boolean mask (n_query, n_classes)\n\n    # For each query, among candidates pick smallest label\n    # labels is (n_classes,) sorted ascending\n    # We'll compute for each query the smallest label among candidates\n    predictions = np.empty(n_query, dtype=int)\n    for q in range(n_query):\n        # Get indices of candidates for this query\n        cand_idx = np.where(candidates[q])[0]  # indices into labels\n        # Choose smallest label among candidates\n        # Since labels are sorted, the smallest label corresponds to smallest index among candidates\n        # Pick the candidate with smallest index\n        best_idx = np.min(cand_idx) if len(cand_idx) > 0 else 0  # at least one class exists\n        predictions[q] = labels[best_idx]\n\n    return predictions",
+  "arm": "recursive",
+  "case": "prototype",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "38b260ec34c7c605096caf61a75ce12f3906c8bd04d0ab31b353a95a11bbcdbf",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "available": false,
+      "count": 2,
+      "digest": "38b260ec34c7c605096caf61a75ce12f3906c8bd04d0ab31b353a95a11bbcdbf",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35231,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 14,
+      "context_bytes": 1620,
+      "kind": "reference",
+      "path": "sklearn/metrics/pairwise.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 3474
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 3130
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3474,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3130,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "9b372f7954cbd397f5e637a5e4372eee6acfe5b9436ff5a347e9bba048aefdda",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": false,
+      "count": 2,
+      "digest": "9b372f7954cbd397f5e637a5e4372eee6acfe5b9436ff5a347e9bba048aefdda",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "dae4a6a42acfeb7bf103914dc7b858b0795de4a77eba3794530db774ff37957d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "available": false,
+      "count": 2,
+      "digest": "dae4a6a42acfeb7bf103914dc7b858b0795de4a77eba3794530db774ff37957d",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "d3f2d31fca5fd8d4aa13d0cda0d70bc22c5cd39af78bb9a7c8c91ab57d60a224",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": false,
+      "count": 2,
+      "digest": "d3f2d31fca5fd8d4aa13d0cda0d70bc22c5cd39af78bb9a7c8c91ab57d60a224",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 31599,
+      "evidence_weight": 1,
+      "expected_tokens": 1816,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 3632,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 3793
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3793,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "9e032283580aa463f868dcbf0330eda0b3ef13bcf472d4d2e92d79581e68d166",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "available": false,
+      "count": 2,
+      "digest": "9e032283580aa463f868dcbf0330eda0b3ef13bcf472d4d2e92d79581e68d166",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "return",
+      "available_tokens": 29568,
+      "evidence_weight": 1,
+      "expected_tokens": 2031,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 2031,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6138
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6138,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "7bf701c5776bae950a61dfd7de3bae4fa7c9151990cf96cbcb3b9644e1f6f2b2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "available": false,
+      "count": 2,
+      "digest": "7bf701c5776bae950a61dfd7de3bae4fa7c9151990cf96cbcb3b9644e1f6f2b2",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "centers"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "centers",
+        "predict"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "predict",
+        "centers"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "medium",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "predict",
+        "centers"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "predict"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "centers"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "6fc2958049d485573801ebed065ecf5bf0b934aa2b8d01aa157f94a9565450a1",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "7ad6dc44dd3db50c8df217b6fc7e13e9a6a692d414fd2043bea9fb4993bd0be2",
+      "digest": "6fc2958049d485573801ebed065ecf5bf0b934aa2b8d01aa157f94a9565450a1",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "7ad6dc44dd3db50c8df217b6fc7e13e9a6a692d414fd2043bea9fb4993bd0be2",
+      "digest": "29d3d8270813982b8b2286da82af2ca72a0741e8d1ad29c50d21dcd6266df752",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "7ad6dc44dd3db50c8df217b6fc7e13e9a6a692d414fd2043bea9fb4993bd0be2",
+      "digest": "d9a1c40add7fb4962c06924fe162c9d561727b2a8af17fecb74f8284177ac711",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1,
+        "implement/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "6fc2958049d485573801ebed065ecf5bf0b934aa2b8d01aa157f94a9565450a1",
+      "kind": "contract-retain"
+    },
+    {
+      "calls": 3,
+      "gap": "inconclusive",
+      "kind": "contract-experiment",
+      "observed": 0,
+      "panel": [
+        "probe:predict:predict_batch:41102c1455a5",
+        "probe:predict:smallest:022b92c5cb47",
+        "probe:predict:predict_batch:3f8aae9e70d7",
+        "probe:predict:smallest:1ae106440a0d",
+        "probe:predict:predict_batch:3895c3dd2ad7",
+        "probe:predict:smallest:0e861a848479"
+      ],
+      "pool": [
+        "6fc2958049d485573801ebed065ecf5bf0b934aa2b8d01aa157f94a9565450a1",
+        "d9a1c40add7fb4962c06924fe162c9d561727b2a8af17fecb74f8284177ac711",
+        "29d3d8270813982b8b2286da82af2ca72a0741e8d1ad29c50d21dcd6266df752"
+      ]
+    },
+    {
+      "allowance": 3,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 15,
+      "slots": 1,
+      "targets": [
+        "centers"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "mind-2",
+      "parents": [
+        "mind-2"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "centers"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "reason",
+      "target": "centers"
+    },
+    {
+      "actors": [
+        "mind-3"
+      ],
+      "digest": "a01d201764db902d1fdae2560280bb229ae3adb19fa99e097e8751714f6f5113",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-3",
+      "base": "6fc2958049d485573801ebed065ecf5bf0b934aa2b8d01aa157f94a9565450a1",
+      "digest": "a01d201764db902d1fdae2560280bb229ae3adb19fa99e097e8751714f6f5113",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [],
+      "digest": "a01d201764db902d1fdae2560280bb229ae3adb19fa99e097e8751714f6f5113",
+      "kind": "contract-retain"
+    },
+    {
+      "calls": 6,
+      "gap": "inconclusive",
+      "kind": "contract-experiment",
+      "observed": 0,
+      "panel": [
+        "probe:predict:predict_batch:e008924de404",
+        "probe:predict:smallest:a94bc8605d0c",
+        "probe:predict:predict_batch:f1fcb03ec303",
+        "probe:predict:smallest:78b5acc98f35",
+        "probe:predict:predict_batch:d62dfe4c9e6d",
+        "probe:predict:smallest:982548d5f808"
+      ],
+      "pool": [
+        "a01d201764db902d1fdae2560280bb229ae3adb19fa99e097e8751714f6f5113",
+        "d9a1c40add7fb4962c06924fe162c9d561727b2a8af17fecb74f8284177ac711",
+        "29d3d8270813982b8b2286da82af2ca72a0741e8d1ad29c50d21dcd6266df752"
+      ]
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-4",
+      "base": "a01d201764db902d1fdae2560280bb229ae3adb19fa99e097e8751714f6f5113",
+      "digest": "d01220b6dea5b3b18ce81163d9083922e570a42da311ec2b739d2ab4063014d3",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "d01220b6dea5b3b18ce81163d9083922e570a42da311ec2b739d2ab4063014d3",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "38b260ec34c7c605096caf61a75ce12f3906c8bd04d0ab31b353a95a11bbcdbf",
+      "unique": 6
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 88.75,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 14560,
+    "calls": 12,
+    "cost": 0.00264042,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3191,
+    "tokens": 40419,
+    "tokens_in": 30747,
+    "tokens_out": 9672,
+    "truncated_outputs": 1
+  }
+}

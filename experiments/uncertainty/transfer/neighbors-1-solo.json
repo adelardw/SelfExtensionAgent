@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Find maximal constant runs that are peaks relative to immediate neighbors.\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Iterable, List\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef run_peaks(x: AnyArrayLike) -> List[int]:\n    \"\"\"\n    Return zero-based start indices of each maximal constant run whose value\n    exceeds all its immediately neighboring values outside the run.\n\n    A missing neighbor imposes no constraint.\n\n    Parameters\n    ----------\n    x : list-like of integers\n        Nonempty integer list.\n\n    Returns\n    -------\n    list of int\n        Zero-based start indices of peak runs in increasing order.\n\n    Examples\n    --------\n    >>> run_peaks([1, 3, 3, 2, 4])\n    [1, 4]\n    \"\"\"\n    # Ensure we work with a plain list of ints for simplicity and speed.\n    # Input is guaranteed nonempty integer list.\n    x = list(x)\n    n = len(x)\n\n    # First pass: find runs of equal consecutive values.\n    # Each run is represented by (start_idx, value).\n    runs = []\n    i = 0\n    while i < n:\n        start = i\n        val = x[i]\n        while i + 1 < n and x[i + 1] == val:\n            i += 1\n        runs.append((start, val))\n        i += 1\n\n    # For each run, check if it is a peak:\n    #   - left neighbor (if exists) < val\n    #   - right neighbor (if exists) < val\n    # Missing neighbor imposes no constraint.\n    result = []\n    for start, val in runs:\n        # Find left neighbor value (value just before the run)\n        left_val = None\n        if start > 0:\n            # The run before the current one ends at start-1\n            prev_start, prev_val = runs[runs.index((start, val)) - 1]\n            # The value at start-1 is prev_val\n            left_val = prev_val\n        # Find right neighbor value (value just after the run)\n        right_val = None\n        idx = runs.index((start, val))\n        if idx + 1 < len(runs):\n            _, next_val = runs[idx + 1]\n            right_val = next_val\n\n        # Check peak condition: val > left_val and val > right_val\n        # Missing neighbor imposes no constraint, so only compare when present.\n        if (left_val is None or val > left_val) and (right_val is None or val > right_val):\n            result.append(start)\n\n    return result",
+  "arm": "solo",
+  "case": "neighbors",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 9.656,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1152,
+    "calls": 2,
+    "cost": 0.00042267,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 19,
+    "tokens": 6800,
+    "tokens_in": 6061,
+    "tokens_out": 739,
+    "truncated_outputs": 0
+  }
+}

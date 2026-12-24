@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    if not rows:\n        return 0, 1\n    x = 0\n    m = 1\n    for r, mod in rows:\n        if mod <= 0:\n            return None\n        # Solve: x_new = x + k*m such that x_new \u2261 r (mod mod)\n        # x + k*m \u2261 r (mod mod) => k*m \u2261 r - x (mod mod)\n        # Let target = (r - x) % mod\n        # We need to solve k*m \u2261 target (mod mod)\n        # This is a linear congruence: k*m + n*mod = target\n        # gcd(m, mod) must divide target\n        g = _gcd(m, mod)\n        if target % g != 0:\n            return None\n        # Reduce equation by dividing by g\n        m_reduced = m // g\n        mod_reduced = mod // g\n        target_reduced = target // g\n        # Now solve k * m_reduced \u2261 target_reduced (mod mod_reduced)\n        # Since gcd(m_reduced, mod_reduced) = 1, we can find inverse\n        inv = _mod_inverse(m_reduced, mod_reduced)\n        k = (target_reduced * inv) % mod_reduced\n        x += k * m\n        m *= mod_reduced\n        # Normalize x to be non-negative and minimal within current modulus\n        x %= m\n    return x, m\n\ndef total(rows):\n    res = unit(rows)\n    if res is None:\n        return None\n    x, lcm = res\n    # We need the smallest strictly positive solution\n    # The solutions are x + k*lcm for k >= 0\n    if x > 0:\n        return x\n    else:\n        # x is 0, so next solution is lcm\n        if lcm == 0:\n            return None\n        return lcm\n\ndef _gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\ndef _mod_inverse(a, m):\n    # Find modular inverse of a modulo m, assuming gcd(a,m)=1\n    m0 = m\n    y, x = 0, 1\n    if m == 1:\n        return 0\n    while a > 1:\n        # q is quotient\n        q = a // m\n        m, a = a % m, m\n        # Update x and y\n        y, x = x - q * y, y\n    if x < 0:\n        x = x + m0\n    return x",
+  "usage": {
+    "calls": 1,
+    "cost": 8.723e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 847
+  }
+}

@@ -1,0 +1,169 @@
+--- a/src/harness/rebuild.py
++++ b/src/harness/rebuild.py
+@@ -96,81 +96,6 @@
+     return ast.unparse(fn)
+ 
+ 
+-def return_variant(source, name, callers):
+-    """One same-class constructor hypothesis. Caller metadata never becomes code."""
+-    if not callers or "\n" in callers or len(callers) > 1600:
+-        return
+-    match = re.search(
+-        rf"(?P<cls>[A-Za-z_]\w*)\.\w+ returns {re.escape(name)}"
+-        r"\(self: (?P=cls)(?:, [^()]*)?\) -> (?P=cls)(?: |$)",
+-        callers,
+-        re.ASCII,
+-    )
+-    if not match:
+-        return
+-    try:
+-        tree = ast.parse(source)
+-        fn = entry(tree, name)
+-    except (SyntaxError, ValueError, RecursionError):
+-        return
+-    params = [*fn.args.posonlyargs, *fn.args.args]
+-    if not params or not fn.body or not isinstance(fn.body[-1], ast.Return):
+-        return
+-    result = fn.body[-1].value
+-    arg = params[0].arg
+-    if not isinstance(result, ast.Name) or result.id == arg or arg == "type":
+-        return
+-    for node in ast.walk(tree):
+-        if isinstance(node, ast.Return) and node is not fn.body[-1]:
+-            return
+-        if isinstance(
+-            node,
+-            (
+-                ast.ClassDef,
+-                ast.AsyncFunctionDef,
+-                ast.Global,
+-                ast.Nonlocal,
+-                ast.Lambda,
+-                ast.Yield,
+-                ast.YieldFrom,
+-                ast.Match,
+-            ),
+-        ):
+-            return
+-        if isinstance(node, ast.FunctionDef) and (
+-            node is not fn or node.name == "type"
+-        ):
+-            return
+-        if isinstance(node, ast.arg) and node.arg == "type":
+-            return
+-        if isinstance(node, ast.alias) and (node.asname or node.name.split(".")[0]) in {
+-            arg,
+-            "type",
+-            "*",
+-        }:
+-            return
+-        if isinstance(node, ast.ExceptHandler) and node.name in {arg, "type"}:
+-            return
+-        if (
+-            isinstance(node, ast.Name)
+-            and isinstance(node.ctx, (ast.Store, ast.Del))
+-            and node.id in {arg, "type"}
+-        ):
+-            return
+-    lines = source.encode().splitlines(keepends=True)
+-    i = result.lineno - 1
+-    line = lines[i]
+-    expr = line[result.col_offset : result.end_col_offset]
+-    lines[i] = (
+-        line[: result.col_offset]
+-        + f"type({arg})(".encode()
+-        + expr
+-        + b")"
+-        + line[result.end_col_offset :]
+-    )
+-    return b"".join(lines).decode()
+-
+-
+ def comparison_variants(source, name):
+     """Finite neighborhood of a single sum/difference compared to a bound."""
+     tree = ast.parse(source)
+@@ -359,77 +284,19 @@
+     revision: int
+     task: str
+ 
+-    async def caller(self, search):
+-        """Re-read explicit callers at the repair revision, even after a clean preview."""
+-        from src.coding.coordination import files
+-        from src.coding.swarm_context import caller_context
+-
+-        owner = search.o
+-        if (
+-            owner.harness.config.get("swarm_caller_context", True) is not True
+-            or "read" not in owner.scheduler.nodes["main"].tools
+-        ):
+-            return ""
+-        refs = [p for p in files(self.task) if p.endswith(".py") and p != self.path]
+-        if len(refs) != 1:
+-            return ""
+-        path = refs[0]
+-        chunks = []
+-        size = 0
+-        for start in range(1, 3201, 200):
+-            ctl = owner.control
+-            if (
+-                owner.ws.revision != self.revision
+-                or ctl.version()
+-                or ctl.pending
+-                or ctl.pause
+-                or ctl.expired()
+-                or ctl.is_cancelled("main")
+-            ):
+-                return ""
+-            row = await owner.ws.execute(
+-                "read",
+-                {"path": path, "start": start, "end": start + 199},
+-                readonly=True,
+-            )
+-            if not row.get("ok") or row.get("truncated"):
+-                return ""
+-            header, _, text = row["output"].partition("\n")
+-            size += len(text.encode()) + 1
+-            if size > 160000:
+-                return ""
+-            chunks.append(text)
+-            if header.endswith("(EOF)") and owner.ws.revision == self.revision:
+-                return caller_context("\n".join(chunks), path, self.path)
+-        return ""
+-
+     async def local(self, search, schema):
+         discovery = search.experiments
+         memory = discovery.repairs
+         domain = discovery.domains[self.name]
+-        if self.name in memory.local_tried:
+-            return
+-        reason = memory.reasons.get(self.name)
+-        if reason == "return type mismatch":
+-            # Requires an external package adapter enforcing the declared API,
+-            # and a direct same-class caller from the current target.
+-            if not domain.observe or search.rep_left < 6:
+-                return
+-            candidate = return_variant(
+-                self.source, domain.function, await self.caller(search)
+-            )
+-            if not candidate:
+-                return
+-            candidates = [candidate]
+-        elif (
+-            reason == "independent mismatch"
+-            and domain.observe is None
+-            and search.rep_left >= 26
+-        ):
+-            candidates = list(comparison_variants(self.source, domain.function))
+-        else:
++        if (
++            domain.observe is not None
++            or self.name in memory.local_tried
++            or memory.reasons.get(self.name) != "independent mismatch"
++            or search.rep_left < 26
++        ):
+             return
+         memory.local_tried.add(self.name)
++        candidates = list(comparison_variants(self.source, domain.function))
+         if not candidates or any(len(x.encode()) > 4000 for x in candidates):
+             return
+         winner = None

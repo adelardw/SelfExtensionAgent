@@ -1,0 +1,30 @@
+{
+  "admitted": 9,
+  "arm": "solo",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 23.085,
+  "sha": "4b3caeadca29677228be85e9722fc4077d95ac7df5df5b5d3b403091d63c3af1",
+  "source": "\"\"\"Group runs filter for Jinja2 templates.\"\"\"\n\nfrom typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union\n\nfrom .environment import Environment\nfrom .utils import make_attrgetter as _make_attrgetter\n\n\ndef _get_key(item: Any, attr: Optional[Union[str, Callable[[Any], Any]]]) -> Any:\n    \"\"\"Extract the key from an item using the specified attribute or identity.\"\"\"\n    if attr is None:\n        return item\n    elif callable(attr):\n        return attr(item)\n    else:\n        getter = make_attrgetter(None, attr, any_missing=False)\n        return getter(item)\n\n\ndef _group_consecutive(\n    iterable: Iterable[Any],\n    key_func: Callable[[Any], Any],\n    default: Optional[Any] = None,\n    case_sensitive: bool = True,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys without sorting.\n    \n    Args:\n        iterable: An iterable of items to group.\n        key_func: A function that extracts the key from each item.\n        default: Value to use when key extraction fails.\n        case_sensitive: Whether string comparisons are case-sensitive.\n    \n    Returns:\n        A list of (key, list_of_original_items) tuples.\n    \"\"\"\n    result: List[Tuple[Any, List[Any]]] = []\n    current_key: Optional[Any] = None\n    current_group: List[Any] = []\n    \n    for item in iterable:\n        try:\n            key = key_func(item)\n        except Exception:\n            if default is not None:\n                key = default\n            else:\n                continue\n        \n        # Handle case-insensitive comparison for strings\n        if isinstance(key, str) and not case_sensitive:\n            key_for_comparison = key.casefold()\n        else:\n            key_for_comparison = key\n        \n        if current_key is None:\n            current_key = key\n            current_group = [item]\n        elif key_for_comparison == current_key:\n            current_group.append(item)\n        else:\n            result.append((current_key, current_group))\n            current_key = key\n            current_group = [item]\n    \n    # Don't forget the last group\n    if current_group:\n        result.append((current_key, current_group))\n    \n    return result\n\n\ndef runs(\n    self: Any,\n    attribute: Optional[Union[str, Callable[[Any], Any]]] = None,\n    default: Optional[Any] = None,\n    case_sensitive: bool = False,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys.\n    \n    Usage in templates: rows|runs('user.name') or rows|runs\n    \n    Returns a list of (key, list_of_original_items) for consecutive equal keys\n    without sorting. Default uses each item itself.\n    \n    Args:\n        attribute: Attribute path or callable to extract the key. If None,\n                   uses the item itself.\n        default: Value to replace missing/failed key extractions.\n        case_sensitive: Whether string comparisons are case-sensitive.\n                       When False, uses casefold on strings only.\n    \n    Example:\n        >>> rows = [{'name': 'Alice'}, {'name': 'Bob'}, {'name': 'Alice'}]\n        >>> rows|runs('name')\n        [('Alice', [{'name': 'Alice'}]), ('Bob', [{'name': 'Bob'}])]\n    \"\"\"\n    key_func = lambda x: _get_key(x, attribute)\n    return _group_consecutive(self, key_func, default, case_sensitive)\n\n\ndef install(environment: Environment) -> None:\n    \"\"\"Register the runs filter on the given environment.\n    \n    Args:\n        environment: The Jinja2 environment to register the filter on.\n    \"\"\"\n    environment.filters[\"runs\"] = runs\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00260066,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29765,
+    "tokens_in": 27999,
+    "tokens_out": 1766,
+    "truncated_outputs": 0
+  }
+}

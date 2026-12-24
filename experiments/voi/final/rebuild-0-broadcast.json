@@ -1,0 +1,2805 @@
+{
+  "admitted": 9,
+  "answer": {
+    "batches": "def batches(graph):\n    remaining = set(graph)\n    result = []\n    while remaining:\n        ready = sorted(k for k in remaining if not graph[k] & remaining)\n        if not ready:\n            raise ValueError(\"cycle\")\n        result.append(ready)\n        remaining.difference_update(ready)\n    return result",
+    "buildplan": "from dependents import dependents\nfrom reachset import reachset\nfrom batches import batches\n\ndef buildplan(graph, changed):\n    if not changed:\n        return []\n    affected = reachset(changed, graph)\n    subset = {k: graph[k] & affected for k in affected}\n    result = batches(subset)\n    # Filter out any nodes that were already satisfied (not in changed or its dependents)\n    # But since we only include nodes in 'affected' and their deps are also in 'affected',\n    # the issue is that batches returns ALL nodes in the subgraph ready.\n    # We need to ensure we only return nodes that are actually needed (changed or depend on changed).\n    # The current logic includes all nodes reachable FROM changed, which is correct for dependencies.\n    # However, the problem is that batches might return nodes that don't depend on changed\n    # if they happen to be ready by chance. But in a DAG, if a node is in the subgraph induced\n    # by changed and its dependents, it must be either changed or depend on something changed.\n    # Let's re-examine: affected = reachset(changed, graph) gives all nodes reachable FROM changed.\n    # This means if A -> B and we start with B, affected = {B}. If we have C -> B, then C is NOT in affected.\n    # So the subgraph only contains nodes that are downstream of changed.\n    # The issue in the failing test: buildplan({'x':set(),'z':{'x'}},['z']) should return [['z']]\n    # But our code: affected = reachset(['z'], {'x':set(), 'z':{'x'}}) = {'z'} (since z has no outgoing edges)\n    # subset = {'z': set()} (graph['z'] & affected = {'x'} & {'z'} = empty? Wait, graph['z'] = {'x'} which are prerequisites)\n    # Ah! The graph maps node -> prerequisites. So graph['z'] = {'x'} means z depends on x.\n    # reachset follows edges in the direction of the graph dict, i.e., from node to its prerequisites.\n    # So reachset(['z'], graph) will traverse z -> x, then x has no prerequisites, so affected = {'z', 'x'}\n    # subset = {'z': {'x'} & {'z','x'} = {'x'}, 'x': set() & {'z','x'} = set()}\n    # batches(subset) = [{'x'}, {'z'}] because x has no prereqs in subset, z has x as prereq.\n    # Then we reverse: [['z'], ['x']] but expected [['z']].\n    # The problem: we're including x even though it wasn't changed and doesn't need to be rebuilt?\n    # No wait, if z depends on x, and we change z, do we need to rebuild x first? Yes!\n    # Unless x is already up-to-date. But the problem says \"Dependencies outside a subgraph are already satisfied.\"\n    # So if x is not changed, we assume it's satisfied. Therefore we shouldn't rebuild x.\n    # So we should only rebuild nodes that are either changed OR depend on changed nodes.\n    # That's exactly what affected = reachset(changed, graph) does... but wait, reachset follows graph edges.\n    # graph edges go from node to prerequisites. So reachset(changed, graph) gives us changed + all their prerequisites.\n    # But we want changed + all their dependents (nodes that depend on changed), not prerequisites!\n    # The function name is misleading. We need to use dependents to find who depends on changed.\n    # Let me re-read the problem: \"batch only the changed nodes (list) and their transitive dependents\"\n    # Dependents here means nodes that depend ON the changed nodes, i.e., changed nodes are prerequisites for them.\n    # So if we change x, and y depends on x (x in graph[y]), then y is a dependent of x.\n    # To find all dependents of changed nodes, we need to use the dependents graph.\n    # affected = reachset(changed, dependents(graph)) would give us changed + all nodes that depend on changed.\n    # Then subset = {k: graph[k] & affected for k in affected} gets the prerequisites within the affected set.\n    # Then batches(subset) gives the build order.\n    # For the example: graph = {'x':set(), 'z':{'x'}}, changed = ['z']\n    # dependents(graph) = {'x': {'z'}} (x is prerequisite of z, so z is dependent of x? No wait)\n    # dependents definition: for each child, parents, add child to out[parent]. So out[parent] = children.\n    # So dependents(graph) = {'x': {'z'}} meaning x has dependent z.\n    # reachset(['z'], dependents(graph)): starts at z, look at dependents of z -> none. So affected = {'z'}.\n    # subset = {'z': graph['z'] & {'z'} = {'x'} & {'z'} = set()}\n    # batches(subset) = [{'z'}] -> correct!\n    # Another example: graph = {'a':set(), 'b':{'a'}, 'c':{'b'}}, changed = ['a']\n    # dependents = {'a': {'b'}, 'b': {'c'}}\n    # reachset(['a'], dependents) = {'a', 'b', 'c'}\n    # subset = {'a': set(), 'b': {'a'}, 'c': {'b'}}\n    # batches = [{'a'}, {'b'}, {'c'}] -> correct.\n    # So the fix is to use dependents(graph) instead of graph in reachset call.\n    \n    dep_graph = dependents(graph)\n    affected = reachset(changed, dep_graph)\n    subset = {k: graph[k] & affected for k in affected}\n    return batches(subset)\n",
+    "dependents": "def dependents(graph):\n    nodes = set(graph.keys())\n    for parents in graph.values():\n        nodes.update(parents)\n    out = {k: set() for k in nodes}\n    for child, parents in graph.items():\n        for parent in parents:\n            out[parent].add(child)\n    return out\n",
+    "reachset": "def reachset(starts, edges):\n    seen = set()\n    stack = list(starts)\n    for s in starts:\n        seen.add(s)\n    while stack:\n        node = stack.pop()\n        for nxt in edges.get(node, set()):\n            if nxt not in seen:\n                seen.add(nxt)\n                stack.append(nxt)\n    return seen"
+  },
+  "error": "",
+  "events": [
+    {
+      "kind": "profile-start",
+      "persistent": false,
+      "samples": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "context": 0.35,
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 80000,
+      "workers": 13
+    },
+    {
+      "available": 12,
+      "check": "dependents",
+      "future": 3,
+      "kind": "hierarchy-budget",
+      "owner_floor": 13,
+      "share": 3
+    },
+    {
+      "check": "dependents",
+      "hints": 0,
+      "kind": "hierarchy-stage",
+      "mode": "shared"
+    },
+    {
+      "check": "dependents",
+      "kind": "stage-preview",
+      "operation": "write"
+    },
+    {
+      "actor": "main",
+      "fixed": 0,
+      "kind": "branch-progress",
+      "outcome": "stalled",
+      "regressions": 0,
+      "remaining": 2
+    },
+    {
+      "actor": "main",
+      "check": "dependents",
+      "digest": "5652184a1e9ae3f1c05f14c8bb914b8734c7c5b768c5411ecb596a05c82633b9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "category": "counterexample",
+      "failed_cases": 2,
+      "kind": "repair-symptom"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 79900,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 3,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 3,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "contrast": true,
+      "count": 2,
+      "kind": "case-witness",
+      "role": "repair"
+    },
+    {
+      "applied": false,
+      "audit": false,
+      "context": 2,
+      "gap": 0,
+      "genome": [
+        0,
+        2,
+        1,
+        2
+      ],
+      "kind": "evolution-choice",
+      "panel": 0,
+      "status": "cold"
+    },
+    {
+      "candidates": 8,
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 0,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": 0.0,
+      "parent": "main",
+      "parents": 1,
+      "role": "group",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "category": "counterexample",
+      "delivery": 0.5,
+      "kind": "competence",
+      "options": {
+        "independent": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        },
+        "pair": {
+          "bids": [
+            0.4,
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        },
+        "repair": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        }
+      },
+      "samples": 0
+    },
+    {
+      "candidates": 6,
+      "edges": {
+        "independent": 2,
+        "pair": 2,
+        "repair": 2
+      },
+      "inherited": 0,
+      "kind": "graph-menu",
+      "open_cases": 2,
+      "parent": "main",
+      "parents": 0,
+      "proposed_bytes": {
+        "independent": 82,
+        "pair": 164,
+        "repair": 82
+      }
+    },
+    {
+      "calls": 12,
+      "costs": {
+        "independent": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1693,
+          "usd": 0.0005079
+        },
+        "pair": {
+          "calls": 2,
+          "seconds": 26.0,
+          "tokens": 3663,
+          "usd": 0.0010989
+        },
+        "repair": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1970,
+          "usd": 0.000591
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "independent": 0.469629,
+        "pair": 1.096564,
+        "repair": 0.521935,
+        "return": 0.0
+      },
+      "seconds": 307,
+      "selected": "pair",
+      "stage": "wave",
+      "tokens": 79900,
+      "usd": 0.015
+    },
+    {
+      "family": "call",
+      "kind": "hypothesis-assigned",
+      "line": 3,
+      "slot": 0,
+      "value": 11
+    },
+    {
+      "family": "iteration",
+      "kind": "hypothesis-assigned",
+      "line": 4,
+      "slot": 1,
+      "value": 11
+    },
+    {
+      "action": "pair",
+      "kind": "branch-graph",
+      "operation": "seed",
+      "parent": "main",
+      "peer": false,
+      "proposed": "pair",
+      "remaining": 2,
+      "vertical": false,
+      "width": 2
+    },
+    {
+      "candidates": 16,
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "group": 0,
+      "inherited": 0,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -3.0,
+      "parent": "main",
+      "parents": 2,
+      "role": "repair",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "trace",
+      "representation": "table",
+      "role": "repair"
+    },
+    {
+      "candidates": 14,
+      "genome": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 0,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -2.0,
+      "parent": "main",
+      "parents": 2,
+      "role": "reason",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "invariant",
+      "representation": "contract",
+      "role": "reason"
+    },
+    {
+      "channel": "parent_evidence",
+      "kind": "context-assignment",
+      "probability": 1,
+      "send": true,
+      "trial": 1
+    },
+    {
+      "action": "pair",
+      "edges": 2,
+      "kind": "graph-dispatch",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "targets": [
+        2,
+        2
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "failure",
+        "possible_issues",
+        "swarm_graph",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 2250
+    },
+    {
+      "actor": "mind-2",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 978
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2250,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "joint-cap",
+      "tokens": 1600
+    },
+    {
+      "actor": "mind-1",
+      "kind": "draft-channel",
+      "lines": 9,
+      "literal_breaks": 0,
+      "mode": "default",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "json_schema"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "possible_issues"
+      ],
+      "context_bytes": 978,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "draft-channel",
+      "lines": 34,
+      "literal_breaks": 0,
+      "mode": "text",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "text"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-1",
+      "fixed": 1,
+      "kind": "branch-progress",
+      "outcome": "fewer_failures",
+      "regressions": 0,
+      "remaining": 1
+    },
+    {
+      "actor": "mind-1",
+      "check": "dependents",
+      "digest": "1b340f22c12de4d6a32d51d7275bbaace27c55c972a91c0b06258d145ab52fcf",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "category": "counterexample",
+      "failed_cases": 1,
+      "kind": "repair-symptom"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-2",
+      "check": "dependents",
+      "digest": "b520d5dc3715dbdb1d1ae0d74b9a0ddf114d9b8bcc404aadbde02320632f579e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "category": "logic",
+      "failed_cases": null,
+      "kind": "repair-symptom"
+    },
+    {
+      "action": "pair",
+      "actor": "mind-1",
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "fewer_failures"
+    },
+    {
+      "action": "pair",
+      "actor": "mind-2",
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "unknown"
+    },
+    {
+      "bias": 0,
+      "family": "call",
+      "kind": "hypothesis-result",
+      "outcome": "fewer_failures",
+      "slot": 0,
+      "unique": null
+    },
+    {
+      "bias": 0,
+      "family": "iteration",
+      "kind": "hypothesis-result",
+      "outcome": "unknown",
+      "slot": 1,
+      "unique": null
+    },
+    {
+      "channel": "parent_evidence",
+      "delivered": true,
+      "itt": null,
+      "kind": "context-endpoint",
+      "passed": false,
+      "trial": 1
+    },
+    {
+      "kind": "graph-censored",
+      "reason": "incomparable"
+    },
+    {
+      "actor": "mind-1",
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "kind": "joint-outcome",
+      "outcome": "fewer_failures",
+      "parent": "main",
+      "reward": 1,
+      "role": "repair"
+    },
+    {
+      "action": "pair",
+      "calls": 2,
+      "category": "counterexample",
+      "kind": "recovery-result",
+      "passed": false,
+      "progress": true,
+      "seconds": 3.92,
+      "stalls": 0,
+      "tokens": 2287,
+      "usd": 0.000162952
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 77613,
+      "evidence_weight": 2,
+      "expected_tokens": 1144,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 2287,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 1,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "contrast": true,
+      "count": 2,
+      "kind": "case-witness",
+      "role": "repair"
+    },
+    {
+      "applied": false,
+      "audit": false,
+      "context": 2,
+      "gap": 0,
+      "genome": [
+        0,
+        2,
+        1,
+        2
+      ],
+      "kind": "evolution-choice",
+      "panel": 0,
+      "status": "cold"
+    },
+    {
+      "candidates": 16,
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "group": 0,
+      "inherited": 0,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": 0.0,
+      "parent": "mind-1",
+      "parents": 2,
+      "role": "group",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "category": "counterexample",
+      "delivery": 0.5,
+      "kind": "competence",
+      "options": {
+        "repair": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        }
+      },
+      "samples": 0
+    },
+    {
+      "candidates": 4,
+      "edges": {
+        "repair": 3
+      },
+      "inherited": 0,
+      "kind": "graph-menu",
+      "open_cases": 1,
+      "parent": "mind-1",
+      "parents": 0,
+      "proposed_bytes": {
+        "repair": 213
+      }
+    },
+    {
+      "calls": 10,
+      "costs": {
+        "repair": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 2101,
+          "usd": 0.0006303
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "repair": 0.892638,
+        "return": 0.0
+      },
+      "seconds": 303,
+      "selected": "repair",
+      "stage": "wave",
+      "tokens": 77613,
+      "usd": 0.01483705
+    },
+    {
+      "family": "call",
+      "kind": "hypothesis-assigned",
+      "line": 2,
+      "slot": 0,
+      "value": 7
+    },
+    {
+      "action": "repair",
+      "kind": "branch-graph",
+      "operation": "mutate",
+      "parent": "mind-1",
+      "peer": true,
+      "proposed": "repair",
+      "remaining": 1,
+      "vertical": true,
+      "width": 1
+    },
+    {
+      "candidates": 12,
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "group": 0,
+      "inherited": 0,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": 0.0,
+      "parent": "mind-1",
+      "parents": 2,
+      "role": "repair",
+      "scarce": false,
+      "team": 1
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "boundary",
+      "representation": "table",
+      "role": "repair"
+    },
+    {
+      "channel": "peer_evidence",
+      "kind": "context-assignment",
+      "probability": 1,
+      "send": true,
+      "trial": 2
+    },
+    {
+      "action": "repair",
+      "edges": 3,
+      "kind": "graph-dispatch",
+      "roles": [
+        "repair"
+      ],
+      "targets": [
+        3
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "edge": "peer_evidence",
+      "kind": "exchange-input",
+      "source": "mind-2"
+    },
+    {
+      "actor": "mind-3",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "draft",
+        "failure",
+        "possible_issues",
+        "swarm_graph",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 2554
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2554,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "draft-channel",
+      "lines": 9,
+      "literal_breaks": 0,
+      "mode": "default",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "json_schema"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-3",
+      "check": "dependents",
+      "digest": "d7a074b3f43491b26354ef2749d83ce90e99d1953d82b6b2c5dab99e1da11fb3",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "repair",
+      "actor": "mind-3",
+      "base": "mind-1",
+      "kind": "repair-delta",
+      "outcome": "passed"
+    },
+    {
+      "bias": 1,
+      "family": "call",
+      "kind": "hypothesis-result",
+      "outcome": "passed",
+      "slot": 0,
+      "unique": 1
+    },
+    {
+      "channel": "peer_evidence",
+      "delivered": true,
+      "itt": null,
+      "kind": "context-endpoint",
+      "passed": true,
+      "trial": 2
+    },
+    {
+      "action": "repair",
+      "edges": 3,
+      "gains": [
+        1
+      ],
+      "kind": "graph-credit",
+      "tokens": 1673,
+      "value": 0.9442333333333334
+    },
+    {
+      "actor": "mind-3",
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "kind": "joint-outcome",
+      "outcome": "passed",
+      "parent": "mind-1",
+      "reward": 4,
+      "role": "repair"
+    },
+    {
+      "actor": "mind-1",
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "kind": "joint-outcome",
+      "members": 1,
+      "outcome": "mean",
+      "parent": "mind-1",
+      "reward": 4.0,
+      "role": "group"
+    },
+    {
+      "action": "repair",
+      "calls": 1,
+      "category": "counterexample",
+      "kind": "recovery-result",
+      "passed": true,
+      "progress": true,
+      "seconds": 1.845,
+      "stalls": 0,
+      "tokens": 1673,
+      "usd": 0.000120904
+    },
+    {
+      "allowed": 2,
+      "byte_price": 0.040039,
+      "estimated_value": 0.12,
+      "kind": "recursive-lattice",
+      "offered": 2,
+      "parent": "main",
+      "proposed_bytes": 82,
+      "selected": 2,
+      "support": 0
+    },
+    {
+      "capacity": 2,
+      "kind": "recursive-topology",
+      "measured_gain": false,
+      "parent": "main",
+      "remaining": 3,
+      "selected": "vertical"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 1,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-lattice-result",
+      "matched": true,
+      "reward": null,
+      "selected": 2
+    },
+    {
+      "actor": "mind-1",
+      "choices": 1,
+      "kind": "recursive-select-parent"
+    },
+    {
+      "allowed": 3,
+      "byte_price": 0.082031,
+      "estimated_value": 0.12,
+      "kind": "recursive-lattice",
+      "offered": 3,
+      "parent": "mind-1",
+      "proposed_bytes": 84,
+      "selected": 2,
+      "support": 0
+    },
+    {
+      "capacity": 1,
+      "kind": "recursive-topology",
+      "measured_gain": true,
+      "parent": "mind-1",
+      "remaining": 1,
+      "selected": "both"
+    },
+    {
+      "assigned": [
+        3
+      ],
+      "kind": "recursive-lattice-override"
+    },
+    {
+      "kind": "recursive-handoff",
+      "parent": "mind-1",
+      "role": "repair",
+      "source": "mind-2"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 0,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "check": "dependents",
+      "kind": "hierarchy-nominee"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "d7a074b3f43491b26354ef2749d83ce90e99d1953d82b6b2c5dab99e1da11fb3",
+      "unique": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 301,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 75940,
+      "workers": 9
+    },
+    {
+      "action": "pair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "7f5ffe402e856c60da8a21d736e05499cd6224406a5d73c343ecfd831611a988",
+      "tokens": 2287,
+      "won": false
+    },
+    {
+      "action": "repair",
+      "eligible": false,
+      "kind": "repair-feedback",
+      "scope": "7f5ffe402e856c60da8a21d736e05499cd6224406a5d73c343ecfd831611a988",
+      "tokens": 1673,
+      "won": true
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 301,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 75840,
+      "workers": 9
+    },
+    {
+      "available": 9,
+      "check": "reachset",
+      "future": 2,
+      "kind": "hierarchy-budget",
+      "owner_floor": 13,
+      "share": 3
+    },
+    {
+      "check": "reachset",
+      "hints": 1,
+      "kind": "hierarchy-stage",
+      "mode": "shared"
+    },
+    {
+      "check": "reachset",
+      "kind": "stage-preview",
+      "operation": "write"
+    },
+    {
+      "actor": "main",
+      "fixed": 0,
+      "kind": "branch-progress",
+      "outcome": "stalled",
+      "regressions": 0,
+      "remaining": 2
+    },
+    {
+      "actor": "main",
+      "check": "reachset",
+      "digest": "7605abacfb4f89c64d448d0f75353a07e8c16558ca7655929e971e2c7b22c0c2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "category": "counterexample",
+      "failed_cases": 2,
+      "kind": "repair-symptom"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 75740,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 3,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 3,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "contrast": true,
+      "count": 2,
+      "kind": "case-witness",
+      "role": "repair"
+    },
+    {
+      "applied": false,
+      "audit": false,
+      "context": 2,
+      "gap": 0,
+      "genome": [
+        0,
+        2,
+        1,
+        2
+      ],
+      "kind": "evolution-choice",
+      "panel": 0,
+      "status": "cold"
+    },
+    {
+      "candidates": 14,
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 1,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": 1.0,
+      "parent": "main",
+      "parents": 2,
+      "role": "group",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "category": "counterexample",
+      "delivery": 0.5,
+      "kind": "competence",
+      "options": {
+        "independent": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        },
+        "pair": {
+          "bids": [
+            0.4,
+            0.4
+          ],
+          "mean_tokens": 2287,
+          "observations": 1,
+          "reliability": 0.3333
+        },
+        "repair": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        }
+      },
+      "samples": 0
+    },
+    {
+      "candidates": 6,
+      "edges": {
+        "independent": 2,
+        "pair": 2,
+        "repair": 2
+      },
+      "inherited": 1,
+      "kind": "graph-menu",
+      "open_cases": 2,
+      "parent": "main",
+      "parents": 0,
+      "proposed_bytes": {
+        "independent": 82,
+        "pair": 164,
+        "repair": 82
+      }
+    },
+    {
+      "calls": 9,
+      "costs": {
+        "independent": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1693,
+          "usd": 0.0005079
+        },
+        "pair": {
+          "calls": 2,
+          "seconds": 26.0,
+          "tokens": 3673,
+          "usd": 0.0011019
+        },
+        "repair": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1980,
+          "usd": 0.000594
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "independent": 0.461851,
+        "pair": 0.86049,
+        "repair": 0.513879,
+        "return": 0.0
+      },
+      "seconds": 301,
+      "selected": "pair",
+      "stage": "wave",
+      "tokens": 75740,
+      "usd": 0.01471614
+    },
+    {
+      "family": "call",
+      "kind": "hypothesis-assigned",
+      "line": 2,
+      "slot": 0,
+      "value": 11
+    },
+    {
+      "family": "iteration",
+      "kind": "hypothesis-assigned",
+      "line": 4,
+      "slot": 1,
+      "value": 11
+    },
+    {
+      "action": "pair",
+      "kind": "branch-graph",
+      "operation": "seed",
+      "parent": "main",
+      "peer": false,
+      "proposed": "pair",
+      "remaining": 2,
+      "vertical": false,
+      "width": 2
+    },
+    {
+      "candidates": 19,
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "group": 0,
+      "inherited": 1,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -2.0,
+      "parent": "main",
+      "parents": 3,
+      "role": "repair",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "trace",
+      "representation": "table",
+      "role": "repair"
+    },
+    {
+      "candidates": 19,
+      "genome": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 1,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -2.0,
+      "parent": "main",
+      "parents": 3,
+      "role": "reason",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "invariant",
+      "representation": "contract",
+      "role": "reason"
+    },
+    {
+      "channel": "parent_evidence",
+      "kind": "context-assignment",
+      "probability": 1,
+      "send": true,
+      "trial": 3
+    },
+    {
+      "action": "pair",
+      "edges": 2,
+      "kind": "graph-dispatch",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "targets": [
+        2,
+        2
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "swarm_graph",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 2663
+    },
+    {
+      "actor": "mind-5",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 976
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2663,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "draft-channel",
+      "lines": 12,
+      "literal_breaks": 0,
+      "mode": "default",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "json_schema"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "possible_issues"
+      ],
+      "context_bytes": 976,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "draft-channel",
+      "lines": 15,
+      "literal_breaks": 0,
+      "mode": "text",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "text"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-4",
+      "check": "reachset",
+      "digest": "f51bce89069f7596048021e09b14cb2e7fa79fdd7af409f3abfe8160d92e8c68",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-5",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-5",
+      "fixed": 1,
+      "kind": "branch-progress",
+      "outcome": "regression",
+      "regressions": 1,
+      "remaining": 2
+    },
+    {
+      "actor": "mind-5",
+      "check": "reachset",
+      "digest": "cdb3900c077158bc068c4f4e5dbd545705441f162d3a5b1798d0f3f47deb2fb1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "category": "counterexample",
+      "failed_cases": 2,
+      "kind": "repair-symptom"
+    },
+    {
+      "action": "pair",
+      "actor": "mind-4",
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "passed"
+    },
+    {
+      "action": "pair",
+      "actor": "mind-5",
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "regression"
+    },
+    {
+      "gains": [
+        2,
+        0
+      ],
+      "game": "best-of-two",
+      "kind": "portfolio-credit",
+      "twice": [
+        4,
+        0
+      ]
+    },
+    {
+      "bias": 1,
+      "family": "call",
+      "kind": "hypothesis-result",
+      "outcome": "passed",
+      "slot": 0,
+      "unique": 2
+    },
+    {
+      "bias": -1,
+      "family": "iteration",
+      "kind": "hypothesis-result",
+      "outcome": "regression",
+      "slot": 1,
+      "unique": 0
+    },
+    {
+      "channel": "parent_evidence",
+      "delivered": true,
+      "itt": null,
+      "kind": "context-endpoint",
+      "passed": true,
+      "trial": 3
+    },
+    {
+      "action": "pair",
+      "edges": 2,
+      "gains": [
+        1,
+        -0.5
+      ],
+      "kind": "graph-credit",
+      "tokens": 2743,
+      "value": 0.9085666666666666
+    },
+    {
+      "actor": "mind-4",
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "kind": "joint-outcome",
+      "outcome": "passed",
+      "parent": "main",
+      "reward": 4,
+      "role": "repair"
+    },
+    {
+      "actor": "mind-5",
+      "genome": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "kind": "joint-outcome",
+      "outcome": "regression",
+      "parent": "main",
+      "reward": -3,
+      "role": "reason"
+    },
+    {
+      "actor": "main",
+      "genome": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "kind": "joint-outcome",
+      "members": 2,
+      "outcome": "mean",
+      "parent": "main",
+      "reward": 0.5,
+      "role": "group"
+    },
+    {
+      "action": "pair",
+      "calls": 2,
+      "category": "counterexample",
+      "kind": "recovery-result",
+      "passed": true,
+      "progress": true,
+      "seconds": 4.072,
+      "stalls": 0,
+      "tokens": 2743,
+      "usd": 0.000199356
+    },
+    {
+      "allowed": 2,
+      "byte_price": 0.040039,
+      "estimated_value": 0.12,
+      "kind": "recursive-lattice",
+      "offered": 2,
+      "parent": "main",
+      "proposed_bytes": 82,
+      "selected": 2,
+      "support": 0
+    },
+    {
+      "capacity": 2,
+      "kind": "recursive-topology",
+      "measured_gain": false,
+      "parent": "main",
+      "remaining": 3,
+      "selected": "vertical"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 1,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-lattice-result",
+      "matched": true,
+      "reward": 0.125,
+      "selected": 2
+    },
+    {
+      "check": "reachset",
+      "kind": "hierarchy-nominee"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "f51bce89069f7596048021e09b14cb2e7fa79fdd7af409f3abfe8160d92e8c68",
+      "unique": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 297,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 72997,
+      "workers": 7
+    },
+    {
+      "action": "pair",
+      "eligible": false,
+      "kind": "repair-feedback",
+      "scope": "7f5ffe402e856c60da8a21d736e05499cd6224406a5d73c343ecfd831611a988",
+      "tokens": 2743,
+      "won": true
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 297,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 72897,
+      "workers": 7
+    },
+    {
+      "available": 7,
+      "check": "batches",
+      "future": 1,
+      "kind": "hierarchy-budget",
+      "owner_floor": 13,
+      "share": 4
+    },
+    {
+      "check": "batches",
+      "hints": 2,
+      "kind": "hierarchy-stage",
+      "mode": "shared"
+    },
+    {
+      "check": "batches",
+      "kind": "stage-preview",
+      "operation": "write"
+    },
+    {
+      "actor": "main",
+      "fixed": 0,
+      "kind": "branch-progress",
+      "outcome": "stalled",
+      "regressions": 0,
+      "remaining": 2
+    },
+    {
+      "actor": "main",
+      "check": "batches",
+      "digest": "e47e4e15e6ccc6cd93b3eed9d47d0ec13c70b9f985919d6a3fed80cc93968fc7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "category": "counterexample",
+      "failed_cases": 2,
+      "kind": "repair-symptom"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 72797,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 4,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "contrast": true,
+      "count": 2,
+      "kind": "case-witness",
+      "role": "repair"
+    },
+    {
+      "applied": false,
+      "audit": false,
+      "context": 2,
+      "gap": 0,
+      "genome": [
+        0,
+        2,
+        1,
+        2
+      ],
+      "kind": "evolution-choice",
+      "panel": 0,
+      "status": "cold"
+    },
+    {
+      "candidates": 21,
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 2,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": 0.5,
+      "parent": "main",
+      "parents": 3,
+      "role": "group",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "category": "counterexample",
+      "delivery": 0.5,
+      "kind": "competence",
+      "options": {
+        "independent": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        },
+        "pair": {
+          "bids": [
+            0.4,
+            0.4
+          ],
+          "mean_tokens": 2287,
+          "observations": 1,
+          "reliability": 0.3333
+        },
+        "repair": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        }
+      },
+      "samples": 0
+    },
+    {
+      "candidates": 6,
+      "edges": {
+        "independent": 2,
+        "pair": 2,
+        "repair": 2
+      },
+      "inherited": 2,
+      "kind": "graph-menu",
+      "open_cases": 2,
+      "parent": "main",
+      "parents": 0,
+      "proposed_bytes": {
+        "independent": 82,
+        "pair": 164,
+        "repair": 82
+      }
+    },
+    {
+      "calls": 7,
+      "costs": {
+        "independent": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1693,
+          "usd": 0.0005079
+        },
+        "pair": {
+          "calls": 2,
+          "seconds": 26.0,
+          "tokens": 3689,
+          "usd": 0.0011067
+        },
+        "repair": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1996,
+          "usd": 0.0005988
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "independent": 0.452962,
+        "pair": 0.942268,
+        "repair": 0.504546,
+        "return": 0.0
+      },
+      "seconds": 297,
+      "selected": "pair",
+      "stage": "wave",
+      "tokens": 72797,
+      "usd": 0.01451679
+    },
+    {
+      "family": "call",
+      "kind": "hypothesis-assigned",
+      "line": 2,
+      "slot": 0,
+      "value": 11
+    },
+    {
+      "family": "iteration",
+      "kind": "hypothesis-assigned",
+      "line": 4,
+      "slot": 1,
+      "value": 11
+    },
+    {
+      "action": "pair",
+      "kind": "branch-graph",
+      "operation": "seed",
+      "parent": "main",
+      "peer": false,
+      "proposed": "pair",
+      "remaining": 2,
+      "vertical": false,
+      "width": 2
+    },
+    {
+      "candidates": 22,
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "group": 0,
+      "inherited": 2,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -1.0,
+      "parent": "main",
+      "parents": 4,
+      "role": "repair",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "trace",
+      "representation": "table",
+      "role": "repair"
+    },
+    {
+      "candidates": 25,
+      "genome": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 2,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -2.0,
+      "parent": "main",
+      "parents": 4,
+      "role": "reason",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "invariant",
+      "representation": "contract",
+      "role": "reason"
+    },
+    {
+      "channel": "parent_evidence",
+      "kind": "context-assignment",
+      "probability": 1,
+      "send": true,
+      "trial": 4
+    },
+    {
+      "action": "pair",
+      "edges": 2,
+      "kind": "graph-dispatch",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "targets": [
+        2,
+        2
+      ]
+    },
+    {
+      "actor": "mind-6",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "swarm_graph",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 3106
+    },
+    {
+      "actor": "mind-7",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-7",
+      "fields": [
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 975
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 3106,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "kind": "draft-channel",
+      "lines": 10,
+      "literal_breaks": 0,
+      "mode": "default",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "json_schema"
+    },
+    {
+      "actor": "mind-7",
+      "channels": [
+        "possible_issues"
+      ],
+      "context_bytes": 975,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-7",
+      "kind": "draft-channel",
+      "lines": 29,
+      "literal_breaks": 0,
+      "mode": "text",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "text"
+    },
+    {
+      "actor": "mind-6",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-6",
+      "check": "batches",
+      "digest": "4c0f33430368d6ad4a2fc0ff1d93032c289bbd4ab08fc36851179fc4fb0ef527",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-7",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-7",
+      "check": "batches",
+      "digest": "2673063249bfc5cb332d19ee0d5a8a66e3973c610dbc2b5b22f8e9f350ed2133",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "pair",
+      "actor": "mind-6",
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "passed"
+    },
+    {
+      "action": "pair",
+      "actor": "mind-7",
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "passed"
+    },
+    {
+      "gains": [
+        2,
+        2
+      ],
+      "game": "best-of-two",
+      "kind": "portfolio-credit",
+      "twice": [
+        2,
+        2
+      ]
+    },
+    {
+      "bias": 0,
+      "family": "call",
+      "kind": "hypothesis-result",
+      "outcome": "passed",
+      "slot": 0,
+      "unique": 0
+    },
+    {
+      "bias": 0,
+      "family": "iteration",
+      "kind": "hypothesis-result",
+      "outcome": "passed",
+      "slot": 1,
+      "unique": 0
+    },
+    {
+      "channel": "parent_evidence",
+      "delivered": true,
+      "itt": null,
+      "kind": "context-endpoint",
+      "passed": true,
+      "trial": 4
+    },
+    {
+      "action": "pair",
+      "edges": 2,
+      "gains": [
+        1,
+        1
+      ],
+      "kind": "graph-credit",
+      "tokens": 2724,
+      "value": 0.9092
+    },
+    {
+      "actor": "mind-6",
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "kind": "joint-outcome",
+      "outcome": "passed",
+      "parent": "main",
+      "reward": 4,
+      "role": "repair"
+    },
+    {
+      "actor": "mind-7",
+      "genome": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "kind": "joint-outcome",
+      "outcome": "passed",
+      "parent": "main",
+      "reward": 4,
+      "role": "reason"
+    },
+    {
+      "actor": "main",
+      "genome": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "kind": "joint-outcome",
+      "members": 2,
+      "outcome": "mean",
+      "parent": "main",
+      "reward": 4.0,
+      "role": "group"
+    },
+    {
+      "action": "pair",
+      "calls": 2,
+      "category": "counterexample",
+      "kind": "recovery-result",
+      "passed": true,
+      "progress": true,
+      "seconds": 3.931,
+      "stalls": 0,
+      "tokens": 2724,
+      "usd": 0.000191664
+    },
+    {
+      "allowed": 2,
+      "byte_price": 0.040039,
+      "estimated_value": 0.12,
+      "kind": "recursive-lattice",
+      "offered": 2,
+      "parent": "main",
+      "proposed_bytes": 82,
+      "selected": 2,
+      "support": 0
+    },
+    {
+      "capacity": 2,
+      "kind": "recursive-topology",
+      "measured_gain": false,
+      "parent": "main",
+      "remaining": 4,
+      "selected": "vertical"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-lattice-result",
+      "matched": true,
+      "reward": 1.0,
+      "selected": 2
+    },
+    {
+      "check": "batches",
+      "kind": "hierarchy-nominee"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 2,
+      "replaced": true,
+      "selected": "4c0f33430368d6ad4a2fc0ff1d93032c289bbd4ab08fc36851179fc4fb0ef527",
+      "unique": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 293,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 70073,
+      "workers": 5
+    },
+    {
+      "action": "pair",
+      "eligible": false,
+      "kind": "repair-feedback",
+      "scope": "7f5ffe402e856c60da8a21d736e05499cd6224406a5d73c343ecfd831611a988",
+      "tokens": 2724,
+      "won": true
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 293,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 69973,
+      "workers": 5
+    },
+    {
+      "available": 5,
+      "check": "buildplan",
+      "future": 0,
+      "kind": "hierarchy-budget",
+      "owner_floor": 13,
+      "share": 5
+    },
+    {
+      "check": "buildplan",
+      "hints": 3,
+      "kind": "hierarchy-stage",
+      "mode": "shared"
+    },
+    {
+      "check": "buildplan",
+      "kind": "stage-preview",
+      "operation": "write"
+    },
+    {
+      "actor": "main",
+      "fixed": 0,
+      "kind": "branch-progress",
+      "outcome": "stalled",
+      "regressions": 0,
+      "remaining": 2
+    },
+    {
+      "actor": "main",
+      "check": "buildplan",
+      "digest": "aba8166fcbf297ec6b609f4eaf0e8a17362fb0f80d1a67b3c01f51d29f33d8b3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "category": "counterexample",
+      "failed_cases": 2,
+      "kind": "repair-symptom"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 69873,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "contrast": true,
+      "count": 2,
+      "kind": "case-witness",
+      "role": "repair"
+    },
+    {
+      "applied": false,
+      "audit": false,
+      "context": 2,
+      "gap": 0,
+      "genome": [
+        0,
+        2,
+        1,
+        2
+      ],
+      "kind": "evolution-choice",
+      "panel": 0,
+      "status": "cold"
+    },
+    {
+      "candidates": 21,
+      "genome": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 3,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": 0.3333333333333333,
+      "parent": "main",
+      "parents": 3,
+      "role": "group",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "category": "counterexample",
+      "delivery": 0.5,
+      "kind": "competence",
+      "options": {
+        "independent": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        },
+        "pair": {
+          "bids": [
+            0.4,
+            0.4
+          ],
+          "mean_tokens": 2287,
+          "observations": 1,
+          "reliability": 0.3333
+        },
+        "repair": {
+          "bids": [
+            0.4
+          ],
+          "mean_tokens": 0,
+          "observations": 0,
+          "reliability": 0.5
+        }
+      },
+      "samples": 0
+    },
+    {
+      "candidates": 6,
+      "edges": {
+        "independent": 2,
+        "pair": 2,
+        "repair": 2
+      },
+      "inherited": 3,
+      "kind": "graph-menu",
+      "open_cases": 2,
+      "parent": "main",
+      "parents": 0,
+      "proposed_bytes": {
+        "independent": 82,
+        "pair": 164,
+        "repair": 82
+      }
+    },
+    {
+      "calls": 5,
+      "costs": {
+        "independent": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1700,
+          "usd": 0.00051
+        },
+        "pair": {
+          "calls": 2,
+          "seconds": 26.0,
+          "tokens": 3688,
+          "usd": 0.0011064
+        },
+        "repair": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1988,
+          "usd": 0.0005964
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "independent": 0.436768,
+        "pair": 0.943629,
+        "repair": 0.488768,
+        "return": 0.0
+      },
+      "seconds": 293,
+      "selected": "pair",
+      "stage": "wave",
+      "tokens": 69873,
+      "usd": 0.01432512
+    },
+    {
+      "family": "call",
+      "kind": "hypothesis-assigned",
+      "line": 7,
+      "slot": 0,
+      "value": 11
+    },
+    {
+      "family": "formula",
+      "kind": "hypothesis-assigned",
+      "line": 8,
+      "slot": 1,
+      "value": 11
+    },
+    {
+      "action": "pair",
+      "kind": "branch-graph",
+      "operation": "seed",
+      "parent": "main",
+      "peer": false,
+      "proposed": "pair",
+      "remaining": 2,
+      "vertical": false,
+      "width": 2
+    },
+    {
+      "candidates": 22,
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "group": 0,
+      "inherited": 3,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -0.6666666666666665,
+      "parent": "main",
+      "parents": 4,
+      "role": "repair",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "trace",
+      "representation": "table",
+      "role": "repair"
+    },
+    {
+      "candidates": 25,
+      "genome": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "group": 0,
+      "inherited": 3,
+      "kind": "joint-plan",
+      "local": 0,
+      "merit": -2.0,
+      "parent": "main",
+      "parents": 4,
+      "role": "reason",
+      "scarce": false,
+      "team": 0
+    },
+    {
+      "kind": "diverse-plan",
+      "method": "invariant",
+      "representation": "contract",
+      "role": "reason"
+    },
+    {
+      "channel": "parent_evidence",
+      "kind": "context-assignment",
+      "probability": 1,
+      "send": true,
+      "trial": 5
+    },
+    {
+      "action": "pair",
+      "edges": 2,
+      "kind": "graph-dispatch",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "targets": [
+        2,
+        2
+      ]
+    },
+    {
+      "actor": "mind-8",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-8",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "swarm_graph",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 3619
+    },
+    {
+      "actor": "mind-9",
+      "edge": "parent_evidence",
+      "kind": "exchange-input",
+      "source": "main"
+    },
+    {
+      "actor": "mind-9",
+      "fields": [
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 977
+    },
+    {
+      "actor": "mind-8",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 3619,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-8",
+      "kind": "draft-channel",
+      "lines": 64,
+      "literal_breaks": 0,
+      "mode": "default",
+      "provider": "PrimeIntellect",
+      "status": "parsed",
+      "wire": "json_schema"
+    },
+    {
+      "actor": "mind-9",
+      "channels": [
+        "possible_issues"
+      ],
+      "context_bytes": 977,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-9",
+      "kind": "draft-channel",
+      "mode": "text",
+      "provider": "PrimeIntellect",
+      "status": "unavailable",
+      "wire": "text"
+    },
+    {
+      "actor": "mind-9",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "actor": "mind-8",
+      "kind": "stage-source",
+      "shape": "parseable"
+    },
+    {
+      "actor": "mind-8",
+      "check": "buildplan",
+      "digest": "f1ca9db44d41301b26056bfbab1b88ed9055997daeb29eb594b8bcf622f44fc4",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "pair",
+      "actor": "mind-8",
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "passed"
+    },
+    {
+      "action": "pair",
+      "actor": null,
+      "base": "main",
+      "kind": "repair-delta",
+      "outcome": "unavailable"
+    },
+    {
+      "bias": 0,
+      "family": "call",
+      "kind": "hypothesis-result",
+      "outcome": "passed",
+      "slot": 0,
+      "unique": null
+    },
+    {
+      "bias": 0,
+      "family": "formula",
+      "kind": "hypothesis-result",
+      "outcome": "unavailable",
+      "slot": 1,
+      "unique": null
+    },
+    {
+      "channel": "parent_evidence",
+      "delivered": true,
+      "itt": null,
+      "kind": "context-endpoint",
+      "passed": true,
+      "trial": 5
+    },
+    {
+      "kind": "graph-censored",
+      "reason": "incomplete-or-private"
+    },
+    {
+      "actor": "mind-8",
+      "genome": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "kind": "joint-outcome",
+      "outcome": "passed",
+      "parent": "main",
+      "reward": 4,
+      "role": "repair"
+    },
+    {
+      "action": "pair",
+      "calls": 2,
+      "category": "counterexample",
+      "kind": "recovery-result",
+      "passed": true,
+      "progress": true,
+      "seconds": 10.092,
+      "stalls": 0,
+      "tokens": 5322,
+      "usd": 0.000415892
+    },
+    {
+      "allowed": 2,
+      "byte_price": 0.040039,
+      "estimated_value": 0.12,
+      "kind": "recursive-lattice",
+      "offered": 2,
+      "parent": "main",
+      "proposed_bytes": 82,
+      "selected": 2,
+      "support": 0
+    },
+    {
+      "capacity": 2,
+      "kind": "recursive-topology",
+      "measured_gain": false,
+      "parent": "main",
+      "remaining": 5,
+      "selected": "vertical"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 3,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-lattice-result",
+      "matched": false,
+      "reward": null,
+      "selected": 2
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "f1ca9db44d41301b26056bfbab1b88ed9055997daeb29eb594b8bcf622f44fc4",
+      "unique": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 282,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 64551,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 282,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 64451,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 282,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 64351,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 282,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 64251,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 282,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 64151,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 282,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 64051,
+      "workers": 1
+    },
+    {
+      "kind": "hierarchy-assembly",
+      "members": 4
+    }
+  ],
+  "issues": [
+    [
+      "mind-9",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "job": [
+    "rebuild",
+    0,
+    "broadcast"
+  ],
+  "owner": 13,
+  "seconds": 25.855763542000204,
+  "status": "done",
+  "stop": null,
+  "usage": {
+    "calls": 9,
+    "cost": 0.00109077,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 14749
+  }
+}

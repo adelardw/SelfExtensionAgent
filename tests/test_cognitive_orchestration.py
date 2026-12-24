@@ -118,7 +118,7 @@ def test_worker_can_correct_arguments_after_two_failed_calls(tmp_path):
     assert 'VALUE=2' in node.memory.reads['present.py']
 
 
-@pytest.mark.parametrize('context_policy',['bounded','single_action'])
+@pytest.mark.parametrize('context_policy',['bounded','adaptive','single_action'])
 def test_worker_result_memory_survives_observation_roll_and_stays_isolated(tmp_path,monkeypatch,context_policy):
     execute=Workspace.execute
     async def calculation(ws,name,args,**kwargs):

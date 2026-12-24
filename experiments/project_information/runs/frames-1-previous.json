@@ -1,0 +1,208 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode signed integer x using zigzag then unsigned LEB128 (low group first).\"\"\"\n    # Zigzag: 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 2 -> 4, ...\n    # formula: (x << 1) ^ (x >> 63) for signed 64-bit? but arbitrary integers\n    # Actually zigzag for arbitrary signed integers: if x >= 0: return 2*x; else: return -(2*x+1)\n    # Inverse: if encoded even: x = encoded//2; if odd: x = -(encoded+1)//2\n    # Let z = (x << 1) ^ (x >> 63) only works for fixed width. Simpler: use formula.\n    if x >= 0:\n        z = 2 * x\n    else:\n        z = -(2 * x + 1)  # since x negative, -x-1 >=0\n    # Now encode unsigned integer z using LEB128 (variable length, low bits first)\n    # LEB128: while value >= 0x80, output value & 0x7F | 0x80, then value >>= 7\n    # final byte has no continuation bit\n    if z == 0:\n        return bytes([0])\n    out = []\n    v = z\n    while v >= 0x80:\n        out.append((v & 0x7F) | 0x80)\n        v >>= 7\n    out.append(v)  # final byte without continuation\n    return bytes(out)\n\ndef decode(b):\n    \"\"\"Decode bytes from LEB128 (low group first) to unsigned integer z, then zigzag to signed x.\"\"\"\n    v = 0\n    shift = 0\n    for byte in b:\n        v |= (byte & 0x7F) << shift\n        if byte & 0x80 == 0:\n            break\n        shift += 7\n    # v is unsigned integer z\n    # zigzag inverse: if z even: x = z//2; if z odd: x = -(z+1)//2\n    if v % 2 == 0:\n        return v // 2\n    else:\n        return -(v + 1) // 2",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs):\n    \"\"\"Concatenate encoded integers of list xs into bytes.\n    Raises ValueError if incomplete trailing varint (i.e., if decoding would fail).\"\"\"\n    out = bytearray()\n    for x in xs:\n        out.extend(encode(x))\n    return bytes(out)\n\ndef parse(b):\n    \"\"\"Decode bytes from concatenated varints back to list of integers.\n    Raises ValueError if incomplete trailing varint.\"\"\"\n    i = 0\n    n = len(b)\n    result = []\n    while i < n:\n        # decode one varint starting at i\n        # we need to ensure we don't read past end; decode will raise if incomplete\n        try:\n            val = decode(b[i:])\n        except ValueError:\n            # incomplete varint\n            raise ValueError(\"incomplete trailing varint\")\n        result.append(val)\n        i += len(encode(val))  # advance by length of encoded value\n    return result"
+  },
+  "arm": "previous",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "kind": "skip",
+      "reason": "ValueError"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 302,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 39258,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 301,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35162,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 298,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 30146,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 297,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 24829,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 296,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 20003,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 295,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 16046,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 294,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 12115,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 293,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 8436,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 292,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 4948,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 292,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 1202,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 291,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 0,
+      "workers": 0
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 17.468,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 23952,
+    "calls": 12,
+    "cost": 0.00197301,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 49076,
+    "tokens_in": 47895,
+    "tokens_out": 1181
+  }
+}

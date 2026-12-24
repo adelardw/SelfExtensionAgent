@@ -1,0 +1,29 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from httpx import QueryParams\n\ndef merge_query(query: QueryParams, params):\n    \"\"\"Return a new QueryParams merging `params` into `query`.\n\n    `params` can be:\n    - dict with primitive values (int, float, bool, str) or lists of primitives,\n    - raw query string (str),\n    - None.\n    The result follows HTTPX ordering, duplicates and primitive conversions.\n    \"\"\"\n    if params is None:\n        return query\n    if isinstance(params, str):\n        # parse raw query string\n        raw = params\n        # use QueryParams to parse it\n        extra = QueryParams(raw)\n        # merge dict representation\n        params = extra.to_dict(flatten=False)\n    if isinstance(params, dict):\n        # convert dict values: if value is list, treat as multi-valued\n        # HTTPX expects list of primitives -> multi items\n        # we need to produce a dict where each key maps to list of values\n        merged = {}\n        for k, v in params.items():\n            if isinstance(v, list):\n                # ensure all items are primitives (int/float/bool/str)\n                # convert each to string as per QueryParams\n                merged[k] = [str(item) if not isinstance(item, bool) else str(item) for item in v]\n            else:\n                # primitive: convert to string\n                merged[k] = str(v) if not isinstance(v, bool) else str(v)\n        params = merged\n    # now params is dict mapping key -> list of strings\n    # Build multi_items preserving order: first original query items, then merged items\n    # but merged overrides: for keys present in params, replace all occurrences with merged list\n    # HTTPX merge semantics: replace all values of updated keys.\n    # So we need to collect all original items, then for each key in params, replace.\n    # Order: original order of query, but for keys that are updated, their values appear in the order of params list.\n    # Duplicates: if a key appears multiple times in original, all are replaced.\n    # Implementation:\n    # Get original multi_items list\n    orig_items = list(query.multi_items())\n    # Build dict of merged lists\n    merged_dict = {}\n    for k, vlist in params.items():\n        merged_dict[k] = vlist  # already list of strings\n    # Build new items list\n    new_items = []\n    # iterate original items, but skip those keys that are in merged_dict\n    for key, value in orig_items:\n        if key in merged_dict:\n            # skip original occurrence\n            continue\n        new_items.append([key, value])\n    # append merged items in order they appear in params dict (preserving insertion order)\n    # params dict is already insertion ordered (Python 3.7+)\n    for key, vlist in merged_dict.items():\n        for val in vlist:\n            new_items.append([key, val])\n    # Create new QueryParams from multi_items\n    return QueryParams(new_items)\n",
+  "cost": 0.00013458,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": true,
+  "seconds": 6.676,
+  "sent": false,
+  "tokens": 1223,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 841,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    }
+  ],
+  "truncations": 0
+}

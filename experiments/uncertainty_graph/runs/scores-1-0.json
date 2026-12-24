@@ -1,0 +1,280 @@
+{
+  "job": [
+    "scores",
+    1,
+    0
+  ],
+  "answer": {
+    "concord": "def wins(pos, neg):\n    \"\"\"Return twice the number of positive-negative index pairs where the positive score is higher,\n    plus the number tied. Count multiplicity.\"\"\"\n    # pos and neg are lists of integers\n    # For each positive score and each negative score, compare\n    # Return 2 * (# of pairs where pos > neg) + (# of pairs where pos == neg)\n    total = 0\n    for p in pos:\n        for n in neg:\n            if p > n:\n                total += 2\n            elif p == n:\n                total += 1\n    return total\n",
+    "metrics": "from concord import wins\n\ndef auc(scores, labels):\n    \"\"\"Return AUC using wins from concord.\"\"\"\n    # Filter out None labels (missing class)\n    valid_scores = []\n    valid_labels = []\n    for s, l in zip(scores, labels):\n        if l is None:\n            continue\n        valid_scores.append(s)\n        valid_labels.append(l)\n    \n    if len(valid_labels) == 0:\n        # No valid labels; return None or handle edge case\n        # According to spec, missing class gives None; with no valid pairs, AUC undefined.\n        # Return 0.5 as neutral? But spec says return fraction of pos-neg pairs won.\n        # If no pos or no neg, there are no pairs -> fraction undefined. Return 0.5? \n        # However typical AUC with no positive or no negative is 0.5. We'll follow pair counting.\n        # If no positive or no negative labels among valid, number of pos-neg pairs = 0 -> fraction 0/0.\n        # Return 0.5 as conventional. But spec says \"return the fraction of pos-neg pairs won\".\n        # If no pairs, fraction is undefined. We'll return 0.5 to avoid division by zero.\n        # However to match wins behavior: wins returns 0 for empty? Let's check.\n        # wins(pos, neg) counts pairs where pos > neg plus ties. If no pos or no neg, wins=0.\n        # Then AUC = wins / (pos_count * neg_count). If pos_count==0 or neg_count==0, denominator 0.\n        # Return 0.5 as safe default.\n        return 0.5\n    \n    pos_scores = []\n    neg_scores = []\n    for l in valid_labels:\n        if l == 1:\n            pos_scores.append(valid_scores[valid_labels.index(l)])  # incorrect: index lookup\n    # Fix: iterate together\n    # Rebuild correctly\n    pos_scores = []\n    neg_scores = []\n    for s, l in zip(valid_scores, valid_labels):\n        if l == 1:\n            pos_scores.append(s)\n        elif l == 0:\n            neg_scores.append(s)\n    \n    if len(pos_scores) == 0 or len(neg_scores) == 0:\n        return 0.5\n    \n    w = wins(pos_scores, neg_scores)\n    pos_cnt = len(pos_scores)\n    neg_cnt = len(neg_scores)\n    total_pairs = pos_cnt * neg_cnt\n    # wins counts: #pairs where pos > neg + #ties\n    # Each tie counts as 1 win (in wins), but in AUC tie counts as 0.5 win per pair\n    # So AUC = (wins - ties) / total_pairs + 0.5 * ties / total_pairs\n    # = wins / total_pairs - ties / total_pairs + 0.5 * ties / total_pairs\n    # = wins / total_pairs - 0.5 * ties / total_pairs\n    # But wins already includes ties as 1 each. Let's derive properly.\n    # wins = gt + eq, where gt = #pairs pos > neg, eq = #pairs pos == neg\n    # AUC = (gt + 0.5 * eq) / total_pairs\n    # So we need gt and eq separately. However wins only gives gt + eq.\n    # We must compute eq separately or use wins and also count eq.\n    # Since wins is provided and we cannot change it, we need to compute eq ourselves.\n    # But spec says \"use wins from concord\". It doesn't say we cannot compute eq.\n    # However wins returns twice the number of positive-negative index pairs where positive score is higher, plus the number tied.\n    # Wait: \"Return twice the number of positive-negative index pairs where the positive score is higher, plus the number tied.\" \n    # That means wins = 2 * gt + eq\n    # Because \"twice the number of positive-negative index pairs where the positive score is higher\" -> 2*gt, plus eq.\n    # Yes: \"Return twice the number of positive-negative index pairs where the positive score is higher, plus the number tied.\"\n    # So wins = 2*gt + eq\n    # Then gt = (wins - eq) / 2\n    # But we don't have eq directly. However we can compute eq by counting ties between pos and neg scores.\n    # We'll compute eq separately.\n    \n    # Compute eq: number of pairs (i,j) where pos_scores[i] == neg_scores[j]\n    eq = 0\n    for p in pos_scores:\n        for n in neg_scores:\n            if p == n:\n                eq += 1\n    \n    gt = (wins(pos_scores, neg_scores) - eq) // 2  # since wins = 2*gt + eq, gt integer\n    # AUC = (gt + 0.5 * eq) / total_pairs\n    auc_val = (gt + 0.5 * eq) / total_pairs\n    return auc_val\n"
+  },
+  "error": "",
+  "seconds": 13.440123665845022,
+  "status": "done",
+  "admitted": [
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 3,
+    "tokens_in": 3993,
+    "tokens_out": 1470,
+    "tokens": 5463,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00038664,
+    "cost_estimated": false,
+    "cached_tokens": 1632,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 3,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 53,
+      "reasoning_tokens": 0,
+      "visible_chars": 202,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [],
+  "passed": [
+    "concord",
+    "metrics"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "concord",
+        "owner": "main",
+        "outputs": [
+          "concord.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "metrics",
+        "owner": "main",
+        "outputs": [
+          "metrics.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "concord",
+          "metrics"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "concord"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "concord",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "metrics"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "concord",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "metrics",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "narrow",
+        "reason": "finish",
+        "revision": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "stop",
+        "revision": 2,
+        "step": 5
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 3,
+      "tokens_in": 3993,
+      "tokens_out": 1470,
+      "tokens": 5463,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00038664,
+      "cost_estimated": false,
+      "cached_tokens": 1632,
+      "endpoints_used": {
+        "CoreWeave": 3
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 3,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 53,
+        "reasoning_tokens": 0,
+        "visible_chars": 202,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 5463
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": false
+    },
+    "edges": [],
+    "claims": [
+      {
+        "kind": "claim",
+        "claim": "4fe0cff9095d9cb7137547e5c99ccb239a7100588112a8c6bd7a97e584a801ec",
+        "check": "concord",
+        "state": "open",
+        "revision": 0,
+        "source": "1a916e672805b6968603581358ef767f0085849cba5353078b82a615c83aac92",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": []
+      },
+      {
+        "kind": "claim",
+        "claim": "4fe0cff9095d9cb7137547e5c99ccb239a7100588112a8c6bd7a97e584a801ec",
+        "check": "concord",
+        "state": "observe-only",
+        "revision": 0
+      },
+      {
+        "kind": "claim",
+        "claim": "0800ad5248823b9f540a54daa112fc713ce087367ec180aa8eb5428de872e036",
+        "check": "metrics",
+        "state": "open",
+        "revision": 1,
+        "source": "7af2b881dbbc82225f010d8e14cf07431532aca9aa545a0aab2876635ce37510",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [
+          "concord.py"
+        ]
+      },
+      {
+        "kind": "claim",
+        "claim": "0800ad5248823b9f540a54daa112fc713ce087367ec180aa8eb5428de872e036",
+        "check": "metrics",
+        "state": "observe-only",
+        "revision": 1
+      }
+    ],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "registered_only",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice"
+  ]
+}

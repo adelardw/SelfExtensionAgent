@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import math\n\ndef unit(rows):\n    results = []\n    for a, b, m in rows:\n        if m <= 0:\n            return None\n        g = math.gcd(a, m)\n        if b % g != 0:\n            return None\n        a_reduced = a // g\n        b_reduced = b // g\n        m_reduced = m // g\n        try:\n            inv = pow(a_reduced, -1, m_reduced)\n        except ValueError:\n            return None\n        x0 = (b_reduced * inv) % m_reduced\n        results.append((x0, m_reduced))\n    return results\n\ndef total(rows):\n    if not rows:\n        return 0\n    res = unit(rows)\n    if any(r is None for r in res):\n        return None\n    a1, m1 = res[0]\n    for ai, mi in res[1:]:\n        g = math.gcd(m1, mi)\n        # Check consistency: a1 + k*m1 == ai mod mi has solution iff (ai-a1) divisible by gcd(m1,mi)\n        diff = (ai - a1) % mi\n        if diff % g != 0:\n            return None\n        lcm = m1 // g * mi\n        p = m1 // g\n        q = mi // g\n        # We need to find t such that a1 + t*p*mi/g = ai mod mi? \n        # Actually we solve: a1 + t*(m1//g)*mi = ai (mod mi) -> this is always true for any t if we adjust properly.\n        # Standard CRT step: find x satisfying both.\n        # x = a1 + t * (m1 // g)\n        # We want x = ai (mod mi)\n        # a1 + t * (m1 // g) = ai (mod mi)\n        # t * (m1 // g) = (ai - a1) (mod mi)\n        # Let M1 = m1 // g, M2 = mi // g. Note gcd(M1, mi) = 1? No, gcd(m1//g, mi) might not be 1.\n        # But gcd(m1//g, mi//g) = 1. And the modulus for t is mi // gcd(m1//g, mi) ? \n        # Actually the equation is: t * M1 = RHS (mod mi). This has solution iff gcd(M1, mi) divides RHS.\n        # gcd(M1, mi) = gcd(m1//g, mi) = (m1//g) since m1//g divides m1 and g divides mi? Not necessarily.\n        # Let's re-derive carefully.\n        # We have x \u2261 a1 (mod m1) and x \u2261 ai (mod mi).\n        # x = a1 + k * m1.\n        # a1 + k * m1 \u2261 ai (mod mi)\n        # k * m1 \u2261 (ai - a1) (mod mi)\n        # Let d = gcd(m1, mi). Solution exists iff (ai - a1) % d == 0.\n        # Divide by d: k * (m1/d) \u2261 (ai - a1)/d (mod mi/d)\n        # Since gcd(m1/d, mi/d) = 1, we can invert (m1/d) modulo (mi/d).\n        # k \u2261 ((ai - a1)/d) * inv(m1/d, mi/d) (mod mi/d)\n        # Then x = a1 + k * m1.\n        # The new modulus will be lcm(m1, mi) = m1 * (mi/d).\n        \n        d = g\n        rhs = (ai - a1) // d\n        mod_new = mi // d\n        base = m1 // d\n        try:\n            inv = pow(base, -1, mod_new)\n        except ValueError:\n            return None\n        k = (rhs * inv) % mod_new\n        x_new = a1 + k * m1\n        m1_new = m1 * mod_new\n        a1 = x_new % m1_new\n        m1 = m1_new\n    return a1",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00015197,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1510
+  }
+}

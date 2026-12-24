@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.metrics import accuracy_score\ndef predict(X, y, X_test):\n    # Split into features and labels\n    X_train, X_test_split, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\n    # Extract features: 64 pixel columns + 8 noise columns + 2 constant columns\n    pixel_cols = X_train[:, :64]\n    noise_cols = X_train[:, 64:72]\n    constants = X_train[:, 72:74]\n    # Normalize pixel columns (shared scale)\n    pixel_scaler = StandardScaler()\n    pixel_cols_scaled = pixel_scaler.fit_transform(pixel_cols)\n    # Normalize noise columns (high variance)\n    noise_scaler = StandardScaler()\n    noise_cols_scaled = noise_scaler.fit_transform(noise_cols)\n    # Combine features: pixels + noise + constants\n    X_train_features = np.hstack((pixel_cols_scaled, noise_cols_scaled, constants))\n    # Train KNN classifier (deterministic with fixed k)\n    knn = KNeighborsClassifier(n_neighbors=5, weights='distance', p=2)\n    knn.fit(X_train_features, y_train)\n    # Predict on test set (no mutation of input)\n    X_test_features = X_test[:, :74]\n    X_test_features[:, :64] = pixel_scaler.transform(X_test_features[:, :64])\n    X_test_features[:, 64:72] = noise_scaler.transform(X_test_features[:, 64:72])\n    predictions = knn.predict(X_test_features)\n    return predictions",
+  "usage": {
+    "calls": 1,
+    "cost": 7.453e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 784
+  }
+}

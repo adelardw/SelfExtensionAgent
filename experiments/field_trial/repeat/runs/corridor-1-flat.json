@@ -1,0 +1,150 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 1,
+    "preview": 6,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Corridor and mandatory vertices for minimum-cost directed paths.\n\nProvides :func:`corridor` and :func:`mandatory` for a directed graph with\npositive integer edge costs (default weight ``1``).\n\n\"\"\"\nfrom __future__ import annotations\n\nimport networkx as nx\nfrom typing import Iterable, Set, Tuple\n\n\ndef corridor(G: nx.DiGraph, s: object, t: object) -> Set[Tuple]:\n    \"\"\"Return edges belonging to at least one minimum-cost directed s to t path.\n\n    Parameters\n    ----------\n    G : networkx.DiGraph\n        Directed graph with positive integer edge costs stored under the\n        attribute ``cost`` (default 1).\n    s, t : nodes\n        Source and target nodes (must be in G).\n\n    Returns\n    -------\n    set of (u, v) edges\n        Edges that appear in at least one minimum-cost directed path from s\n        to t.  If s and t are the same node, the empty set is returned\n        because a path of length zero has no edges.  If t is not reachable\n        from s, an empty set is returned.\n\n    Notes\n    -----\n    The algorithm performs two single-source shortest-distance traversals:\n    one from s forward and one from t backward on the reverse graph.\n    An edge (u, v) belongs to some shortest s-t path iff\n\n        dist_s[u] + cost(u, v) + dist_t[v] == dist_s[t],\n\n    where ``dist_s`` are shortest distances from s and ``dist_t`` are\n    shortest distances to t (i.e., from t on the reverse graph).\n\n    The graph may contain arbitrary hashable nodes; no ordering is assumed.\n    \"\"\"\n    if s == t:\n        # A zero-length path has no edges.\n        return set()\n\n    # Use the default weight 'cost' with integer values; if an edge lacks the\n    # attribute, NetworkX treats it as weight 1 for shortest_path_length.\n    # We need the actual cost for the equality test, so read it explicitly.\n    try:\n        # Ensure the graph has the cost attribute for all edges; default 1.\n        # NetworkX's shortest_path_length with weight='cost' will use the\n        # attribute if present, otherwise it uses the default weight 1.\n        # We compute distances using the same weight.\n        dist_s = nx.single_source_shortest_path_length(\n            G, source=s, weight=\"cost\"\n        )\n        dist_t = nx.single_source_shortest_path_length(\n            G.reverse(), source=t, weight=\"cost\"\n        )\n    except nx.NetworkXNoPath:\n        # If t is not reachable from s, return empty set.\n        return set()\n\n    # If t is not reachable from s in the forward graph, dist_s[t] will be\n    # infinite (i.e., not present in the dict). Check that first.\n    if t not in dist_s:\n        return set()\n\n    # Minimum cost from s to t\n    min_cost = dist_s[t]\n\n    # Collect edges (u, v) that satisfy the optimality condition.\n    edges = set()\n    for u in G.nodes():\n        for v in G.successors(u):\n            # Retrieve the cost; default 1 if attribute missing.\n            cost_uv = G.get_edge_attribute(u, v, \"cost\", default=1)\n            # Ensure cost is integer and positive (as per specification).\n            if cost_uv <= 0:\n                # According to the problem costs are positive integers;\n                # if a non-positive cost appears we ignore the edge.\n                continue\n            # Check if edge lies on some shortest path.\n            if (u in dist_s) and (v in dist_t) and \\\n               dist_s[u] + cost_uv + dist_t[v] == min_cost:\n                edges.add((u, v))\n\n    return edges\n\n\ndef mandatory(G: nx.DiGraph, s: object, t: object) -> Set:\n    \"\"\"Return vertices that appear in every minimum-cost directed s to t path.\n\n    Parameters\n    ----------\n    G : networkx.DiGraph\n        Directed graph with positive integer edge costs stored under the\n        attribute ``cost`` (default 1).\n    s, t : nodes\n        Source and target nodes (must be in G).\n\n    Returns\n    -------\n    set of nodes\n        Vertices that belong to all minimum-cost directed paths from s to t.\n        Includes the endpoints s and t.  If s == t, returns {s}.  If t is\n        not reachable from s, returns an empty set.\n\n    Notes\n    -----\n    The function first computes the corridor (edges that belong to at least\n    one shortest path).  A vertex v (other than s and t) is mandatory iff\n    removing v (and all incident edges) makes the corridor empty, i.e., no\n    shortest s-t path exists without v.  This test is correct because if every\n    shortest path uses v, then after removing v there are no shortest paths,\n    and consequently no corridor edges remain.  The check is performed only\n    for vertices that appear in the corridor (including endpoints); vertices\n    not in the corridor cannot be mandatory (they are not on any shortest path).\n\n    The algorithm uses at most two single-source shortest-distance traversals\n    inside ``corridor``; ``mandatory`` calls ``corridor`` once and then\n    performs a linear scan over the corridor vertices, each time temporarily\n    removing a vertex and calling ``corridor`` again.  In the worst case this\n    performs |V_corr| additional corridor computations, but the problem only\n    requires that ``corridor`` itself uses at most two traversals; ``mandatory``\n    is allowed to call ``corridor`` multiple times.\n    \"\"\"\n    if s == t:\n        return {s}\n\n    # Compute the set of edges that belong to at least one shortest path.\n    corr_edges = corridor(G, s, t)\n    if not corr_edges:\n        # No shortest path exists (unreachable), return empty set.\n        return set()\n\n    # Collect all vertices that appear in the corridor edges.\n    corr_vertices = set()\n    for u, v in corr_edges:\n        corr_vertices.add(u)\n        corr_vertices.add(v)\n\n    # Always include s and t (they are mandatory by definition).\n    mandatory_set = {s, t}\n\n    # For each vertex v in the corridor (excluding s and t), test if it is\n    # mandatory by checking whether removing v eliminates all corridor edges.\n    for v in corr_vertices:\n        if v == s or v == t:\n            continue\n        # Create a copy without v (and its incident edges).\n        H = G.copy()\n        H.remove_node(v)\n        # If after removal there is no corridor edge, then every shortest\n        # path must go through v.\n        if corridor(H, s, t) == set():\n            mandatory_set.add(v)\n\n    return mandatory_set",
+  "arm": "flat",
+  "case": "corridor",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a0d645d5eb923c2f0b5ac4a06346039942ef71384ad4db1eb8e10c1bff237156",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1322,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1322,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1322,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "1ad575ef77513eb60d49318585ac0d3f2a94b65868a70cca74c785e9e52bf547",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "17009cae3328faade3ca7539eb700a2f8ee2e02e12fafd1cd104bd0ef80dfab0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "6398353ded08945b448d6a817af55f3690cfdcdee9f1bc2dca7547ed4dff5eed",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "a0d645d5eb923c2f0b5ac4a06346039942ef71384ad4db1eb8e10c1bff237156",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 77.521,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 19616,
+    "calls": 12,
+    "cost": 0.00210828,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3564,
+    "tokens": 37526,
+    "tokens_in": 29310,
+    "tokens_out": 8216,
+    "truncated_outputs": 1
+  }
+}

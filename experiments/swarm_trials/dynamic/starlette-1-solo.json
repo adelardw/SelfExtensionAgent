@@ -1,0 +1,101 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 37797,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 3,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 10,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 26203,
+    "reserved": 0
+  },
+  "case": "starlette",
+  "domain": "swe",
+  "elapsed": 26.867,
+  "peak": 1,
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from __future__ import annotations\n\nfrom collections import OrderedDict\nfrom typing import Any, Iterator, Sequence\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: dict[str, list[str] | None]) -> URL:\n    \"\"\"\n    Patch the query string of a URL.\n\n    Args:\n        url: A Starlette URL instance.\n        updates: An insertion-ordered mapping from query key to a list of values\n            (or None to remove the key). Keys not in this mapping are preserved.\n            Values in each list are appended in order.\n\n    Returns:\n        A new URL with the patched query string. The original URL is not mutated.\n    \"\"\"\n    if not updates or not any(v for v in updates.values() if v is not None):\n        return url\n\n    # Parse the existing query string into an ordered list of (key, value) pairs.\n    # We need to preserve the original order and handle multiple values per key.\n    raw_query = url.query.decode(\"latin-1\") if url.query else \"\"\n    \n    # Split by '&' to get individual key-value pairs\n    parts = raw_query.split(\"&\") if raw_query else []\n    \n    # Build a list of tuples preserving order, handling multiple values\n    existing_pairs: list[tuple[str, str]] = []\n    key_values: dict[str, list[str]] = {}\n    \n    for part in parts:\n        if not part:\n            continue\n        if \"=\" in part:\n            key, value = part.split(\"=\", 1)\n        else:\n            key, value = part, \"\"\n        \n        # Decode percent-encoded characters\n        key = _decode_percent_encoding(key)\n        value = _decode_percent_encoding(value)\n        \n        existing_pairs.append((key, value))\n        if key not in key_values:\n            key_values[key] = []\n        key_values[key].append(value)\n    \n    # Process updates: build the final list of pairs\n    # First, keep all existing pairs that are not being removed\n    final_pairs: list[tuple[str, str]] = []\n    keys_to_remove = set()\n    \n    for key, values in updates.items():\n        if values is None:\n            keys_to_remove.add(key)\n        elif values:\n            # Keep existing values for this key\n            for val in key_values.get(key, []):\n                final_pairs.append((key, val))\n            # Append new values\n            for val in values:\n                final_pairs.append((key, val))\n    \n    # Remove keys that should be deleted\n    final_pairs = [(k, v) for k, v in final_pairs if k not in keys_to_remove]\n    \n    # Add new/updated keys in the order they appear in updates\n    for key, values in updates.items():\n        if values is None:\n            continue\n        if values:\n            for val in values:\n                final_pairs.append((key, val))\n    \n    # Rebuild the query string\n    query_parts = []\n    for key, value in final_pairs:\n        query_parts.append(_encode_percent_encoding(key) + \"=\" + _encode_percent_encoding(value))\n    \n    new_query_string = \"&\".join(query_parts)\n    \n    # Return a new URL with the updated query string\n    return URL(\n        scheme=url.scheme,\n        host=url.host,\n        port=url.port,\n        username=url.username,\n        password=url.password,\n        path=url.path,\n        query_string=new_query_string.encode(\"latin-1\") if new_query_string else b\"\",\n        fragment=url.fragment,\n    )\n\n\ndef _decode_percent_encoding(s: str) -> str:\n    \"\"\"Decode percent-encoded characters in a string.\"\"\"\n    result = []\n    i = 0\n    while i < len(s):\n        if s[i] == \"%\" and i + 2 < len(s):\n            try:\n                hex_chars = s[i+1:i+3]\n                char = chr(int(hex_chars, 16))\n                result.append(char)\n                i += 3\n                continue\n            except ValueError:\n                pass\n        result.append(s[i])\n        i += 1\n    return \"\".join(result)\n\n\ndef _encode_percent_encoding(s: str) -> str:\n    \"\"\"Encode special characters in a string using percent-encoding.\"\"\"\n    result = []\n    for char in s:\n        if char == \" \":\n            result.append(\"%20\")\n        elif ord(char) < 128:\n            result.append(char)\n        else:\n            result.append(f\"%{ord(char):02X}\")\n    return \"\".join(result)\n",
+  "source_hash": "e74e1258b24fb6034c7f5620db8439f7cfb3b6f9fbd61706491187b1ada475c3",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00343134,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 217,
+    "reasoning_usage_calls": 10,
+    "tokens": 37797,
+    "tokens_in": 32332,
+    "tokens_out": 5465,
+    "truncated_outputs": 1
+  }
+}

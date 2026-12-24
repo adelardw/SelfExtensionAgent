@@ -1,0 +1,115 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from collections import deque\nimport networkx as nx\n\ndef rebuild(nodes, edges, changed):\n    \"\"\"\n    Incremental rebuild scheduling.\n    Returns a list of lists representing the schedule.\n    Schedules exactly the changed nodes and all their descendants.\n    At each step, takes ALL remaining nodes with no remaining scheduled predecessors,\n    in original priority order.\n    Raises ValueError for cycles or unknown endpoints/changed nodes.\n    \"\"\"\n    # Convert inputs to sets/lists for processing\n    node_list = list(nodes)\n    edge_list = list(edges)\n    change_set = set(changed)\n    \n    # Validate nodes and edges exist in the priority list\n    for u, v in edge_list:\n        if u not in node_list or v not in node_list:\n            raise ValueError(f\"Unknown endpoint: {u} or {v}\")\n    \n    for node in change_set:\n        if node not in node_list:\n            raise ValueError(f\"Unknown changed node: {node}\")\n    \n    # Create a graph from edges\n    G = nx.DiGraph()\n    G.add_nodes_from(node_list)\n    G.add_edges_from(edge_list)\n    \n    # Check for cycles in the entire graph first\n    try:\n        nx.topological_sort(G)\n    except nx.NetworkXUnfeasible:\n        raise ValueError(\"Cycle detected in the graph\")\n    \n    # Identify affected subgraph (changed nodes + their descendants)\n    affected = set(change_set)\n    for node in change_set:\n        affected.update(nx.descendants(G, node))\n    \n    # Filter edges to only those within the affected subgraph\n    affected_edges = [(u, v) for u, v in edge_list if u in affected and v in affected]\n    \n    # Build a subgraph containing only affected nodes and edges\n    H = nx.DiGraph()\n    H.add_nodes_from(affected)\n    H.add_edges_from(affected_edges)\n    \n    # Check for cycles in the affected subgraph\n    try:\n        nx.topological_sort(H)\n    except nx.NetworkXUnfeasible:\n        raise ValueError(\"Cycle detected in the affected subgraph\")\n    \n    # Schedule construction\n    schedule = []\n    remaining = set(affected)\n    scheduled = set()\n    \n    while remaining:\n        # Find nodes with no remaining scheduled predecessors in the affected subgraph\n        current_layer = []\n        for node in node_list:  # Iterate in original priority order\n            if node in remaining:\n                # Check if all predecessors are already scheduled\n                has_unscheduled_pred = False\n                for pred in H.predecessors(node):\n                    if pred in remaining:\n                        has_unscheduled_pred = True\n                        break\n                if not has_unscheduled_pred:\n                    current_layer.append(node)\n        \n        if not current_layer:\n            # This should not happen if there are no cycles\n            break\n        \n        # Sort current layer by original priority order\n        current_layer.sort(key=lambda x: node_list.index(x))\n        \n        schedule.append(current_layer)\n        scheduled.update(current_layer)\n        remaining -= set(current_layer)\n    \n    return schedule\n",
+  "arm": "flat",
+  "case": "frontier",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "9851767776b0bf513092767b815db4a5380f1f5e486920cb287491cbce548576",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "eae3dbcaad51f794b4253195e6e3c8356ceda72985041be3fba76a330d8e38b9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "acf02a19866f2271945ab5e706a6ff432018bb407dfda0f55448630b8e610faa",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "fd43c9fe7aaa95eab82e746f18706ffb03d445a8988ce02c8c4f0b2019d2880d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "acf02a19866f2271945ab5e706a6ff432018bb407dfda0f55448630b8e610faa",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 12.803,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1536,
+    "calls": 5,
+    "cost": 0.00087711,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 784,
+    "tokens": 10510,
+    "tokens_in": 7226,
+    "tokens_out": 3284,
+    "truncated_outputs": 0
+  }
+}

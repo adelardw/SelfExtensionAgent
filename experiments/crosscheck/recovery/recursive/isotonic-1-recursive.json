@@ -1,0 +1,119 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1"
+  ],
+  "answer": "from numbers import Real\nimport numpy as np\n\n\ndef monotone_fit(x: np.ndarray) -> np.ndarray:\n    \"\"\"Return the least-squares non-decreasing fit of a 1-D array.\n\n    Uses the Pool Adjacent Violators Algorithm (PAVA) in linear time.\n    Only finite values are considered; non-finite values raise an error.\n    The result has the same shape as x and is of type float.\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    if x.ndim != 1:\n        raise ValueError(\"Input must be a 1-D array.\")\n    if x.size == 0:\n        raise ValueError(\"Input must be non-empty.\")\n    # Check for non-finite values\n    if not np.all(np.isfinite(x)):\n        raise ValueError(\"Input must contain only finite values.\")\n    \n    # PAVA implementation\n    # blocks stores (start_idx, end_idx, value, weight)\n    blocks = []\n    for i, val in enumerate(x):\n        block = [i, i, val, 1.0]  # start, end, value, weight\n        while blocks and blocks[-1][2] > block[2]:\n            # merge last block with current\n            prev = blocks.pop()\n            # merged block value = weighted average\n            total_weight = prev[3] + block[3]\n            merged_val = (prev[2] * prev[3] + block[2] * block[3]) / total_weight\n            # merged block spans from prev start to current end\n            merged = [prev[0], block[1], merged_val, total_weight]\n            block = merged\n        blocks.append(block)\n    \n    # reconstruct fitted values\n    fitted = np.empty_like(x)\n    for blk in blocks:\n        start, end, val, _ = blk\n        fitted[start:end + 1] = val\n    return fitted\n",
+  "arm": "recursive",
+  "case": "isotonic",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "02cc0f2f3aed23830b84cd464e8151caa3dd3d9cdfac25f825201b42df1534d9",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "monotone_fit",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 648,
+      "effort": "low",
+      "examples": 1,
+      "format": "module",
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 16,
+      "differences": 0,
+      "kind": "crosscheck-compare"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "02cc0f2f3aed23830b84cd464e8151caa3dd3d9cdfac25f825201b42df1534d9",
+      "unique": 1
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/monotone_fit.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 18.654,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 320,
+    "calls": 1,
+    "cost": 0.00011619,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 1
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 0,
+    "tokens": 1068,
+    "tokens_in": 329,
+    "tokens_out": 739,
+    "truncated_outputs": 0
+  }
+}

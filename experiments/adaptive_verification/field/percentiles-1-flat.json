@@ -1,0 +1,138 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 8,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Excluded percentiles computation.\n\nThis module provides the :func:`excluded_percentiles` function which computes,\nfor each element of a 1-D array, the fraction of all other entries strictly\nbelow it, plus half the fraction of other entries equal to it.\n\nThe function runs in O(n log n) time and O(n) memory.\n\nSee Also\n--------\nsklearn.metrics._ranking : ranking-related metrics\n\"\"\"\n\nfrom numbers import Real\nimport numpy as np\nfrom sklearn.utils import check_array, column_or_1d\n\n\ndef excluded_percentiles(x) -> np.ndarray:\n    \"\"\"Return excluded percentiles for each element of x.\n\n    For each element x[i], compute the fraction of all other entries\n    strictly below x[i], plus half the fraction of other entries equal to x[i].\n\n    Returns\n    -------\n    p : ndarray of shape (n,)\n        Float array where element i is the excluded percentile fraction for x[i].\n        Returns [0.5] for a singleton input.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Nonempty real vector.\n\n    Notes\n    -----\n    The computation uses sorting and prefix sums to achieve O(n log n) time\n    and O(n) memory.\n\n    Examples\n    --------\n    >>> from sklearn.metrics import excluded_percentiles\n    >>> excluded_percentiles([1, 2, 2, 3])\n    array([0. , 0.25, 0.25, 0.75])\n    \"\"\"\n    x = column_or_1d(x)\n    x = check_array(x, dtype=float)\n    n = x.shape[0]\n    if n == 1:\n        return np.array([0.5], dtype=float)\n\n    # Sort and keep original indices\n    idx = np.arange(n)\n    sorted_idx = idx[np.argsort(x)]\n    x_sorted = x[sorted_idx]\n\n    # Count equal groups\n    # Find boundaries of equal groups in the sorted array\n    equal_boundaries = np.concatenate(([0], np.where(np.diff(x_sorted) != 0)[0] + 1, [n]))\n    # equal_boundaries[i] is the start index of group i, equal_boundaries[i+1] is the end+1\n    m = len(equal_boundaries) - 1  # number of groups\n\n    # Size of each group\n    group_sizes = np.diff(equal_boundaries)\n\n    # Prefix sum of group sizes (cumulative count of elements up to group i-1)\n    prefix_counts = np.zeros(m + 1, dtype=float)\n    for i in range(1, m + 1):\n        prefix_counts[i] = prefix_counts[i - 1] + group_sizes[i - 1]\n\n    # For each group, compute the fraction of other elements strictly below\n    # and half the fraction equal (excluding self)\n    # For a value in group g (with size sz), the number of elements strictly below\n    # is prefix_counts[g] (all elements in groups < g)\n    # The number of elements equal to it (excluding self) is sz - 1\n    # So the fraction = prefix_counts[g] / (n - 1) + (sz - 1) / (2 * (n - 1))\n    # = (2 * prefix_counts[g] + sz - 1) / (2 * (n - 1))\n\n    # Map each original position to its group\n    group_of = np.zeros(n, dtype=int)\n    for g in range(m):\n        start = equal_boundaries[g]\n        end = equal_boundaries[g + 1]\n        group_of[sorted_idx[start:end]] = g\n\n    # Compute result for each sorted position\n    result_sorted = np.zeros(n, dtype=float)\n    for g in range(m):\n        sz = group_sizes[g]\n        base = 2 * prefix_counts[g] + sz - 1\n        denom = 2.0 * (n - 1)\n        result_sorted[equal_boundaries[g]:equal_boundaries[g + 1]] = base / denom\n\n    # Map back to original order\n    result = np.empty_like(x, dtype=float)\n    result[sorted_idx] = result_sorted\n    return result",
+  "arm": "flat",
+  "case": "percentiles",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "6973e9cff489e35cd21cb4371ddcf8e537da3f5cc9ed3addaadbebaf6c6c7fb7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2097,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2097,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2097,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "dd9d69078afe8c8bb5fd2ab567edd7ef2c248c54bc2a9a148b65d48b7b363b5f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b56be421df1aba66f819ac14d6c56a310a2991381def6f5abddbfae49e0484b8",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "4d0a9661fc7fa8a55e4d4192e895dbae0157e985e39b9312509ee7004a5c211f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "6973e9cff489e35cd21cb4371ddcf8e537da3f5cc9ed3addaadbebaf6c6c7fb7",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 104.919,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 11456,
+    "calls": 11,
+    "cost": 0.00242412,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 11
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3077,
+    "tokens": 36274,
+    "tokens_in": 27794,
+    "tokens_out": 8480,
+    "truncated_outputs": 1
+  }
+}

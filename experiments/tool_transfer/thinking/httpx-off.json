@@ -1,0 +1,52 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": false
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 5,
+  "author_tools": {},
+  "case": "httpx",
+  "elapsed": 16.743,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": true,
+  "source": "from datetime import datetime, timezone, timedelta\nfrom typing import Iterable, Optional, Tuple\n\n\ndef retry_window(\n    responses: Iterable[\"Response\"],\n    now: datetime,\n    cap: int\n) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Calculate earliest and latest valid wait times from Retry-After headers.\n    \n    Args:\n        responses: Iterable of httpx.Response objects\n        now: Current time as timezone-aware datetime\n        cap: Maximum wait time in seconds\n    \n    Returns:\n        Tuple of (earliest_wait, latest_wait) in seconds, or None if no valid headers\n    \"\"\"\n    # Validate cap is non-negative integer\n    if not isinstance(cap, int) or cap < 0:\n        return None\n    \n    # Track min and max wait times\n    earliest: Optional[int] = None\n    latest: Optional[int] = None\n    \n    # Process responses without mutating\n    for response in responses:\n        status_code = response.status_code\n        \n        # Only consider 429 and 503\n        if status_code not in (429, 503):\n            continue\n        \n        # Get Retry-After header\n        retry_after = response.headers.get(\"Retry-After\")\n        \n        if retry_after is None:\n            continue\n        \n        # Strip whitespace\n        retry_after = retry_after.strip()\n        \n        if not retry_after:\n            continue\n        \n        # Try to parse as seconds (ASCII unsigned whole number)\n        try:\n            wait_seconds = int(retry_after)\n            if wait_seconds < 0:\n                continue\n            # Clamp to [0, cap]\n            wait_seconds = max(0, min(wait_seconds, cap))\n            \n            if earliest is None or wait_seconds < earliest:\n                earliest = wait_seconds\n            if latest is None or wait_seconds > latest:\n                latest = wait_seconds\n            continue\n        except ValueError:\n            pass\n        \n        # Try to parse as HTTP date\n        try:\n            parsed_date = _parse_http_date(retry_after)\n            if parsed_date is None:\n                continue\n            \n            # Calculate difference from now\n            delta = parsed_date - now\n            \n            # Skip if negative (date in the past)\n            if delta.total_seconds() <= 0:\n                continue\n            \n            # Round up to nearest second\n            wait_seconds = int(delta.total_seconds()) + 1\n            \n            # Clamp to [0, cap]\n            wait_seconds = max(0, min(wait_seconds, cap))\n            \n            if earliest is None or wait_seconds < earliest:\n                earliest = wait_seconds\n            if latest is None or wait_seconds > latest:\n                latest = wait_seconds\n            continue\n        except Exception:\n            pass\n        \n        # Malformed value - skip\n        continue\n    \n    # Return result or None if no valid headers found\n    if earliest is None:\n        return None\n    \n    return (earliest, latest)\n\n\ndef _parse_http_date(date_str: str) -> Optional[datetime]:\n    \"\"\"\n    Parse an HTTP date string into a timezone-aware datetime.\n    \n    HTTP dates follow RFC 1123 format:\n    Day, DD Mon YYYY HH:MM:SS GMT\n    \n    Returns None if parsing fails or date is naive.\n    \"\"\"\n    # Common HTTP date formats\n    formats = [\n        \"%a, %d %b %Y %H:%M:%S GMT\",\n        \"%a, %d %b %Y %H:%M:%S %z\",\n        \"%a, %d %b %Y %H:%M:%S %Z\",\n    ]\n    \n    for fmt in formats:\n        try:\n            dt = datetime.strptime(date_str, fmt)\n            # Ensure timezone awareness\n            if dt.tzinfo is None:\n                continue\n            return dt\n        except ValueError:\n            continue\n    \n    return None\n",
+  "source_hash": "90c2c7ca71db6daf82e049bd554a7418f9807b3afea6d8ee0179ac2790199537",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00189777,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1508,
+    "reasoning_usage_calls": 5,
+    "tokens": 20099,
+    "tokens_in": 15365,
+    "tokens_out": 4734,
+    "truncated_outputs": 0
+  }
+}

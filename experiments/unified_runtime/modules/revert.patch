@@ -1,0 +1,211 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -259,7 +259,7 @@
+         value={'paths':str(result.get('output','')).splitlines()[:40] if result.get('ok') else [],
+                'scope':'Sample of project-relative paths; use tree/search for more. Never prefix host directories.'}
+         if 'probe' in self.verifier_tools:
+-            value['runtime']={'python':'@sea-python',
++            value['runtime']={'python':sys.executable,
+                 'usage':'Exact local Python with the harness-installed packages. For PDF/PPTX utilities use this executable, not an assumed python3 on PATH; probe imports here before declaring a dependency missing. Project-specific dependencies may use a different project environment.'}
+         self._overview=(self.revision,value)
+         return value
+@@ -476,10 +476,6 @@
+             shutil.rmtree(staging.root.parent,ignore_errors=True)
+ 
+     async def command(self, argv: list[str], *, project_write=False, network=False, read_git=False,timeout=120,lean_runtime=None,clean_room=False) -> dict:
+-        # Resolve the virtual interpreter only at execution. Do not send its absolute path to the model.
+-        public_argv = argv
+-        if argv and argv[0] == '@sea-python' and 'probe' in self.verifier_tools:
+-            argv = [sys.executable, *argv[1:]]
+         # Stream to a file, not a pipe/in-memory buffer; kill the entire process group.
+         from .containment import prefix, clean_environment
+         from src.runtime import hitl
+@@ -528,7 +524,7 @@
+                 text += f"\n[command timed out after {timeout:g}s; output above is partial]"
+             result = {"ok": not timed_out and proc.returncode == 0,
+                       "exit_code": -1 if timed_out else proc.returncode,
+-                      "output": text, "command": shlex.join(public_argv), "log_id": log_id}
++                      "output": text, "command": shlex.join(argv), "log_id": log_id}
+             if timed_out:
+                 result.update(timed_out=True, timeout_seconds=timeout)
+             return result
+@@ -1454,7 +1450,6 @@
+                         pass
+                     else:
+                         chain.schedule(rerun)
+-            stage_target = None
+             if (runtime and mandatory_check is None and not receipt_only and not resume
+                     and self.config.get('swarm_auto_check', True) and self.planning == 'adaptive'
+                     and hitl.full_auto() and not hitl.is_plan() and not self.control.expired()
+@@ -1465,20 +1460,6 @@
+                              or steer_gap or ws.attention.pending() or completion_blockers or chat_busy
+                              or context['pending_proposals'] or stale)):
+                 name = runtime.choose(missing_checks, graph, verify=phase == 'verify', failed=failed_checks)
+-                if (not name and not failed_checks and swarm_search and graph and graph.plan
+-                        and not graph.damaged and not self.config.get('completion_review') and not delivery_keys
+-                        and not (self.native_tools or delivered or received or orchestration.scheduler.harnesses.enabled)
+-                        and not self.control.instructions() and runtime.modules):
+-                    if missing_checks and 'write' in effective_tools:
+-                        stage_target = runtime.next_module(graph, missing_checks, orchestration)
+-                    elif (not missing_checks and ws.verified_revision == ws.revision
+-                          and ws.changed == runtime.outputs and not swarm_search.unresolved()
+-                          and not runtime.unresolved() and not runtime.stale()):
+-                        final_schema = scoped_schema(turn_schema, set(), can_delegate=False, can_plan=False)
+-                        if final_schema.model_json_schema()['oneOf']:
+-                            turn_schema = final_schema
+-                            system_prompt += '\nAll required checks passed. Finish with a concise summary of files and checks. State the verification limits.'
+-                            runtime.note("narrow", "finish")
+                 if name:
+                     try:
+                         candidate_check = turn_schema.model_validate({
+@@ -1540,7 +1521,7 @@
+                 if mandatory_check is not None:
+                     turn = mandatory_check
+                 reconstruct = None
+-                direct = stage_target
++                direct = None
+                 method_turn = False
+                 if (turn is None and step == 0 and not resume and required_checks and swarm_search and swarm_search.recursive
+                         and self.turn_schema is Turn and execution == 'auto' and self.planning == 'adaptive'
+@@ -1665,9 +1646,6 @@
+                             self.system_prompt if self.system_prompt != SYSTEM else '')
+                     if direct and not (repair or screened_edit or chunk or local_edit):
+                         from src.harness.direct_build import propose as propose_direct
+-                        if stage_target:
+-                            runtime.attempted.add(stage_target.path)
+-                            runtime.note("draft", "stage", check=stage_target.check)
+                         generate = lambda: propose_direct(swarm_search, direct, query, self.model, effort,
+                             turn_schema, self.system_prompt if self.system_prompt != SYSTEM else '')
+                     else:
+--- a/src/coding/swarm_runtime.py
++++ b/src/coding/swarm_runtime.py
+@@ -5,7 +5,6 @@
+ import hashlib
+ import itertools
+ import json
+-import re
+ import time
+ from pathlib import Path
+ 
+@@ -158,81 +157,6 @@
+                 if cfg.get("swarm_continual"):
+                     continual_defaults(cfg)
+                 self.origin = "imports"
+-        self.modules = {}
+-        self.outputs = set()
+-        self.attempted = set()
+-        if (
+-            self.origin == "imports"
+-            and self.enabled
+-            and not resume
+-            and cfg.get("swarm_module_drafts", True)
+-        ):
+-            self.modules = self.module_targets(task, cfg["swarm_steps"])
+-            self.outputs = {p for p, _ in self.modules.values()}
+-
+-    def module_targets(self, task, steps):
+-        """One function per explicitly requested new module. Never generate a path from test text."""
+-        if (
+-            len(task.encode()) > 6000
+-            or self.required != steps.keys()
+-            or not re.match(
+-                r"(?i)^\s*(?:create|implement|write|создай|реализуй|напиши)\s", task
+-            )
+-        ):
+-            return {}
+-        paths = {p for p in files(task) if p.endswith(".py")}
+-        if len(paths) != len(steps) or len(paths) > 8:
+-            return {}
+-        result = {}
+-        try:
+-            for name, spec in steps.items():
+-                (path,) = spec["outputs"]
+-                if (
+-                    path not in paths
+-                    or not re.fullmatch(r"[a-zA-Z]\w*\.py", path)
+-                    or path.startswith(("test_", "conftest."))
+-                    or self.ws.path(path).exists()
+-                ):
+-                    return {}
+-                (test,) = spec["inputs"]
+-                source = self.ws.path(_path(self.ws, test))
+-                if source.stat().st_size > 32000:
+-                    return {}
+-                tree = ast.parse(source.read_bytes())
+-                entries = [
+-                    alias.name
+-                    for node in tree.body
+-                    if isinstance(node, ast.ImportFrom)
+-                    and node.module == path[:-3]
+-                    and not node.level
+-                    for alias in node.names
+-                ]
+-                if (
+-                    len(entries) != 1
+-                    or not entries[0].isidentifier()
+-                    or not re.search(r"\b" + re.escape(entries[0]) + r"\s*\(", task)
+-                ):
+-                    return {}
+-                result[name] = (path, entries[0])
+-        except (ValueError, SyntaxError, OSError, RecursionError):
+-            return {}
+-        return dict(sorted(result.items(), key=lambda item: task.index(item[1][0])))
+-
+-    def next_module(self, graph, missing, orchestration):
+-        from src.harness.direct_build import Target, available
+-
+-        if not self.ws.changed <= self.outputs:
+-            return None
+-        ready = set(graph.ready())
+-        for name, (path, entry) in self.modules.items():
+-            if name not in ready:
+-                continue
+-            if name not in missing or path in self.attempted or path in self.ws.changed:
+-                continue
+-            spec = Target(path, entry, name, tuple(sorted(self.ws.changed)))
+-            if available(orchestration, spec):
+-                return spec
+-        return None
+ 
+     def note(self, action, reason, **data):
+         self.events.append(
+--- a/src/harness/direct_build.py
++++ b/src/harness/direct_build.py
+@@ -20,7 +20,6 @@
+     path: str
+     entry: str
+     check: str
+-    siblings: tuple[str, ...] = ()
+ 
+ 
+ def target(task, checks):
+@@ -63,7 +62,7 @@
+         or ctl.pause
+         or ctl.expired()
+         or ctl.is_cancelled("main")
+-        or ws.changed != set(spec.siblings)
++        or ws.changed
+         or ws.browser_runtime
+         or spec.check not in ws.checks
+         or any(spec.path in argv[1:] for argv in ws.checks.values())
+@@ -87,12 +86,6 @@
+         {"task": task, "file": spec.path, "entry": spec.entry}, ensure_ascii=False
+     )
+     guard_text(packet)
+-    focus = (
+-        f"Only produce {spec.path}, defining {spec.entry}. The task describes multiple modules. "
+-        "Use absolute imports for dependencies. The harness will assemble all modules. "
+-        if getattr(owner.harness, "config", {}).get("swarm_steps")
+-        else ""
+-    )
+     instruction = (
+         "Write the requested Python module. The harness writes and tests your proposal. "
+         "Derive the general rule from the full specification and check it against every example. "
+@@ -100,7 +93,6 @@
+         "standard library operations. Keep their usual behavior unless specified otherwise. "
+         "Do not invent preconditions, type checks, exceptions, special cases or extra parameters. "
+         "Include necessary imports. Omit explanations, tests, main programs and Markdown. "
+-        + focus
+         + HINT
+         + "\n"
+         + environment

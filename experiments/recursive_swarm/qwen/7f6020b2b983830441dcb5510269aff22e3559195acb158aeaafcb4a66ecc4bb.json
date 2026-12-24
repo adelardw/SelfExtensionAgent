@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\nfrom collections import Counter\nimport math\ndef predict(X, y, X_test):\n    # Fit on training data only\n    n_samples = len(y)\n    n_features = X.shape[1]\n    n_pixel_cols = 64\n    n_noise_cols = 8\n    n_const_cols = 2\n    pixel_start = 0\n    noise_start = n_pixel_cols\n    const_start = n_pixel_cols + n_noise_cols\n    \n    # Extract columns\n    pixels_train = X[:, pixel_start:noise_start]\n    noise_train = X[:, noise_start:const_start]\n    const_train = X[:, const_start:]\n    pixels_test = X_test[:, pixel_start:noise_start]\n    noise_test = X_test[:, noise_start:const_start]\n    const_test = X_test[:, const_start:],\n    \n    # Normalize pixel columns (mean=0, std=1)\n    pixel_mean = np.mean(pixels_train, axis=0)\n    pixel_std = np.std(pixels_train, axis=0)\n    pixels_train_norm = (pixels_train - pixel_mean) / (pixel_std + 1e-8)\n    pixels_test_norm = (pixels_test - pixel_mean) / (pixel_std + 1e-8)\n    \n    # Noise columns have high variance; normalize to [0, 1] range for stability\n    noise_min = np.min(noise_train, axis=0)\n    noise_max = np.max(noise_train, axis=0)\n    noise_range = noise_max - noise_min\n    noise_range[noise_range == 0] = 1.0\n    noise_train_norm = (noise_train - noise_min) / noise_range\n    noise_test_norm = (noise_test - noise_min) / noise_range\n    \n    # Constant columns: use mean\n    const_mean = np.mean(const_train, axis=0)\n    const_test_norm = const_test - const_mean\n    \n    # Combine features\n    X_train_combined = np.hstack([pixels_train_norm, noise_train_norm, const_test_norm])\n    X_test_combined = np.hstack([pixels_test_norm, noise_test_norm, const_test_norm])\n    \n    # Train a simple k-NN classifier with weighted voting\n    # Since labels are arbitrary integers, we need to map them correctly\n    # Use Euclidean distance\n    def compute_distances(X1, X2):\n        diff = X1[:, np.newaxis, :] - X2[np.newaxis, :, :],",
+  "usage": {
+    "calls": 1,
+    "cost": 9.711e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 887
+  }
+}

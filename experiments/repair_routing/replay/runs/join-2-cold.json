@@ -1,0 +1,393 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 2,
+    "failed_check": 1,
+    "preview": 9,
+    "read": 12,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "mind-6",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom typing import List, Tuple, Optional\n\ndef indexer(left: List[Tuple], right: List[Tuple], tolerance: Optional[int] = None) -> List[int]:\n    \"\"\"\n    Perform a grouped, backward nearest-time join.\n\n    Args:\n        left: List of (key, time) pairs in left input order.\n        right: List of (key, time) pairs in right input order.\n        tolerance: Maximum allowed gap between left and right times (inclusive).\n\n    Returns:\n        List of right positions in left input order.\n    \"\"\"\n    right_by_key = {}\n    for idx, (key, time) in enumerate(right):\n        if key not in right_by_key:\n            right_by_key[key] = []\n        right_by_key[key].append((time, idx))\n\n    result = []\n    for left_key, left_time in left:\n        if left_key not in right_by_key:\n            result.append(-1)\n            continue\n\n        times, indices = zip(*right_by_key[left_key])\n        times = np.array(times)\n        indices = np.array(indices)\n\n        if tolerance is None:\n            valid_times = times[times <= left_time]\n        else:\n            valid_times = times[(times >= left_time - tolerance) & (times <= left_time)]\n\n        if len(valid_times) == 0:\n            result.append(-1)\n            continue\n\n        max_valid_time = valid_times.max()\n        valid_mask = (times == max_valid_time)\n        if not valid_mask.any():\n            result.append(-1)\n            continue\n\n        # Sort by time descending, then by original index descending (to pick last occurrence)\n        valid_entries = [(time, idx) for time, idx in zip(times, indices) if valid_mask[idx]]\n        valid_entries.sort(key=lambda x: (-x[0], -x[1]))\n        result.append(valid_entries[0][1])\n\n    return result",
+  "arm": "cold",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a053db9d6f600f19010ed27ed75694c7823fbed1c1f44ac20c73310f4b6d92cc",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 9,
+      "context_bytes": 1585,
+      "kind": "reference",
+      "path": "pandas/core/algorithms.py"
+    },
+    {
+      "action": "pair",
+      "category": "counterexample",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5059
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2640
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5059,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2640,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "d4c325062380db5dc2539d24820d2ad911e1f378fe743863843b22778afcebe8",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b5314dc2b582e653ad0966021fa3cdb0770e524620d5f7bf8f5e2d6dbe09700a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 39294,
+      "evidence_weight": 2,
+      "expected_tokens": 1687,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 3373,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2640
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 5181
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "review",
+      "parent": "mind-1",
+      "payload_bytes": 4807
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2640,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 5181,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft"
+      ],
+      "context_bytes": 4807,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "review",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "92a9e3d3ab80705b9819445ecfcb8098dc532d59873087016e0a1855d572ec5b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "7069c5d05c93197fbebbfea5f6e22deb56d6984bb2698fca8ea9be7720528bd3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "b1de34a2c51fe77cf6883c0b1039faed1f8b673287b706f876504c8b008275e1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 34309,
+      "evidence_weight": 2,
+      "expected_tokens": 1662,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 4985,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 1,
+      "stalls": 2,
+      "workers": 3
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5104
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 5104,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "90c60b9f3f912d73105f59dc81da261ee502e8d52ad3681056ec76a9a38b84fa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 1,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "mind-2",
+      "roles": [
+        "reason",
+        "repair",
+        "review"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-4"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 0,
+      "level": 1,
+      "parent": "main",
+      "peer": true,
+      "peer_actor": "mind-3",
+      "roles": [
+        "repair"
+      ],
+      "source": "mind-4"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "a053db9d6f600f19010ed27ed75694c7823fbed1c1f44ac20c73310f4b6d92cc",
+      "unique": 7
+    },
+    {
+      "action": "pair",
+      "kind": "repair-feedback",
+      "scope": "46abae0a079bc8055918ce7bf1a39b9670c7cdc29b7d6654bfc227a2f992b59f",
+      "tokens": 3373,
+      "won": false
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/temporal_match.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 21.008,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 356,
+    "calls": 7,
+    "cost": 0.00151146,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 7
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 15435,
+    "tokens_in": 11167,
+    "tokens_out": 4268,
+    "truncated_outputs": 0
+  }
+}

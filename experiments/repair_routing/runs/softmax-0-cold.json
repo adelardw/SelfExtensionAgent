@@ -1,0 +1,68 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Masked probabilities module.\"\"\"\n\nimport numpy as np\n\n\ndef probabilities(x, mask):\n    \"\"\"\n    Compute masked probabilities from a 2D real NumPy matrix.\n\n    Parameters\n    ----------\n    x : ndarray of shape (n_samples, n_features)\n        A 2D real NumPy matrix.\n    mask : ndarray of bool, shape (n_samples,) or (n_samples, n_features)\n        Boolean mask broadcastable to x.\n\n    Returns\n    -------\n    result : ndarray of float, same shape as x\n        Floating array where:\n        - Only True entries in mask participate\n        - NaNs and negative infinity are ignored\n        - Positive infinity entries get uniform distribution if present\n        - Otherwise numerically stable row-wise softmax on finite values\n        - All other outputs are zero\n    \"\"\"\n    # Ensure inputs are numpy arrays\n    x = np.asarray(x, dtype=float)\n    mask = np.asarray(mask, dtype=bool)\n\n    # Broadcast mask to match x's shape\n    mask = np.broadcast_to(mask, x.shape).copy()\n\n    # Create output array initialized to zeros\n    result = np.zeros_like(x, dtype=float)\n\n    # Find valid entries (not NaN, not -inf, and masked as True)\n    is_valid = ~np.isnan(x) & ~(x == -np.inf) & mask\n\n    # Find positive infinity entries among valid ones\n    pos_inf_mask = is_valid & (x == np.inf)\n\n    # Find finite entries among valid ones\n    finite_mask = is_valid & ~pos_inf_mask\n\n    # Process rows with positive infinity\n    if np.any(pos_inf_mask):\n        for i in range(x.shape[0]):\n            row_pos_inf = pos_inf_mask[i]\n            if np.any(row_pos_inf):\n                count = np.sum(row_pos_inf)\n                result[i, row_pos_inf] = 1.0 / count\n\n    # Process rows with finite values using numerically stable softmax\n    if np.any(finite_mask):\n        for i in range(x.shape[0]):\n            row_finite = finite_mask[i]\n            if np.any(row_finite):\n                row_vals = x[i, row_finite]\n                # Numerically stable softmax: subtract max before exp\n                max_val = np.max(row_vals)\n                exp_shifted = np.exp(row_vals - max_val)\n                sum_exp = np.sum(exp_shifted)\n                if sum_exp > 0:\n                    result[i, row_finite] = exp_shifted / sum_exp\n\n    return result\n",
+  "arm": "cold",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "27f312ccf6fc127c91aa44f6a8d7fef7af9458385ebd4b713f48f5b3c194b2ff",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "27f312ccf6fc127c91aa44f6a8d7fef7af9458385ebd4b713f48f5b3c194b2ff",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/masked_probabilities.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 7.592,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 5568,
+    "calls": 2,
+    "cost": 0.0005403,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1079,
+    "tokens": 7187,
+    "tokens_in": 5628,
+    "tokens_out": 1559,
+    "truncated_outputs": 0
+  }
+}

@@ -49,7 +49,10 @@ def secret_paths(root):
 
 
 def clean_environment(scratch):
-    env = {k:v for k,v in os.environ.items() if not re.search(r'key|token|secret|password|credential|authorization|cookie|ssh_auth_sock', k, re.I)}
+    # GIT_CONFIG_COUNT and KEY/VALUE_n are a single override vector. Dropping
+    # only KEY_n leaves broken Git commands and can expose a credential in VALUE_n.
+    env = {k:v for k,v in os.environ.items() if not k.startswith('GIT_CONFIG_') and
+           not re.search(r'key|token|secret|password|credential|authorization|cookie|ssh_auth_sock', k, re.I)}
     env.update(TMPDIR=str(scratch)+'/', TMP=str(scratch), TEMP=str(scratch),
                PYTHONDONTWRITEBYTECODE='1', GIT_OPTIONAL_LOCKS='0', SEA_SCRATCH=str(scratch))
     env.update(XDG_CACHE_HOME=str(scratch/'cache'), UV_CACHE_DIR=str(scratch/'uv'),
@@ -67,7 +70,7 @@ def browser_runtime_paths(home=None):
                   and re.fullmatch(r'chromium(?:_headless_shell)?-[0-9]+',p.name))[:8]
 
 
-def prefix(root, scratch, output, *, project_write=False, network=False, read_git=False,browser_runtime=False):
+def prefix(root, scratch, output, *, project_write=False, network=False, read_git=False,browser_runtime=False,lean_runtime=None):
     from src.security.integrity import protected_paths
     root, scratch = root.resolve(), scratch.resolve()
     system = platform.system()
@@ -79,6 +82,8 @@ def prefix(root, scratch, output, *, project_write=False, network=False, read_gi
         profile += '(deny file-read* (subpath "/Users") (subpath "/private/var/folders"))'
         profile += '(allow file-read-metadata)'
         profile += f'(allow file-read* (subpath {q(root)}) (subpath {q(runtime)}) (subpath {q(sys.prefix)}) (subpath {q(scratch)}))'
+        if lean_runtime:
+            profile += f'(allow file-read* (subpath {q(lean_runtime)}))'
         if browser_runtime:
             for path in browser_runtime_paths():
                 profile += f'(allow file-read* (subpath {q(path)}))'
@@ -123,6 +128,8 @@ def prefix(root, scratch, output, *, project_write=False, network=False, read_gi
                '--bind' if project_write else '--ro-bind',str(root),str(root),
                '--bind',str(scratch),str(scratch),'--bind',str(output),str(output),
                '--unshare-pid','--unshare-ipc','--die-with-parent','--new-session']
+        if lean_runtime:
+            cmd += ['--ro-bind',str(lean_runtime),str(lean_runtime)]
         if not network: cmd += ['--unshare-net']
         for path in protected_paths():
             if path.exists() and path.is_relative_to(root):

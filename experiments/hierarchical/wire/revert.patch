@@ -1,0 +1,125 @@
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -728,3 +728,2 @@
+                 use_lines = use_lines or adaptive.profile.choose(kind) == 'lines'
+-            text_probe = False
+             if (self.stage_preview and not selection and not adaptive and node.mode == 'reason'
+@@ -736,3 +735,2 @@
+                     use_lines = True
+-                    text_probe = bool(self.continual and self.continual.transport)
+             draft_schema = LineDraft if use_lines else Draft
+@@ -894,11 +892,2 @@
+                                                         kind, 'lines' if use_lines else 'body')
+-                    elif text_probe:
+-                        from .model import draft_text_transport
+-                        # Same schema and validation, different decoding path.
+-                        token = draft_text_transport.set(True)
+-                        try:
+-                            self.record('stage-transport', actor=node.id, selected='text-api')
+-                            answer = await o.scheduler.call(node, generate)
+-                        finally:
+-                            draft_text_transport.reset(token)
+                     else:
+--- a/src/harness/hierarchy.py
++++ b/src/harness/hierarchy.py
+@@ -81,8 +81,3 @@
+         self.scope = fingerprint(
+-            [
+-                "independent-gate-v1",
+-                graph.plan,
+-                graph.checks,
+-                search.continual.profile.key,
+-            ]
++            [graph.plan, graph.checks, search.continual.profile.key]
+         )
+@@ -184,20 +179,2 @@
+ 
+-    def covers(self, good, key):
+-        """A separate required host gate must cover every current output."""
+-        g = self.graph
+-        gate = good.get(key)
+-        if (
+-            not gate
+-            or gate["name"] in g.plan
+-            or gate["name"] not in g.checks
+-            or gate["command"] != g.checks[gate["name"]]
+-            or gate["command"] in {g.checks[name] for name in g.plan}
+-        ):
+-            return False
+-        return all(
+-            path in gate["files"]
+-            for step in g.plan.values()
+-            for path in step["outputs"]
+-        )
+-
+     def begin(self, path, checks):
+@@ -235,7 +212,3 @@
+                 if key not in assemblies:
+-                    ids = closure(good, key) if self.covers(good, key) else set()
+-                    # Full-tree checks list outputs as roots, not graph edges.
+-                    # Link earlier receipts only when their artifacts match.
+-                    if ids:
+-                        ids.update(self.covered_steps(good, key))
++                    ids = closure(good, key)
+                     assemblies[key] = (
+@@ -256,15 +229,2 @@
+ 
+-    def covered_steps(self, good, gate):
+-        files = good[gate]["files"]
+-        return {
+-            key
+-            for key, n in good.items()
+-            if n["name"] in self.graph.plan
+-            and closure(good, key)
+-            and all(
+-                n["files"].get(p) == files.get(p) and p in files
+-                for p in self.graph.plan[n["name"]]["outputs"]
+-            )
+-        }
+-
+     def prior(self, category):
+@@ -323,21 +283,4 @@
+             return
+-        self.s.record("hierarchy-assembly", members=len(current))
+-        if not self.store:
+-            return
+-        gate = next(
+-            (
+-                key
+-                for rev, key in g.observed.values()
+-                if rev == ws.revision
+-                and self.covers(good, key)
+-                and closure(good, key)
+-                and current <= self.covered_steps(good, key)
+-            ),
+-            None,
+-        )
+-        if not gate:
+-            self.s.record("hierarchy-quarantine", reason="missing-independent-gate")
+-            return
+         rows = [
+-            dict(row, id=fingerprint([key, gate]), assembly=gate)
++            dict(row, id=fingerprint([key, assembly]), assembly=assembly)
+             for key, row in self.receipts(good).items()
+@@ -347,10 +290,12 @@
+             return
+-        from src.coding.harness import _atomic
+-
+-        try:
+-            with memory_update(self.store):
+-                data = merge(self.read(self.store), rows)
+-                _atomic(self.store, json.dumps(data, separators=(",", ":")))
+-            self.s.record("hierarchy-save", entries=len(data))
+-        except (OSError, ValueError, RecursionError):
+-            self.s.record("hierarchy-store-unavailable")
++        self.s.record("hierarchy-assembly", members=len(rows))
++        if self.store:
++            from src.coding.harness import _atomic
++
++            try:
++                with memory_update(self.store):
++                    data = merge(self.read(self.store), rows)
++                    _atomic(self.store, json.dumps(data, separators=(",", ":")))
++                self.s.record("hierarchy-save", entries=len(data))
++            except (OSError, ValueError, RecursionError):
++                self.s.record("hierarchy-store-unavailable")

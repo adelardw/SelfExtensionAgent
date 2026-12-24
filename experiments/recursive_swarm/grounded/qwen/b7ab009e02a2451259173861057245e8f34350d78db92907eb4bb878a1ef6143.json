@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    if len(y.shape) == 1:\n        y = y.reshape(-1, 1)\n    n_cols = X.shape[1]\n    pixel_start = 0\n    noise_end = pixel_start + 64\n    const_end = noise_end + 8\n    \n    if n_cols != const_end:\n        raise ValueError(\"Input shape mismatch\")\n    \n    X_pixel = X[:, pixel_start:noise_end]\n    X_noise = X[:, noise_end:const_end]\n    X_const = X[:, const_end:]\n    \n    X_test_pixel = X_test[:, pixel_start:noise_end]\n    X_test_noise = X_test[:, noise_end:const_end]\n    X_test_const = X_test[:, const_end:]\n    \n    mean_pixel = X_pixel.mean(axis=0)\n    std_pixel = X_pixel.std(axis=0) + 1e-8\n    \n    X_norm = (X_pixel - mean_pixel) / std_pixel\n    X_test_norm = (X_test_pixel - mean_pixel) / std_pixel\n    \n    dists = np.sum(X_norm**2, axis=1, keepdims=True) + np.sum(X_test_norm**2, axis=1) - 2 * X_norm @ X_test_norm.T\n    \n    k = min(5, len(y))\n    idx = np.argpartition(dists, k)[:k]\n    scores = np.zeros(len(y), dtype=float)\n    for i in range(k):\n        scores += y[idx[i]]\n    pred_idx = np.argmax(scores)\n    \n    return y[pred_idx].flatten()",
+  "usage": {
+    "calls": 1,
+    "cost": 8.421e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 810
+  }
+}

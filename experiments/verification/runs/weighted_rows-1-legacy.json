@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Row statistics computation for weighted features with missing data.\n\nThis module provides the `stats` function that computes, for each row of a 2D\nreal NumPy matrix `x`, the weighted mean and weighted population variance,\nignoring non-finite values in `x`. Weights `w` are nonnegative finite and\nbroadcastable to `x`. If the total valid weight for a row is zero, both\nstatistics are zero.\n\nThe implementation uses NumPy and the standard library only.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\ndef stats(x: np.ndarray, w: np.ndarray) -> np.ndarray:\n    \"\"\"Compute weighted mean and weighted population variance per row.\n\n    Parameters\n    ----------\n    x : np.ndarray\n        2D real NumPy matrix of shape (n_rows, n_cols). May contain\n        non-finite values (NaN, inf).\n    w : np.ndarray\n        Nonnegative finite weights broadcastable to `x`. Shape must be\n        broadcastable to `x` (e.g., (n_rows, n_cols) or (n_rows,)).\n\n    Returns\n    -------\n    stats : np.ndarray\n        Float array of shape (n_rows, 2) where the first column is the\n        weighted mean and the second column is the weighted population\n        variance for each row, ignoring non-finite `x`. If the total valid\n        weight for a row is zero, both statistics are zero.\n\n    Notes\n    -----\n    - Weighted mean: :math:`\\frac{\\sum w_i x_i}{\\sum w_i}` over valid\n      (finite) entries.\n    - Weighted population variance: :math:`\\frac{\\sum w_i (x_i - \\mu)^2}\n      {\\sum w_i}` over valid entries, where :math:`\\mu` is the weighted mean\n      computed from the same valid entries.\n    - Non-finite `x` values are ignored in both calculations.\n    - Zero total valid weight results in mean = 0 and variance = 0.\n    \"\"\"\n    # Ensure inputs are NumPy arrays\n    x = np.asarray(x, dtype=float)\n    w = np.asarray(w, dtype=float)\n\n    # Broadcast weights to match x shape if needed\n    if w.shape != x.shape:\n        w = np.broadcast_to(w, x.shape)\n\n    # Mask non-finite x values\n    finite_mask = np.isfinite(x)\n    # Valid weights are those where x is finite; zero out weights for non-finite x\n    valid_w = np.where(finite_mask, w, 0.0)\n\n    # Total valid weight per row\n    total_w = valid_w.sum(axis=1)\n\n    # Compute weighted sum of x for valid entries\n    weighted_sum = (valid_w * x).sum(axis=1)\n\n    # Weighted mean per row; avoid division by zero\n    mean = np.where(total_w > 0, weighted_sum / total_w, 0.0)\n\n    # Compute weighted sum of squared deviations for valid entries\n    # Use (x - mean) only for valid entries; for non-finite entries contribution is zero\n    # We can compute (x - mean) only where finite, but mean already computed from valid entries.\n    # To avoid numerical issues, compute deviation only for valid entries:\n    # (x - mean) for valid entries; for non-valid entries set to 0 (they are ignored)\n    # However mean is computed from valid entries only, so (x - mean) for non-finite x is irrelevant.\n    # We'll compute deviation only where finite:\n    deviation = np.where(finite_mask, x - mean[:, np.newaxis], 0.0)\n    weighted_sq = (valid_w * deviation ** 2).sum(axis=1)\n\n    # Weighted population variance per row; zero if total_w == 0\n    variance = np.where(total_w > 0, weighted_sq / total_w, 0.0)\n\n    # Return as (n_rows, 2) array\n    return np.stack([mean, variance], axis=1)",
+  "arm": "legacy",
+  "case": "weighted_rows",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "deb8f8d866576310d684c2f66e957452b8d1bcee7a5cdd7d21e85d8acbba6c22",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "deb8f8d866576310d684c2f66e957452b8d1bcee7a5cdd7d21e85d8acbba6c22",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/row_stats.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 16.795,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1344,
+    "calls": 2,
+    "cost": 0.00035259,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 48,
+    "tokens": 5239,
+    "tokens_in": 4142,
+    "tokens_out": 1097,
+    "truncated_outputs": 0
+  }
+}

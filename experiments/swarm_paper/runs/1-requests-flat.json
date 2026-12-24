@@ -1,0 +1,102 @@
+{
+  "admitted": 13,
+  "arm": "flat",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 40.279,
+  "sha": "a9d2f2b23dd02b06187e10cd5c75eca6d01bb44fe58c8214f495f2ae76ea0443",
+  "source": "\"\"\"Field patching utilities for requests.\"\"\"\n\nfrom __future__ import annotations\n\nimport re\nfrom typing import Any, Iterable, Iterator, Mapping\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef _has_cr_lf(s: str | None) -> bool:\n    \"\"\"Check if a string contains CR or LF characters.\"\"\"\n    if s is None:\n        return False\n    return '\\r' in s or '\\n' in s\n\n\ndef patch(\n    headers: CaseInsensitiveDict[str],\n    changes: Iterable[tuple[str, str | None]],\n) -> CaseInsensitiveDict[str]:\n    \"\"\"Extend headers with patch.\n\n    Return a new requests.structures.CaseInsensitiveDict.\n\n    Args:\n        headers: A CaseInsensitiveDict of string fields.\n        changes: A single-pass iterable of (name, value) pairs.\n\n    Returns:\n        A new CaseInsensitiveDict with patches applied.\n\n    Raises:\n        ValueError: If a name contains CR or LF, or a string value contains CR or LF.\n    \"\"\"\n    # Validate all changes first for CR/LF\n    for name, value in changes:\n        if _has_cr_lf(name):\n            raise ValueError(f\"Header name contains invalid character\")\n        if value is not None and _has_cr_lf(value):\n            raise ValueError(f\"Header value contains invalid character\")\n\n    # Make a copy of the original headers\n    result = CaseInsensitiveDict(headers._store.values())\n\n    # Track positions from original to maintain order\n    original_keys = list(result._store.keys())\n\n    # Build a mapping of lowercased keys to their current index\n    key_to_index: dict[str, int] = {k: i for i, k in enumerate(original_keys)}\n\n    # Process changes in order\n    new_items: list[tuple[str, str]] = []  # items added after original\n    modified_indices: set[int] = set()  # indices that were modified\n\n    for name, value in changes:\n        lower_name = name.lower()\n        \n        if lower_name in key_to_index:\n            idx = key_to_index[lower_name]\n            if value is None:\n                # Delete the key\n                del result._store[lower_name]\n                modified_indices.add(idx)\n            else:\n                # Update the key with new spelling and value\n                old_key, old_value = result._store[lower_name]\n                result._store[lower_name] = (name, value)\n                modified_indices.add(idx)\n        else:\n            # Add new key at the end\n            new_items.append((name, value))\n\n    # Remove deleted items from tracking\n    for idx in sorted(modified_indices, reverse=True):\n        if idx < len(original_keys):\n            del key_to_index[original_keys[idx].lower()]\n\n    # Append new items to the end\n    for name, value in new_items:\n        result._store[name.lower()] = (name, value)\n\n    return result\n",
+  "status": "paused",
+  "stop": "no_progress",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a9d2f2b23dd02b06187e10cd5c75eca6d01bb44fe58c8214f495f2ae76ea0443",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2598,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2598,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2598,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "f33a2cda9dba825528a0a37fd0c809ce0b024b4b26cfecf36ad12878fc6f4026",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "066add51f641bc7f60649e4e5050e6df24b466cbb4d5b03231b0c6d7696e42bd",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "29c3c0eb53e1fbbaec2022e9d624eccb969345821e4349f56bf4d5c1fb833228",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "a9d2f2b23dd02b06187e10cd5c75eca6d01bb44fe58c8214f495f2ae76ea0443",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 8320,
+    "calls": 13,
+    "cost": 0.00391202,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 45089,
+    "tokens_in": 33831,
+    "tokens_out": 11258,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,370 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 5,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Fractional cumulative distribution function.\n\nFunctions named as ``*_score`` return a scalar value to maximize: the higher\nthe better.\n\nFunction named as ``*_error`` or ``*_loss`` return a scalar value to minimize:\nthe lower the better.\n\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Real\n\nimport numpy as np\nfrom sklearn.utils import check_array, column_or_1d\nfrom sklearn.utils._param_validation import validate_params\n\n\n@validate_params({\"x\": [\"array-like\"]})\ndef fractional_cdf(x):\n    \"\"\"Return the fractional cumulative distribution function.\n\n    For each element x[i], p[i] equals the fraction of samples strictly\n    below x[i] plus half the fraction equal to x[i].\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input vector. Must be nonempty and contain real values.\n\n    Returns\n    -------\n    p : ndarray of shape (n,)\n        Fractional CDF values. p[i] = (# of samples < x[i]) / n\n        + 0.5 * (# of samples == x[i]) / n.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import fractional_cdf\n    >>> x = np.array([1.0, 2.0, 2.0, 3.0])\n    >>> fractional_cdf(x)\n    array([0.25, 0.75, 0.75, 1.0])\n    \"\"\"\n    x = check_array(x, ensure_1d=True, dtype=None, order=\"C\")\n    if x.size == 0:\n        raise ValueError(\"Input array must be nonempty.\")\n\n    # Work on a copy to avoid mutating input\n    x_flat = column_or_1d(x.copy())\n    n = x_flat.size\n\n    # Sort to count frequencies efficiently\n    idx_sorted = np.argsort(x_flat)\n    x_sorted = x_flat[idx_sorted]\n\n    # Compute cumulative counts of strictly less and equal\n    # Using searchsorted for O(n log n)\n    less_idx = np.searchsorted(x_sorted, x_flat, side='left')\n    equal_idx = np.searchsorted(x_sorted, x_flat, side='right') - 1\n\n    # less_idx gives number of elements < x[i] in sorted order\n    # equal_idx gives last index of elements == x[i] in sorted order\n    # For each original position i, we need counts in the whole array\n    # We can use the sorted positions to compute counts via prefix sums\n    # Simpler: for each unique value compute fraction and assign\n    # Build mapping from value to fraction using sorting approach\n\n    # Compute unique values and their counts\n    # Use np.unique with return_counts\n    uniq = np.unique(x_flat)\n    # For each unique value v, compute:\n    #   frac_less = (# < v) / n\n    #   frac_half_equal = 0.5 * (# == v) / n\n    # Then for each x[i], p[i] = frac_less(v) + frac_half_equal(v)\n    # where v = x[i]\n\n    # Get counts of each unique value\n    counts = np.bincount(np.searchsorted(uniq, x_flat, side='left'))  # not correct\n\n    # Simpler O(n log n) method:\n    # Sort x, compute prefix counts of < and = using searchsorted on sorted array\n    # For each x[i], find position in sorted array where x[i] would be inserted\n    # left gives # elements < x[i], right gives # elements <= x[i]\n    left = np.searchsorted(x_sorted, x_flat, side='left')\n    right = np.searchsorted(x_sorted, x_flat, side='right')\n\n    # left[i] = number of elements < x[i] in the whole array\n    # right[i] = number of elements <= x[i] in the whole array\n    # So # equal = right[i] - left[i]\n    # p[i] = left[i]/n + 0.5 * (right[i]-left[i])/n = (left[i] + 0.5*(right[i]-left[i]))/n\n    # = (0.5*left[i] + 0.5*right[i])/n = 0.5*(left[i] + right[i])/n\n    # But careful: left and right are counts in sorted array, which equal global counts\n    # because sorting doesn't change counts.\n    p = (left + right) * 0.5 / n\n    return p",
+  "arm": "recursive",
+  "case": "ranks",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40335,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "8888bec8b567f881d6da975a14dedf8b2eb7c3b463215bf8a514d41e92f65b50",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35029,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1432,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.69667,
+        "return": 0.0
+      },
+      "seconds": 294,
+      "selected": "repair",
+      "stage": "repair",
+      "tokens": 35029,
+      "workers": 6
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "local",
+      "signal": "api"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6206
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6206,
+      "effort": "low",
+      "examples": 0,
+      "harness": "local",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "interrupted"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "8888bec8b567f881d6da975a14dedf8b2eb7c3b463215bf8a514d41e92f65b50",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 286,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 32190,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 286,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 32190,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 281,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 28522,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 279,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 28522,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 249,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 22243,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 249,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 18927,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 248,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 15706,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 247,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 12534,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 245,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 12534,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 243,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 9354,
+      "workers": 0
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 65.891,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 13376,
+    "calls": 9,
+    "cost": 0.00190761,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 9
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3407,
+    "tokens": 33313,
+    "tokens_in": 27638,
+    "tokens_out": 5675,
+    "truncated_outputs": 1
+  }
+}

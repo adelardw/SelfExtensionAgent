@@ -1,0 +1,191 @@
+{
+  "admitted": 14,
+  "arm": "evolved",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "mind-3",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 68.052,
+  "sha": "191e75cf3426fce73c4893c2fbe74ae9c64e139dbe4fda174e4062d84d3f52be",
+  "source": "\"\"\"Field patching utilities for requests.\"\"\"\n\nfrom __future__ import annotations\n\nimport re\nfrom typing import Any, Iterable, Iterator, Mapping, TypeVar\n\nfrom .structures import CaseInsensitiveDict\n\n_VT = TypeVar(\"_VT\")\n\n\ndef _has_line_break(s: str | None) -> bool:\n    \"\"\"Check if a string contains CR or LF characters.\"\"\"\n    if s is None:\n        return False\n    return '\\r' in s or '\\n' in s\n\n\ndef patch(\n    headers: CaseInsensitiveDict[str],\n    changes: Iterable[tuple[str, str | None]],\n) -> CaseInsensitiveDict[str]:\n    \"\"\"Extend headers with patch(changes). Return a new CaseInsensitiveDict.\n\n    headers is a CaseInsensitiveDict of string fields.\n    changes is a single-pass iterable of (name, value) pairs.\n    Process in order, matching names case insensitively.\n    A None value deletes that key if present.\n    For updates keep position, use most recent spelling and preserve empty strings.\n    Re-added names move to the end.\n    Do not modify the input.\n    Reject a name containing CR or LF or a string value containing CR or LF\n    with ValueError, even on a deletion or a later overwrite.\n    \"\"\"\n    # Validate all changes first for line breaks\n    for name, value in changes:\n        if _has_line_break(name):\n            raise ValueError(f\"Header name contains CR or LF: {name!r}\")\n        if value is not None and _has_line_break(value):\n            raise ValueError(f\"Header value contains CR or LF: {value!r}\")\n\n    # Build result dict from original headers\n    result: CaseInsensitiveDict[str] = CaseInsensitiveDict(headers._store.values())\n\n    # Track which keys have been modified and their positions\n    # We need to maintain insertion order for unchanged items\n    # and append re-added items to the end\n    \n    # First pass: identify all keys that will be touched\n    touched_keys: set[str] = set()\n    for name, value in changes:\n        lower_name = name.lower()\n        if lower_name in result._store:\n            touched_keys.add(lower_name)\n        else:\n            touched_keys.add(lower_name)\n\n    # Separate into kept (unchanged) and moved (touched)\n    kept_items: list[tuple[str, tuple[str, str]]] = []\n    moved_items: list[tuple[str, tuple[str, str]]] = []\n\n    for lower_key, (cased_key, value) in result._store.items():\n        if lower_key in touched_keys:\n            moved_items.append((lower_key, (cased_key, value)))\n        else:\n            kept_items.append((lower_key, (cased_key, value)))\n\n    # Second pass: apply changes\n    final_items: list[tuple[str, tuple[str, str]]] = []\n    \n    # Add kept items first (preserving their original order)\n    for item in kept_items:\n        final_items.append(item)\n    \n    # Now process changes in order\n    for name, value in changes:\n        lower_name = name.lower()\n        \n        if value is None:\n            # Delete the key if present\n            if lower_name in result._store:\n                del result._store[lower_name]\n        else:\n            # Update or add the key\n            # Use most recent spelling\n            cased_key = name\n            \n            # Check if this key was already in touched_items (update vs re-add)\n            # If it's a re-add (not an update), it should go to the end\n            # We track by checking if we've seen this lower_name before in changes\n            pass\n        \n        # Actually, let me reconsider the logic more carefully\n        pass\n\n    # Let me rewrite this more carefully\n    pass",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "191e75cf3426fce73c4893c2fbe74ae9c64e139dbe4fda174e4062d84d3f52be",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "context_bytes": 178,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 5364,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1136,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b86ba58765f3f6aed8c6809d42ed9ea015e0757fbabe6f12fa14f0ee0d39ec0f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "possible_issues"
+      ],
+      "context_bytes": 1483,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 2984,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "25014b446e38ff427cfb4e6b18a06a85ddc332bb51255f4123ce68876e42e729",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "191e75cf3426fce73c4893c2fbe74ae9c64e139dbe4fda174e4062d84d3f52be",
+      "unique": 3
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 13,
+    "cost": 0.00479289,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 51375,
+    "tokens_in": 31530,
+    "tokens_out": 19845,
+    "truncated_outputs": 2
+  }
+}

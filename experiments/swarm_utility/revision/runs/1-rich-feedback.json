@@ -1,0 +1,287 @@
+{
+  "admitted": 10,
+  "arm": "feedback",
+  "case": "rich",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-2",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 29.942,
+  "sha": "ae1fa5cb17262e82bacede17d5381a724a5dc4c42da738b23a928f7fcefb4126",
+  "source": "\"\"\"Windows slicing for Rich Text objects.\"\"\"\n\nfrom typing import List, Union\n\nfrom .text import Text\n\n\ndef windows(\n    text: Text,\n    width: int,\n    overlap: int = 0,\n) -> List[Text]:\n    \"\"\"Return a list of Rich Text slices covering the input text.\n\n    Args:\n        text: The Rich Text object to slice.\n        width: The width of each window in characters.\n        overlap: The number of overlapping characters between windows.\n\n    Returns:\n        A list of Rich Text slices covering the input.\n\n    Raises:\n        ValueError: If width or overlap are not integers, width < 1,\n            overlap < 0, or overlap >= width.\n    \"\"\"\n    # Validate inputs\n    if isinstance(width, bool) or not isinstance(width, int):\n        raise ValueError(\"width must be an integer\")\n    if isinstance(overlap, bool) or not isinstance(overlap, int):\n        raise ValueError(\"overlap must be an integer\")\n    if width < 1:\n        raise ValueError(\"width must be >= 1\")\n    if overlap < 0:\n        raise ValueError(\"overlap must be >= 0\")\n    if overlap >= width:\n        raise ValueError(\"overlap must be < width\")\n\n    # Handle empty input\n    if len(text.plain) == 0:\n        return []\n\n    result: List[Text] = []\n    plain = text.plain\n    length = len(plain)\n    step = width - overlap\n\n    offset = 0\n    while True:\n        # Create a slice from current offset to min(offset + width, length)\n        stop = min(offset + width, length)\n        \n        # Create a new Text instance with the sliced content\n        # We need to preserve spans that fall within this window\n        sliced_text = _slice_text(text, offset, stop)\n        result.append(sliced_text)\n        \n        # Check if we've reached the end\n        if stop >= length:\n            break\n        \n        offset += step\n\n    return result\n\n\ndef _slice_text(text: Text, start: int, end: int) -> Text:\n    \"\"\"Create a sliced Text instance preserving spans.\n\n    Args:\n        text: The original Rich Text object.\n        start: Start offset (inclusive).\n        end: End offset (exclusive).\n\n    Returns:\n        A new Rich Text instance with the sliced content.\n    \"\"\"\n    plain = text.plain[start:end]\n    \n    # Collect spans that fall within this window\n    spans = []\n    for span_start, span_end, style in text._spans:\n        # Check if this span overlaps with our window\n        if span_end > start and span_start < end:\n            # Calculate the relative position within the window\n            local_start = max(0, span_start - start)\n            local_end = min(len(plain), span_end - start)\n            \n            # Only add if there's actual overlap\n            if local_end > local_start:\n                spans.append((local_start, local_end, style))\n    \n    # Create new Text with sliced content and preserved spans\n    return Text(\n        plain=plain,\n        spans=spans,\n        style=text.style,\n        justify=text.justify,\n        overflow=text.overflow,\n        no_wrap=text.no_wrap,\n        end=text.end,\n        tab_size=text.tab_size,\n    )\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "ae1fa5cb17262e82bacede17d5381a724a5dc4c42da738b23a928f7fcefb4126",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "context_bytes": 1336,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        3
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "main",
+      "tokens_available": 19918,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2315
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2315,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ebdc9bae68489c8fd8857eab6d71f0bdff294fbe82772a6c40fa4c356bd855e4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        941
+      ],
+      "kind": "dispatch",
+      "net": [
+        14
+      ],
+      "parent": "mind-1",
+      "reason": "progress",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-1",
+      "tokens_available": 18066,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 3256
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3256,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        6
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "mind-1",
+      "tokens_available": 12967,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 941
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 941,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "340de365315fa461cf54888e3f9219588f67ca40a1efbb6e18b2fa3d0b4c6a20",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2229
+      ],
+      "kind": "dispatch",
+      "net": [
+        11
+      ],
+      "parent": "mind-3",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-3",
+      "tokens_available": 12034,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-3",
+      "payload_bytes": 4544
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4544,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "1bab5d96c6a42c261cbe6e54891f368847360cfd37bbbefddd91d87fb93f05ef",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "saturated",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "ae1fa5cb17262e82bacede17d5381a724a5dc4c42da738b23a928f7fcefb4126",
+      "unique": 4
+    },
+    {
+      "budget": {
+        "accounted": 27122,
+        "auxiliary_calls": 4,
+        "auxiliary_left": 0,
+        "call_limit": 10,
+        "estimated": 0,
+        "limit": 42000,
+        "main_calls": 5,
+        "main_floor": 5,
+        "provider_bound_overruns": 0,
+        "remaining": 14878,
+        "reserved": 0
+      },
+      "checks": 5,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00260605,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 27122,
+    "tokens_in": 19605,
+    "tokens_out": 7517,
+    "truncated_outputs": 1
+  }
+}

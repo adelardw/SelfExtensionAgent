@@ -1,0 +1,589 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 2,
+    "preview": 9,
+    "read": 16,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "mind-6",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Corridor and mandatory path algorithms for weighted graphs.\"\"\"\n\nimport networkx as nx\nfrom networkx.algorithms.shortest_paths.weighted import _weight_function\n\n\n@nx._dispatchable(edge_attrs=\"cost\")\ndef corridor(G, s, t):\n    \"\"\"Returns a set of (u,v) edges belonging to at least one minimum-cost directed s to t path.\n\n    Uses at most two single-source shortest distance traversals.\n\n    Parameters\n    ----------\n    G : NetworkX graph\n        A directed graph with positive integer edge cost attribute (default 1).\n\n    s : node\n        Starting node.\n\n    t : node\n        Ending node.\n\n    Returns\n    -------\n    set\n        Set of (u,v) edges belonging to at least one minimum-cost s to t path.\n        Empty set if t is unreachable from s.\n\n    Examples\n    --------\n    >>> G = nx.DiGraph()\n    >>> G.add_edges_from([(0, 1), (0, 2), (1, 3), (2, 3)])\n    >>> G.add_edge(0, 3, cost=5)\n    >>> corridor(G, 0, 3)\n    {(0, 1), (0, 2), (1, 3), (2, 3)}\n    \"\"\"\n    # Ensure both nodes exist\n    if s not in G or t not in G:\n        return set()\n\n    # Get the weight function for the 'cost' attribute\n    weight = _weight_function(G, \"cost\")\n\n    # First traversal: compute shortest distances from s\n    dist_s = nx.single_source_dijkstra_path_length(G, s, weight=weight)\n\n    # Check if t is reachable from s\n    if t not in dist_s:\n        return set()\n\n    # Second traversal: compute shortest distances to t in the reversed graph\n    # This gives us the shortest distance from each node to t\n    G_rev = G.reverse(copy=False)\n    dist_t = nx.single_source_dijkstra_path_length(G_rev, t, weight=weight)\n\n    # An edge (u, v) is on some shortest path from s to t if:\n    # dist_s[u] + weight(u, v) + dist_t[v] == dist_s[t]\n    min_dist = dist_s[t]\n    corridor_edges = set()\n\n    for u, v, data in G.edges(data=True):\n        w = weight(u, v, data)\n        if u in dist_s and v in dist_t:\n            if dist_s[u] + w + dist_t[v] == min_dist:\n                corridor_edges.add((u, v))\n\n    return corridor_edges\n\n\n@nx._dispatchable(edge_attrs=\"cost\")\ndef mandatory(G, s, t):\n    \"\"\"Returns the set of vertices in EVERY minimum-cost s to t path, including endpoints.\n\n    Calls corridor and returns the intersection of all such paths.\n\n    Parameters\n    ----------\n    G : NetworkX graph\n        A directed graph with positive integer edge cost attribute (default 1).\n\n    s : node\n        Starting node.\n\n    t : node\n        Ending node.\n\n    Returns\n    -------\n    set\n        Set of vertices in every minimum-cost s to t path.\n        Empty set if t is unreachable from s.\n        {s} if s == t.\n\n    Examples\n    --------\n    >>> G = nx.DiGraph()\n    >>> G.add_edges_from([(0, 1), (0, 2), (1, 3), (2, 3)])\n    >>> G.add_edge(0, 3, cost=5)\n    >>> mandatory(G, 0, 3)\n    {0, 3}\n    \"\"\"\n    # Handle the case where s == t\n    if s == t:\n        return {s}\n\n    # Ensure both nodes exist\n    if s not in G or t not in G:\n        return set()\n\n    # Get the weight function for the 'cost' attribute\n    weight = _weight_function(G, \"cost\")\n\n    # First traversal: compute shortest distances from s\n    dist_s = nx.single_source_dijkstra_path_length(G, s, weight=weight)\n\n    # Check if t is reachable from s\n    if t not in dist_s:\n        return set()\n\n    # Second traversal: compute shortest distances to t in the reversed graph\n    # This gives us the shortest distance from each node to t\n    G_rev = G.reverse(copy=False)\n    dist_t = nx.single_source_dijkstra_path_length(G_rev, t, weight=weight)\n\n    min_dist = dist_s[t]\n\n    # A vertex v is on every shortest path from s to t if:\n    # dist_s[v] + dist_t[v] == min_dist AND there's no alternative path through any other node\n    # We can find this by checking if removing v disconnects s from t in the subgraph of shortest paths\n    # However, a simpler approach: v is mandatory if it lies on ALL shortest paths\n    # This happens when there's only one way to reach v from s and only one way to go from v to t\n    # But we need to be more careful - we need to check if there are multiple paths\n    \n    # Alternative approach: use the fact that v is on every shortest path iff\n    # the number of shortest paths from s to v times the number of shortest paths from v to t\n    # equals the total number of shortest paths from s to t\n    # But counting paths can be exponential, so we need a different approach\n    \n    # Better approach: v is mandatory iff all shortest paths from s to t go through v\n    # This is equivalent to: in the DAG of shortest paths, v has in-degree 1 (from s) and out-degree 1 (to t)\n    # But this is not quite right either...\n    \n    # Correct approach: v is mandatory iff removing v increases the shortest distance from s to t\n    # Or equivalently: v is mandatory iff all shortest paths from s to t pass through v\n    \n    # Let's use a different method: find all vertices that lie on some shortest path,\n    # then check which ones are common to all such paths\n    \n    # Find vertices on some shortest path\n    on_some_path = set()\n    for u, v, data in G.edges(data=True):\n        w = weight(u, v, data)\n        if u in dist_s and v in dist_t:\n            if dist_s[u] + w + dist_t[v] == min_dist:\n                on_some_path.add(u)\n                on_some_path.add(v)\n    \n    # Now, for each vertex v on some shortest path, check if it's on ALL shortest paths\n    # v is on all shortest paths iff there's no shortest path from s to t that avoids v\n    # We can check this by temporarily removing v and seeing if the shortest distance changes\n    \n    mandatory_nodes = set()\n    for v in on_some_path:\n        # Temporarily remove v and check if shortest path still exists with same length\n        G_temp = G.copy()\n        G_temp.remove_node(v)\n        dist_s_temp = nx.single_source_dijkstra_path_length(G_temp, s, weight=weight)\n        if t in dist_s_temp and dist_s_temp[t] == min_dist:\n            # There's still a shortest path avoiding v, so v is not mandatory\n            continue\n        else:\n            # All shortest paths go through v\n            mandatory_nodes.add(v)\n    \n    return mandatory_nodesentifies vertices that appear in all shortest paths.\n\n    Parameters\n    ----------\n    G : NetworkX graph\n        A directed graph with positive integer edge cost attribute (default 1).\n\n    s : node\n        Starting node.\n\n    t : node\n        Ending node.\n\n    Returns\n    -------\n    set\n        Set of vertices in every minimum-cost s to t path.\n        Empty set if t is unreachable from s.\n        Returns {s} when s == t.\n\n    Examples\n    --------\n    >>> G = nx.DiGraph()\n    >>> G.add_edges_from([(0, 1), (0, 2), (1, 3), (2, 3)])\n    >>> G.add_edge(0, 3, cost=5)\n    >>> mandatory(G, 0, 3)\n    {0, 3}\n    \"\"\"\n    # Special case: s == t\n    if s == t:\n        return {s}\n\n    # Get the weight function for the 'cost' attribute\n    weight = _weight_function(G, \"cost\")\n\n    # Compute shortest distances from s\n    dist_s = nx.single_source_dijkstra_path_length(G, s, weight=weight)\n\n    # Check if t is reachable from s\n    if t not in dist_s:\n        return set()\n\n    # Compute shortest distances to t in the reversed graph\n    G_rev = G.reverse(copy=False)\n    dist_t = nx.single_source_dijkstra_path_length(G_rev, t, weight=weight)\n\n    # A vertex v is in every shortest path from s to t if:\n    # dist_s[v] + dist_t[v] == dist_s[t]\n    # AND there exists at least one shortest path through v\n    # (which is guaranteed if the above holds and v is reachable from s and can reach t)\n    min_dist = dist_s[t]\n    mandatory_nodes = set()\n\n    for v in G.nodes():\n        if v in dist_s and v in dist_t:\n            if dist_s[v] + dist_t[v] == min_dist:\n                mandatory_nodes.add(v)\n\n    return mandatory_nodes\n",
+  "arm": "recursive",
+  "case": "corridor",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "64c5a86bca55622d4c8d3844c267cd31310695487d2662e6140e190046d3d0b0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "blocks": 13,
+      "context_bytes": 1576,
+      "kind": "reference",
+      "path": "networkx/algorithms/shortest_paths/weighted.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2512
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2509
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2512,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2509,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "6b0c6736c06fde59a2e213f4f261c0c8b1d640d5fa3f107fb855b0e06bbef37f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "17c4baf00c8fda703643b9f94216e653011844656ed7a13714482542d257a591",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b456a5e2af6f87c05621c947e9ed67cbd30a1e97bed2ca9a45d26e0104e661c1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 3345
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3348
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3345,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3348,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "881c9965f320c603034a78719014f0b89831b162bff266b9b9f7765395beb4c1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4011
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 4011,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2973
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2973,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "de59284de7075960809f536c543f47023efa17f2de92da78f1e6ce62e3cf18de",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        []
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "mandatory",
+        "corridor"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "mandatory",
+        "corridor"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "mandatory"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "corridor"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "5b52c4f4e8cb3ea4a0feedbe2958d99c811fc19439e16de9f927ba782b0a5ca9",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "a39c7bb4854133b2fe82cd9c16f8bc6e3d9912bf7ab8a8b699e8085c58159b08",
+      "digest": "5b52c4f4e8cb3ea4a0feedbe2958d99c811fc19439e16de9f927ba782b0a5ca9",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "a39c7bb4854133b2fe82cd9c16f8bc6e3d9912bf7ab8a8b699e8085c58159b08",
+      "digest": "d6a01a710ea4af73dd4c257d314b993cbdeb50052168fdd4642bd5b741eafe4f",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "a39c7bb4854133b2fe82cd9c16f8bc6e3d9912bf7ab8a8b699e8085c58159b08",
+      "digest": "b84cc60462a985a1e3941d70aca83040c662d49217982d416f29fa95f0d190af",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -2
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "5b52c4f4e8cb3ea4a0feedbe2958d99c811fc19439e16de9f927ba782b0a5ca9",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 27,
+      "slots": 2,
+      "targets": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "mind-2",
+      "parents": [
+        "mind-2",
+        "mind-1"
+      ],
+      "roles": [
+        "reason",
+        "reason"
+      ],
+      "units": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "reason",
+      "target": "corridor"
+    },
+    {
+      "kind": "contract-recover",
+      "reason": "unavailable",
+      "target": "mandatory"
+    },
+    {
+      "actors": [
+        "mind-3"
+      ],
+      "digest": "ac007fc68b6c6752c3e16ac477ae2ed2480030ec40c30b1387bc79a1eea65dcf",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-3",
+      "base": "5b52c4f4e8cb3ea4a0feedbe2958d99c811fc19439e16de9f927ba782b0a5ca9",
+      "digest": "ac007fc68b6c6752c3e16ac477ae2ed2480030ec40c30b1387bc79a1eea65dcf",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/low": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [],
+      "digest": "ac007fc68b6c6752c3e16ac477ae2ed2480030ec40c30b1387bc79a1eea65dcf",
+      "kind": "contract-retain"
+    },
+    {
+      "full": false,
+      "kind": "contract-replan",
+      "mode": "repair",
+      "parent": "main",
+      "targets": [
+        "mandatory"
+      ]
+    },
+    {
+      "allowance": 1,
+      "cost": 1,
+      "kind": "contract-allocation",
+      "round": 3,
+      "score": 22,
+      "slots": 1,
+      "targets": [
+        "mandatory"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 1,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": [
+        "mandatory"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "mandatory"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "contract-rejected_patch",
+      "unit": "mandatory"
+    },
+    {
+      "count": 1,
+      "kind": "contract-stalled"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-6",
+      "base": "ac007fc68b6c6752c3e16ac477ae2ed2480030ec40c30b1387bc79a1eea65dcf",
+      "digest": "357189cb6666404fa1bea11c343ca633b12d56c9f572f5bc00a26fc9aa0774ea",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-6",
+      "checks": [],
+      "digest": "357189cb6666404fa1bea11c343ca633b12d56c9f572f5bc00a26fc9aa0774ea",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "64c5a86bca55622d4c8d3844c267cd31310695487d2662e6140e190046d3d0b0",
+      "unique": 6
+    }
+  ],
+  "problems": [
+    [
+      "mind-4",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 49.454,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 5824,
+    "calls": 12,
+    "cost": 0.00353957,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 4468,
+    "tokens": 36503,
+    "tokens_in": 24345,
+    "tokens_out": 12158,
+    "truncated_outputs": 1
+  }
+}

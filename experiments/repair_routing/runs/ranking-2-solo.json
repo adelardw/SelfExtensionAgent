@@ -1,0 +1,43 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef concordance(y, score, w):\n    \"\"\"\n    Weighted concordance for binary ranking.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n_samples,)\n        Finite scores.\n    w : array-like of shape (n_samples,)\n        Nonnegative sample weights.\n\n    Returns\n    -------\n    float\n        Weighted fraction of positive-negative pairs where the positive ranks higher,\n        awarding half credit for equal scores.\n\n    Raises\n    ------\n    ValueError\n        If either class has zero total weight or if inputs are not finite.\n    \"\"\"\n    y, score, w = check_array(y, dtype=np.float64, ensure_2d=False), check_array(score, ensure_2d=False), check_array(w, dtype=np.float64, ensure_2d=False)\n    if not np.all(np.isfinite(y)) or not np.all(np.isfinite(score)) or not np.all(np.isfinite(w)):\n        raise ValueError(\"All inputs must be finite.\")\n\n    y_pos = y[y == 1]\n    y_neg = y[y == 0]\n    w_pos = w[y == 1]\n    w_neg = w[y == 0]\n\n    if np.sum(w_pos) == 0 or np.sum(w_neg) == 0:\n        raise ValueError(\"Either class has zero total weight.\")\n\n    pos_scores = score[y == 1]\n    neg_scores = score[y == 0]\n    pos_weights = w_pos\n    neg_weights = w_neg\n\n    # Sort positive scores in descending order and negative scores in ascending order\n    sorted_pos_idx = np.argsort(pos_scores)[::-1]\n    sorted_neg_idx = np.argsort(neg_scores)\n\n    concordant = 0.0\n    for p_idx, n_idx in zip(sorted_pos_idx, sorted_neg_idx):\n        if pos_scores[p_idx] > neg_scores[n_idx]:\n            concordant += pos_weights[p_idx] * neg_weights[n_idx]\n        elif pos_scores[p_idx] == neg_scores[n_idx]:\n            concordant += 0.5 * pos_weights[p_idx] * neg_weights[n_idx]\n\n    total_weight = np.sum(w_pos) + np.sum(w_neg)\n    return concordant / total_weight",
+  "arm": "solo",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 32.087,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 2816,
+    "calls": 4,
+    "cost": 0.00146316,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 4
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 17166,
+    "tokens_in": 10694,
+    "tokens_out": 6472,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,335 @@
+{
+  "admitted": 11,
+  "arm": "feedback",
+  "case": "height",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 24.132,
+  "sha": "7bf7dcec49f73691ffffa1ab98db745b43b4bf0bc4afc30a6ca94083e74142fb",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Predict elevation values using local spatial interpolation.\n    \n    Args:\n        X: Training coordinates (n_train, 2) - [row, col]\n        y: Training elevations (n_train,)\n        X_test: Test coordinates (n_test, 2) - [row, col]\n    \n    Returns:\n        pred: Predicted elevations (n_test,)\n    \"\"\"\n    n_train = len(X)\n    n_test = len(X_test)\n    pred = np.zeros(n_test, dtype=np.float64)\n    \n    # Extract coordinates directly - assume X is already [row, col]\n    train_coords = X\n    test_coords = X_test\n    \n    # Compute distances: shape (n_test, n_train)\n    diff = train_coords[:, None, :] - test_coords[None, :, :]\n    dists_sq = np.sum(diff ** 2, axis=2)\n    dists = np.sqrt(dists_sq)\n    \n    # Precompute Gaussian weights for all test-train pairs\n    # Shape: (n_test, n_train)\n    max_dist_per_test = np.max(dists, axis=1, keepdims=True) + 1e-10\n    normalized_dists = dists / max_dist_per_test\n    sigma = 0.1\n    weights = np.exp(-0.5 * (normalized_dists / sigma) ** 2)\n    \n    # Sum weights per test point\n    weight_sums = np.sum(weights, axis=1)\n    \n    # Weighted sum of elevations: (n_test, n_train) @ (n_train,) -> (n_test,)\n    weighted_sum = np.sum(weights * y[:, np.newaxis], axis=0)\n    \n    # Avoid division by zero\n    weight_sums = np.maximum(weight_sums, 1e-10)\n    \n    pred = weighted_sum / weight_sums\n    \n    return pred.astype(np.float64)\n\nif __name__ == \"__main__\":\n    # Quick sanity check\n    np.random.seed(42)\n    n_train = 100\n    n_test = 10\n    \n    # Create synthetic terrain grid\n    rows, cols = 100, 100\n    X = np.random.randint(0, rows, size=(n_train, 2)).astype(np.float64)\n    y = np.sin(X[:, 0] / 10) * np.cos(X[:, 1] / 10) * 100\n    \n    X_test = np.random.randint(0, rows, size=(n_test, 2)).astype(np.float64)\n    \n    pred = predict(X, y, X_test)\n    print(f\"Predictions shape: {pred.shape}\")\n    print(f\"MAE: {np.mean(np.abs(pred - y[np.argmin(np.abs(X_test[:, :2].astype(int) - X[:, :2].astype(int)), axis=1)]))}\")",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "97fae6b3825de3d6f2f84722ffec615fd1fb8165d17746999cb6722190a0db7f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2575
+      ],
+      "kind": "dispatch",
+      "net": [
+        4
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "main",
+      "tokens_available": 28000,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4035
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4035,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "d4bf3b48591f171d2492539efd807a678fc56cba6c42250cbed3063d54cb6536",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1676
+      ],
+      "kind": "dispatch",
+      "net": [
+        12
+      ],
+      "parent": "mind-1",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-1",
+      "tokens_available": 25618,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 3136
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3136,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "41735cdfa22080b59b434c1250693c8034e6af01e31c203ec7d8d0dc3f33bb57",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        8
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "mind-2",
+      "tokens_available": 23532,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1460
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1460,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "d1f63258c0e77c01e8ad9c0b14cb52e5ca211d229f35e98c0ee6f59d70f7d8ce",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1064
+      ],
+      "kind": "dispatch",
+      "net": [
+        13
+      ],
+      "parent": "mind-3",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-3",
+      "tokens_available": 22098,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-3",
+      "payload_bytes": 2524
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2524,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "9e9001d0bfecd96b7b7f0387e6c1d884c4a863084d76a201a148ab565db5d29c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        6
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "mind-4",
+      "tokens_available": 21004,
+      "workers": 1
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1460
+    },
+    {
+      "actor": "mind-5",
+      "channels": [],
+      "context_bytes": 1460,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "348a5ec0019a1858a57026ec4214c046896af4437281b8cd99cc63ffb11b7c4f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "budget",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "97fae6b3825de3d6f2f84722ffec615fd1fb8165d17746999cb6722190a0db7f",
+      "unique": 6
+    },
+    {
+      "checks": 9,
+      "contexts": {
+        "main": {
+          "archived_observations_removed": 0,
+          "archived_sources": 0,
+          "over_target_calls": 0,
+          "packet_bytes_after": 47052,
+          "packet_bytes_before": 46688,
+          "peak_packet_bytes": 7827,
+          "policy": "adaptive",
+          "prepared_calls": 7
+        }
+      },
+      "kind": "replay",
+      "sha": "97fae6b3825de3d6f2f84722ffec615fd1fb8165d17746999cb6722190a0db7f"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00212794,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 24853,
+    "tokens_in": 19734,
+    "tokens_out": 5119,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "f60bac29cf6561e6c4fda53bdd6c1f5783d21c000cf1aac3d15677520a79fb08",
+  "source": "def bin_id(p, k):\n    if not isinstance(k, int) or k <= 0:\n        raise ValueError('k must be a positive integer')\n    if not isinstance(p, float) or p != p:\n        raise ValueError('p must be finite')\n    if p < 0.0 or p > 1.0:\n        raise ValueError('p must be in [0, 1]')\n    return int(p * k)\n\ndef stats(rows):\n    total_weight = 0.0\n    weighted_prob_sum = 0.0\n    weighted_label_sum = 0.0\n    for row in rows:\n        prob, label, weight = row\n        total_weight += weight\n        weighted_prob_sum += prob * weight\n        weighted_label_sum += label * weight\n    if total_weight == 0:\n        return (0, 0, 0)\n    mean_prob = weighted_prob_sum / total_weight\n    mean_label = weighted_label_sum / total_weight\n    return (total_weight, mean_prob, mean_label)\n\ndef ece(rows, k):\n    bin_weights = [0.0] * k\n    bin_prob_sums = [0.0] * k\n    bin_label_sums = [0.0] * k\n    bin_counts = [0] * k\n    for row in rows:\n        prob, label, weight = row\n        try:\n            bin_idx = bin_id(prob, k)\n        except ValueError:\n            continue\n        bin_weights[bin_idx] += weight\n        bin_prob_sums[bin_idx] += prob * weight\n        bin_label_sums[bin_idx] += label * weight\n        bin_counts[bin_idx] += 1\n    total_error = 0.0\n    total_weight = 0.0\n    for i in range(k):\n        if bin_counts[i] == 0:\n            continue\n        avg_prob = bin_prob_sums[i] / bin_counts[i]\n        avg_label = bin_label_sums[i] / bin_counts[i]\n        diff = abs(avg_prob - avg_label)\n        total_error += diff * bin_weights[i]\n        total_weight += bin_weights[i]\n    if total_weight == 0:\n        return 0.0\n    return total_error / total_weight",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00014024,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1505
+  }
+}

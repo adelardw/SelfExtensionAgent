@@ -1,0 +1,36 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\n\ndef transform(X, Z):\n    \"\"\"\n    Transform X by subtracting training column median and dividing by IQR.\n    Z is used to compute the training statistics (median and IQR).\n    Returns transformed X and a scaling matrix for Z.\n    \"\"\"\n    # Compute median and IQR from Z\n    med = np.median(Z, axis=0)\n    q25 = np.percentile(Z, 25, method='linear', axis=0)\n    q75 = np.percentile(Z, 75, method='linear', axis=0)\n    iqr = q75 - q25\n    \n    # Handle zero IQR by using 1.0 as divisor\n    scale = np.where(iqr == 0, 1.0, iqr)\n    \n    # Transform X\n    X_transformed = (X - med) / scale\n    \n    return X_transformed, scale\n\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Classify X_test using class prototypes defined as coordinate-wise median.\n    Uses transform to normalize data, then finds nearest prototype by squared Euclidean distance.\n    On equal distances, returns smallest label.\n    \"\"\"\n    # Get unique classes and their labels\n    unique_classes = np.unique(y)\n    \n    if len(unique_classes) == 0:\n        return np.array([], dtype=int)\n    \n    # For each class, compute the prototype (coordinate-wise median of training samples)\n    prototypes = []\n    for cls in unique_classes:\n        mask = y == cls\n        class_samples = X[mask]\n        if len(class_samples) > 0:\n            prototype = np.median(class_samples, axis=0)\n        else:\n            prototype = np.zeros(X.shape[1])\n        prototypes.append(prototype)\n    \n    prototypes = np.array(prototypes)\n    \n    # Compute transformation statistics from all training data X\n    med = np.median(X, axis=0)\n    q25 = np.percentile(X, 25, method='linear', axis=0)\n    q75 = np.percentile(X, 75, method='linear', axis=0)\n    iqr = q75 - q25\n    scale = np.where(iqr == 0, 1.0, iqr)\n    \n    # Transform X_test\n    X_test_transformed = (X_test - med) / scale\n    \n    # Compute squared Euclidean distance to each prototype\n    n_prototypes = len(prototypes)\n    n_test = X_test_transformed.shape[0]\n    n_features = X_test_transformed.shape[1]\n    \n    # Reshape for broadcasting: (n_test, 1, n_features) and (1, n_prototypes, n_features)\n    dists = np.sum((X_test_transformed[:, np.newaxis, :] - prototypes[np.newaxis, :, :])**2, axis=2)\n    \n    # Find minimum distance; on ties, choose smallest label\n    min_dist = np.min(dists, axis=1)\n    pred_indices = np.argmin(dists, axis=1)\n    \n    # Handle ties by choosing smallest label\n    result = np.empty(n_test, dtype=int)\n    for i in range(n_test):\n        candidates = unique_classes[dists[i] == min_dist[i]]\n        result[i] = np.min(candidates)\n    \n    return resultng training statistics from X\n    X_test_transformed, _ = transform(X_test, X)\n    \n    # Compute squared Euclidean distance from each test sample to each prototype\n    n_test = X_test_transformed.shape[0]\n    n_prototypes = prototypes.shape[0]\n    n_features = prototypes.shape[1]\n    \n    # Reshape for broadcasting\n    X_test_t = X_test_transformed.reshape(n_test, 1, n_features)\n    prototypes_t = prototypes.reshape(1, n_prototypes, n_features)\n    \n    # Squared Euclidean distance\n    distances = np.sum((X_test_t - prototypes_t) ** 2, axis=2)\n    \n    # Find the index of minimum distance for each test sample\n    min_distances = np.min(distances, axis=1)\n    \n    # Create indices where distances are minimal\n    # For ties, we want the smallest label (which corresponds to smallest index since unique_classes is sorted)\n    result = np.empty(n_test, dtype=int)\n    \n    for i in range(n_test):\n        # Find all prototypes with minimum distance\n        min_idx = np.argmin(distances[i], axis=0)\n        # Check for ties\n        tied_indices = np.where(distances[i] == min_distances[i])[0]\n        \n        if len(tied_indices) == 1:\n            result[i] = unique_classes[tied_indices[0]]\n        else:\n            # Multiple ties - choose smallest label\n            tied_labels = unique_classes[tied_indices]\n            result[i] = tied_labels[np.argmin(tied_labels)]\n    \n    return result\n",
+  "arm": "solo",
+  "case": "penguins",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 27.55,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "calls": 9,
+    "cost": 0.00306028,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 33328,
+    "truncated_outputs": 1
+  }
+}

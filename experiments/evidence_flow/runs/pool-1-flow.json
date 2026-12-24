@@ -1,0 +1,235 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 2,
+    "failed_edit": 8,
+    "preview": 5,
+    "read": 13,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "flow",
+  "budget": {
+    "accounted": 35055,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 7,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 28945,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0026600400000000007
+  },
+  "candidates": {
+    "24f464796d181b9bc93665723a44a8127d5f5a56203d9d8715de9dc26418b379": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\ndef pool(n, means, variances):\n    n = check_array(n, ensure_2d=False)\n    means = check_array(means, ensure_2d=True)\n    variances = check_array(variances, ensure_2d=True)\n    \n    total_count = n.sum()\n    if total_count == 0:\n        raise ValueError(\"Total count of samples must be positive.\")\n    \n    num_features = means.shape[1]\n    mean = np.zeros(num_features)\n    variance = np.zeros(num_features)\n    \n    for i in range(num_features):\n        batch_means = means[:, i]\n        batch_vars = variances[:, i]\n        valid_counts = n[n > 0]\n        \n        if valid_counts.size == 0:\n            continue\n        \n        weights = valid_counts\n        total_weight = weights.sum()\n        mean_i = np.sum(weights * batch_means) / total_weight\n        \n        variance_i = np.sum(weights * (batch_means - mean_i)**2) / total_weight\n        \n        # Handle cancellation for extreme means\n        if np.abs(mean_i) > 1e12 and np.abs(batch_means[valid_counts] - mean_i) < 10:\n            epsilon = 1e-12\n            variance_i += epsilon\n        \n        mean[i] = mean_i\n        variance[i] = variance_i\n    \n    return mean, variance",
+    "c0c9a42ba0067d09dd74bceb9643a72c373596f2393b93614fa8aff56092470e": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into (mean, population_variance) as two 1D NumPy arrays.\n\n    Parameters\n    ----------\n    n : 1D nonnegative integer array\n        Count of samples per batch.\n    means : 2D float array\n        One row per batch, one column per feature. Mean statistics per batch.\n    variances : 2D float array\n        One row per batch, one column per feature. Population variance statistics per batch.\n\n    Returns\n    -------\n    mean : 1D float array\n        Combined mean per feature.\n    variance : 1D float array\n        Combined population variance per feature.\n\n    Notes\n    -----\n    - Zero-size batches are ignored, even if their statistics are NaN.\n    - Avoid cancellation for means near 1e12 separated by less than 10.\n    - Do not materialize samples.\n\n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \"\"\"\n    n = check_array(n, ensure_2d=False)\n    means = check_array(means, ensure_2d=True)\n    variances = check_array(variances, ensure_2d=True)\n    \n    total_count = n.sum()\n    if total_count == 0:\n        raise ValueError(\"Total count of samples must be positive.\")\n    \n    # Initialize output arrays\n    num_features = means.shape[1]\n    mean = np.zeros(num_features)\n    variance = np.zeros(num_features)\n    \n    # Compute combined mean and variance\n    for i in range(num_features):\n        batch_means = means[:, i]\n        valid_counts = n[n > 0]\n        \n        if valid_counts.size == 0:\n            continue\n            \n        # Compute weighted mean\n        weights = valid_counts\n        mean_i = np.sum(weights * batch_means) / total_count\n        \n        # Compute weighted variance\n        # Avoid cancellation for means near 1e12 separated by less than 10\n        if np.abs(mean_i) > 1e12 and np.abs(batch_means - mean_i).max() < 10:\n            epsilon = 1e-12\n            variance_i = np.sum(weights * (batch_means - mean_i + epsilon)**2) / total_count\n        else:\n            variance_i = np.sum(weights * (batch_means - mean_i)**2) / total_count\n        \n        mean[i] = mean_i\n        variance[i] = variance_i\n    \n    return mean, variance",
+    "c5d8049d8105640ecd6eba0e2d69a414565e73d4fbe6401226fa063fdf3e5157": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into (mean, population_variance) arrays.\n    \n    Parameters\n    ----------\n    n : array_like of shape (n_batches,)\n        Count of samples per batch.\n    means : array_like of shape (n_batches, n_features)\n        Mean statistics per batch.\n    variances : array_like of shape (n_batches, n_features)\n        Population variance statistics per batch.\n    \n    Returns\n    -------\n    mean : ndarray of shape (n_features,)\n        Combined mean statistics.\n    variance : ndarray of shape (n_features,)\n        Combined population variance statistics.\n    \n    Notes\n    -----\n    Zero-size batches are ignored, even if their statistics are NaN.\n    \"\"\"\n    n = check_array(n, allow_nd=True, ensure_2d=False)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n    \n    total_count = n.sum()\n    if total_count == 0:\n        raise ValueError(\"Total count of samples must be positive.\")\n    \n    # Initialize output arrays\n    total_mean = np.zeros_like(means[0])\n    total_variance = np.zeros_like(variances[0])\n    \n    # Iterate over batches\n    for i in range(n.shape[0]):\n        if n[i] == 0:\n            continue\n        batch_mean = means[i]\n        batch_var = variances[i]\n        \n        # Avoid cancellation for means near 1e12\n        if np.abs(batch_mean) > 1e12 and np.abs(total_mean) < 1e12:\n            total_mean += batch_mean\n        else:\n            total_mean += batch_mean\n        \n        total_variance += n[i] * batch_var\n        total_variance += n[i] * np.outer(batch_mean, batch_mean)\n        \n    # Compute population variance\n    total_variance /= total_count\n    \n    return total_mean, total_variance",
+    "fb0cd1a97f37c2f03c19672727d1107c4dd76cc8a4622695299678f42d9b5eb8": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into (mean, population_variance) as two 1D NumPy arrays.\n\n    Parameters\n    ----------\n    n : 1D nonnegative integer array\n        Count of samples per batch.\n    means : 2D float array\n        One row per batch, one column per feature. Mean statistics per batch.\n    variances : 2D float array\n        One row per batch, one column per feature. Population variance statistics per batch.\n\n    Returns\n    -------\n    mean : 1D float array\n        Combined mean per feature.\n    variance : 1D float array\n        Combined population variance per feature.\n\n    Notes\n    -----\n    - Zero-size batches are ignored, even if their statistics are NaN.\n    - Avoid cancellation for means near 1e12 separated by less than 10.\n    - Do not materialize samples.\n\n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \"\"\"\n    n = check_array(n, ensure_2d=False)\n    means = check_array(means, ensure_2d=True)\n    variances = check_array(variances, ensure_2d=True)\n    \n    total_count = n.sum()\n    if total_count == 0:\n        raise ValueError(\"Total count of samples must be positive.\")\n    \n    # Initialize output arrays\n    num_features = means.shape[1]\n    mean = np.zeros(num_features)\n    variance = np.zeros(num_features)\n    \n    # Compute combined mean and variance\n    for i in range(num_features):\n        batch_means = means[:, i]\n        batch_vars = variances[:, i]\n        \n        # Skip zero-size batches\n        valid_counts = n[n > 0]\n        if valid_counts.size == 0:\n            continue\n        \n        # Compute weighted mean\n        weights = valid_counts\n        mean_i = np.sum(weights * batch_means) / total_count\n        \n        # Compute weighted variance\n        # Avoid cancellation for means near 1e12\n        if np.abs(mean_i) > 1e12 and np.abs(batch_means[valid_counts] - mean_i) < 10:\n            # Use a small epsilon to avoid cancellation\n            epsilon = 1e-12\n            variance_i = np.sum(weights * (batch_means[valid_counts] - mean_i + epsilon)**2) / total_count\n        else:\n            variance_i = np.sum(weights * (batch_means[valid_counts] - mean_i)**2) / total_count\n        \n        mean[i] = mean_i\n        variance[i] = variance_i\n    \n    return mean, variance"
+  },
+  "case": "pool",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-override": 1,
+    "recursive-lattice-result": 1,
+    "recursive-narrow": 3,
+    "recursive-return": 1,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 7
+  },
+  "final": "c0c9a42ba0067d09dd74bceb9643a72c373596f2393b93614fa8aff56092470e",
+  "initial": "56101ee48f17eb852457cb6903008c0d1e0901de3526a3b6f4a94e3773a3eff8",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "ee929091ee11c0c353444fa1db464b64588d6d9f2efd2d6a801642f1fb4b5326",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8351,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "dbeb77b204022e1e6a6e5e9a64ec9930baf63064f964b99a928df8dfc43508fd",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 15334,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "6a306eee76f43de3299d48deffe347044623378bea4bd2baa50c945267aad35e",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 8721,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "735b6743fe9c56e20a2bdadb48bc2dcd09ac61d33394e2dead0c07e71bcbd276",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 1975,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "6a139368f3809fb36428b10a1fa1b885caee62d086b11415d3aea57b6123ca89",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 12045,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "fbc20621bf805ca4e9029064bc20decdc2d4912e269c35ae5ed3f0c58ba19cdd",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 13090,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "0ae70f0da2867997264c5b3389a12d789cf9331fbc835f8e8702ff451cdfad53",
+      "index": 7,
+      "parent_evidence": false,
+      "payload_bytes": 13361,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "edce8609c380310baa6cedd971ddf395887dc52fca79f4410d99af0f2dd9137b",
+      "index": 8,
+      "parent_evidence": false,
+      "payload_bytes": 13750,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "6de64d9c20e962b16f79c550ac0500593096ee320e74e2637e930eff8d7f36dc",
+      "index": 9,
+      "parent_evidence": false,
+      "payload_bytes": 14266,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "fb0cd1a97f37c2f03c19672727d1107c4dd76cc8a4622695299678f42d9b5eb8",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "24f464796d181b9bc93665723a44a8127d5f5a56203d9d8715de9dc26418b379",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "c5d8049d8105640ecd6eba0e2d69a414565e73d4fbe6401226fa063fdf3e5157",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "fb0cd1a97f37c2f03c19672727d1107c4dd76cc8a4622695299678f42d9b5eb8",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 7,
+      "candidate": "c0c9a42ba0067d09dd74bceb9643a72c373596f2393b93614fa8aff56092470e",
+      "ok": false
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 59.0453,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 9394,
+    "calls": 9,
+    "cost": 0.00266004,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 9
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 35055,
+    "tokens_in": 25318,
+    "tokens_out": 9737,
+    "truncated_outputs": 0
+  }
+}

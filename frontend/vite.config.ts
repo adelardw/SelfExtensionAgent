@@ -9,6 +9,7 @@ export default defineConfig({
   base: '',
   server: {
     proxy: {
+      '/run': 'http://127.0.0.1:8000',
       '/chat': 'http://127.0.0.1:8000',
       '/chats': 'http://127.0.0.1:8000',
       '/memory': 'http://127.0.0.1:8000',

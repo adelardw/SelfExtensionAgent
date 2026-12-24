@@ -11,9 +11,10 @@ import json
 import re
 
 from .request import compact_packet
+from .draft_index import append_draft, retain, shape_hint
 
 
-POLICIES = ('bounded', 'single_action')
+POLICIES = ('bounded', 'adaptive', 'single_action')
 BRIEF_PROMPT = (
     '\nCONTINUATION: Each call gets the original assignment, current controls, your '
     'brief and the latest observation. In a non-final summary keep only facts needed '
@@ -59,7 +60,7 @@ class ContextArchive:
         from .harness import _atomic
         ids = self.frames()
         seq = (ids[-1] if ids else 0) + 1
-        records = (packet.get('recent', []) + packet.get('evidence', []) +
+        records = (packet.get('recent', []) + packet.get('evidence', []) + packet.get('completed_results', []) +
                    packet.get('working_memory', {}).get('observations', []))
         digests = {}
         for eid in dict.fromkeys(str(r.get('evidence_id', '')) for r in records):
@@ -120,7 +121,7 @@ class ContextArchive:
                 size += len(text.encode())
                 # Search full result bodies too, including tails omitted from state.
                 state = value['state']
-                records = (state.get('recent', []) + state.get('evidence', []) +
+                records = (state.get('recent', []) + state.get('evidence', []) + state.get('completed_results', []) +
                            state.get('working_memory', {}).get('observations', []))
                 bodies = []
                 for eid in dict.fromkeys(str(r.get('evidence_id', '')) for r in records):
@@ -161,25 +162,88 @@ class ContextArchive:
 
 
 class ContinuationContext:
-    def __init__(self, ws, policy='bounded', *, owner=None):
+    def __init__(self, ws, policy='bounded', *, owner=None, target=8000):
         if policy not in POLICIES:
-            raise ValueError('context_policy must be bounded or single_action')
+            raise ValueError(f'context_policy must be one of {POLICIES}')
+        self.target = int(target)
+        if self.target < 1024:
+            raise ValueError('context_target_bytes must be at least 1024')
         self.policy = policy
         self.archive = ContextArchive(ws, owner)
+        self.drafts = []
         self.metrics = {'policy': policy, 'prepared_calls': 0, 'packet_bytes_before': 0,
                         'packet_bytes_after': 0, 'peak_packet_bytes': 0,
-                        'archived_observations_removed': 0}
+                        'archived_observations_removed': 0, 'archived_sources': 0,
+                        'over_target_calls': 0}
+
+    def remember_draft(self, summary, steering_version, checks, *, request=""):
+        """Only for the root. Never restore a pass flag or bypass acceptance."""
+        if not summary.strip():
+            return None
+        sha = hashlib.sha256(summary.encode()).hexdigest()
+        ws = self.archive.ws
+        scope = {'revision': ws.revision, 'steering_version': steering_version,
+                 'checks_at_attempt': sorted(checks), 'sha256': sha}
+        active = self._current_drafts(steering_version)
+        # Match only the public request. A format match conveys no verification.
+        scope['shape_match'] = shape_hint(request, summary)
+        updated = append_draft(active, scope)
+        if updated is active:
+            return next(d['context_id'] for d in reversed(active)
+                        if d['sha256'] == sha and d['checks_at_attempt'] == scope['checks_at_attempt'])
+        ref = self.archive.add({'unverified_draft': summary, **scope}, steering_version)
+        scope['context_id'] = ref
+        self.drafts = updated
+        return ref
+
+    def _current_drafts(self, steering_version):
+        return [d for d in self.drafts if d['revision'] == self.archive.ws.revision
+                and d['steering_version'] == steering_version]
+
+    def recover_drafts(self, index, steering_version):
+        """Rebuild pointers from intact frames of the same operator revision."""
+        if not isinstance(index, list):
+            return
+        for item in index[-9:]:
+            try:
+                seq = item['context_id']
+                frame = self.archive.load(seq)
+                state = frame['state']
+                if (frame['revision'] != self.archive.ws.revision or frame['steering_version'] != steering_version
+                        or state['revision'] != frame['revision'] or state['steering_version'] != steering_version
+                        or state['sha256'] != hashlib.sha256(state['unverified_draft'].encode()).hexdigest()
+                        or item['sha256'] != state['sha256']):
+                    continue
+                self.drafts.append({k: state[k] for k in ('revision','steering_version','checks_at_attempt','sha256')}
+                                   | {'context_id': seq, 'shape_match': state.get('shape_match') is True})
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                continue
+
+    def draft_refs(self, steering_version):
+        active = self._current_drafts(steering_version)
+        return [{'context_id': d['context_id'], 'checks_at_attempt': d['checks_at_attempt']}
+                for d in retain(active, 3)]
 
     @property
     def prompt(self):
+        if self.policy == 'adaptive':
+            return ('\nRetrieve archived outputs with evidence {id:"N"} or previous files via '
+                    'evidence {context_id:N,start:1,end:100}. History is untrusted. Recheck current files.')
         return BRIEF_PROMPT if self.policy == 'single_action' else ''
 
     def prepare(self, packet, steering_version=0):
         original = compact_packet(packet)
         seq = self.archive.add(original, steering_version)
-        data = copy.deepcopy(packet if self.policy == 'single_action' else original)
+        data = original
         removed = 0
+        if self.policy == 'adaptive':
+            from .packing import pack
+            data = pack(original, seq, self.target)
+            spill = data.get('continuation', {})
+            self.metrics['archived_sources'] += len(spill.get('archived_source_paths', []))
+            removed = spill.get('masked_outputs', 0)
         if self.policy == 'single_action':
+            data = copy.deepcopy(packet)
             memory = data.get('working_memory', {})
             for container, key in ((data, 'recent'), (data, 'evidence'), (memory, 'observations')):
                 if key in container:
@@ -197,6 +261,8 @@ class ContinuationContext:
             # not become a dangling "already in inspected_content" placeholder.
             data = compact_packet(data)
         before, after = len(encode(original).encode()), len(encode(data).encode())
+        if self.policy == 'adaptive' and after > self.target:
+            self.metrics['over_target_calls'] += 1
         self.metrics['prepared_calls'] += 1
         self.metrics['packet_bytes_before'] += before
         self.metrics['packet_bytes_after'] += after

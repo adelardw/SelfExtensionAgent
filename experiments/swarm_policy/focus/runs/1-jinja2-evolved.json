@@ -1,0 +1,200 @@
+{
+  "admitted": 14,
+  "arm": "evolved",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 31.642,
+  "sha": "bc54cba8f95be4604177b1ea6703d434eae6ae323381a502c8c9484a798c6ee6",
+  "source": "\"\"\"Group consecutive items by key using Jinja2 filters.\"\"\"\n\nimport typing as t\nfrom itertools import groupby\n\nfrom .utils import pass_environment, make_attrgetter\n\n\ndef _get_key(item: t.Any, attribute: t.Optional[t.Union[str, int]], default: t.Optional[t.Any], case_sensitive: bool) -> t.Any:\n    \"\"\"Extract key from item, applying default and case handling.\"\"\"\n    if attribute is None:\n        return item\n    \n    value = item\n    for part in attribute.split('.'):\n        if isinstance(part, int):\n            value = value[part] if isinstance(value, (list, tuple)) else getattr(value, part, default)\n        else:\n            value = getattr(value, part, default)\n    \n    if value is None and default is not None:\n        return default\n    \n    if not case_sensitive and isinstance(value, str):\n        return value.casefold()\n    \n    return value\n\n\n@pass_environment\ndef runs(\n    context: t.Any,\n    rows: t.Iterable[t.Any],\n    attribute: t.Optional[t.Union[str, int]] = None,\n    default: t.Optional[t.Any] = None,\n    case_sensitive: bool = False,\n) -> t.List[t.Tuple[t.Any, t.List[t.Any]]]:\n    \"\"\"Group consecutive items by a key attribute.\n    \n    Args:\n        rows: An iterable of items to group.\n        attribute: Attribute name/path to extract as key (None uses item itself).\n        default: Value to use when attribute lookup fails.\n        case_sensitive: If False, use casefold for string comparison.\n    \n    Returns:\n        List of (key, list_of_original_items) tuples for consecutive groups.\n    \"\"\"\n    env = context.environment\n    \n    # Build attribute parts for make_attrgetter\n    attr_parts = []\n    if attribute is not None:\n        if isinstance(attribute, int):\n            attr_parts = [attribute]\n        elif isinstance(attribute, str):\n            attr_parts = attribute.split('.')\n        else:\n            raise TypeError(f\"Attribute must be a string or integer, got {type(attribute).__name__}\")\n    \n    # Create key extraction function\n    def key_func(item: t.Any) -> t.Any:\n        if attribute is None:\n            return item\n        \n        value = item\n        for i, part in enumerate(attr_parts):\n            if isinstance(part, int):\n                value = value[part] if isinstance(value, (list, tuple)) else getattr(value, str(part), default)alue[part] if isinstance(value, (list, tuple)) else getattr(value, str(part), default)\n            else:\n                value = getattr(value, part, default)\n        \n        if value is None and default is not None:\n            return default\n        \n        if not case_sensitive and isinstance(value, str):\n            return value.casefold()\n        \n        return value\n    \n    # Group consecutive items\n    result = []\n    for key, group in groupby(rows, key=key_func):\n        result.append((key, list(group)))\n    \n    return result\n\n\n# Register the filter on the environment\nenv.filters['runs'] = runsy, group in _group_consecutive(rows, key_func):\n        # For case-insensitive grouping, retain the first original key\n        if not case_sensitive and isinstance(key, str):\n            result.append((key, list(group)))\n        else:\n            result.append((key, list(group)))\n    \n    return result\n\n\ndef install(env: t.Any) -> None:\n    \"\"\"Register the runs filter on the given environment.\"\"\"\n    env.filters['runs'] = runs\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "4f2956ed3114e84aa1f520dd6e408826f7799a581e168057493e4f370bff1d0f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4026,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "5c242424e0b098787499fccc2228aea348c49cb36ecf5f0e90f44f9a0f74958a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "df9923fd6ee0a98eb0207881bfb75f1d0942c4f772ed71040b761638a17e9693",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "3f55fcffe58a60a456ae244779c683395fbf3ef793ad10ae8c8153fa80433c7e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-3",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 2658,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "7df6d78fb6996ef1754abecbb1911211ce862c8aee623a76bdc419ae15b9b6b4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 2,
+      "source_actor": "mind-1"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 4165,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "92b9be3df9dbd2a8d73f77b757e52c231c2859ea273a9fce8c93f1c3d90cab14",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "4f2956ed3114e84aa1f520dd6e408826f7799a581e168057493e4f370bff1d0f",
+      "unique": 6
+    }
+  ],
+  "usage": {
+    "cached_tokens": 6464,
+    "calls": 14,
+    "cost": 0.00355303,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 38586,
+    "tokens_in": 30382,
+    "tokens_out": 8204,
+    "truncated_outputs": 0
+  }
+}

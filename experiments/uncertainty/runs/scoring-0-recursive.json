@@ -1,0 +1,223 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": "\"\"\"Log mixture metrics.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef log_mixture(x):\n    \"\"\"Compute log(0.5*exp(t) + 0.5*exp(-2*t)) for each t in x.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input values.\n\n    Returns\n    -------\n    result : ndarray of shape (n,)\n        Log mixture values.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import log_mixture\n    >>> log_mixture(np.array([0., 1.]))\n    array([0.        , 0.35544017])\n    \"\"\"\n    x = np.asarray(x)\n    \n    # Compute log(0.5*exp(t) + 0.5*exp(-2*t))\n    # Using log-sum-exp trick for numerical stability\n    # log(0.5*exp(t) + 0.5*exp(-2*t)) = log(exp(t) + exp(-2*t)) - log(2)\n    # = max(t, -2t) + log(exp(t - max(t, -2t)) + exp(-2t - max(t, -2t))) - log(2)\n    \n    # For t >= 0: max(t, -2t) = t\n    # For t < 0: max(t, -2t) = -2t\n    \n    # Split into positive and negative regions\n    pos_mask = x >= 0\n    neg_mask = ~pos_mask\n    \n    # For positive t: log(exp(t) + exp(-2t)) - log(2)\n    # Factor out exp(t): log(exp(t)*(1 + exp(-3t))) - log(2)\n    # = t + log(1 + exp(-3t)) - log(2)\n    result_pos = np.where(pos_mask, \n                         x + np.log1p(np.exp(-3 * x)) - np.log(2),\n                         0)\n    \n    # For negative t: log(exp(t) + exp(-2t)) - log(2)\n    # Factor out exp(-2t): log(exp(-2t)*(exp(3t) + 1)) - log(2)\n    # = -2t + log(1 + exp(3t)) - log(2)\n    result_neg = np.where(neg_mask,\n                          -2 * x + np.log1p(np.exp(3 * x)) - np.log(2),\n                          0)\n    \n    return result_pos + result_neg\n",
+  "arm": "recursive",
+  "case": "scoring",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 165,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 165,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40401,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "97a91b86ae1c57eaf53d536782b5d1083c3ff2f0bf6d2609613d2f2f65ea4cfe",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 33,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 20,
+      "function": "log_mixture",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "available": true,
+      "kind": "stress-test",
+      "role": "original",
+      "signals": []
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.50667,
+        "reference": 0.78333,
+        "retain": 0.2
+      },
+      "seconds": 299,
+      "selected": "reference",
+      "stage": "stress",
+      "tokens": 35743,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.63333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 299,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 35743,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 442,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 20,
+      "differences": 0,
+      "kind": "crosscheck-compare",
+      "runtime_failures": 0,
+      "verifier": "module"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "97a91b86ae1c57eaf53d536782b5d1083c3ff2f0bf6d2609613d2f2f65ea4cfe",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 294,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 34780,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/log_mixture.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 293,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 34780,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 14.637,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00074352,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 373,
+    "tokens": 7887,
+    "tokens_in": 6059,
+    "tokens_out": 1828,
+    "truncated_outputs": 0
+  }
+}

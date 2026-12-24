@@ -1,0 +1,85 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 13,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.metrics import average_precision_score, roc_auc_score\n\ndef query_metrics(y, scores, weights):\n    \"\"\"\n    Compute weighted average precision and weighted ROC AUC for a query.\n\n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        True binary labels.\n    scores : array-like of shape (n_samples,)\n        Predicted scores.\n    weights : array-like of shape (n_samples,)\n        Sample weights.\n\n    Returns\n    -------\n    tuple\n        (weighted_average_precision, weighted_roc_auc) or None if either class is absent.\n    \"\"\"\n    y_true = y\n    if np.any(y_true == 0) and np.any(y_true == 1):\n        ap = average_precision_score(y_true, scores, sample_weight=weights)\n        auc = roc_auc_score(y_true, scores, sample_weight=weights)\n        return (ap, auc)\n    return None\n\ndef macro_metrics(y, scores, weights, groups):\n    \"\"\"\n    Compute macro-averaged weighted ranking metrics across groups.\n\n    Parameters\n    ----------\n    y_true : array-like of shape (n_samples,)\n        True binary labels.\n    scores : array-like of shape (n_samples,)\n        Predicted scores.\n    weights : array-like of shape (n_samples,)\n        Sample weights.\n    groups : array-like of shape (n_samples,)\n        Group IDs for each sample.\n\n    Returns\n    -------\n    tuple\n        (mean_average_precision, mean_roc_auc, valid_group_count) or raises ValueError if no valid groups.\n\n    Raises\n    ------\n    ValueError\n        If no valid groups are present.\n    \"\"\"\n    y_true = y\n    group_metrics = []\n    group_counts = {}\n    for g in np.unique(groups):\n        mask = groups == g\n        y_masked = y_true[mask]\n        s_masked = scores[mask]\n        w_masked = weights[mask]\n        if np.any(y_masked == 0) and np.any(y_masked == 1):\n            ap, auc = query_metrics(y_masked, s_masked, w_masked)\n            if ap is not None:\n                group_metrics.append((ap, auc))\n                group_counts[g] = 1\n    if not group_metrics:\n        raise ValueError('No valid groups with both classes present.')\n    mean_ap = np.mean([m[0] for m in group_metrics])\n    mean_auc = np.mean([m[1] for m in group_metrics])\n    valid_group_count = len(group_metrics)\n    return (mean_ap, mean_auc, valid_group_count)",
+  "arm": "recursive",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "02b7e003ac2f785620d5eca8cb44a2873ac20914e4e30cb0eee652dcfd279dcc",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1516,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "actor": "interface-repair",
+      "check": "public",
+      "digest": "92584c458bc61a7cb2b620c4b4e502f02f6efe0cfbd84e8187d9c56da24ad8b0",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "contract-local",
+      "passed": true,
+      "strategy": "interface"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "92584c458bc61a7cb2b620c4b4e502f02f6efe0cfbd84e8187d9c56da24ad8b0",
+      "unique": 2
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/group_ranking.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 18.573,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3072,
+    "calls": 3,
+    "cost": 0.00075212,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 3
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 10286,
+    "tokens_in": 7165,
+    "tokens_out": 3121,
+    "truncated_outputs": 0
+  }
+}

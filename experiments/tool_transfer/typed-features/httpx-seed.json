@@ -1,0 +1,134 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value: returns seconds (int) or None for invalid/missing",
+        "examples": [
+          {
+            "expected": 1704067290,
+            "input": "Mon, 01 Jan 2024 00:01:30 GMT"
+          },
+          {
+            "expected": null,
+            "input": "invalid"
+          }
+        ],
+        "js_body": "const d = new Date(data);\nif (!d || isNaN(d.getTime())) return null;\nreturn Math.floor(d.getTime() / 1000);",
+        "name": "parse_retry_after"
+      },
+      "ok": true,
+      "output": "parse_retry_after passed 2 examples twice. Call use_tool with fresh data.",
+      "receipt": {
+        "action": "make_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "19fe0d8f7c366f4705d9b437c9225ca56f0ddd6ba615b8b602d2182502a1e04b"
+      }
+    },
+    {
+      "action": "use_tool",
+      "args": {
+        "data": "\"Mon, 01 Jan 2024 00:01:30 GMT\"",
+        "name": "parse_retry_after"
+      },
+      "ok": true,
+      "output": "null",
+      "receipt": {
+        "action": "use_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "19fe0d8f7c366f4705d9b437c9225ca56f0ddd6ba615b8b602d2182502a1e04b"
+      }
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 13, in <module>\n    assert run(503,'Mon, 01 Jan 2024 00:01:30 GMT')==60\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    }
+  ],
+  "admissions": 11,
+  "author_tools": {
+    "events": [
+      {
+        "action": "make_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "19fe0d8f7c366f4705d9b437c9225ca56f0ddd6ba615b8b602d2182502a1e04b"
+      },
+      {
+        "action": "use_tool",
+        "examples": 2,
+        "name": "parse_retry_after",
+        "reused": false,
+        "sha256": "19fe0d8f7c366f4705d9b437c9225ca56f0ddd6ba615b8b602d2182502a1e04b"
+      }
+    ],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 12.742,
+  "exported": [],
+  "label": "seed",
+  "mode": "project",
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport datetime\nimport re\nfrom typing import Optional\n\n\ndef retry_delay(response: \"httpx.Response\", now: datetime.datetime, cap: int) -> Optional[int]:\n    \"\"\"\n    Calculate the delay to wait before retrying a request.\n    \n    Returns None unless status is 429 or 503.\n    Parses Retry-After header (case insensitive) as ASCII unsigned whole seconds\n    or a valid timezone-aware HTTP date.\n    \n    Args:\n        response: The httpx.Response object\n        now: An aware datetime representing the current time\n        cap: Maximum delay in seconds (nonnegative integer)\n    \n    Returns:\n        Delay in seconds rounded up to next whole second and clamped to [0, cap],\n        or None if no retry is needed or Retry-After is invalid/missing.\n    \"\"\"\n    # Only consider 429 (Too Many Requests) and 503 (Service Unavailable)\n    if response.status_code not in (429, 503):\n        return None\n    \n    headers = response.headers\n    retry_after_header = headers.get(\"Retry-After\")\n    \n    if retry_after_header is None:\n        return None\n    \n    # Parse Retry-After header (case insensitive)\n    retry_after_lower = retry_after_header.strip().lower()\n    \n    # Check for numeric value first (unsigned whole seconds)\n    if retry_after_lower.isdigit():\n        try:\n            seconds = int(retry_after_header.strip())\n            if seconds < 0:\n                return None\n            # Round positive waits up to the next whole second\n            # Since it's already an integer from strip(), we just need to ensure it's non-negative\n            # and clamp to [0, cap]\n            return min(seconds, max(0, cap))\n        except ValueError:\n            return None\n    \n    # Try to parse as HTTP date\n    # HTTP date format: RFC 1123, RFC 850, or ANSI C\n    # Examples: \"Mon, 01 Jan 2024 00:01:30 GMT\"\n    try:\n        parsed_date = datetime.datetime.strptime(retry_after_header.strip(), \"%a, %d %b %Y %H:%M:%S %Z\")\n        # Ensure the timezone is properly set\n        if parsed_date.tzinfo is None:\n            return None\n        \n        # Calculate delay\n        delay = (parsed_date - now).total_seconds()\n        \n        # Must be positive (or zero), round up to next whole second\n        if delay <= 0:\n            return None\n        \n        # Round up to next whole second\n        import math\n        rounded_delay = math.ceil(delay)\n        \n        # Clamp to [0, cap]\n        return min(rounded_delay, max(0, cap))\n    except (ValueError, TypeError):\n        return None\n",
+  "source_hash": "ed810c9a61b574c430691f51cdc400436d1afc46aeb98e7d1c85c896dea66903",
+  "stage": 1,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00330869,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 11,
+    "tokens": 37977,
+    "tokens_in": 35961,
+    "tokens_out": 2016,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "admitted": 4,
+  "arm": "solo",
+  "case": "height",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 10.948,
+  "sha": "b590236b1783cbf854ff425b97d023305cac115abb5b8a41b983678579d5c7e1",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Predict elevation for test coordinates using local spatial information.\n    \n    Args:\n        X: float array of shape (n_train, 2) - training (row, column) coordinates\n        y: 1D array of shape (n_train,) - training elevation targets\n        X_test: float array of shape (n_test, 2) - unseen coordinates\n    \n    Returns:\n        1D NumPy array of predictions in test row order\n    \"\"\"\n    n_test = len(X_test)\n    predictions = np.zeros(n_test, dtype=np.float64)\n    \n    # Compute squared distances from each test point to all training points\n    # X: (n_train, 2), X_test: (n_test, 2)\n    # Result: (n_test, n_train) matrix of squared Euclidean distances\n    diff = X_test[:, np.newaxis, :] - X[np.newaxis, :, :]\n    dist_sq = np.sum(diff ** 2, axis=2)\n    \n    # For each test point, find the mean elevation of its 10 nearest neighbors\n    k = min(10, len(y))\n    \n    for i in range(n_test):\n        # Get distances for this test point\n        d = dist_sq[i]\n        \n        # Find indices of k nearest neighbors\n        nearest_idx = np.argsort(d)[:k]\n        \n        # Average their elevations\n        predictions[i] = np.mean(y[nearest_idx])\n    \n    return predictions.astype(np.float64)\n\nif __name__ == \"__main__\":\n    # Simple test\n    X = np.array([[0, 0], [1, 1], [2, 2]])\n    y = np.array([10.0, 20.0, 30.0])\n    X_test = np.array([[0.5, 0.5], [1.5, 1.5]])\n    result = predict(X, y, X_test)\n    print(f\"Predictions: {result}\")\n    print(f\"Shape: {result.shape}\")\n    print(f\"All finite: {np.isfinite(result).all()}\")\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00093358,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 10428,
+    "tokens_in": 9248,
+    "tokens_out": 1180,
+    "truncated_outputs": 0
+  }
+}

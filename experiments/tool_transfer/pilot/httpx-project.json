@@ -1,0 +1,91 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "code": "def parse_retry_after(value):\n    \"\"\"Parse Retry-After header value.\n    \n    Args:\n        value: Header value string\n    \n    Returns:\n        (seconds, is_date) if valid, else (None, False)\n        where seconds is non-negative integer and is_date indicates HTTP date format\n    \"\"\"\n    if value is None:\n        return (None, False)\n    \n    # Strip outer whitespace\n    value = value.strip()\n    \n    if not value:\n        return (None, False)\n    \n    # Try parsing as ASCII unsigned whole seconds first\n    try:\n        # Check if it's a pure number (no dots, no other chars)\n        if all(c.isdigit() for c in value):\n            seconds = int(value)\n            if seconds >= 0:\n                return (seconds, False)\n            return (None, False)\n    except (ValueError, TypeError):\n        pass\n    \n    # Try parsing as HTTP date\n    from datetime import datetime, timezone\n    \n    # Common HTTP date formats\n    date_formats = [\n        '%a, %d %b %Y %H:%M:%S GMT',\n        '%a, %d %b %Y %H:%M:%S %z',\n        '%a, %d %b %Y %H:%M:%S %Z',\n    ]\n    \n    dt = None\n    for fmt in date_formats:\n        try:\n            dt = datetime.strptime(value, fmt)\n            break\n        except ValueError:\n            continue\n    \n    if dt is None:\n        return (None, False)\n    \n    # Must be timezone-aware\n    if dt.tzinfo is None:\n        return (None, False)\n    \n    # Calculate difference from now\n    now = datetime.now(timezone.utc)\n    diff = dt - now\n    \n    # Round up positive differences, floor negative\n    if diff.total_seconds() > 0:\n        seconds = int(diff.total_seconds()) + 1\n    else:\n        seconds = max(0, int(diff.total_seconds()))\n    \n    return (seconds, True)\n",
+        "description": "Parse Retry-After header value to seconds or None. Handles ASCII unsigned whole seconds, timezone-aware HTTP dates, whitespace stripping, case-insensitivity. Returns (seconds, is_date) tuple.",
+        "name": "parse_retry_after",
+        "tests": "[[\"2\",\"(2,False)\"],[\" 429 \",\"(429,False)\"],[\"Mon, 01 Jan 2024 12:00:00 GMT\",\"(None,False)\"],[\"Mon, 01 Jan 2025 12:00:00 GMT\",\"(31536000,True)\"],[\"invalid\",\"(None,False)\"]]"
+      },
+      "ok": false,
+      "output": "Provide a one-line input/output description up to 128 characters",
+      "receipt": null
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "use_tool",
+      "args": {
+        "input": "\"Mon, 01 Jan 2024 12:00:00 GMT\"",
+        "name": "parse_retry_after"
+      },
+      "ok": false,
+      "output": "Use an existing project function name and input as JSON text",
+      "receipt": null
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "code": "\"\"\"Parse Retry-After header value to wait seconds.\"\"\"\nimport datetime\nimport re\nfrom typing import Optional\n\ndef parse_retry_after(value: str) -> Optional[int]:\n    \"\"\"\n    Parse a Retry-After header value.\n    \n    Args:\n        value: The header value string (may have leading/trailing whitespace)\n    \n    Returns:\n        Integer seconds if valid, None otherwise.\n        \n    Valid formats:\n    - ASCII unsigned whole number of seconds\n    - Timezone-aware HTTP date (e.g., \"Mon, 01 Jan 2024 12:00:00 GMT\")\n    \n    Invalid:\n    - Naive dates (no timezone)\n    - Malformed strings\n    - Non-ASCII digits in numeric format\n    \"\"\"\n    if not isinstance(value, str):\n        return None\n    \n    # Strip outer whitespace\n    value = value.strip()\n    if not value:\n        return None\n    \n    # Try numeric format first (ASCII unsigned whole seconds)\n    # Must be all ASCII digits only\n    if re.match(r'^[0-9]+$', value):\n        try:\n            return int(value)\n        except ValueError:\n            return None\n    \n    # Try HTTP date format\n    # RFC 7231: Sun, 06 Nov 1994 08:49:37 GMT\n    # Pattern: Day, DD Mon YYYY HH:MM:SS TZ\n    date_pattern = r'^(\\w{3}),\\s+(\\d{1,2})\\s+(\\w{3})\\s+(\\d{4})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+(GMT|UTC|[+-]\\d{4})$'\n    match = re.match(date_pattern, value, re.IGNORECASE)\n    if match:\n        day, month_str, year, hour, minute, second, tz = match.groups()\n        \n        # Map month names\n        months = {\n            'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4,\n            'may': 5, 'jun': 6, 'jul': 7, 'aug': 8,\n            'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12\n        }\n        month = months.get(month_str.lower())\n        if month is None:\n            return None\n        \n        try:\n            dt = datetime.datetime(\n                int(year), month, int(day),\n                int(hour), int(minute), int(second)\n            )\n            \n            # Handle timezone\n            if tz.upper() == 'GMT' or tz.upper() == 'UTC':\n                dt = dt.replace(tzinfo=datetime.timezone.utc)\n            else:\n                # Offset like +0530 or -0800\n                sign = 1 if tz[0] == '+' else -1\n                hours = int(tz[1:3])\n                minutes = int(tz[3:5])\n                offset = datetime.timedelta(hours=sign*hours, minutes=sign*minutes)\n                dt = dt.replace(tzinfo=datetime.timezone(offset))\n            \n            # Check if naive (shouldn't happen with our parsing but be safe)\n            if dt.tzinfo is None:\n                return None\n            \n            return int(dt.timestamp())\n            \n        except (ValueError, OverflowError):\n            return None\n    \n    return None",
+        "description": "Parse Retry-After header value to seconds (int or None). Handles ASCII unsigned whole seconds, timezone-aware HTTP date, strips whitespace, skips malformed/naive values.",
+        "name": "parse_retry_after",
+        "tests": "[[\"42\",\"42\"],[\"  123  \",\"123\"],[\"Mon, 01 Jan 2024 12:00:00 GMT\",1704110400],[\"Mon, 01 Jan 2024 12:00:00 UTC\",1704110400],[\"invalid\",\"null\"],[\"Mon, 01 Jan 2024 12:00:00\",\"null\"],[\"abc123\",\"null\"],[\"0\",\"0\"],[\"1234567890\",\"1234567890\"],[\"Tue, 15 Nov 1994 08:12:31 +0000\",754777951]]"
+      },
+      "ok": false,
+      "output": "Provide a one-line input/output description up to 128 characters",
+      "receipt": null
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    },
+    {
+      "action": "evidence",
+      "ok": true
+    }
+  ],
+  "admissions": 12,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 12.578,
+  "exported": [],
+  "label": "project",
+  "mode": "project",
+  "problems": [],
+  "public": false,
+  "source": "",
+  "source_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stage": 2,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00523837,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 60617,
+    "tokens_in": 58469,
+    "tokens_out": 2148,
+    "truncated_outputs": 0
+  }
+}

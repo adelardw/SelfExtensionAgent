@@ -1,0 +1,181 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": {
+    "solution.py": "def is_nested(string):\n    # Return True iff there exists a valid bracket subsequence that contains nesting.\n    # Equivalent to: there exist indices i < j < k < l such that\n    # string[i] = '[', string[j] = '[', string[k] = ']', string[l] = ']'\n    # and the subsequence \"[][]\" or \"[[]]\" etc is valid (i.e., the brackets can be matched).\n    # A simple sufficient and necessary condition: after removing all characters except brackets,\n    # if the string contains at least two '[' and at least two ']' and the second '[' occurs\n    # before the second-to-last ']' (i.e., there is a '[' that has a matching ']' inside it).\n    # More precisely, we need a pattern where a '[' is followed later by another '[' and later\n    # by a matching ']' for the inner '[' before the outer ']'.\n    # We'll scan for the earliest occurrence of \"[[\" and then later a \"]]\" after the inner '['.\n    # Actually we need a valid subsequence with nesting; the simplest check is:\n    # if the string contains the substring \"[[]\" or \"[]]\"? But \"[]]\" not valid subsequence?\n    # Let's implement by checking if there exists a pair of brackets that are nested.\n    # We can simulate: iterate through characters, keep a stack of unmatched '[' positions.\n    # When we see a ']', if stack size >=2, then we have nesting (the current ']' closes a bracket\n    # that is inside another unmatched '['). Return True.\n    # However, subsequence can skip characters, so we can always pick a nesting if the pattern exists.\n    # The stack method on the original string works because we can choose to ignore characters that\n    # would break nesting? Actually if we have \"[ ] [ ]\", stack never has size>=2 when seeing ']',\n    # so returns False, which matches spec (False).\n    # For \"[[]]\", stack: push '[', push '[', see ']' -> stack size 2 -> nesting detected -> True.\n    # For \"[]]]]]]][[[[[]\", scanning: first '[' push, then ']' pop -> stack size 0, later '[' pushes etc.\n    # At some point when seeing ']' with stack size >=2? Let's simulate: string = \"[]]]]]]][[[[[]\".\n    # chars: '[' push size1, ']' pop size0, then ']'s pop nothing (stack empty) -> no nesting.\n    # later '[' pushes, then ']' pops etc. Never stack size>=2 when seeing ']' because after first pop\n    # stack empty, later pushes only one before a ']'? Actually after \"]]]]]]\" we have \"]]]]]]\" then \"[[[\" then \"[]\".\n    # Sequence: after the initial \"[]\", stack empty. Then \"]]]]]]\" all ']' with empty stack -> no nesting.\n    # Then \"[[[\" pushes three '[' -> stack size 3. Then \"[]\" -> first ']' sees stack size 3 >=2 -> nesting detected?\n    # But spec says False for that input. Let's test: \"[[[\" then \"[]\" -> the subsequence \"[[]]\" exists? Yes, we can pick\n    # the first '[' from the \"[[[\" and the inner '[' and the matching ']' and the outer ']'? But we have only one ']' after the three '['.\n    # We need two ']' after the inner '['. We have only one ']' after the three '['. So cannot form nesting with two ']'.\n    # Our stack method would see stack size 3 when encountering the first ']' and return True incorrectly.\n    # So need to ensure we have at least two ']' after the inner '['.\n    # Better approach: look for pattern where there exists i<j<k<l with s[i]='[', s[j]='[', s[k]=']', s[l]=']'.\n    # We can find the first '[' and then later another '[' and then later a ']' after that second '[' and then later another ']' after that first ']'.\n    # Simpler: iterate to find first '[' at pos i, then find second '[' after i at pos j, then find first ']' after j at pos k, then find second ']' after k at pos l.\n    # If all found, return True else False.\n    # This works because we can pick those four characters as a subsequence \"[ [ ] ]\" which is valid and nested.\n    # Need to ensure that the brackets can be matched? The subsequence \"[[]]\" is valid; \"[[]]\" works.\n    # For \"[[][]]\" we have pattern: first '[' at 0, second '[' at 2? Actually \"[[][]]\" -> indices:0 '[',1 ']',2 '[',3 '[',4 ']',5 ']'.\n    # We can pick i=0, j=2, k=3, l=5? That gives \"[[ ] ]\"? Wait need j<k<l with j='[', k=']', l=']'. Choose i=0 '[', j=2 '[', k=3 ']'? but k must be ']' after j, yes at index3 is '[' not ']'. Actually string: 0 '[',1 ']',2 '[',3 '[',4 ']',5 ']'. So after j=2 '[', the next ']' is at index4. So k=4, l=5 works. So pattern exists.\n    # For \"[[]][[\" -> indices:0 '[',1 '[',2 ']',3 ']',4 '[',5 '['. We can pick i=0, j=1, k=2, l=3 -> True.\n    # For \"[][]\" -> indices:0 '[',1 ']',2 '[',3 ']'. No second '[' before a ']' after it? We have '[' at 0 and '[' at 2, but after j=2 there is no ']' before end? Actually there is ']' at 3 after j=2, so k=3, but need second ']' after k? We need l after k, but no second ']' after k because only one ']' after j. So pattern fails because need two ']' after j. Indeed spec says False.\n    # So algorithm: find first '[' i. Then find second '[' j > i. Then find first ']' k > j. Then find second ']' l > k. If all found return True else False.\n    # Edge: if there are multiple '[' and ']', this works.\n    # Implementation:\n    # i = string.find('[')\n    # if i == -1: return False\n    # j = string.find('[', i+1)\n    # if j == -1: return False\n    # k = string.find(']', j+1)\n    # if k == -1: return False\n    # l = string.find(']', k+1)\n    # if l == -1: return False\n    # return True\n    # Let's test mentally:\n    # '[[]]' -> i=0, j=1, k=2, l=3 -> True.\n    # '[]]]]]]][[[[[]' -> i=0, j? find '[' after 0? there is '[' later at position after the ]]...? string: '[]]]]]]][[[[[]' -> after index1 ']', we have ']'s then ']' then '[', so j = first '[' after i? find('[',1) will find at position after the ]]... let's say index6? then k = find(']', j+1) will find a ']' after that? there are no ']' after that because after '[', we have '[', '[', '[', ']'? Actually \" [[ [ []\" -> after '[', we have '[', '[', '[', ']'? Wait \" [[ [ []\" means three '[' then ']'? So after j (first '[' of the three), there is a ']' later (the last char). So k found. Then l = find(']', k+1) will not find another ']' after k because only one ']' after the three '['. So l == -1 -> False. Good.\n    # '[][]' -> i=0, j=2 (second '['), k=3 (']' after j), l not found -> False.\n    # '[]' -> i=0, j not found -> False.\n    # '[[][]]' -> i=0, j=2 (second '['), k=3? Actually string: 0 '[',1 ']',2 '[',3 '[',4 ']',5 ']'. j = find('[',1) -> index2. k = find(']',2+1=3) -> index4 (first ']' after j). l = find(']',4+1=5) -> index5 -> True.\n    # '[[]][[' -> i=0, j=1, k=2, l=3 -> True.\n    # Works for all given examples.\n    # Return False if any step fails.\n    i = string.find('[')\n    if i == -1:\n        return False\n    j = string.find('[', i + 1)\n    if j == -1:\n        return False\n    k = string.find(']', j + 1)\n    if k == -1:\n        return False\n    l = string.find(']', k + 1)\n    if l == -1:\n        return False\n    return True"
+  },
+  "arm": "recursive",
+  "case": "HumanEval_132",
+  "domain": "HumanEvalPlus",
+  "events": [
+    {
+      "kind": "compact-request",
+      "step": 0
+    },
+    {
+      "bytes": 371,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "kind": "compact-request",
+      "step": 1
+    },
+    {
+      "bytes": 371,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40539,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "9ea2070cd1b4da2ba302a0cc89d010a500e08cca91251f4283fc2c13a6578898",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 1,
+      "digest": "9ea2070cd1b4da2ba302a0cc89d010a500e08cca91251f4283fc2c13a6578898",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "calls": 6,
+      "costs": {
+        "challenge": {
+          "calls": 2,
+          "seconds": 48,
+          "tokens": 10397,
+          "usd": 0.0020794
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "challenge": 0.215115,
+        "return": 0.0
+      },
+      "seconds": 287,
+      "selected": "challenge",
+      "stage": "refutation",
+      "tokens": 36258,
+      "usd": 0.00548865
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "function",
+        "specification"
+      ],
+      "context_bytes": 904,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "count": 0,
+      "flags": [
+        "boundary"
+      ],
+      "kind": "refute-panel"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "9ea2070cd1b4da2ba302a0cc89d010a500e08cca91251f4283fc2c13a6578898",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 286,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35841,
+      "workers": 5
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "solution.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 286,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 35841,
+      "workers": 5
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 21.266,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 2352,
+    "calls": 3,
+    "cost": 0.00053034,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 6826,
+    "tokens_in": 4308,
+    "tokens_out": 2518
+  }
+}

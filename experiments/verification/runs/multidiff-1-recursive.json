@@ -1,0 +1,95 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nBag difference utilities.\n\nThis module provides functions for comparing two multisets (bags) of hashable keys,\nrespecting multiplicities.\n\"\"\"\nfrom __future__ import annotations\n\nfrom typing import Dict, List, Iterator, Tuple\n\nimport numpy as np\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef unmatched(left: Iterator, right: Iterator) -> Tuple[List[int], List[int]]:\n    \"\"\"\n    Compare two single-pass iterators of keys, matching the first occurrence\n    of each key on the left with its first on the right.\n\n    Parameters\n    ----------\n    left : iterator\n        An iterator of hashable keys (e.g., integers, strings, tuples, None).\n    right : iterator\n        An iterator of hashable keys.\n\n    Returns\n    -------\n    (unmatched_left_positions, unmatched_right_positions) : tuple of lists\n        Lists of zero-based positions (in the order they appear) of keys that\n        could not be matched. Positions are returned in ascending order.\n\n    Notes\n    -----\n    The algorithm runs in O(n + m) time where n and m are the lengths of the\n    left and right iterators, respectively. It uses a dictionary to store the\n    positions of unmatched right keys for each key value.\n\n    The iterators are consumed exactly once; they must be single-pass.\n    \"\"\"\n    # Collect positions of unmatched right keys\n    right_pos: Dict[object, List[int]] = {}\n    right_idx = 0\n    for key in right:\n        if key not in right_pos:\n            right_pos[key] = []\n        right_pos[key].append(right_idx)\n        right_idx += 1\n\n    # Match left keys with the earliest unmatched right key of the same value\n    left_unmatched: List[int] = []\n    left_idx = 0\n    for key in left:\n        if key in right_pos and right_pos[key]:\n            # Match with the first (smallest) position\n            right_pos[key].pop(0)\n        else:\n            left_unmatched.append(left_idx)\n        left_idx += 1\n\n    # Remaining right positions are unmatched\n    right_unmatched: List[int] = []\n    for pos_list in right_pos.values():\n        # pos_list is already in ascending order because we appended in order\n        right_unmatched.extend(pos_list)\n\n    return left_unmatched, right_unmatched",
+  "arm": "recursive",
+  "case": "multidiff",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "311165ebc3ab0aca6a35ce70e8d4f635e913ed9f455b9337f8c30d04c6b873b1",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 4,
+      "families": [
+        "fixture_iter",
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "311165ebc3ab0aca6a35ce70e8d4f635e913ed9f455b9337f8c30d04c6b873b1",
+      "unique": 1
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 2,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/bag_diff.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 17.512,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1344,
+    "calls": 2,
+    "cost": 0.00045294,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 241,
+    "tokens": 7207,
+    "tokens_in": 6307,
+    "tokens_out": 900,
+    "truncated_outputs": 0
+  }
+}

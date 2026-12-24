@@ -1,0 +1,57 @@
+{
+  "admitted": 4,
+  "arm": "evolved",
+  "case": "coast",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 7.545,
+  "sha": "c8236a9636653b96d5fd3685b757639ba96d94712cc333d4d38d718b00260bbc",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Predict land/water classification using local spatial information.\n    \n    Args:\n        X: float array of shape (n_train, 2) - training (row, column) coordinates\n        y: 1D array of shape (n_train,) - training target labels (integer codes)\n        X_test: float array of shape (n_test, 2) - test (row, column) coordinates\n    \n    Returns:\n        1D NumPy array of predictions in test row order\n    \"\"\"\n    n_test = len(X_test)\n    predictions = np.zeros(n_test, dtype=np.int64)\n    \n    # Compute distances from each test point to all training points\n    # X shape: (n_train, 2), X_test shape: (n_test, 2)\n    # Result: (n_test, n_train) matrix of Euclidean distances\n    diff = X_test[:, np.newaxis, :] - X[np.newaxis, :, :]\n    distances = np.sqrt(np.sum(diff ** 2, axis=2))\n    \n    # For each test point, find k nearest neighbors\n    # Using k=5 for robustness with spatial data\n    k = min(5, len(y))\n    \n    for i in range(n_test):\n        # Get distances for this test point\n        d = distances[i]\n        \n        # Find indices of k nearest neighbors\n        nearest_indices = np.argsort(d)[:k]\n        nearest_labels = y[nearest_indices]\n        \n        # Majority vote among k nearest neighbors\n        unique_labels, counts = np.unique(nearest_labels, return_counts=True)\n        predictions[i] = unique_labels[np.argmax(counts)]\n    \n    return predictions\n\nif __name__ == \"__main__\":\n    # Simple test\n    X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])\n    y = np.array([0, 1, 0])\n    X_test = np.array([[0.5, 0.5], [1.5, 1.5]])\n    result = predict(X, y, X_test)\n    print(f\"Test predictions: {result}\")\n    print(f\"Shape: {result.shape}, dtype: {result.dtype}\")\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "c8236a9636653b96d5fd3685b757639ba96d94712cc333d4d38d718b00260bbc",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "verify",
+      "family": "prediction",
+      "kind": "policy",
+      "support": 7
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "c8236a9636653b96d5fd3685b757639ba96d94712cc333d4d38d718b00260bbc",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00097156,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 10839,
+    "tokens_in": 9583,
+    "tokens_out": 1256,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "admitted": 6,
+  "arm": "solo",
+  "case": "urllib3",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 15.102,
+  "sha": "af744217a3f8320c9cd9d85b38ba2aa9777c2d7a182ae47750e7afa2e7cc6225",
+  "source": "\"\"\"Module for computing vary keys from HTTP headers.\"\"\"\n\nfrom typing import Optional, Tuple\n\n\ndef vary_key(request, response) -> Optional[Tuple[str, Tuple[str, ...]]]:\n    \"\"\"Compute vary key from request and response headers.\n\n    :param request: HTTPHeaderDict containing request headers\n    :param response: HTTPHeaderDict containing response headers\n    :return: Tuple of (lowercase_name, tuple_of_values) for vary fields from request,\n             or None if Vary header contains '*' (not cacheable).\n\n    Reads all Vary header lines from response, splits on commas, strips spaces and tabs,\n    ignores empty names, lowercases and deduplicates, then sorts. A field '*' anywhere\n    returns None (not cacheable). Otherwise returns a tuple of (lowercase_name,\n    tuple_of_values) for these names from request. Preserves repeated values in input\n    order. Strips only spaces/tabs around each value, does not split request values.\n    Uses an empty tuple for a missing header. Does not mutate inputs.\n    \"\"\"\n    # Get Vary header from response\n    vary_values = response.getlist(\"Vary\")\n    \n    if not vary_values:\n        # No Vary header means no vary keys\n        return ()\n    \n    # Process Vary header values\n    vary_names = set()\n    for value in vary_values:\n        # Split on commas\n        parts = value.split(\",\")\n        for part in parts:\n            # Strip spaces and tabs\n            part = part.strip(\" \\t\")\n            if not part:\n                continue\n            # Lowercase and add to set for deduplication\n            vary_names.add(part.lower())\n    \n    # Check for '*' (not cacheable)\n    if \"*\" in vary_names:\n        return None\n    \n    # Sort the vary names\n    sorted_names = sorted(vary_names)\n    \n    # Build result tuple\n    result = []\n    for name in sorted_names:\n        # Get values from request, preserving order\n        values = tuple(v.strip(\" \\t\") for v in request.getlist(name))\n        result.append((name, values))\n    \n    return tuple(result)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "checks": 2,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00185818,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 20980,
+    "tokens_in": 19108,
+    "tokens_out": 1872,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "projection.py": "def project(x):\n    \"\"\"\n    Euclidean nearest point of the probability simplex\n    (nonnegative components summing to 1) to a nonempty list of finite floats.\n    Returns a Python list.\n    \"\"\"\n    import math\n    \n    # Remove any NaN or infinite values? Not needed per spec (finite floats).\n    # Handle empty? Not needed (nonempty list).\n    \n    # Standard algorithm: sort descending, compute cumulative sum,\n    # find threshold where cumulative sum - next value <= 1 - cumulative sum.\n    # Equivalent to \"water-filling\" or \"projection onto simplex\".\n    \n    # Copy to avoid mutation\n    a = sorted(x, reverse=True)\n    n = len(a)\n    \n    # Find the largest k such that a[k] > 1/(k+1) - (sum_{i=0}^{k-1} a[i])/k? \n    # Use the standard O(n log n) algorithm:\n    #   Sort descending: a[0] >= a[1] >= ... >= a[n-1]\n    #   Find the largest index t such that a[t] > 1/(t+1) - (sum_{i=0}^{t-1} a[i])/t? \n    # Actually the known algorithm:\n    #   Let s = sum(a)\n    #   If s <= 1 and all a[i] >= 0, then the point is already in the simplex? No, need nonnegative and sum=1.\n    #   The projection onto the simplex can be computed by:\n    #       Sort descending: a[0] >= ... >= a[n-1]\n    #       Find the largest k such that a[k] > 1/(k+1) - (sum_{i=0}^{k-1} a[i])/k? \n    #   Better: use the algorithm from \"Projection onto the probability simplex\" by Duchi et al.\n    \n    # Simpler: use the \"water-filling\" method:\n    #   Let total = sum(a)\n    #   If total <= 1 and all a[i] >= 0, then we can just scale up? No, need sum=1 and nonnegative.\n    #   Actually the projection onto the simplex (nonnegative, sum=1) is:\n    #       Sort descending.\n    #       Find the largest index t such that a[t] > 1/(t+1) - (sum_{i=0}^{t-1} a[i])/t? \n    #   I recall the algorithm:\n    #       Let u = sorted(x, reverse=True)\n    #       Let cumsum = [0]\n    #       for i in range(n): cumsum.append(cumsum[-1] + u[i])\n    #       Find the largest k such that u[k] > 1/(k+1) - (cumsum[k] - u[k])/(k+1)? \n    #   Let's derive: we want to find threshold theta such that we set all values > theta to themselves minus theta, and values <= theta to 0.\n    #   The condition: sum_{i: u[i] > theta} (u[i] - theta) = 1.\n    #   Let J = {i | u[i] > theta}. Let m = |J|. Then sum_{i in J} u[i] - m*theta = 1 => theta = (sum_{i in J} u[i] - 1)/m.\n    #   Also need theta < min_{i not in J} u[i] (i.e., theta < u[m] if sorted descending).\n    #   So we can iterate m from n down to 1, compute theta_m = (sum_{i=0}^{m-1} u[i] - 1)/m, and check if theta_m < u[m] (with u[n]= -inf).\n    \n    # Implementation:\n    #   Sort descending.\n    #   Compute prefix sums.\n    #   Find the largest m (1 <= m <= n) such that (prefix[m] - 1)/m < u[m] (where u[m] is the m-th element, 0-indexed u[m-1] is the smallest in J).\n    #   Actually careful: let u[0] >= u[1] >= ... >= u[n-1].\n    #   For candidate m (size of J), let S_m = sum_{i=0}^{m-1} u[i].\n    #   Then theta_m = (S_m - 1)/m.\n    #   We need theta_m < u[m] (if m < n), and also theta_m <= u[m-1] (automatically if sorted).\n    #   Choose the largest m satisfying theta_m < u[m] (or if m=n, then no upper bound).\n    \n    # After finding m, set:\n    #   for i < m: result[i] = u[i] - theta_m\n    #   for i >= m: result[i] = 0\n    #   Then sort back to original order? The spec says project(sorted(x)) ~= sorted(project(x)), so we can return in sorted order? \n    #   But project should return a list; the order should correspond to the input order? The spec doesn't require preserving order? \n    #   However, the test uses project([0.,0.]) -> [0.5,0.5]. That's symmetric.\n    #   Usually projection onto simplex returns a vector in same order as input. But the property project(sorted(x)) ~= sorted(project(x)) suggests that if you sort input, the output sorted equals sorting the output. So we can compute on sorted and then map back? \n    #   Simpler: compute projection on sorted descending, then sort ascending? No, we need to return in the same order as input? The test doesn't specify. \n    #   Let's read the property: \"project(sorted(x)) ~= sorted(project(x)) for all nonempty real vectors.\" This means that if you sort the input, the output sorted equals sorting the output. That holds if we return the projection in the same order as input (since projection is unique). So we can compute on sorted, then unsort back to original order.\n    \n    # Steps:\n    #   1. Make a copy of x and sort descending with indices.\n    #   2. Compute prefix sums.\n    #   3. Find m (size of support) as the largest m such that (prefix[m] - 1)/m < u[m] (where u[m] is the m-th element in sorted descending, i.e., u[m] for m < n; for m=n, condition always true).\n    #   4. Compute theta = (prefix[m] - 1)/m.\n    #   5. For the first m elements (largest m), set y[i] = u[i] - theta; for the rest, set 0.\n    #   6. Map back to original order using the indices.\n    \n    # Edge cases:\n    #   If all x[i] <= 0? Then the projection is the point on the simplex closest to it, which will have some positive components and zeros. The algorithm works because sorting descending will put negatives at the end, and m will be less than n.\n    #   If sum(x) <= 1 and all x[i] >= 0? Then the projection might be x itself if sum(x)=1, or if sum(x)<1, we need to scale up? Actually the simplex requires sum=1 and nonnegative. If sum(x)<1 and all x>=0, the closest point is to scale up all components proportionally to sum to 1? No, Euclidean projection onto the simplex is not simply scaling when sum<1 because you could also set some components to zero and increase others. The algorithm handles it.\n    \n    # Let's implement carefully.\n    \n    # Sort descending with indices\n    indexed = sorted([(val, idx) for idx, val in enumerate(x)], key=lambda p: p[0], reverse=True)\n    u = [val for val, idx in indexed]\n    idx_sorted = [idx for val, idx in indexed]\n    \n    # Prefix sums\n    prefix = [0.0]\n    for val in u:\n        prefix.append(prefix[-1] + val)\n    \n    # Find largest m (1 <= m <= n) such that (prefix[m] - 1)/m < u[m] (where u[m] is the m-th element in u, i.e., u[m] for m < n; for m=n, we consider u[n] = -inf)\n    # We'll iterate m from 1 to n, but we want the largest m satisfying the condition.\n    # Actually the condition for m is: (prefix[m] - 1)/m < u[m] if m < n, and for m=n, condition is always true because there is no u[n].\n    # We'll find the largest m where the condition holds.\n    # Start from m = n down to 1, find first that satisfies? But we need the largest m that satisfies.\n    # Standard algorithm: find the largest m such that u[m] > (prefix[m] - 1)/m.\n    # Let's compute for m from 1 to n-1: check if u[m] > (prefix[m] - 1)/m.\n    # The largest m satisfying that is the support size.\n    \n    # We'll do a loop from 1 to n-1, keep track of the largest m that satisfies.\n    # For m=n, we always include all if no zero? Actually if m=n satisfies the condition? The condition for m=n is vacuously true because there is no u[n]. So m=n is always a candidate. But we need the largest m such that the threshold theta < u[m] for m < n. The algorithm typically finds the largest m where u[m] > (prefix[m] - 1)/m.\n    \n    # Let's implement as:\n    #   m = n\n    #   for i in range(n-1):  # i from 0 to n-2, corresponding to m = i+1\n    #       if u[i+1] <= (prefix[i+1] - 1)/(i+1):\n    #           m = i+1\n    #           break\n    #   Actually the standard loop:\n    #       m = n\n    #       for i in range(n-1):\n    #           if u[i+1] <= (prefix[i+1] - 1)/(i+1):\n    #               m = i+1\n    #               break\n    #   But that finds the smallest m? Let's recall correctly.\n    \n    # I'll use a known simple implementation from memory:\n    #   def project_simplex(v):\n    #       v_sorted = sorted(v, reverse=True)\n    #       cumsum = np.cumsum(v_sorted)\n    #       rho = np.where(v_sorted - (cumsum - 1)/np.arange(1, n+1) > 0)[0][-1] + 1\n    #       theta = (cumsum[rho-1] - 1)/rho\n    #       w = np.maximum(v_sorted - theta, 0)\n    #       return w\n    \n    # Let's do it step by step without numpy.\n    \n    # Compute candidate m:\n    m = n\n    for i in range(n-1):  # i from 0 to n-2, corresponding to m = i+1\n        # Check if u[i+1] <= (prefix[i+1] - 1)/(i+1)\n        if u[i+1] <= (prefix[i+1] - 1) / (i+1):\n            m = i+1\n            break\n    \n    # Now m is the size of support (number of positive components in projection).\n    # Compute theta = (prefix[m] - 1) / m\n    theta = (prefix[m] - 1) / m\n    \n    # Build projection in sorted order\n    proj_sorted = []\n    for i in range(n):\n        if i < m:\n            proj_sorted.append(u[i] - theta)\n        else:\n            proj_sorted.append(0.0)\n    \n    # Map back to original order\n    proj = [0.0] * n\n    for i in range(n):\n        proj[idx_sorted[i]] = proj_sorted[i]\n    \n    return proj"
+  },
+  "arm": "recursive",
+  "case": "simplex",
+  "domain": "science",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "145c13a956589ad77775190f21262636998137ab7111c45a861829ded5a3ec88",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "cases": 75,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 1,
+      "properties": 3,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 1,
+      "digest": "145c13a956589ad77775190f21262636998137ab7111c45a861829ded5a3ec88",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "145c13a956589ad77775190f21262636998137ab7111c45a861829ded5a3ec88",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 273,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 37079,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 272,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 33449,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 261,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 27007,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 260,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 22153,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 258,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 17386,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 257,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 11704,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.79,
+        "recover": 0.61,
+        "switch": 0.72
+      },
+      "seconds": 229,
+      "selected": "experiment",
+      "stage": "turn",
+      "tokens": 3330,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.79,
+        "recover": 0.61,
+        "switch": 0.72
+      },
+      "seconds": 226,
+      "selected": "experiment",
+      "stage": "turn",
+      "tokens": 0,
+      "workers": 1
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 81.949,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 14768,
+    "calls": 8,
+    "cost": 0.00264522,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 44372,
+    "tokens_in": 37178,
+    "tokens_out": 7194
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "admitted": 4,
+  "arm": "adaptive",
+  "case": "penguins",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 9.298,
+  "sha": "51203c92f6c05d152aaa8656082d8fcb271125960f52699c8a2cd09655f9952d",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Classify penguin species using normalized k-nearest neighbors.\n    \n    Args:\n        X: Training features (n_samples, n_features) float matrix\n        y: Training labels (n_samples,) int array\n        X_test: Test features (m_samples, n_features) float matrix\n    \n    Returns:\n        pred: Predicted labels (m_samples,) int array\n    \"\"\"\n    # Compute mean and std from training data for normalization\n    mean = np.mean(X, axis=0)\n    std = np.std(X, axis=0)\n    \n    # Avoid division by zero\n    std[std == 0] = 1.0\n    \n    # Normalize both training and test data\n    X_norm = (X - mean) / std\n    X_test_norm = (X_test - mean) / std\n    \n    # Get unique labels and their indices\n    unique_labels = np.unique(y)\n    label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n    idx_to_label = {idx: label for idx, label in enumerate(unique_labels)}\n    \n    # Convert y to indices\n    y_idx = np.array([label_to_idx[label] for label in y])\n    \n    # Number of features\n    n_features = X.shape[1]\n    \n    # Number of test samples\n    n_test = X_test.shape[0]\n    \n    # Initialize predictions\n    pred = np.zeros(n_test, dtype=np.int64)\n    \n    # For each test sample, find k nearest neighbors\n    k = min(5, len(y))  # Use up to 5 neighbors or all if fewer\n    \n    for i in range(n_test):\n        # Compute distances to all training samples\n        diff = X_test_norm[i] - X_norm\n        dists = np.sqrt(np.sum(diff ** 2, axis=1))\n        \n        # Get indices of k nearest neighbors\n        nearest_indices = np.argsort(dists)[:k]\n        \n        # Get labels of nearest neighbors\n        nearest_labels = y_idx[nearest_indices]\n        \n        # Majority vote\n        counts = np.bincount(nearest_labels, minlength=len(unique_labels))\n        winner_idx = np.argmax(counts)\n        \n        pred[i] = idx_to_label[winner_idx]\n    \n    return pred\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "51203c92f6c05d152aaa8656082d8fcb271125960f52699c8a2cd09655f9952d",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "51203c92f6c05d152aaa8656082d8fcb271125960f52699c8a2cd09655f9952d",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00089684,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 10788,
+    "tokens_in": 9583,
+    "tokens_out": 1205,
+    "truncated_outputs": 0
+  }
+}

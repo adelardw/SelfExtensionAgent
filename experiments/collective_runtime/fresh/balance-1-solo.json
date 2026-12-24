@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Tile weights for sample weights.\n\nProvides :func:`tile_weights` which assigns equal total weight to each distinct\nvalue in the input vector, split equally among its occurrences, so that the\nweights sum to 1.\n\nReferences\n----------\n.. [1] sklearn/metrics/_ranking.py\n\"\"\"\nfrom typing import Union\n\nimport numpy as np\n\n\ndef tile_weights(x: Union[np.ndarray, list, tuple]) -> np.ndarray:\n    \"\"\"Return sample weights that give each distinct value equal total weight,\n    split equally among its occurrences.\n\n    Weights sum to 1 and preserve input order.\n\n    Parameters\n    ----------\n    x : array-like, shape (n_samples,)\n        Nonempty real vector.\n\n    Returns\n    -------\n    w : ndarray, shape (n_samples,)\n        NumPy vector of sample weights that sum to 1.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import tile_weights\n    >>> tile_weights(np.array([3., 7., 3.]))\n    array([0.25, 0.5 , 0.25])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    # Find unique values and their counts\n    unique_vals, counts = np.unique(x, return_counts=True)\n\n    # Total weight per unique value = 1 / number of unique values\n    total_per_unique = 1.0 / len(unique_vals)\n\n    # Build weights array by mapping each element to its per-unique weight\n    # Using searchsorted on unique values to find indices\n    weights = np.empty_like(x, dtype=float)\n    for val, cnt in zip(unique_vals, counts):\n        idx = np.where(x == val)[0]\n        weights[idx] = total_per_unique / cnt\n\n    # Ensure numerical stability and sum to 1 (should already be exact)\n    weights /= weights.sum()\n    return weights",
+  "arm": "solo",
+  "case": "balance",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 11.476,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2112,
+    "calls": 2,
+    "cost": 0.00022629,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 14,
+    "tokens": 4478,
+    "tokens_in": 3893,
+    "tokens_out": 585,
+    "truncated_outputs": 0
+  }
+}

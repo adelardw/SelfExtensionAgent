@@ -1,0 +1,117 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1"
+  ],
+  "answer": "\"\"\"Trimmed residuals preprocessing.\"\"\"\n\nfrom numbers import Real\n\nimport numpy as np\n\n\ndef trimmed_residuals(x):\n    \"\"\"Compute trimmed residuals by trimming floor(n/4) observations from each end.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input data. Must be a nonempty 1D array of real values.\n\n    Returns\n    -------\n    y : ndarray of shape (n,)\n        Trimmed residuals computed on the original values. Each element is\n        (original_value - mean_of_retained) / std_of_retained, where std is\n        the population standard deviation. If std is zero, returns all zeros.\n\n    Notes\n    -----\n    The trimming removes exactly floor(n/4) observations from each end after\n    sorting, even when there are ties. The transformation is applied to the\n    original (unsorted) values using statistics computed only from the\n    retained values.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing import trimmed_residuals\n    >>> x = np.array([1.0, 2.0, 3.0, 4.0, 5.0])\n    >>> trimmed_residuals(x)\n    array([-1.41421356, -0.70710678, 0., 0.70710678, 1.41421356])\n    \"\"\"\n    n = len(x)\n    if n == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    # Convert to float array for computation\n    x_float = np.asarray(x, dtype=np.float64)\n\n    # Number of observations to trim from each end\n    trim_count = n // 4\n\n    # Get sorted indices to identify which values are retained\n    sorted_indices = np.argsort(x_float)\n    sorted_values = x_float[sorted_indices]\n\n    # Determine the range of retained values (after trimming)\n    start_idx = trim_count\n    end_idx = n - trim_count\n\n    # Extract retained values\n    retained_values = sorted_values[start_idx:end_idx]\n\n    # Compute mean and population std of retained values\n    retained_mean = np.mean(retained_values)\n    retained_std = np.std(retained_values, ddof=0)  # Population std\n\n    # Handle zero std case\n    if retained_std == 0:\n        return np.zeros_like(x_float, dtype=np.float64)\n\n    # Compute residuals on original values\n    residuals = (x_float - retained_mean) / retained_std\n\n    return residuals\n",
+  "arm": "recursive",
+  "case": "robust",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "8dd3f6536ccd8be81dbb67d566d846eea97fe10e1502b13a7fca7c9086fd6371",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "trimmed_residuals",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 832,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "control",
+      "role": "verify"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "8dd3f6536ccd8be81dbb67d566d846eea97fe10e1502b13a7fca7c9086fd6371",
+      "unique": 1
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/trimmed_residuals.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 6.278,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 320,
+    "calls": 1,
+    "cost": 8.333e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 802,
+    "tokens_in": 355,
+    "tokens_out": 447,
+    "truncated_outputs": 0
+  }
+}

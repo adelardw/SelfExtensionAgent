@@ -1,0 +1,123 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 12814,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 3,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 51186,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00108556
+  },
+  "candidates": {
+    "1f35875dec88f558cf264f4514fb7e0ca7dab631894fd2694c1ca24b8172fc2e": "import numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into combined (mean, population variance) for each feature.\n\n    Parameters\n    ----------\n    n : 1D array-like of shape (n_batches,)\n        Count of samples per batch.\n    means : 2D array-like of shape (n_batches, n_features)\n        Mean statistics per batch and feature.\n    variances : 2D array-like of shape (n_batches, n_features)\n        Population variance statistics per batch and feature.\n\n    Returns\n    -------\n    mean : 1D array of shape (n_features,)\n        Combined mean for each feature.\n    variance : 1D array of shape (n_features,)\n        Combined population variance for each feature.\n\n    Notes\n    -----\n    Zero-size batches are ignored, even if their statistics are NaN.\n    Avoid cancellation for means near 1e12 separated by less than 10.\n    No individual samples are materialized.\n    \"\"\"\n    n = np.asarray(n, dtype=np.float64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n\n    # Check for zero total count\n    total_count = np.sum(n)\n    if total_count == 0:\n        raise ValueError(\"Total count of samples is zero.\")\n\n    # Initialize output arrays\n    mean = np.zeros_like(means[0], dtype=np.float64)\n    variance = np.zeros_like(means[0], dtype=np.float64)\n\n    # Iterate over each feature\n    for feature in range(means.shape[1]):\n        # Extract means and variances for the current feature\n        batch_means = means[:, feature]\n        batch_variances = variances[:, feature]\n\n        # Filter out zero-size batches (n=0)\n        valid_indices = n > 0\n        if not np.any(valid_indices):\n            continue  # All batches are zero-size; skip feature\n\n        # Compute weighted mean\n        weighted_sum = np.sum(n[valid_indices] * batch_means[valid_indices])\n        weighted_count = np.sum(n[valid_indices])\n        mean[feature] = weighted_sum / weighted_count\n\n        # Compute weighted variance\n        # Avoid cancellation for means near 1e12\n        if np.abs(weighted_sum) > 1e12 and np.abs(weighted_count) < 1e12:\n            epsilon = 1e-12\n            mean[feature] = np.clip(mean[feature], -epsilon, epsilon)\n            weighted_sum = np.clip(weighted_sum, -epsilon, epsilon)\n\n        # Compute weighted sum of squared deviations\n        sum_sq_dev = np.sum(n[valid_indices] * (batch_means[valid_indices] - mean[feature]) ** 2)\n        variance[feature] = sum_sq_dev / (weighted_count - np.sum(n[valid_indices] == 0))\n\n    return mean, variance"
+  },
+  "case": "pool",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "marginal": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 3
+  },
+  "final": "1f35875dec88f558cf264f4514fb7e0ca7dab631894fd2694c1ca24b8172fc2e",
+  "initial": "56101ee48f17eb852457cb6903008c0d1e0901de3526a3b6f4a94e3773a3eff8",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "60e6fdd4deccf1f608c3f87e9da588459a73fb7d31a09bfb67d37bf2ec66dd25",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7914,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "cb92935dceaaf524b55b7a515e92a4b9c672fd45fa35bd57e0bbb66aa281fbf3",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14897,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "98b543a7258c02a6beeea9ed944fa074adfe2e9a0671f2019c35d1b36101dff3",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 12654,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "1f35875dec88f558cf264f4514fb7e0ca7dab631894fd2694c1ca24b8172fc2e",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "1f35875dec88f558cf264f4514fb7e0ca7dab631894fd2694c1ca24b8172fc2e",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 19.0747,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 2176,
+    "calls": 3,
+    "cost": 0.00108556,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 3
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 12814,
+    "tokens_in": 8920,
+    "tokens_out": 3894,
+    "truncated_outputs": 1
+  }
+}

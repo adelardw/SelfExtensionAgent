@@ -1,0 +1,140 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode signed integer x using Zigzag then unsigned LEB128.\"\"\"\n    # Zigzag: map signed to unsigned\n    zigzag = (x << 1) ^ (x >> 63)\n    return _encode_unsigned_leb128(zigzag)\n\ndef decode(b):\n    \"\"\"Decode bytes from unsigned LEB128, then apply inverse Zigzag.\"\"\"\n    value = 0\n    shift = 0\n    for byte in b:\n        value |= (byte & 0x7F) << shift\n        if (byte & 0x80) == 0:\n            break\n        shift += 7\n    # Inverse Zigzag: recover signed from unsigned\n    return (value >> 1) ^ -(value & 1)\n\ndef _encode_unsigned_leb128(n):\n    \"\"\"Encode unsigned integer n as LEB128 bytes (little-endian group first).\"\"\"\n    if n == 0:\n        return bytes([0])\n    result = []\n    while True:\n        byte = n & 0x7F\n        n >>= 7\n        if n != 0:\n            byte |= 0x80\n        result.append(byte)\n        if n == 0:\n            break\n    return bytes(result)\n",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs):\n    \"\"\"Concatenate encoded integers to bytes.\"\"\"\n    result = b''\n    for x in xs:\n        result += encode(x)\n    return result\n\ndef parse(b):\n    \"\"\"Decode bytes to list of integers. Incomplete trailing varint raises ValueError.\"\"\"\n    result = []\n    i = 0\n    while i < len(b):\n        byte = b[i]\n        value = byte & 0x7F\n        i += 1\n        if (byte & 0x80) == 0:\n            # Complete varint\n            result.append((value >> 1) ^ -(value & 1))\n        else:\n            shift = 7\n            while i < len(b):\n                byte = b[i]\n                value |= (byte & 0x7F) << shift\n                i += 1\n                shift += 7\n                if (byte & 0x80) == 0:\n                    result.append((value >> 1) ^ -(value & 1))\n                    break\n            else:\n                raise ValueError(\"Incomplete trailing varint\")\n    return result\n"
+  },
+  "arm": "recursive",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.66769,
+        "subswarm": 0.71538
+      },
+      "seconds": 306,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 39762,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.66304,
+        "subswarm": 0.70607
+      },
+      "seconds": 304,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 36515,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "8c73e9fb3ff76d303eb75ca574d2ccc9e8500a916e0c92af7987e13f1dffa07a",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "cases": 50,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 2,
+      "properties": 2,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "8c73e9fb3ff76d303eb75ca574d2ccc9e8500a916e0c92af7987e13f1dffa07a",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.65621,
+        "subswarm": 0.69242
+      },
+      "seconds": 302,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 32608,
+      "workers": 6
+    },
+    {
+      "actor": "live",
+      "cases": 50,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 2,
+      "properties": 2,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 299,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 28362,
+      "workers": 5
+    }
+  ],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [],
+  "public": true,
+  "seconds": 9.803,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 2816,
+    "calls": 5,
+    "cost": 0.0015494,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 18115,
+    "tokens_in": 17276,
+    "tokens_out": 839
+  }
+}

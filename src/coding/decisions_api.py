@@ -81,7 +81,7 @@ class DecisionsClient:
         async with httpx.AsyncClient(timeout=float(self.config.get('timeout_seconds',8))) as client:
             if self.metadata is None: await self.prepare(client)
             from .budget import budget_for
-            with budget_for(self).reserve(len(encoded.encode())+1024) as reservation:
+            with budget_for(self).reserve(len(encoded.encode())+1024, usd=reserve) as reservation:
                 if self.on_event:
                     self.on_event('request',{'messages':[{'role':'user','content':encoded}],
                         'receipt':{'decision_model':self.name,'questions':list(questions),'input_utf8_bytes':len(encoded.encode())}})

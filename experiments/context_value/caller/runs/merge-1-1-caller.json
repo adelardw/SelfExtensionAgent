@@ -1,0 +1,46 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "import urllib.parse\nfrom ._types import QueryParamTypes\nfrom ._urlparse import urlparse\nfrom ._utils import primitive_value_to_str\n\ndef merge_query(query, params):\n    \"\"\"\n    Merge `params` into `query` (a QueryParams instance) and return a new QueryParams.\n    `params` can be a dict of primitive values or lists of primitives,\n    a raw query string, or None.\n    \"\"\"\n    if params is None:\n        # No updates; return a copy of query\n        return query._copy()\n\n    # Normalize params to a list of (key, value) pairs respecting ordering\n    # and duplicates.\n    pairs = []\n    if isinstance(params, str):\n        # Parse raw query string preserving order and duplicates\n        # parse_qsl with keep_blank_values=True gives list of (key, value)\n        parsed = urllib.parse.parse_qsl(params, keep_blank_values=True)\n        # Convert each value using primitive_value_to_str to match QueryParams behavior\n        pairs = [(k, primitive_value_to_str(v)) for k, v in parsed]\n    elif isinstance(params, dict):\n        # dict may contain primitive values or lists\n        for k, v in params.items():\n            if isinstance(v, list):\n                # list of primitives; each element converted\n                for item in v:\n                    pairs.append((k, primitive_value_to_str(item)))\n            else:\n                # single primitive\n                pairs.append((k, primitive_value_to_str(v)))\n    else:\n        # Assume it's already a QueryParams or similar; fallback to items\n        # but per spec params is QueryParamTypes, so dict/list/str\n        raise TypeError(f'Unsupported params type: {type(params)}')\n\n    # Build new multi-dict from query's internal _dict (which stores multi-values)\n    # QueryParams._dict maps key -> list of values (in order).\n    # We need to replace all occurrences of keys present in pairs with the new values.\n    # According to HTTPX ordering, the new values should appear after existing ones?\n    # The merge semantics: replace all values of updated keys using HTTPX ordering,\n    # duplicates and primitive conversions.\n    # Simpler: start with query's items, then for each pair in pairs, add it at the end\n    # but replace any existing entries for that key.\n    # QueryParams uses _dict where each key maps to list of values in order.\n    # We'll construct new _dict.\n    new_dict = dict(query._dict)  # copy\n    for k, v in pairs:\n        # replace list for key k with [v]\n        new_dict[k] = [v]\n    # However duplicates from pairs should be kept in order.\n    # The above replaces all previous values for that key with a single list containing only the last pair?\n    # Need to collect all pairs for same key in order and replace.\n    # Let's collect pairs per key preserving order.\n    from collections import OrderedDict\n    key_pairs = OrderedDict()\n    for k, v in pairs:\n        if k in key_pairs:\n            key_pairs[k].append(v)\n        else:\n            key_pairs[k] = [v]\n    # Now replace\n    new_dict = {}\n    for k, vals in key_pairs.items():\n        new_dict[k] = vals\n    # Add keys from query that are not in key_pairs\n    for k, vals in query._dict.items():\n        if k not in key_pairs:\n            new_dict[k] = vals\n    # Create new QueryParams instance\n    # QueryParams constructor expects _dict\n    from httpx._urls import QueryParams\n    return QueryParams(new_dict)\n",
+  "cost": 0.00016884,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 396,
+    "caller": true,
+    "kind": "experiment-read"
+  },
+  "seconds": 8.57,
+  "sent": false,
+  "tokens": 1653,
+  "trace": [
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1455,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "86a7607620bcf817b02d6e5b46db40cab534a364c8760b99a295f312b0ef72e3",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

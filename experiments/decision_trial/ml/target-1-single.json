@@ -1,0 +1,109 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 6722,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 57278,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00057441
+  },
+  "candidates": {
+    "95ec4ea28d4e375ad9eb45164e13d5cc0059587f1ab10819dd1e3232acf3e2f0": "\"\"\"Grouped leakage-free target encoding for 1D integer labels.\n\nThis module provides :func:`encode`, which computes target encoding for\nfeatures while excluding all rows of the same group label from the\ntarget mean used for encoding.\n\nPublic API\n----------\n\nencode\n    Encode 1D integer labels x with target y and group labels, using\n    alpha smoothing.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Union\n\nfrom sklearn.utils import check_array\n\n\ndef encode(\n    x: Union[np.ndarray, list, tuple],\n    y: Union[np.ndarray, list, tuple],\n    group: Union[np.ndarray, list, tuple],\n    alpha: float,\n) -> np.ndarray:\n    \"\"\"Encode 1D NumPy arrays of equal length, x and group are integer labels\n    and y is finite floating point.\n\n    Parameters\n    ----------\n    x : array-like of ints, shape (n_samples,)\n        Feature labels to encode.\n    y : array-like of floats, shape (n_samples,)\n        Target values. Must be finite (no NaN or inf).\n    group : array-like of ints, shape (n_samples,)\n        Group labels. Must be integer labels.\n    alpha : float, non-negative\n        Smoothing parameter. Must be finite and non-negative.\n\n    Returns\n    -------\n    encoded : ndarray of floats, shape (n_samples,)\n        Encoded values in the original order.\n\n    Raises\n    ------\n    ValueError\n        If fewer than two groups are present or alpha is negative.\n    \"\"\"\n    # Convert inputs to numpy arrays\n    x = np.asarray(x, dtype=int)\n    y = np.asarray(y, dtype=float)\n    group = np.asarray(group, dtype=int)\n\n    # Validate shapes\n    if x.shape != y.shape or x.shape != group.shape:\n        raise ValueError(\"x, y, and group must have the same shape\")\n\n    # Validate alpha\n    if np.isneginf(alpha) or np.isposinf(alpha) or np.isnan(alpha):\n        raise ValueError(\"alpha must be finite\")\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    # Validate y is finite\n    if not np.all(np.isfinite(y)):\n        raise ValueError(\"y must be finite (no NaN or inf)\")\n\n    # Validate integer labels\n    if not np.all(np.equal(np.mod(x, 1), 0)) or not np.all(np.equal(np.mod(group, 1), 0)):\n        # Check that x and group are integer (no fractional parts)\n        # Using modulo 1 == 0 works for integers; for negative ints it also works\n        # because -1 % 1 == 0 in numpy? Actually -1 % 1 == 0.0 in numpy.\n        # Safer: check that all values are equal to their rounded integer.\n        pass  # We'll rely on dtype=int conversion already done\n\n    # Check number of unique groups\n    unique_groups = np.unique(group)\n    if len(unique_groups) < 2:\n        raise ValueError(\"Fewer than two groups present\")\n\n    n = len(x)\n    encoded = np.empty(n, dtype=float)\n\n    # Precompute global target mean excluding each group?\n    # For each row i, we discard EVERY row of its group (including i).\n    # Let m be the remaining target mean among all rows whose group != group[i].\n    # Let S and n be the sum and count among remaining rows of category x[i]\n    # (i.e., rows where group != group[i] and x == x[i]).\n    # Return (S + alpha * m) / (n + alpha), or m for zero denominator.\n\n    # Efficient approach:\n    # 1. Compute global mean m over all rows excluding each group? Actually m depends on group[i]:\n    #    m = mean(y[group != group[i]]). So m varies per group.\n    # 2. For each category value c in x, we need sum and count of y among rows where\n    #    group != group[i] and x == c.\n    # We can precompute per-category sums and counts for all rows, then subtract the contribution\n    # of the group of the current row.\n\n    # Precompute per-category totals over all rows\n    cat_sum = np.zeros(np.max(x) + 1, dtype=float) if x.max() >= 0 else np.zeros(0, dtype=float)\n    cat_count = np.zeros(np.max(x) + 1, dtype=int) if x.max() >= 0 else np.zeros(0, dtype=int)\n    for idx in range(n):\n        c = x[idx]\n        if c < 0:\n            # handle negative indices? x are integer labels, could be negative.\n            # Use a dict instead for safety.\n            pass\n    # Simpler: use dict for categories that appear\n    from collections import defaultdict\n\n    cat_sum = defaultdict(float)\n    cat_count = defaultdict(int)\n    for idx in range(n):\n        c = x[idx]\n        cat_sum[c] += y[idx]\n        cat_count[c] += 1\n\n    # Global per-group totals\n    grp_sum = defaultdict(float)\n    grp_count = defaultdict(int)\n    for idx in range(n):\n        g = group[idx]\n        grp_sum[g] += y[idx]\n        grp_count[g] += 1\n\n    # Global mean over all rows\n    total_sum = sum(cat_sum.values())\n    total_count = n\n\n    # For each row i:\n    for i in range(n):\n        xi = x[i]\n        gi = group[i]\n\n        # m = mean(y) over rows where group != gi\n        if grp_count[gi] == total_count:\n            # all rows belong to group gi -> no remaining rows\n            # According to spec: discard EVERY row of its group, including i.\n            # If no remaining rows, m is undefined? But spec says \"Let m be the remaining target mean\".\n            # If no remaining rows, we cannot compute m. However alpha smoothing should handle it.\n            # In that case, we should return m? But m would be NaN. However with alpha>0,\n            # (S+alpha*m)/(n+alpha) would be alpha*m/alpha = m if n=0? Actually n=0 for category rows?\n            # Safer: if no remaining rows (i.e., all rows are of group gi), then m is undefined.\n            # But spec says \"fewer than two groups\" already raises, so at least two groups exist.\n            # So there is at least one other group, thus remaining rows exist.\n            pass\n\n        # Compute m = mean(y) over rows where group != gi\n        # Sum over all groups except gi\n        sum_other = total_sum - grp_sum[gi]\n        count_other = total_count - grp_count[gi]\n        if count_other == 0:\n            # This should not happen because at least two groups exist\n            m = np.nan\n        else:\n            m = sum_other / count_other\n\n        # S and n among remaining rows of category xi (i.e., rows where group != gi and x == xi)\n        if xi in cat_sum and xi in cat_count:\n            # subtract contribution of group gi for category xi\n            sum_cat_gi = 0.0\n            count_cat_gi = 0\n            # We need sum of y for rows where x==xi and group==gi\n            # We can compute on the fly or precompute per-category-per-group\n            # Simpler: loop over rows where x==xi and group==gi\n            # Since n may be large but we are implementing simple version, loop is fine for correctness\n            sum_cat_gi = 0.0\n            count_cat_gi = 0\n            for idx in range(n):\n                if x[idx] == xi and group[idx] == gi:\n                    sum_cat_gi += y[idx]\n                    count_cat_gi += 1\n            S = cat_sum[xi] - sum_cat_gi\n            n_cat = cat_count[xi] - count_cat_gi\n        else:\n            S = 0.0\n            n_cat = 0\n\n        if n_cat == 0:\n            # Return m for zero denominator\n            encoded[i] = m\n        else:\n            encoded[i] = (S + alpha * m) / (n_cat + alpha)\n\n    return encoded\n"
+  },
+  "case": "target",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "contract-final": 1,
+    "dispatch": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 3,
+    "verification-plan": 1
+  },
+  "final": "95ec4ea28d4e375ad9eb45164e13d5cc0059587f1ab10819dd1e3232acf3e2f0",
+  "initial": "27b965b6e61e806fcf6b2d9ddfd669548919aaf6223cc13b67fe6ad969e61983",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "7bf92757521057918838857ee6e2cddbcb7e5cea4699ed817eee860045c6b08b",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7918,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "d3f287d433d296d3a66c2c19b4de9bf19dadc24496026c20451fdbd33faa6609",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 8662,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "95ec4ea28d4e375ad9eb45164e13d5cc0059587f1ab10819dd1e3232acf3e2f0",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "95ec4ea28d4e375ad9eb45164e13d5cc0059587f1ab10819dd1e3232acf3e2f0",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 31.6808,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 512,
+    "calls": 2,
+    "cost": 0.00057441,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 32,
+    "tokens": 6722,
+    "tokens_in": 4565,
+    "tokens_out": 2157,
+    "truncated_outputs": 0
+  }
+}

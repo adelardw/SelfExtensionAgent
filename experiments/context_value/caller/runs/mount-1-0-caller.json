@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "from urllib.parse import urlsplit, urlunsplit, urlparse, urljoin\nfrom starlette.types import Scope\n\nfrom starlette.datastructures import URLPath\n\ndef absolute(route: URLPath, base_url: str | URLPath | Scope) -> str:\n    \"\"\"Return absolute URL for route given base_url.\"\"\"\n    # Normalize base_url to string\n    if hasattr(base_url, 'url'):\n        base = base_url.url\n    elif isinstance(base_url, URLPath):\n        base = base_url.url\n    else:\n        base = str(base_url)\n    # Parse base\n    parsed = urlparse(base)\n    # Determine protocol: if route has websocket protocol override\n    # route.protocol may be empty or 'websocket'\n    route_proto = getattr(route, 'protocol', '')\n    if route_proto == 'websocket':\n        proto = 'ws'\n        if parsed.scheme == 'https':\n            proto = 'wss'\n    else:\n        proto = parsed.scheme\n    # Host override: route.host may be provided\n    route_host = getattr(route, 'host', None)\n    if route_host is not None:\n        # Use route_host as host, keep port if present\n        host = route_host\n    else:\n        host = parsed.hostname\n        if parsed.port:\n            # keep port\n            pass\n    # Path: route.path (relative to mount)\n    path = getattr(route, 'path', '')\n    # Build absolute path relative to base path\n    # base path is parsed.path (without leading slash?)\n    # Simple join: if base path empty or '/', use path\n    if parsed.path == '' or parsed.path == '/':\n        abs_path = path\n    else:\n        # Remove leading slash from path if present\n        if path.startswith('/'):\n            path = path[1:]\n        abs_path = parsed.path.rstrip('/') + '/' + path if parsed.path.rstrip('/') != '' else path\n    # Build netloc\n    if host is None:\n        host = parsed.hostname\n        if parsed.port:\n            host = f'{host}:{parsed.port}'\n    # Build URL\n    scheme = proto if proto != parsed.scheme else parsed.scheme\n    netloc = host\n    # No query or fragment\n    url = urlunsplit((scheme, netloc, abs_path, '', ''))\n    return url\n",
+  "cost": 0.00012027,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 336,
+    "caller": true,
+    "kind": "experiment-read"
+  },
+  "seconds": 5.374,
+  "sent": false,
+  "tokens": 1310,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "3ea6ef8707e826ac1bbbdc06b3b4309ddaded4a5e583d7fa2682aed0e6843cba",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1332,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "63753578cefe8bc4933eb7e71e57309a0eed2446c0cd1be62055665e7a9143bf",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

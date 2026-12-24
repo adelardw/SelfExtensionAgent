@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "294dfe69348673282fc39533e738fb986477bf326816d4ca1aa73f11b701461e",
+  "source": "def diff(xs):\n    it = iter(xs)\n    try:\n        prev = next(it)\n    except StopIteration:\n        return ()\n    result = []\n    for curr in it:\n        result.append(curr - prev)\n        prev = curr\n    return tuple(result)\n\ndef edge(xs):\n    xs_list = list(xs)\n    if not xs_list:\n        return ()\n    diffs = [xs_list]\n    while len(diffs[-1]) > 1:\n        diffs.append(diff(diffs[-1]))\n    last_edge = diffs[-1][0] if diffs[-1] else None\n    first_val = xs_list[0]\n    return (last_edge, first_val)\n\ndef extend(xs, k):\n    if k < 0:\n        raise ValueError('k must be non-negative')\n    xs_list = list(xs)\n    n = len(xs_list)\n    if n == 0:\n        return tuple(0 for _ in range(k))\n    if k == 0:\n        return ()\n    diffs = [xs_list]\n    while len(diffs[-1]) > 1:\n        diffs.append(diff(diffs[-1]))\n    # The highest degree is len(diffs)-1. We need to extrapolate.\n    # Newton form: P(x) = sum_{i=0}^{d} C(x, i) * delta_i[0]\n    # where delta_i are the difference levels and x starts at 0.\n    # Next value corresponds to x = n.\n    from math import comb\n    results = []\n    for step in range(n, n + k):\n        total = 0\n        for i in range(len(diffs)):\n            # We only care about the leading coefficient of each difference level\n            # because we are evaluating at integer steps far enough that lower terms don't matter? \n            # No, standard Newton forward difference formula uses the first element of each level.\n            total += comb(step, i) * diffs[i][0]\n        results.append(total)\n    return tuple(results)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001264,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1264
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "arm": "selective",
+  "case": "weighted",
+  "checks": 2,
+  "events": [
+    {
+      "actor": "node-1",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "implement",
+      "targets": [
+        "compress",
+        "quantile",
+        "summary"
+      ],
+      "units": {
+        "compress": "f25c73bbd7bae425f0c82a7fdda7c854a07f25c594db517f9dffe2cd66058528",
+        "quantile": "45614bff914446408fb46b8021e08b38749bcf0286b285deac78cbd03ac37dd1",
+        "summary": "55f6700589286854d266d9385ba9d4bc0d510d87e4e615c6f8e4c107fbf20fa8"
+      }
+    },
+    {
+      "actor": "node-2",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "reason",
+      "targets": [
+        "compress",
+        "quantile",
+        "summary"
+      ],
+      "units": {
+        "compress": "7eca0bfbd2a7524e2501801f54ada68ca9f232ee76de1c708daa2c3136fd5120",
+        "quantile": "f0579fc35700927d8233ed8fdaab52ab0fb3b723b69755dc44e8f3086ea9bcba",
+        "summary": "816ff81cac2f367d8e5aabc705a7fbef9ad3b2b6cf512328d4f8834342e6e06e"
+      }
+    },
+    {
+      "bindings": {
+        "compress": "f25c73bbd7bae425f0c82a7fdda7c854a07f25c594db517f9dffe2cd66058528",
+        "quantile": "45614bff914446408fb46b8021e08b38749bcf0286b285deac78cbd03ac37dd1",
+        "summary": "55f6700589286854d266d9385ba9d4bc0d510d87e4e615c6f8e4c107fbf20fa8"
+      },
+      "check": "*",
+      "kind": "verify",
+      "ok": false
+    },
+    {
+      "bindings": {
+        "compress": "7eca0bfbd2a7524e2501801f54ada68ca9f232ee76de1c708daa2c3136fd5120",
+        "quantile": "f0579fc35700927d8233ed8fdaab52ab0fb3b723b69755dc44e8f3086ea9bcba",
+        "summary": "816ff81cac2f367d8e5aabc705a7fbef9ad3b2b6cf512328d4f8834342e6e06e"
+      },
+      "check": "*",
+      "kind": "verify",
+      "ok": true
+    },
+    {
+      "actors": {
+        "compress": "node-2",
+        "quantile": "node-2",
+        "summary": "node-2"
+      },
+      "bindings": {
+        "compress": "7eca0bfbd2a7524e2501801f54ada68ca9f232ee76de1c708daa2c3136fd5120",
+        "quantile": "f0579fc35700927d8233ed8fdaab52ab0fb3b723b69755dc44e8f3086ea9bcba",
+        "summary": "816ff81cac2f367d8e5aabc705a7fbef9ad3b2b6cf512328d4f8834342e6e06e"
+      },
+      "kind": "return"
+    }
+  ],
+  "invalid": false,
+  "source": "def compress(rows):\n    from collections import defaultdict\n    d = defaultdict(int)\n    for v, w in rows:\n        if w < 0:\n            raise ValueError('negative weight')\n        if w == 0:\n            continue\n        d[v] += w\n    result = []\n    for v in sorted(d.keys()):\n        result.append((v, d[v]))\n    return result\n\ndef quantile(groups, p, q):\n    if q <= 0:\n        raise ValueError('q must be positive')\n    if p < 0 or p > q:\n        raise ValueError('p out of range')\n    total = sum((w for _, w in groups))\n    if total == 0:\n        raise ValueError('empty groups')\n    target = p * total\n    cum = 0\n    for v, w in groups:\n        cum += w\n        if cum * q >= target:\n            return v\n    raise ValueError('no quantile found')\n\ndef summary(rows):\n    compressed = compress(rows)\n    total = sum((w for _, w in compressed))\n    if total == 0:\n        return None\n\n    def get_quantile(p_val):\n        target = p_val * total\n        cum = 0\n        for v, w in compressed:\n            cum += w\n            if cum * 4 >= target:\n                return v\n        raise ValueError('no quantile')\n    q25 = get_quantile(1)\n    q50 = get_quantile(2)\n    q75 = get_quantile(3)\n    return (q25, q50, q75)\n",
+  "used": [
+    "weighted-implement",
+    "weighted-reason"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\n\"\"\"Leakage-free leave-one-out target encoder utilities.\"\"\"\n\nfrom numbers import Real\n\nimport numpy as np\n\n\ndef encode(keys, y, alpha):\n    \"\"\"Encode categorical keys using leakage-free leave-one-out target encoding.\n\n    For each row i, computes:\n        (sum_other_in_category + alpha * global_mean_excluding_i) / \n        (count_other_in_category + alpha)\n\n    Where:\n        - sum_other_in_category: sum of y values for same category excluding row i\n        - count_other_in_category: count of observations in same category excluding row i\n        - global_mean_excluding_i: mean of y excluding row i\n\n    Parameters\n    ----------\n    keys : list of hashable\n        Categories (unique values) possibly mixed types and None.\n    \n    y : ndarray of shape (n,)\n        Finite real NumPy vector of target values.\n    \n    alpha : float >= 0\n        Smoothing parameter. Larger values put more weight on global mean.\n\n    Returns\n    -------\n    encodings : ndarray of shape (n,)\n        Float array in input order. Returns [nan] for single row, empty array\n        for empty input.\n\n    Notes\n    -----\n    This implementation runs in O(n) expected time by precomputing category\n    statistics and using incremental updates.\n    \"\"\"\n    n = len(keys)\n    \n    # Handle edge cases\n    if n == 0:\n        return np.array([], dtype=np.float64)\n    if n == 1:\n        return np.array([np.nan], dtype=np.float64)\n    \n    # Convert keys to a format suitable for dictionary lookup\n    # Using object dtype to handle mixed types including None\n    keys_arr = np.asarray(keys, dtype=object)\n    \n    # Precompute category statistics in O(n)\n    # cat_sum[c] = sum of y values for category c\n    # cat_count[c] = count of observations for category c\n    cat_sum = {}\n    cat_count = {}\n    \n    for i, k in enumerate(keys_arr):\n        if k not in cat_sum:\n            cat_sum[k] = 0.0\n            cat_count[k] = 0\n        cat_sum[k] += y[i]\n        cat_count[k] += 1\n    \n    # Compute global mean\n    global_mean = y.sum() / n\n    \n    # Compute global mean excluding each row\n    # For n > 1: global_mean_excluding_i = (total_sum - y[i]) / (n - 1)\n    global_mean_excluding = (y.sum() - y) / (n - 1)\n    \n    # Compute encodings\n    encodings = np.empty(n, dtype=np.float64)\n    \n    for i, k in enumerate(keys_arr):\n        sum_other = cat_sum[k] - y[i]\n        count_other = cat_count[k] - 1\n        \n        numerator = sum_other + alpha * global_mean_excluding[i]\n        denominator = count_other + alpha\n        \n        if denominator == 0:\n            encodings[i] = global_mean_excluding[i]\n        else:\n            encodings[i] = numerator / denominator\n    \n    return encodings\n",
+  "arm": "solo",
+  "case": "smoothing",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 6.896,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00058569,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 709,
+    "tokens": 7249,
+    "tokens_in": 5800,
+    "tokens_out": 1449,
+    "truncated_outputs": 0
+  }
+}

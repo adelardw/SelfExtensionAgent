@@ -1,0 +1,164 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      false
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 44442,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 11,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 19558,
+    "reserved": 0
+  },
+  "case": "starlette",
+  "domain": "swe",
+  "elapsed": 26.657,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from collections import OrderedDict\nfrom typing import Any, Dict, List, Optional, Union\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: Optional[Dict[str, List[str]]]) -> URL:\n    \"\"\"\n    Patch the query string of a URL with updates.\n    \n    Args:\n        url: A Starlette URL object\n        updates: An insertion ordered dict from str to list[str] or None\n        \n    Returns:\n        A new URL with updated query parameters\n    \"\"\"\n    if updates is None:\n        return url\n    \n    # Parse existing query string\n    query_string = url.query\n    if not query_string:\n        existing_params: OrderedDict[str, List[str]] = OrderedDict()\n    else:\n        existing_params = _parse_query(query_string)\n    \n    # Build new params preserving order\n    new_params: OrderedDict[str, List[str]] = OrderedDict()\n    \n    # Add existing params that aren't being removed/updated\n    for key, values in existing_params.items():\n        if key not in updates:\n            new_params[key] = values[:]\n    \n    # Add/update params from updates\n    for key, values in updates.items():\n        if values is None or len(values) == 0:\n            # Remove this parameter\n            continue\n        new_params[key] = values[:]\n    \n    # Build new query string\n    new_query = _build_query(new_params)\n    \n    # Create new URL without mutating the original\n    return URL(\n        scheme=url.scheme,\n        username=url.username,\n        password=url.password,\n        hostname=url.hostname,\n        port=url.port,\n        path=url.path,\n        query=new_query,\n        fragment=url.fragment,\n    )\n\n\ndef _parse_query(query_string: str) -> OrderedDict[str, List[str]]:\n    \"\"\"Parse query string into ordered dict of key-value lists.\"\"\"\n    params: OrderedDict[str, List[str]] = OrderedDict()\n    \n    if not query_string:\n        return params\n    \n    # Split by & but preserve order\n    parts = query_string.split('&')\n    for part in parts:\n        if '=' in part:\n            key, value = part.split('=', 1)\n        else:\n            key, value = part, ''\n        \n        # Decode percent-encoded characters\n        key = _decode_percent(key)\n        value = _decode_percent(value)\n        \n        if key in params:\n            params[key].append(value)\n        else:\n            params[key] = [value]\n    \n    return params\n\n\ndef _build_query(params: OrderedDict[str, List[str]]) -> str:\n    \"\"\"Build query string from ordered dict of key-value lists.\"\"\"\n    if not params:\n        return ''\n    \n    parts = []\n    for key, values in params.items():\n        for value in values:\n            parts.append(_encode_percent(key) + '=' + _encode_percent(value))\n    \n    return '&'.join(parts)\n\n\ndef _decode_percent(s: str) -> str:\n    \"\"\"Decode percent-encoded characters in a string.\"\"\"\n    result = []\n    i = 0\n    while i < len(s):\n        if s[i] == '%' and i + 2 < len(s):\n            try:\n                hex_chars = s[i+1:i+3]\n                char = chr(int(hex_chars, 16))\n                result.append(char)\n                i += 3\n                continue\n            except ValueError:\n                pass\n        result.append(s[i])\n        i += 1\n    return ''.join(result)\n\n\ndef _encode_percent(s: str) -> str:\n    \"\"\"Encode special characters in a string using percent-encoding.\"\"\"\n    result = []\n    for char in s:\n        if char == ' ':\n            result.append('%20')\n        elif ord(char) < 128:\n            result.append(char)\n        else:\n            result.append('%{:02X}'.format(ord(char)))\n    return ''.join(result)\n",
+  "source_hash": "7e8e3ee14516b571c60b62004b43baf5063b0b8d7f93083bd06da29e0b18b9db",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "8ef776d16cfff1dd01dd2ef059426cfb53b3ae30a1145c14200db896a5ff26e8",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2417,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2417,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2417,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "9b733f467d10820e54ade6a4d85a01af1a98c6441eb87524566dea26f4b43bff",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "7a43385acff1bf6b55023350e701f0bc90bb8ae543b30e91d5f4519c231a5414",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "862a0c3c069ffed476097d6a25f473dbb0f659860d69bc73c9c1ee9b342dd9d8",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 0,
+      "replaced": false,
+      "selected": "8ef776d16cfff1dd01dd2ef059426cfb53b3ae30a1145c14200db896a5ff26e8",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1536,
+    "calls": 14,
+    "cost": 0.00403019,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1086,
+    "reasoning_usage_calls": 14,
+    "tokens": 44442,
+    "tokens_in": 37800,
+    "tokens_out": 6642,
+    "truncated_outputs": 0
+  }
+}

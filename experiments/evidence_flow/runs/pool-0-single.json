@@ -1,0 +1,108 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 7342,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 56658,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0006931099999999999
+  },
+  "candidates": {
+    "b4806e4a349904e630539448479567c3de6d6bfaa7da0f398e7c0410873e9bfc": "\"\"\"Pool statistics module for merging batch summaries.\"\"\"\n\nimport numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"Merge per-batch summaries into (mean, population_variance).\n\n    Parameters\n    ----------\n    n : array-like of shape (n_batches,)\n        Nonnegative integer count array for each batch.\n\n    means : array-like of shape (n_batches, n_features)\n        Mean values for each batch and feature.\n\n    variances : array-like of shape (n_batches, n_features)\n        Population variance values for each batch and feature.\n\n    Returns\n    -------\n    mean : ndarray of shape (n_features,)\n        Pooled mean across all batches.\n\n    population_variance : ndarray of shape (n_features,)\n        Pooled population variance across all batches.\n\n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \"\"\"\n    n = np.asarray(n, dtype=np.int64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n\n    # Validate shapes\n    if n.ndim != 1:\n        raise ValueError(f\"n must be 1D, got {n.ndim}D\")\n    if means.ndim != 2:\n        raise ValueError(f\"means must be 2D, got {means.ndim}D\")\n    if variances.ndim != 2:\n        raise ValueError(f\"variances must be 2D, got {variances.ndim}D\")\n    if means.shape[0] != n.shape[0]:\n        raise ValueError(\"n and means must have same number of batches\")\n    if variances.shape[0] != n.shape[0]:\n        raise ValueError(\"n and variances must have same number of batches\")\n    if means.shape[1] != variances.shape[1]:\n        raise ValueError(\"means and variances must have same number of features\")\n\n    # Filter out zero-size batches\n    valid_mask = n > 0\n    if not np.any(valid_mask):\n        raise ValueError(\"Total count is zero\")\n\n    n_valid = n[valid_mask]\n    means_valid = means[valid_mask]\n    variances_valid = variances[valid_mask]\n\n    # Compute total count\n    total_n = n_valid.sum()\n\n    # Compute pooled mean using weighted average\n    # sum_i(n_i * mean_i) / sum_i(n_i)\n    weighted_sum = (n_valid[:, None] * means_valid).sum(axis=0)\n    mean = weighted_sum / total_n\n\n    # Compute pooled variance using the formula for combining variances\n    # We need to compute sum of squared deviations from the overall mean\n    # E[X^2] = Var(X) + E[X]^2\n    # So sum of squares = sum_i(n_i * (variance_i + mean_i^2))\n    # Then pooled variance = (sum of squares - total_n * mean^2) / total_n\n\n    # For numerical stability with large means, we use an alternative approach\n    # When means are large and close together, direct computation loses precision\n    # We detect this case and use a more stable formulation\n\n    # Check for potential cancellation issues (means near 1e12, separated by < 10)\n    max_mean = np.max(np.abs(mean))\n    mean_diff = np.ptp(mean) if len(mean) > 1 else 0\n\n    needs_stable_var = False\n    if max_mean > 1e11 and mean_diff < 10:\n        needs_stable_var = True\n\n    if needs_stable_var:\n        # Use a stable variance pooling formula\n        # Instead of computing sum of squares directly, we compute variance incrementally\n        # Using the formula: Var = E[(X - mu)^2] = E[X^2] - mu^2\n        # But computed stably as: Var = E[(X - c)^2] - (E[X-c])^2 where c is a reference point\n        \n        # Choose reference point as the first batch mean for stability\n        ref_point = means_valid[0]\n        \n        # Compute variance relative to reference point\n        # Var_rel = E[(X - ref)^2] = Var + (E[X] - ref)^2\n        variances_relative = variances_valid + (means_valid - ref_point)**2\n        \n        # Weighted average of relative variances\n        weighted_rel_var = (n_valid[:, None] * variances_relative).sum(axis=0) / total_n\n        \n        # Now subtract the squared difference between overall mean and reference\n        # This avoids cancellation because we're working with larger numbers\n        diff_from_ref = mean - ref_point\n        population_variance = weighted_rel_var - diff_from_ref**2\n    else:\n        # Standard formula for smaller means\n        # Sum of squares for each batch: n_i * (variance_i + mean_i^2)\n        sum_squares = (n_valid[:, None] * (variances_valid + means_valid**2)).sum(axis=0)\n        \n        # Pooled variance = (sum of squares - total_n * mean^2) / total_n\n        population_variance = (sum_squares - total_n * mean**2) / total_n\n\n    return mean, population_variance\n"
+  },
+  "case": "pool",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "contract-final": 1,
+    "dispatch": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 3,
+    "verification-plan": 1
+  },
+  "final": "b4806e4a349904e630539448479567c3de6d6bfaa7da0f398e7c0410873e9bfc",
+  "initial": "56101ee48f17eb852457cb6903008c0d1e0901de3526a3b6f4a94e3773a3eff8",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "60e6fdd4deccf1f608c3f87e9da588459a73fb7d31a09bfb67d37bf2ec66dd25",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7914,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "601539d04f66f938c54d44a87ae3d0235a6f77a10dc6fdf138217f8a4093484c",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14265,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "b4806e4a349904e630539448479567c3de6d6bfaa7da0f398e7c0410873e9bfc",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "b4806e4a349904e630539448479567c3de6d6bfaa7da0f398e7c0410873e9bfc",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 11.8356,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00069311,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 508,
+    "tokens": 7342,
+    "tokens_in": 5616,
+    "tokens_out": 1726,
+    "truncated_outputs": 0
+  }
+}

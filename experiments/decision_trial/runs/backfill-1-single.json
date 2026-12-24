@@ -1,0 +1,106 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 6771,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 57229,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00049392
+  },
+  "candidates": {
+    "454d8d3b7b84b99707d1613f67218938621c6638710ec3742a751dcc2cf68759": "import numpy as np\nimport pandas as pd\nfrom pandas import DataFrame\n\n\ndef previous(events: DataFrame, queries: DataFrame, lag: int) -> np.ndarray:\n    \"\"\"\n    For each query, return the zero-based positional index in events of the\n    latest strictly earlier event in the same group with time gap at most lag.\n    On ties use the last input position. Return -1 if absent.\n\n    Parameters\n    ----------\n    events : DataFrame\n        Must contain columns 'group' (string) and 't' (int), no missing values.\n        May be unsorted with duplicate indexes.\n    queries : DataFrame\n        Must contain columns 'group' (string) and 't' (int), no missing values.\n        May be unsorted with duplicate indexes.\n    lag : int\n        Non-negative integer maximum time gap.\n\n    Returns\n    -------\n    np.ndarray of dtype np.intp, length = len(queries), with zero-based\n    positions in events or -1.\n    \"\"\"\n    if lag < 0:\n        raise ValueError(\"lag must be non-negative\")\n    if events.empty:\n        return np.full(len(queries), -1, dtype=np.intp)\n\n    # Create a temporary column with zero-based position in events order.\n    events_pos = events.copy()\n    events_pos['_pos'] = range(len(events_pos))\n\n    # Use merge_asof with direction='backward' and allow_exact_matches=False\n    # to get strictly earlier matches within tolerance lag.\n    # merge_asof sorts internally, but we need to preserve original positions.\n    merged = pd.merge_asof(\n        events_pos,\n        queries,\n        left_on='t',\n        right_on='t',\n        by='group',\n        direction='backward',\n        allow_exact_matches=False,\n        tolerance=lag,\n    )\n\n    # merged may have NaN for rows with no match.\n    # Extract the position from events_pos where a match exists.\n    result = np.full(len(queries), -1, dtype=np.intp)\n    mask = merged['_pos'].notna()\n    if mask.any():\n        # Ensure we pick the last input position on ties.\n        # merge_asof with direction='backward' and tolerance already\n        # selects the closest earlier event; if multiple events have same\n        # distance, the one with the largest left index (i.e., last input\n        # position among ties) is chosen because merge_asof prefers the\n        # rightmost when direction='backward' and tolerance is used.\n        # We simply take the matched position.\n        result[mask] = merged.loc[mask, '_pos'].values\n\n    return result"
+  },
+  "case": "backfill",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 3
+  },
+  "final": "454d8d3b7b84b99707d1613f67218938621c6638710ec3742a751dcc2cf68759",
+  "initial": "394b6b8c18ec9bc000e995f4a998de31fb7fb9c1b8cd10784e3ac84c148f830a",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "8d3f6d1689b9a2606d143cc8ab518268aa15afdd451130a56bffbe180bad869f",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8030,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "c74aa4d9e89b15c13272cf2b46f50d475503742d909ec1c2eaaf17013f895c03",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 10823,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "454d8d3b7b84b99707d1613f67218938621c6638710ec3742a751dcc2cf68759",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "454d8d3b7b84b99707d1613f67218938621c6638710ec3742a751dcc2cf68759",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 33.0368,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 896,
+    "calls": 2,
+    "cost": 0.00049392,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 716,
+    "tokens": 6771,
+    "tokens_in": 5349,
+    "tokens_out": 1422,
+    "truncated_outputs": 0
+  }
+}

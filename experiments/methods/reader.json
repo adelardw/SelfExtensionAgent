@@ -1,0 +1,23 @@
+{
+  "root_harness": "lead",
+  "node_harnesses": {
+    "lead": {
+      "driver": "js",
+      "tools": ["read"],
+      "program": "function solve(d) { if (d.steering.length || d.task!=='Read the first lines of README.md and LICENSE') return null; if (!d.observations.length && d.can_delegate) return {action:'delegate',role:'review',task:'Check both documents',subswarm:'documents',branches:[{mode:'review',harness:'reader',task:'README.md'},{mode:'review',harness:'reader',task:'LICENSE'}]}; const r=d.observations.find(x=>Array.isArray(x.cognitive_branches)); if (!r || r.cognitive_branches.length!==2 || r.cognitive_branches.some(x=>x.status!=='done')) return null; return {action:'finish',summary:r.cognitive_branches.map(x=>x.summary).join(' | ')}; }",
+      "children": ["documents", "reader"]
+    },
+    "documents": {
+      "tools": ["read"],
+      "turns": 2,
+      "context": "isolated",
+      "children": ["reader"]
+    },
+    "reader": {
+      "driver": "js",
+      "tools": ["read"],
+      "width": 0,
+      "program": "function solve(d) { if (d.steering.length || !['README.md','LICENSE'].includes(d.task)) return null; if (!d.observations.length) return {action:'tool',tool:'read',args:{path:d.task,start:1,end:1}}; const r=d.observations[0]; if (!r.ok || typeof r.output!=='string') return null; return {action:'finish',summary:d.task+' — '+r.output.slice(0,200)}; }"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -728,2 +728,3 @@
+                 use_lines = use_lines or adaptive.profile.choose(kind) == 'lines'
++            text_probe = False
+             if (self.stage_preview and not selection and not adaptive and node.mode == 'reason'
+@@ -735,2 +736,3 @@
+                     use_lines = True
++                    text_probe = bool(self.continual and self.continual.transport)
+             draft_schema = LineDraft if use_lines else Draft
+@@ -892,2 +894,11 @@
+                                                         kind, 'lines' if use_lines else 'body')
++                    elif text_probe:
++                        from .model import draft_text_transport
++                        # Same schema and validation, different decoding path.
++                        token = draft_text_transport.set(True)
++                        try:
++                            self.record('stage-transport', actor=node.id, selected='text-api')
++                            answer = await o.scheduler.call(node, generate)
++                        finally:
++                            draft_text_transport.reset(token)
+                     else:

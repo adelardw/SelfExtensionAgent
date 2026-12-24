@@ -1,0 +1,68 @@
+--- a/src/harness/coevolution.py
++++ b/src/harness/coevolution.py
+@@ -72,6 +72,7 @@
+             self.diversity is not None
+             and config.get("swarm_compact_edit", True) is True
+         )
++        self.structural = self.compact and config.get("swarm_structural_proof", True) is True
+         from .branch_archive import Archive
+ 
+         self.archive = (
+--- a/src/harness/failure_feedback.py
++++ b/src/harness/failure_feedback.py
+@@ -101,6 +101,30 @@
+ )
+ 
+ 
++def structural_splits(header):
++    """Generate two bounded tactics from one or two typed goal variables."""
++    if len(header) > 1200 or " : " not in header:
++        return ()
++    goal = header.partition(":= by")[0].rsplit(" : ", 1)[-1]
++    names = []
++    for group in re.findall(
++        r"[({]([a-zA-Z][\w']*(?: +[a-zA-Z][\w']*){0,3})\s*:\s*"
++        r"(?:Option|Array|Vector|Sum|List|ByteArray|String)\b",
++        header,
++    ):
++        for name in group.split():
++            if (
++                name not in {"by", "do", "end", "let", "in", "match", "where"}
++                and re.fullmatch(r"[a-zA-Z][A-Za-z0-9_']{0,24}", name)
++                and re.search(r"(?<![\w'])" + re.escape(name) + r"(?![\w'])", goal)
++            ):
++                names.append(name)
++    if not 1 <= len(names) <= 2 or len(set(names)) != len(names):
++        return ()
++    steps = " <;> ".join("cases " + name for name in names)
++    return tuple((steps + " <;> " + end, "cases-" + end) for end in ("simp", "rfl"))
++
++
+ def split_binder(header):
+     """Split one explicitly typed variable used in the goal. No tactic text from the file."""
+     if len(header) > 1200 or " : " not in header:
+@@ -374,6 +398,11 @@
+             options["unfold"] = f"simp [{name}] <;> rfl"
+         compact = getattr(getattr(self.search, "joint", None), "compact", False)
+         extra = split_binder(statement) if compact else None
++        splits = (
++            structural_splits(statement)
++            if compact and getattr(self.search.joint, "structural", False)
++            else ()
++        )
+         for key in dict.fromkeys(
+             ("rewrite", "unfold", preferred, "normalize", "saturate", *options)
+         ):
+@@ -383,6 +412,12 @@
+                 yield self.region.replacement(options[key])["new"], key, None
+             except ValueError:
+                 continue
++            for tactic, label in splits:
++                try:
++                    yield self.region.replacement(tactic)["new"], label, None
++                except ValueError:
++                    continue
++            splits = ()
+             if extra:
+                 try:
+                     yield self.region.replacement(extra)["new"], "split-binder", None

@@ -1,0 +1,99 @@
+{
+  "config": {
+    "action_protocol": "tools",
+    "adaptive_tools": true,
+    "allow_web": false,
+    "backend": "openrouter",
+    "checks": {
+      "public": [
+        "public"
+      ]
+    },
+    "cloud_context_tokens": 49152,
+    "context_target_bytes": 8500,
+    "learn": false,
+    "max_cost_usd": 0.0015,
+    "max_failed_checks": 4,
+    "max_input_usd_per_million": 0.12,
+    "max_output_tokens": 1400,
+    "max_output_usd_per_million": 0.2,
+    "max_total_tokens": 9000,
+    "max_turns": 16,
+    "max_wall_seconds": 86400,
+    "model": "qwen/qwen3.5-9b",
+    "navigation": {
+      "backend": "lexical"
+    },
+    "planning": "adaptive",
+    "provider_only": [
+      "primeintellect/bf16"
+    ],
+    "provider_retries": 0,
+    "required_checks": [
+      "public"
+    ],
+    "source_prefetch_bytes": 3000,
+    "stall_turns": 7,
+    "structured_output": "auto",
+    "supervisor_review": false,
+    "temperature": 0.2,
+    "timeout_seconds": 70,
+    "trajectory_logging": false
+  },
+  "files": {
+    "hidden.py": "9a916099928966694fd566f702cb10ab9553e8f79328601ed06ffe8222e4ecda",
+    "protocol.md": "21d7abf2710d17f23c791952f85306c46ebbafb1a907bd3e6eee9e39a123d6f9",
+    "run.py": "a4ba19c5639ac4402e4110a1417c66234f00bd95f8949430302e61f759ede9a9",
+    "selection.json": "021f35b04982be50bfb882f0ad86383a5ab902933d86ed3fd5e3076f7f33c6a5"
+  },
+  "tasks": {
+    "above": {
+      "family": "loss",
+      "public": [
+        "assert unit(iter([(1,1,2),(1,1,4)]))=={1:2}",
+        "assert total(iter([(4,0,3),(3,0,2),(1,0,4)]))==[1,4]"
+      ],
+      "task": "unit(rows) takes one-shot (integer class, true target, prediction) triples. Return dict class -> mean absolute error. total(rows) must call unit exactly once and return sorted list of classes whose MAE strictly exceeds 2."
+    },
+    "longest": {
+      "family": "merge",
+      "public": [
+        "assert unit(iter([(1,2),(2,5),(9,9)]))==[(1,5)]",
+        "assert total(iter([(3,7),(1,4),(20,21)]))==6 and total([])==0"
+      ],
+      "task": "unit(rows) takes one-shot (start,end) integer pairs with start <= end. Return sorted list of disjoint half-open intervals merging overlaps and touches, drop empty. total(rows) must call unit exactly once and return length of the longest merged interval or zero."
+    },
+    "split": {
+      "family": "merge",
+      "public": [
+        "assert unit([(0,3),(3,4)])==[(0,3),(3,4)]",
+        "assert total(iter([(1,2),(2,3),(4,7)]))==3"
+      ],
+      "task": "unit(rows) takes one-shot (start,end) integer pairs with start <= end. Return sorted list of disjoint half-open intervals merging overlaps and touches, drop empty. CHANGE: merge strict overlaps only. Touching intervals MUST remain separate. total(rows) must call unit exactly once and return count of output intervals."
+    },
+    "squared": {
+      "family": "loss",
+      "public": [
+        "assert unit(iter([(1,0,3),(1,0,1)]))=={1:5}",
+        "assert total(iter([(1,0,2),(2,0,3)]))==13 and total([])==0"
+      ],
+      "task": "unit(rows) takes one-shot (integer class, true target, prediction) triples. Return dict class -> mean absolute error. CHANGE: replace mean absolute error by mean SQUARED error for each class. total(rows) must call unit exactly once and return the sum of the class errors, zero for empty."
+    },
+    "starts": {
+      "family": "merge",
+      "public": [
+        "assert unit(iter([(1,3),(2,4)]))==[(1,4)]",
+        "assert total(iter([(10,11),(0,1),(1,2)]))==(0,10)"
+      ],
+      "task": "unit(rows) takes one-shot (start,end) integer pairs with start <= end. Return sorted list of disjoint half-open intervals merging overlaps and touches, drop empty. total(rows) must call unit exactly once and return the tuple of left endpoints of merged intervals."
+    },
+    "worst": {
+      "family": "loss",
+      "public": [
+        "assert unit(iter([(0,1,2),(0,1,4)]))=={0:2}",
+        "assert total(iter([(2,1,4),(1,0,3)]))==1 and total([]) is None"
+      ],
+      "task": "unit(rows) takes one-shot (integer class, true target, prediction) triples. Return dict class -> mean absolute error. total(rows) must call unit exactly once and return the class with highest error, ties to smallest class, None if empty."
+    }
+  }
+}

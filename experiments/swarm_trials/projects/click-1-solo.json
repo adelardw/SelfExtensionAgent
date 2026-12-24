@@ -1,0 +1,85 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 29355,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 8,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 34645,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 11.778,
+  "peak": 1,
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Any, Union\n\nimport click\n\n\nclass Duration(click.ParamType):\n    \"\"\"A duration type that parses strings like '2h3m4s' into integer seconds.\n    \n    The format requires at least one component from h (hours), m (minutes), s (seconds)\n    in strictly decreasing order with no repeats. Only ASCII digits are allowed for values.\n    Outer whitespace is stripped. Non-negative integers are accepted unchanged.\n    Booleans are rejected. Invalid values raise Click.BadParameter with 'duration' in the message.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    # Pattern to match duration strings: e.g., 2h3m4s\n    # Components must be in strictly decreasing order: h > m > s\n    # Each component has a positive integer value followed by its unit\n    DURATION_PATTERN = re.compile(\n        r'^\\s*'\n        r'(?:(?P<hours>\\d+)h)?'\n        r'(?:(?P<minutes>\\d+)m)?'\n        r'(?:(?P<seconds>\\d+)s)?'\n        r'\\s*$'\n    )\n    \n    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> int:\n        if isinstance(value, bool):\n            self.fail(\"Invalid duration: booleans are not accepted\", param, ctx)\n        \n        if isinstance(value, int) and not isinstance(value, bool):\n            return value\n        \n        if not isinstance(value, str):\n            try:\n                value = str(value)\n            except Exception:\n                self.fail(f\"Invalid duration: {value!r}\", param, ctx)\n        \n        value = value.strip()\n        \n        if not value:\n            self.fail(\"Invalid duration: empty string\", param, ctx)\n        \n        # Check if it's a pure integer string\n        if re.match(r'^\\d+$', value):\n            try:\n                result = int(value)\n                if result < 0:\n                    self.fail(\"Invalid duration: negative values not allowed\", param, ctx)\n                return result\n            except ValueError:\n                self.fail(f\"Invalid duration: {value!r}\", param, ctx)\n        \n        # Parse duration string\n        match = self.DURATION_PATTERN.match(value)\n        if not match:\n            self.fail(f\"Invalid duration: {value!r}\", param, ctx)\n        \n        hours = match.group('hours')\n        minutes = match.group('minutes')\n        seconds = match.group('seconds')\n        \n        total_seconds = 0\n        \n        if hours is not None:\n            total_seconds += int(hours) * 3600\n        \n        if minutes is not None:\n            total_seconds += int(minutes) * 60\n        \n        if seconds is not None:\n            total_seconds += int(seconds)\n        \n        return total_seconds\n    \n    def fail(self, message: str, param: click.Parameter | None, ctx: click.Context | None) -> None:\n        super().fail(message, param, ctx)\n",
+  "source_hash": "9e0cf79c35f5b0c12c588937c52ea8c375e7074e0f66f8f1f3fb5d8c9670a92d",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00258094,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 8,
+    "tokens": 29355,
+    "tokens_in": 27211,
+    "tokens_out": 2144,
+    "truncated_outputs": 0
+  }
+}

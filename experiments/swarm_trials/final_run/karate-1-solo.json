@@ -1,0 +1,96 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 41756,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 2,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 11,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 22244,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 24.679,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "import numpy as np\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n    \n    Args:\n        adj: NumPy adjacency matrix (n x n), unweighted, symmetric\n        labels: NumPy array of length n, integer labels, -1 for unknown\n    \n    Returns:\n        NumPy array of predictions for unknown vertices only, in ascending row order,\n        using original label codes.\n    \"\"\"\n    n = len(labels)\n    \n    # Create a copy to avoid mutating inputs\n    adj = adj.copy()\n    labels = labels.copy()\n    \n    # Identify known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    # Get unique known labels\n    known_labels = labels[known_mask]\n    unique_known_labels = np.unique(known_labels)\n    \n    # Map original labels to indices for internal computation\n    label_to_idx = {label: idx for idx, label in enumerate(unique_known_labels)}\n    idx_to_label = {idx: label for label, idx in label_to_idx.items()}\n    \n    # Convert labels to index space\n    label_indices = np.zeros(n, dtype=int)\n    label_indices[~known_mask] = -1\n    label_indices[known_mask] = np.array([label_to_idx[l] for l in labels[known_mask]])\n    \n    # Build degree-normalized transition matrix\n    degrees = np.sum(adj > 0, axis=1)\n    degrees[degrees == 0] = 1  # Avoid division by zero\n    D_inv_sqrt = np.diag(1.0 / np.sqrt(degrees))\n    W = adj / (np.sqrt(degrees[:, None]) * np.sqrt(degrees[None, :]))\n    \n    # Label propagation parameters\n    alpha = 0.8  # Weight for initial labels\n    max_iter = 100\n    tol = 1e-6\n    \n    # Initialize label distribution matrix (n x num_classes)\n    num_classes = len(unique_known_labels)\n    Y = np.zeros((n, num_classes))\n    \n    # Set initial labels\n    for i in range(n):\n        if known_mask[i]:\n            Y[i, label_indices[i]] = 1.0\n    \n    # Label propagation iterations\n    for iteration in range(max_iter):\n        Y_prev = Y.copy()\n        \n        # Propagate: Y_new = alpha * Y + (1-alpha) * W @ Y\n        Y = alpha * Y + (1 - alpha) * W @ Y\n        \n        # Normalize each row to sum to 1\n        row_sums = Y.sum(axis=1, keepdims=True)\n        row_sums[row_sums == 0] = 1\n        Y /= row_sums\n        \n        # Check convergence\n        diff = np.abs(Y - Y_prev).max()\n        if diff < tol:\n            break\n    \n    # Convert back to original label space\n    predictions = np.full(n, -1, dtype=int)\n    for i in range(n):\n        if not unknown_mask[i]:\n            continue\n        best_class = np.argmax(Y[i])\n        predictions[i] = idx_to_label[best_class]\n    \n    # Return predictions only for unknown vertices in ascending row order\n    unknown_indices = np.where(unknown_mask)[0]\n    return predictions[unknown_indices]\n",
+  "source_hash": "a2edde955253c857c3ad9f0948812a6973a81512d5009415e6c65bf3409dab4b",
+  "stage": 1,
+  "status": "paused",
+  "stop": "no_progress",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00386082,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3436,
+    "reasoning_usage_calls": 11,
+    "tokens": 41756,
+    "tokens_in": 33967,
+    "tokens_out": 7789,
+    "truncated_outputs": 0
+  }
+}

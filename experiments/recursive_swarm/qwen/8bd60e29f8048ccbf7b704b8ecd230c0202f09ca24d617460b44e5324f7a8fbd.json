@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from __future__ import annotations\nimport math\nfrom datetime import datetime, timezone\nfrom httpx import Response\nfrom typing import Iterable, Iterator\nfrom zoneinfo import ZoneInfo\nfrom email.utils import parsedate_to_datetime\nfrom typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from typing import List\ndef _parse_retry_after(value: str) -> int | None:\n    \"\"\"Parse Retry-After header value to seconds.\"\"\",\"\"\"Strip whitespace and handle both numeric and date formats.\"\"\",\"value = value.strip()\n    if not value:\n        return None\n    # Check for date format (contains comma)\n    if ',' in value:\n        try:\n            dt = parsedate_to_datetime(value)\n            if dt.tzinfo is None:\n                dt = dt.replace(tzinfo=timezone.utc)\n            now = datetime.now(timezone.utc)\n            diff = (dt - now).total_seconds()\n            return max(0, math.ceil(diff))\n        except Exception:\n            return None\n    else:\n        # Numeric format\n        try:\n            s = int(value)\n            return max(0, s)\n        except ValueError:\n            return None\ndef schedule(responses: Iterable[Response], now: datetime, cap: int, total: int) -> list[int]:\n    \"\"\"Generate delay schedule for rate-limited responses.\"\"\",\"\"\"Consume iterable until non-429/503 or limit reached.\"\"\",\"delays: list[int] = []\n    remaining_total = total\n    current_wait = 0\n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            break\n        retry_after_raw = resp.headers.get('Retry-After', '').strip()\n        retry_seconds = _parse_retry_after(retry_after_raw)\n        if retry_seconds is None:\n            # Invalid or missing Retry-After, stop processing this chain\n            break\n        # Clamp to cap\n        wait = min(retry_seconds, cap)\n        wait = max(0, wait)\n        # Check if adding this wait exceeds total\n        if current_wait + wait > remaining_total:\n            # We can't afford the full wait, but we still need to account for it?\n            # Actually, the spec says 'floor negatives to zero' and 'clamp each wait to nonnegative integer cap before accounting'\n            # And 'Stop on ... the first invalid Retry-After or delay that would exceed total'\n            # This implies if the calculated wait would exceed total, we stop.\n            break\n        delays.append(wait)\n        current_wait += wait\n        remaining_total -= wait\n    # Include zero waits even after exact exhaustion\n    while current_wait < total:\n        delays.append(0)\n        current_wait += 1\n    return delays",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00012197,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1146
+  }
+}

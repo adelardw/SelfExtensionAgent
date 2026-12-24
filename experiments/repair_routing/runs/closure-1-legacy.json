@@ -1,0 +1,164 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 4,
+    "read": 18,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": "from __future__ import annotations\n\nfrom collections import defaultdict, deque\nfrom typing import Iterable, List, Set, Tuple\n\nfrom sympy import symbols  # only for type hints; not used at runtime\n\n\ndef order(nodes: Iterable, edges: Iterable[Tuple], targets: Iterable) -> List:\n    \"\"\"\n    Return a list of exactly the targets and their transitive prerequisites.\n\n    Parameters\n    ----------\n    nodes : iterable of hashable\n        All keys appear at least once.\n    edges : iterable of (u, v) where u and v are hashable\n        Edge (u, v) means u is needed by v.\n    targets : iterable of hashable\n        The desired targets.\n\n    Returns\n    -------\n    list\n        A list containing the targets and all their transitive prerequisites\n        in an order such that for every edge (u, v) in the closure, u appears\n        before v. The order respects the given ``nodes`` order when choosing\n        among equally available nodes.\n\n    Raises\n    ------\n    ValueError\n        If a cycle exists within the transitive closure of the targets.\n\n    Notes\n    -----\n    The algorithm runs in O((V + E) log V) time using a priority queue keyed\n    by the index of each node in ``nodes``. Duplicate edges are ignored.\n    \"\"\"\n    # Normalize inputs\n    node_list = []\n    seen_nodes = set()\n    for n in nodes:\n        if n not in seen_nodes:\n            seen_nodes.add(n)\n            node_list.append(n)\n    node_index = {node: idx for idx, node in enumerate(node_list)}\n\n    # Build edge set (ignore duplicates)\n    edge_set = set()\n    for u, v in edges:\n        edge_set.add((u, v))\n\n    # Collect targets\n    target_set = set(targets)\n\n    # Build reverse adjacency (prerequisites)\n    adj = defaultdict(set)  # v -> set of u such that (u, v) edge\n    for u, v in edge_set:\n        adj[v].add(u)\n\n    # Find all prerequisites of targets (transitive closure backwards)\n    prereq_set = set()\n    stack = list(target_set)\n    while stack:\n        cur = stack.pop()\n        if cur in prereq_set:\n            continue\n        prereq_set.add(cur)\n        for u in adj[cur]:\n            if u not in prereq_set:\n                stack.append(u)\n    # closure = prereq_set (includes targets)\n\n    # Filter edges to only those within closure\n    closure_edges = []\n    for u, v in edge_set:\n        if u in prereq_set and v in prereq_set:\n            closure_edges.append((u, v))\n    edge_set_closure = set(closure_edges)\n\n    # Build forward adjacency for indegree calculation\n    fwd_adj = defaultdict(set)  # u -> set of v such that (u, v) edge\n    for u, v in edge_set_closure:\n        fwd_adj[u].add(v)\n\n    # Compute indegree within closure\n    indeg = defaultdict(int)\n    for node in prereq_set:\n        indeg[node] = 0\n    for u, v in edge_set_closure:\n        indeg[v] += 1\n\n    # Priority queue (min-heap) keyed by node index in node_list\n    # Use list + heapify for simplicity\n    import heapq\n    heap = []\n    for node in prereq_set:\n        if indeg[node] == 0:\n            heapq.heappush(heap, (node_index[node], node))\n\n    result = []\n    # Track processed nodes\n    processed = set()\n    # Track temporary indegree counts (will be modified)\n    indeg_tmp = indeg.copy()\n\n    while heap:\n        idx, node = heapq.heappop(heap)\n        if node in processed:\n            continue\n        processed.add(node)\n        result.append(node)\n        # Decrease indegree of dependents\n        for v in fwd_adj[node]:\n            indeg_tmp[v] -= 1\n            if indeg_tmp[v] == 0 and v not in processed:\n                heapq.heappush(heap, (node_index[v], v))\n\n    # Check if all closure nodes were processed\n    if len(result) != len(prereq_set):\n        # There is a cycle within closure\n        # Find cycle for error message\n        # Simple cycle detection via DFS on remaining nodes\n        remaining = prereq_set - processed\n        if remaining:\n            # Perform DFS to detect cycle\n            visited = set()\n            onstack = set()\n            cycle_found = False\n            def dfs(cur):\n                nonlocal cycle_found\n                if cycle_found:\n                    return\n                if cur in onstack:\n                    cycle_found = True\n                    return\n                if cur in visited:\n                    return\n                visited.add(cur)\n                onstack.add(cur)\n                for nxt in fwd_adj[cur]:\n                    if nxt in remaining:\n                        dfs(nxt)\n                        if cycle_found:\n                            return\n                onstack.remove(cur)\n            for node in remaining:\n                if node not in visited:\n                    dfs(node)\n                    if cycle_found:\n                        break\n            if cycle_found:\n                raise ValueError(\"Cycle detected in dependency closure\")\n        # If no cycle found but still unprocessed, still raise (shouldn't happen)\n        raise ValueError(\"Cycle detected in dependency closure\")\n\n    # Verify result contains exactly prereq_set\n    if set(result) != prereq_set:\n        # This indicates a bug; but for correctness we sort by node_list order\n        # among prereq_set respecting dependencies\n        # Re-sort using topological order with node priority\n        # Rebuild heap and run again (simple fix)\n        # Clear processed and heap\n        processed.clear()\n        heap.clear()\n        for node in prereq_set:\n            if indeg[node] == 0:\n                heapq.heappush(heap, (node_index[node], node))\n        result = []\n        processed = set()\n        indeg_tmp = indeg.copy()\n        while heap:\n            idx, node = heapq.heappop(heap)\n            if node in processed:\n                continue\n            processed.add(node)\n            result.append(node)\n            for v in fwd_adj[node]:\n                indeg_tmp[v] -= 1\n                if indeg_tmp[v] == 0 and v not in processed:\n                    heapq.heappush(heap, (node_index[v], v))\n        if len(result) != len(prereq_set):\n            raise ValueError(\"Cycle detected in dependency closure\")\n\n    return result\n",
+  "arm": "legacy",
+  "case": "closure",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "bfd12dbac9c642982dcb6abcbf187224d564df8f8c3804bd12020404bfd69fdd",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35899,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 1064,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6316
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2158
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6316,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2158,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e549664bb667311f790e6e5242bd89edc7654ebea34567b199bd3ec0cd733806",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5d4bb37621f3466b31f336f50bdd16d87635393056eef29e8b626ad796d68033",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "e549664bb667311f790e6e5242bd89edc7654ebea34567b199bd3ec0cd733806",
+      "unique": 3
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/dependency_order.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 29.712,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3792,
+    "calls": 4,
+    "cost": 0.00095349,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 4
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 17,
+    "tokens": 12176,
+    "tokens_in": 7803,
+    "tokens_out": 4373,
+    "truncated_outputs": 0
+  }
+}

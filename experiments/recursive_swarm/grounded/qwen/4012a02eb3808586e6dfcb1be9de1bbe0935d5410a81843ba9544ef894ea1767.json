@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    if len(y.shape) == 1:\n        y = y.reshape(-1, 1)\n    n_cols = X.shape[1]\n    pixel_cols = list(range(64))\n    noise_cols = list(range(64, 72))\n    const_cols = list(range(72, 74))\n    \n    mask_pixel = np.zeros(n_cols, dtype=bool)\n    for i in pixel_cols: mask_pixel[i] = True\n    \n    mean_pixel = np.mean(X[:, pixel_cols], axis=0)\n    std_pixel = np.std(X[:, pixel_cols], axis=0)\n    std_pixel[std_pixel == 0] = 1.0\n    \n    X_norm = X.copy()\n    X_norm[:, pixel_cols] = (X[:, pixel_cols] - mean_pixel) / std_pixel\n    \n    z = X_norm[:, pixel_cols]\n    X_test_norm = X_test.copy()\n    X_test_norm[:, pixel_cols] = (X_test[:, pixel_cols] - mean_pixel) / std_pixel\n    z_test = X_test_norm[:, pixel_cols]\n    \n    dists = z[:, None] ** 2 + z_test[None, :] ** 2 - 2 * z @ z_test.T\n    pred_idx = np.argmin(dists, axis=0)\n    return y[pred_idx].flatten()",
+  "usage": {
+    "calls": 1,
+    "cost": 7.674e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 748
+  }
+}

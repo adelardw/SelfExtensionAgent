@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Masked probabilities computation.\n\nThis module provides :func:`probabilities`, which computes a numerically stable\nrow-wise softmax over entries selected by a boolean mask, handling NaNs,\nnegative infinity, and positive infinity according to the specification.\n\"\"\"\n\nfrom typing import Union\n\nimport numpy as np\n\n\ndef probabilities(x: np.ndarray, mask: np.ndarray) -> np.ndarray:\n    \"\"\"Compute masked probabilities from a 2D real NumPy matrix and a boolean mask.\n\n    Parameters\n    ----------\n    x : np.ndarray\n        A 2D real NumPy array (float or integer). Shape (n_samples, n_features).\n    mask : np.ndarray\n        A boolean mask broadcastable to ``x``. Entries ``True`` indicate\n        participating entries; ``False`` entries are ignored.\n\n    Returns\n    -------\n    probs : np.ndarray\n        A floating array of the same shape as ``x``. Only ``True`` entries\n        participate. Other outputs are zero, including rows with no eligible\n        entries.\n\n    Notes\n    -----\n    - NaNs and negative infinity are ignored (treated as if the entry does\n      not participate).\n    - If any participating entries are positive infinity, unit mass is\n      distributed uniformly among those entries only (per row).\n    - Otherwise, a numerically stable row-wise softmax is applied to the\n      finite participating entries.\n    - The function does not mutate input arrays or change global NumPy error\n      settings.\n    \"\"\"\n    # Ensure x is a NumPy array and mask is boolean\n    x = np.asarray(x, dtype=float)\n    mask = np.asarray(mask, dtype=bool)\n\n    # Broadcast mask to match x's shape\n    if mask.shape != x.shape:\n        # Use np.broadcast_arrays to get broadcasted versions\n        x_bc, mask_bc = np.broadcast_arrays(x, mask)\n        # mask_bc already boolean; x_bc may have different shape but same as x after broadcast\n        # We'll work with the broadcasted shapes; but we need to return array same shape as x\n        # So we compute on broadcasted and then select back to x.shape\n        # However mask_bc and x_bc have same shape now\n        x_bc = x_bc.astype(float)\n        mask_bc = mask_bc\n    else:\n        x_bc = x\n        mask_bc = mask\n\n    # Initialize output with zeros of same shape as x\n    out = np.zeros_like(x_bc, dtype=float)\n\n    # For each row, compute probabilities\n    # We'll iterate over rows for clarity and stability\n    n_rows = x_bc.shape[0]\n    for i in range(n_rows):\n        row = x_bc[i]\n        row_mask = mask_bc[i]\n\n        # Find participating indices where mask is True\n        participating_idx = np.where(row_mask)[0]\n\n        if participating_idx.size == 0:\n            # No eligible entries -> all zeros (already zero)\n            continue\n\n        # Extract participating values\n        vals = row[participating_idx]\n\n        # Check for positive infinity among participating entries\n        # Ignore NaNs and negative infinity\n        # First, filter out NaNs and -inf\n        # We'll work with a copy that excludes NaNs and -inf? Actually spec:\n        # \"Ignore NaNs and negative infinity.\" Means they should not participate.\n        # So we should only consider finite values and +inf.\n        # Let's create a mask for valid finite/positive-inf entries\n        # Valid entries: not NaN and not -inf\n        valid = ~(np.isnan(vals) | np.isneginf(vals))\n        valid_vals = vals[valid]\n\n        # Among valid_vals, check if any are +inf\n        has_pos_inf = np.any(np.isposinf(valid_vals))\n\n        if has_pos_inf:\n            # Distribute unit mass uniformly among those entries only\n            # i.e., among valid entries that are +inf (since NaNs and -inf are ignored)\n            # But spec says \"among those entries only\" referring to positive infinity entries.\n            # However if there are finite valid entries mixed with +inf, the rule says\n            # \"If any participating entries are positive infinity, distribute unit mass uniformly among those entries only.\"\n            # That suggests only +inf entries get mass, not finite ones.\n            # Let's interpret: only the +inf entries receive mass, each gets 1 / (# of +inf entries in the row among participating).\n            pos_inf_mask = np.isposinf(valid_vals)\n            pos_inf_count = np.sum(pos_inf_mask)\n            if pos_inf_count > 0:\n                # Assign uniform probability 1/pos_inf_count to each +inf entry\n                # Map back to original row indices\n                for idx_in_participating in np.where(pos_inf_mask)[0]:\n                    orig_idx = participating_idx[idx_in_participating]\n                    out[i, orig_idx] = 1.0 / pos_inf_count\n            # Other entries (finite valid or NaN/-inf) get zero (already zero)\n        else:\n            # No positive infinity among valid entries -> apply numerically stable softmax\n            # Only consider finite valid entries (since NaNs and -inf are ignored)\n            finite_vals = valid_vals[~np.isposinf(valid_vals) & ~np.isnan(valid_vals)]\n            # Actually valid already excludes NaN and -inf, and has_pos_inf is False,\n            # so valid_vals contains only finite numbers (no +inf).\n            # But valid_vals may still contain NaN? No, valid excludes NaN.\n            # So finite_vals = valid_vals\n            finite_vals = valid_vals  # all are finite\n            if finite_vals.size == 0:\n                # No finite valid entries (only NaN/-inf among participating) -> all zeros\n                continue\n            # Numerically stable softmax: subtract max, exp, normalize\n            # Use np.logsumexp trick\n            max_val = np.max(finite_vals)\n            # Subtract max to avoid overflow\n            exp_vals = np.exp(finite_vals - max_val)\n            sum_exp = np.sum(exp_vals)\n            if sum_exp > 0:\n                probs_row = exp_vals / sum_exp\n                # Assign back to participating finite indices\n                for idx_in_participating in np.where(~np.isposinf(valid_vals))[0]:\n                    # valid_vals includes only finite and +inf; since has_pos_inf is False, all valid are finite\n                    orig_idx = participating_idx[idx_in_participating]\n                    out[i, orig_idx] = probs_row[idx_in_participating]\n            # else sum_exp == 0 (all -inf? but -inf excluded by valid) cannot happen\n    # Return array with same shape as original x\n    return out",
+  "arm": "legacy",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "3f426daa8dcfcaba3009c87bfba2021052c15840ce24d70969e4031aacf8e728",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "3f426daa8dcfcaba3009c87bfba2021052c15840ce24d70969e4031aacf8e728",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/masked_probabilities.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.498,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2288,
+    "calls": 2,
+    "cost": 0.00046605,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 12,
+    "tokens": 6881,
+    "tokens_in": 5146,
+    "tokens_out": 1735,
+    "truncated_outputs": 0
+  }
+}

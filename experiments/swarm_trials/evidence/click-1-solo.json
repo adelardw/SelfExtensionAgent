@@ -1,0 +1,106 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 62227,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 2,
+    "call_limit": 16,
+    "estimated": 18032,
+    "limit": 64000,
+    "main_calls": 11,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 1773,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 40.802,
+  "peak": 1,
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "\"\"\"Duration parameter type for click.\"\"\"\n\nfrom typing import Any, Optional, Union\nimport click\nimport re\n\n\nclass Duration(click.ParamType):\n    \"\"\"A parameter type that converts an unsigned duration string to integer seconds.\n    \n    The duration string consists of components h,m,s in strictly decreasing order\n    with no repeats, using ASCII digits only. Examples: \"2h3m4s\", \"1h\", \"30s\".\n    \n    Non-negative integers are accepted unchanged. Booleans are rejected.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    def convert(\n        self, value: Any, param: Optional[click.Parameter] = None, ctx: Optional[click.Context] = None\n    ) -> int:\n        if isinstance(value, bool):\n            self.fail(\"invalid duration value\", param, ctx)\n        \n        if isinstance(value, int) and not isinstance(value, bool):\n            return value\n        \n        if not isinstance(value, str):\n            self.fail(\"invalid duration value\", param, ctx)\n        \n        value = value.strip()\n        \n        if not value:\n            self.fail(\"invalid duration value\", param, ctx)\n        \n        try:\n            return self._parse_duration(value)\n        except ValueError as e:\n            self.fail(str(e), param, ctx)\n    \n    def _parse_duration(self, value: str) -> int:\n        \"\"\"Parse a duration string and return total seconds.\"\"\"\n        # Pattern: h,m,s components in strictly decreasing order, no repeats\n        # Each component is optional but if present, must be in order h then m then s\n        # Components must be separated by nothing (no whitespace between them)\n        # But we allow stripping outer whitespace from the whole string\n        \n        # We need to parse sequences like: 2h3m4s, 1h, 30s, etc.\n        # Order must be strictly decreasing: h > m > s (in terms of magnitude contribution)\n        # No repeats allowed: can't have both h and h, or h and m twice, etc.\n        \n        # Extract all numeric tokens with their units\n        import re\n        \n        # Match patterns like \\d+h, \\d+m, \\d+s\n        pattern = r'(\\d+)([hms])'\n        matches = list(re.finditer(pattern, value))\n        \n        if not matches:\n            raise ValueError(f\"invalid duration value: '{value}'\")\n        \n        # Check for invalid characters (anything that's not part of a valid component)\n        matched_chars = set()\n        for match in matches:\n            matched_chars.add(match.start())\n            matched_chars.add(match.end())\n        \n        unmatched = []\n        for i, char in enumerate(value):\n            if i not in matched_chars:\n                unmatched.append(char)\n        \n        if unmatched:\n            raise ValueError(f\"invalid duration value: '{value}'\")\n        \n        # Build components dict\n        components = {}\n        for match in matches:\n            num = int(match.group(1))\n            unit = match.group(2)\n            components[unit] = num\n        \n        # Validate strictly decreasing order: h, m, s\n        # If h exists, m must exist and be less than h\n        # If m exists, s must exist and be less than m\n        # Actually, looking at examples like \"2h3m4s\", it seems all three can be present\n        # But they must be in decreasing order of magnitude contribution\n        \n        # Let's interpret: h contributes most, m middle, s least\n        # So if we have h and m, h must be >= m? Or just the order matters?\n        # Re-reading: \"strictly decreasing order with no repeats\"\n        # I think this means: if you have multiple components, they must appear in order h, m, s\n        # And each unit can appear at most once (no repeats)\n        \n        # Check no repeats\n        if len(components) != len(set(components.keys())):\n            raise ValueError(f\"invalid duration value: '{value}'\")\n        \n        # Check order: h before m before s\n        positions = {unit: pos for pos, unit in enumerate(matches)}\n        if 'h' in components and 'm' in components:\n            if positions['h'] >= positions['m']:\n                raise ValueError(f\"invalid duration value: '{value}'\")\n        if 'm' in components and 's' in components:\n            if positions['m'] >= positions['s']:\n                raise ValueError(f\"invalid duration value: '{value}'\")\n        \n        # Calculate total seconds\n        total_seconds = 0\n        if 'h' in components:\n            total_seconds += components['h'] * 3600\n        if 'm' in components:\n            total_seconds += components['m'] * 60\n        if 's' in components:\n            total_seconds += components['s']\n        \n        return total_seconds\n",
+  "source_hash": "f5ea6ac94632424b313b82147c728a512a494055c93a0b460cb7916022028c3f",
+  "stage": 1,
+  "status": "paused",
+  "stop": "no_progress",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00675494,
+    "cost_estimated": true,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3820,
+    "reasoning_usage_calls": 10,
+    "tokens": 44195,
+    "tokens_in": 31780,
+    "tokens_out": 12415,
+    "truncated_outputs": 0
+  }
+}

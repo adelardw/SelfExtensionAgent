@@ -1,0 +1,30 @@
+{
+  "admitted": 12,
+  "arm": "solo",
+  "case": "packaging",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 0,
+  "seconds": 41.728,
+  "sha": "7345ada04ead6db3be88454e11b560dd0b4cdf348f157aee3965bfd94c4ff880",
+  "source": "\"\"\"Channel selection utilities for packaging.\"\"\"\n\nfrom __future__ import annotations\n\nimport itertools\nfrom typing import Iterable, Optional\n\nfrom packaging.specifiers import SpecifierSet\nfrom packaging.version import Version\n\n\ndef choose(tags: Iterable[str], spec: str, *, allow_pre: bool = False) -> Optional[str]:\n    \"\"\"Choose the best matching version from tags based on a specifier.\n\n    Args:\n        tags: An iterable of version strings to choose from.\n        spec: A packaging specifier string (e.g., \">=1.0,<2.0\").\n        allow_pre: If False (default), exclude prerelease and dev releases.\n                   If True, include them.\n\n    Returns:\n        The original spelling of the highest satisfying version, or None if no\n        version matches. On ties, returns the first spelling encountered.\n\n    Examples:\n        >>> list(choose([\"1.0\", \"1.1\", \"2.0\"], \">=1.0\"))\n        ['2.0']\n        >>> list(choose([\"1.0a1\", \"1.0\", \"1.1\"], \">=1.0\", allow_pre=True))\n        ['1.1']\n        >>> list(choose([\"1.0a1\", \"1.0b1\", \"1.0rc1\", \"1.0\"], \">=1.0a1\", allow_pre=True))\n        ['1.0']\n    \"\"\"\n    try:\n        spec_set = SpecifierSet(spec)\n    except Exception:\n        return None\n\n    candidates: list[tuple[Version, int]] = []\n\n    for idx, tag in enumerate(tags):\n        try:\n            version = Version(tag)\n        except Exception:\n            continue\n\n        # Check if version satisfies the spec\n        if not spec_set.contains(version.public, prereleases=None):\n            continue\n\n        # Handle prerelease/dev filtering\n        if not allow_pre:\n            # Exclude prerelease and dev releases\n            if version.is_prerelease or version.is_devrelease:\n                continue\n\n        candidates.append((version, idx))\n\n    if not candidates:\n        return None\n\n    # Sort by version (descending) then by index (ascending for first occurrence)\n    # Sort by version descending, then by index ascending (stable sort)\n    candidates.sort(key=lambda x: x[1])\n    candidates.sort(key=lambda x: x[0], reverse=True)\n\n    return candidates[0][0].public\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00360206,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 41911,
+    "tokens_in": 38210,
+    "tokens_out": 3701,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,187 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -1477,18 +1477,13 @@
+                     if missing_checks and 'write' in effective_tools:
+                         stage_target = runtime.next_module(graph, missing_checks, orchestration)
+                     elif (not missing_checks and ws.verified_revision == ws.revision
+-                          and ws.changed == runtime.outputs and not swarm_search.unresolved(include_advisory=False)
++                          and ws.changed == runtime.outputs and not swarm_search.unresolved()
+                           and not runtime.unresolved() and not runtime.stale()):
+                         final_schema = scoped_schema(turn_schema, set(), can_delegate=False, can_plan=False)
+                         if final_schema.model_json_schema()['oneOf']:
+                             turn_schema = final_schema
+                             system_prompt += '\nAll required checks passed. Finish with a concise summary of files and checks. State the verification limits.'
+-                            if swarm_search.unresolved():
+-                                system_prompt += (' A model-generated example is disputed. Report this uncertainty.'
+-                                                  ' Do not claim independent correctness.')
+-                                runtime.note("narrow", "finish-with-uncertainty")
+-                            else:
+-                                runtime.note("narrow", "finish")
++                            runtime.note("narrow", "finish")
+                 if name:
+                     try:
+                         candidate_check = turn_schema.model_validate({
+--- a/src/coding/swarm_runtime.py
++++ b/src/coding/swarm_runtime.py
+@@ -481,11 +481,8 @@
+                 "swarm_continual",
+                 "swarm_direct_build",
+                 "swarm_uncertainty",
+-                "swarm_panel_errors",
+             )
+         }
+-        strategies["swarm_uncertainty"] = strategies["swarm_uncertainty"] is True
+-        strategies["swarm_panel_errors"] = self.owner.config.get("swarm_panel_errors", 1)
+         verdicts = [e for e in self.events if e["action"] == "reference"]
+         return {
+             "configured": strategies,
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -182,13 +182,12 @@
+         refs = getattr(self.project, 'references', None)
+         return bool(getattr(refs, 'joint', False) and refs.pending and not refs.blind)
+ 
+-    def unresolved(self, *, include_advisory=True):
++    def unresolved(self):
+         if self.experiments and self.experiments.unverified:
+             return True
+         if self.project and self.project.disputed:
+             return True
+-        advisory = getattr(self, "uncertain_candidates", ()) if include_advisory else ()
+-        if not self.disputes and not advisory:
++        if not self.disputes and not getattr(self, "uncertain_candidates", None):
+             return False
+         # A named body repair may have no compiled laws. Check the actual
+         # delivered files too, including after checkpoint restoration.
+@@ -196,11 +195,8 @@
+         if self.contract:
+             paths.add(self.contract[0])
+         try:
+-            for path in paths:
+-                sha = self.o.ws.file_digest(path)
+-                if self.disputed(path, sha) or fingerprint(path + '\0' + sha) in advisory:
+-                    return True
+-            return False
++            return any(self.disputed(path, sha) or fingerprint(path + '\0' + sha) in getattr(self, "uncertain_candidates", ())
++                       for path in paths for sha in [self.o.ws.file_digest(path)])
+         except (OSError, ValueError):
+             return True
+ 
+--- a/src/harness/uncertainty_graph.py
++++ b/src/harness/uncertainty_graph.py
+@@ -41,7 +41,6 @@
+     revision: int
+     source: str
+     dependencies: tuple[str, ...]
+-    input_versions: tuple[tuple[str, str], ...] = ()
+ 
+     @property
+     def key(self):
+@@ -66,10 +65,7 @@
+     path = ws.path(_path(ws, tests[0]))
+     if path.stat().st_size > 2048 or tests[0] in ws.changed:
+         return None
+-    public = path.read_bytes()
+-    if len(public) > 2048:
+-        return None
+-    fixture = ast.parse(public).body
++    fixture = ast.parse(path.read_bytes()).body
+     if len(fixture) != 2 or not isinstance(fixture[1], ast.Assert):
+         return None
+     imp = fixture[0]
+@@ -97,17 +93,7 @@
+     if deps is None:
+         return None
+     return Claim(
+-        name,
+-        fn,
+-        tuple(flags),
+-        arity,
+-        ws.revision,
+-        digest(source),
+-        tuple(sorted(deps)),
+-        tuple(
+-            (k, hashlib.sha256(data).hexdigest())
+-            for k, data in sorted({**deps, tests[0]: public}.items())
+-        ),
++        name, fn, tuple(flags), arity, ws.revision, digest(source), tuple(sorted(deps))
+     )
+ 
+ 
+@@ -255,18 +241,17 @@
+         source=claim.source,
+         risks=list(claim.symptoms),
+         dependencies=list(claim.dependencies),
+-        input_versions=dict(claim.input_versions),
+     )
+     if s.o.harness.config.get("swarm_uncertainty") is not True:
+         event("observe-only")
+         return original
+-    if not claim.symptoms or s.rep_left < 12 or not admit(s, claim):
++    if not claim.symptoms or not admit(s, claim) or s.rep_left < 12:
+         event("deferred")
+         return original
+     worker = await propose(
+         s, Panel(claim.function, False, (), ()), "main", method="assertions"
+     )
+-    if not worker or not current(s, worker[0]) or identify(s, original) != claim:
++    if not worker or not current(s, worker[0]):
+         event("unavailable")
+         return original
+     donor, raw = worker
+@@ -275,7 +260,7 @@
+         event("no-witness", actor=donor)
+         return original
+     outcomes = await observe(s, claim, original, pairs, donor)
+-    if outcomes is None or identify(s, original) != claim:
++    if outcomes is None:
+         event("inconclusive")
+         return original
+     failures = [args for (args, _), ok in zip(pairs, outcomes, strict=True) if not ok]
+@@ -283,22 +268,18 @@
+         "conflict" if failures else "consistent",
+         actor=donor,
+         panel=fingerprint(pairs),
+-        observations=[
+-            {"case": fingerprint(args), "match": ok}
+-            for (args, _), ok in zip(pairs, outcomes, strict=True)
+-        ],
+         tested=len(pairs),
+         conflicts=len(failures),
+     )
+     if not failures:
+         return original
+     s.uncertain_candidates.add(digest(s.path + chr(0) + claim.source))
+-    errors = s.o.harness.config.get("swarm_panel_errors", 1)
++    errors = s.o.harness.config.get("swarm_panel_errors", 0)
+     ceiling = margin(outcomes, [True] * len(pairs), errors)
+     if ceiling <= 0:
+         event("insufficient-margin", radius=errors, ceiling=ceiling)
+         return original
+-    if not admit(s, claim, repair=True) or not current(s, donor):
++    if not admit(s, claim, repair=True):
+         event("deferred")
+         return original
+ 
+@@ -307,7 +288,6 @@
+     channel = s.joint.collective.context
+     trial, send = channel.assign("challenge-input")
+     issues = {}
+-    event("route", donor=donor, sent=send, cases=[fingerprint(x) for x in inputs])
+     if send:
+         issues["peer_evidence"] = {
+             "actor": donor,
+@@ -342,13 +322,6 @@
+             and e["edge"] == "peer_evidence"
+             for e in s.trace[start:]
+         )
+-        event(
+-            "response",
+-            donor=donor,
+-            actor=actor,
+-            delivered=delivered,
+-            candidate=digest(proposal),
+-        )
+         if not current(s, donor, actor) or s.digest_seen(proposal):
+             event("stale-or-duplicate")
+             return original

@@ -1,0 +1,70 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "js_body": "const data = JSON.parse(data);\nconst val = data.val;\nconst cap = data.cap;\nif (typeof val !== 'string') return null;\nval = val.trim();\n// Try integer first\nconst intMatch = /^(\\d+)$/.exec(val);\nif (intMatch) {\n  const n = parseInt(intMatch[1], 10);\n  if (n >= 0 && n <= cap) return n;\n}\n// Try HTTP date\ntry {\n  const dt = new Date(val);\n  if (!isNaN(dt.getTime())) {\n    // Check timezone-aware by looking at offset\n    const offset = dt.getTimezoneOffset() * 60000;\n    const adjusted = new Date(dt.getTime() - offset);\n    if (adjusted.getTimezoneOffset() === dt.getTimezoneOffset()) {\n      // This is a naive check, but we need aware\n      // For simplicity, assume UTC if no offset in string\n      if (val.includes('Z') || val.endsWith('+00:00')) {\n        return Math.max(0, Math.min(cap, Math.ceil((adjusted - new Date()) / 1000)));\n      }\n    }\n  }\n} catch(e) {}\nreturn null;",
+        "name": "parse_retry_after",
+        "tests": "[[\"{\\\"val\\\":\\\"2\\\",\\\"cap\\\":6}\",2],[\"{\\\"val\\\":\\\"invalid\\\",\\\"cap\\\":6}\",null]]"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "js_body": "const data = JSON.parse(data);\nconst val = data.val;\nconst cap = data.cap;\nif (typeof val !== 'string') return null;\nval = val.trim();\n// Try integer first\nconst intMatch = /^(\\d+)$/.exec(val);\nif (intMatch) {\n  const n = parseInt(intMatch[1], 10);\n  if (n >= 0 && n <= cap) return n;\n}\n// Try HTTP date\ntry {\n  const dt = new Date(val);\n  if (!isNaN(dt.getTime())) {\n    // Check timezone-aware by looking at offset\n    const offset = dt.getTimezoneOffset() * 60000;\n    const adjusted = new Date(dt.getTime() - offset);\n    if (adjusted.getTimezoneOffset() === dt.getTimezoneOffset()) {\n      // This is a naive check, but we need aware\n      // For simplicity, assume UTC if no offset in string\n      if (val.includes('Z') || val.endsWith('+00:00')) {\n        return Math.max(0, Math.min(cap, Math.ceil((adjusted - new Date()) / 1000)));\n      }\n    }\n  }\n} catch(e) {}\nreturn null;",
+        "name": "parse_retry_after",
+        "tests": "[[\"{\\\"val\\\":\\\"2\\\",\\\"cap\\\":6}\",2],[\"{\\\"val\\\":\\\"invalid\\\",\\\"cap\\\":6}\",null]]"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 5,
+  "author_tools": {
+    "events": [],
+    "mode": "session",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 7.774,
+  "exported": [],
+  "label": "session",
+  "mode": "session",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Windows-specific retry handling for httpx.\"\"\"\n\nfrom datetime import datetime, timezone\nfrom typing import Iterable, Optional, Tuple\n\n\ndef retry_window(\n    responses: Iterable[\"httpx.Response\"],\n    now: datetime,\n    cap: int\n) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Compute the earliest and latest valid wait seconds from Retry-After headers.\n    \n    Only statuses 429 and 503 qualify. A single Retry-After header (case insensitive)\n    is valid if ASCII unsigned whole seconds or a timezone-aware HTTP date.\n    Strip outer whitespace. Round positive date differences from aware datetime now up\n    and clamp each wait to [0, cap] for nonnegative integer cap.\n    Skip duplicates, malformed and naive values.\n    \n    Args:\n        responses: Finite one-pass iterable of httpx.Response objects\n        now: Current time (should be timezone-aware)\n        cap: Maximum allowed wait in seconds (non-negative integer)\n    \n    Returns:\n        (earliest, latest) valid wait seconds, or None if no valid waits found\n    \"\"\"\n    seen = set()\n    earliest = None\n    latest = None\n    \n    for resp in responses:\n        # Only 429 and 503 qualify\n        status = resp.status_code\n        if status not in (429, 503):\n            continue\n        \n        # Get Retry-After header (case insensitive)\n        retry_after = resp.headers.get(\"Retry-After\", \"\")\n        if retry_after is None:\n            continue\n        \n        # Strip outer whitespace\n        retry_after = retry_after.strip()\n        \n        # Parse the value\n        wait_seconds = _parse_retry_after(retry_after, cap)\n        if wait_seconds is None:\n            continue\n        \n        # Skip duplicates\n        if wait_seconds in seen:\n            continue\n        seen.add(wait_seconds)\n        \n        # Update earliest and latest\n        if earliest is None or wait_seconds < earliest:\n            earliest = wait_seconds\n        if latest is None or wait_seconds > latest:\n            latest = wait_seconds\n    \n    return (earliest, latest) if earliest is not None else None\n\n\ndef _parse_retry_after(value: str, cap: int) -> Optional[int]:\n    \"\"\"\n    Parse Retry-After header value to seconds or datetime.\n    \n    Returns None for invalid values.\n    \"\"\"\n    if not isinstance(value, str):\n        return None\n    \n    value = value.strip()\n    \n    # Try integer first (ASCII unsigned whole seconds)\n    try:\n        n = int(value)\n        if n >= 0:\n            return min(n, cap)\n    except ValueError:\n        pass\n    \n    # Try HTTP date format\n    # RFC 7231: Sun, 06 Nov 1994 08:12:00 GMT\n    # Must be timezone-aware\n    try:\n        dt = datetime.strptime(value, \"%a, %d %b %Y %H:%M:%S %z\")\n        # Ensure it's timezone-aware (strptime with %z should make it aware)\n        if dt.tzinfo is None:\n            return None\n        \n        # Calculate difference from now\n        diff = dt - now\n        \n        # If future, round up; if past, treat as 0\n        if diff.total_seconds() > 0:\n            wait = int(diff.total_seconds())\n            if diff.total_seconds() - wait > 0:\n                wait += 1\n            return max(0, min(wait, cap))\n        else:\n            return 0\n    except ValueError:\n        pass\n    \n    return None\n",
+  "source_hash": "86d347611682261b3921b6c41fafe5e95dd3de0a5f7610888d74d6a36c90939c",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2560,
+    "calls": 5,
+    "cost": 0.00158521,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 18097,
+    "tokens_in": 16379,
+    "tokens_out": 1718,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,237 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 1,
+    "preview": 6,
+    "read": 5,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 28084,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 6,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 35916,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0021665400000000002
+  },
+  "candidates": {
+    "3ec86f95557b6af3513f94408aef2a1816978214c68dd0ac426aba00a80efdc3": "\"\"\"Grouped leakage-free target encoding for 1D NumPy arrays.\"\"\"\nimport numpy as np\nfrom sklearn.utils import check_array\nimport numpy as np\n\ndef encode(x, y, group, alpha):\n    \"\"\"\n    Encode 1D integer labels with leakage-free target encoding.\n\n    Parameters\n    ----------\n    x : array-like of int\n        1D array of integer labels.\n    y : array-like of float\n        1D array of finite floating point targets.\n    group : array-like of int\n        1D array of integer group labels, same length as x and y.\n    alpha : float\n        Non-negative smoothing parameter.\n\n    Returns\n    -------\n    encoded : ndarray of float\n        1D array of encoded values in original order.\n\n    Raises\n    ------\n    ValueError\n        If fewer than two groups are present or alpha is negative.\n    \"\"\"\n    # Validate inputs\n    x = check_array(x, dtype=int)\n    y = check_array(y, dtype=float)\n    group = check_array(group, dtype=int)\n\n    if len(np.unique(group)) < 2:\n        raise ValueError(\"Fewer than two groups.\")\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative.\")\n\n    n = len(x)\n    # Ensure all arrays have same length\n    assert len(y) == n and len(group) == n, \"Input arrays must have same length\"\n\n    # Compute global target means per group, excluding the row itself\n    # First compute overall mean per group (including all rows)\n    group_counts = np.bincount(group)\n    group_sums = np.bincount(group, weights=y)\n    # Avoid division by zero; group_counts > 0 for groups present\n    group_means = group_sums / group_counts\n\n    # For each row i, we need the mean of y for all rows NOT in group[i],\n    # but also excluding row i itself from its group's contribution.\n    # Let m be the remaining target mean among rows not in group[i].\n    # Actually \"discard EVERY row of its group, including i\" means:\n    # For row i, consider all rows whose group != group[i].\n    # Among those rows, compute the mean m of y.\n    # Then among rows with x == x[i] and group != group[i] (i.e., same x value but different group),\n    # compute S and n (sum and count of y among those rows).\n    # Return (S + alpha * m) / (n + alpha), or m if n == 0.\n\n    # Precompute m for each group: mean of y over all rows not in that group\n    # Total sum and count of all y\n    total_sum = np.sum(y)\n    total_count = n\n\n    # For each group g, sum_y_not_g = total_sum - group_sums[g]\n    # count_not_g = total_count - group_counts[g]\n    # m_g = sum_y_not_g / count_not_g if count_not_g > 0 else np.nan (but groups have at least one other group)\n    # Since we have at least two groups, count_not_g >= 1 for each group? Not necessarily if one group has all rows.\n    # But we have at least two groups, so for a group g, if all rows are in g, then count_not_g = 0 -> invalid? \n    # However, \"fewer than two groups\" already checked, so there is at least one other group with at least one row.\n    # So count_not_g >= 1 for each group.\n\n    sum_not_g = total_sum - group_sums\n    count_not_g = total_count - group_counts\n    m_g = sum_not_g / count_not_g  # shape: number of groups\n\n    # Now for each row i:\n    # Let g_i = group[i], x_i = x[i]\n    # Among rows with group != g_i and x == x_i, collect S and n.\n    # We need to compute per (x_i, g_i) pair? Actually \"among the remaining rows of category x[i]\" \n    # means among rows where x == x[i] and group != g_i (since we discard every row of its group).\n    # So we need to aggregate over rows with same x value but different group.\n\n    # Efficient approach: iterate over unique x values and groups?\n    # Since n may be small, we can loop over rows and collect using binning.\n    # Simpler: for each row i, compute S and n by scanning all rows j != i with group[j] != group[i] and x[j] == x[i].\n    # But that would be O(n^2). However, for implementation correctness we can do O(n^2) for clarity,\n    # but we should aim for vectorized. Given the task is small, we can implement straightforwardly.\n\n    # However, we must ensure no input mutation.\n\n    # We'll implement a straightforward loop for clarity and correctness.\n    encoded = np.empty(n, dtype=float)\n\n    for i in range(n):\n        g_i = group[i]\n        x_i = x[i]\n\n        # Find all rows j where group[j] != g_i and x[j] == x_i\n        mask = (group != g_i) & (x == x_i)\n        # Among those rows, get y values\n        y_vals = y[mask]\n        n_i = np.sum(mask)\n        if n_i == 0:\n            # No other rows with same x and different group; return m for group g_i\n            encoded[i] = m_g[g_i]\n        else:\n            S_i = np.sum(y_vals)\n            # m is the mean of y among rows NOT in group g_i (i.e., all rows with group != g_i)\n            m = m_g[g_i]\n            # Return (S_i + alpha * m) / (n_i + alpha)\n            encoded[i] = (S_i + alpha * m) / (n_i + alpha)\n\n    return encoded\n",
+    "6db571a6fa84607171445bebc687e20cbd786798c507f04f9af92bd0aa225e08": "import numpy as npnpy = npdef encode(x, y, group, alpha):    if alpha < 0:        raise ValueError('alpha must be nonnegative')    if len(np.unique(group)) < 2:        raise ValueError('fewer than two groups')    x = np.asarray(x, dtype=int)    y = np.asarray(y, dtype=float)    group = np.asarray(group, dtype=int)    n = len(x)    # Compute global target mean excluding each row's own group rows    # For each group c, compute mean of y over all rows not in group c    group_means = np.zeros(len(np.unique(group)), dtype=float)    unique_groups = np.unique(group)    for c in unique_groups:        mask = group != c        if mask.sum() < 1:  # no rows outside this group            group_means[np.where(unique_groups == c)[0][0]] = np.nanmean(y[mask]) if mask.sum() > 0 else y[0]        else:            group_means[np.where(unique_groups == c)[0][0]] = np.nanmean(y[mask])    # Map group to its mean    group_idx = np.searchsorted(unique_groups, group)    # Ensure group_idx is correct via lookup    # Use direct lookup for safety    group_mean_dict = {g: np.nanmean(y[group != g]) if (group != g).sum() > 0 else y[0] for g in unique_groups}    m = np.array([group_mean_dict[g] for g in group], dtype=float)    # For each row i, compute S and n among remaining rows of category x[i], excluding all rows of group[i]    result = np.empty(n, dtype=float)    for i in range(n):        g_i = group[i]        x_i = x[i]        # Rows not in group g_i (leakage-free exclusion)        mask_excl = group != g_i        # Among remaining rows (mask_excl), consider only those with x == x_i        mask_same_x = (x == x_i) & mask_excl        S = np.sum(y[mask_same_x]) if mask_same_x.sum() > 0 else 0.0        n_count = mask_same_x.sum() if mask_same_x.sum() > 0 else 0        if n_count == 0:            result[i] = m[i]        else:            result[i] = (S + alpha * m[i]) / (n_count + alpha)    return result",
+    "88bcec1915d2f6b2d66652eb6fa65e6bdd298cc32983d05d91732124c953408a": "\"\"\"Grouped leakage-free target encoding for 1D NumPy arrays.\"\"\"\nimport numpy as np\nfrom sklearn.utils import check_array\nimport numpy as np\n\ndef encode(x, y, group, alpha):\n    \"\"\"\n    Encode 1D integer labels with leakage-free target encoding.\n\n    Parameters\n    ----------\n    x : array-like of int\n        1D array of integer labels.\n    y : array-like of float\n        1D array of finite floating point targets.\n    group : array-like of int\n        1D array of integer group labels, same length as x and y.\n    alpha : float\n        Non-negative smoothing parameter.\n\n    Returns\n    -------\n    encoded : ndarray of float\n        1D array of encoded values in original order.\n\n    Raises\n    ------\n    ValueError\n        If fewer than two groups are present or alpha is negative.\n    \"\"\"\n    # Validate inputs\n    x = check_array(x, dtype=int, ensure_1d=True)\n    y = check_array(y, dtype=float, ensure_1d=True)\n    group = check_array(group, dtype=int, ensure_1d=True)\n\n    if len(np.unique(group)) < 2:\n        raise ValueError(\"Fewer than two groups.\")\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative.\")\n\n    n = len(x)\n    # Ensure all arrays have same length\n    assert len(y) == n and len(group) == n, \"Input arrays must have same length\"\n\n    # Compute global target means per group, excluding the row itself\n    # First compute overall mean per group (including all rows)\n    group_counts = np.bincount(group)\n    group_sums = np.bincount(group, weights=y)\n    # Avoid division by zero; group_counts > 0 for groups present\n    group_means = group_sums / group_counts\n\n    # For each row i, we need the mean of y for all rows NOT in group[i],\n    # but also excluding row i itself from its group's contribution.\n    # Let m be the remaining target mean among rows not in group[i].\n    # Actually \"discard EVERY row of its group, including i\" means:\n    # For row i, consider all rows whose group != group[i].\n    # Among those rows, compute the mean m of y.\n    # Then among rows with x == x[i] and group != group[i] (i.e., same x value but different group),\n    # compute S and n (sum and count of y among those rows).\n    # Return (S + alpha * m) / (n + alpha), or m if n == 0.\n\n    # Precompute m for each group: mean of y over all rows not in that group\n    # Total sum and count of all y\n    total_sum = np.sum(y)\n    total_count = n\n\n    # For each group g, sum_y_not_g = total_sum - group_sums[g]\n    # count_not_g = total_count - group_counts[g]\n    # m_g = sum_y_not_g / count_not_g if count_not_g > 0 else np.nan (but groups have at least one other group)\n    # Since we have at least two groups, count_not_g >= 1 for each group? Not necessarily if one group has all rows.\n    # But we have at least two groups, so for a group g, if all rows are in g, then count_not_g = 0 -> invalid? \n    # However, \"fewer than two groups\" already checked, so there is at least one other group with at least one row.\n    # So count_not_g >= 1 for each group.\n\n    sum_not_g = total_sum - group_sums\n    count_not_g = total_count - group_counts\n    m_g = sum_not_g / count_not_g  # shape: number of groups\n\n    # Now for each row i:\n    # Let g_i = group[i], x_i = x[i]\n    # Among rows with group != g_i and x == x_i, collect S and n.\n    # We need to compute per (x_i, g_i) pair? Actually \"among the remaining rows of category x[i]\" \n    # means among rows where x == x[i] and group != g_i (since we discard every row of its group).\n    # So we need to aggregate over rows with same x value but different group.\n\n    # Efficient approach: iterate over unique x values and groups?\n    # Since n may be small, we can loop over rows and collect using binning.\n    # Simpler: for each row i, compute S and n by scanning all rows j != i with group[j] != group[i] and x[j] == x[i].\n    # But that would be O(n^2). However, for implementation correctness we can do O(n^2) for clarity,\n    # but we should aim for vectorized. Given the task is small, we can implement straightforwardly.\n\n    # However, we must ensure no input mutation.\n\n    # We'll implement a straightforward loop for clarity and correctness.\n    encoded = np.empty(n, dtype=float)\n\n    for i in range(n):\n        g_i = group[i]\n        x_i = x[i]\n\n        # Find all rows j where group[j] != g_i and x[j] == x_i\n        mask = (group != g_i) & (x == x_i)\n        # Among those rows, get y values\n        y_vals = y[mask]\n        n_i = np.sum(mask)\n        if n_i == 0:\n            # No other rows with same x and different group; return m for group g_i\n            encoded[i] = m_g[g_i]\n        else:\n            S_i = np.sum(y_vals)\n            # m is the mean of y among rows NOT in group g_i (i.e., all rows with group != g_i)\n            m = m_g[g_i]\n            # Return (S_i + alpha * m) / (n_i + alpha)\n            encoded[i] = (S_i + alpha * m) / (n_i + alpha)\n\n    return encoded\n",
+    "9059f1fdf123be473828396d40e170193852079f1a7bc8916555d95080428a75": "import numpy as np from sklearn.utils import check_array, check_consistent_length from sklearn.preprocessing import check_array as check_array_safe def encode(x, y, group, alpha):    # Validate inputs    x = check_array_safe(x, dtype=int, ensure_1d=True)    y = check_array_safe(y, dtype=float, ensure_1d=True)    group = check_array_safe(group, dtype=int, ensure_1d=True)    # Check lengths    if len(x) != len(y) or len(x) != len(group):        raise ValueError('Input arrays must have same length')    # Validate alpha    if alpha < 0:        raise ValueError('alpha must be non-negative')    # Check at least two groups    groups = np.unique(group)    if len(groups) < 2:        raise ValueError('Fewer than two groups')    n = len(x)    # Total statistics    total_sum = np.sum(y)    total_count = n    # Per-group sums and counts    max_group = np.max(group) if len(groups) > 0 else 0    min_group = np.min(group) if len(groups) > 0 else 0    # Use bincount with sufficient size    group_counts = np.bincount(group, minlength=max_group + 1)    group_sums = np.bincount(group, weights=y, minlength=max_group + 1)    # Remaining stats per group (excluding all rows of the group)    count_not_g = total_count - group_counts    sum_not_g = total_sum - group_sums    # m_g = mean of y for all rows NOT in group g    # Since at least two groups exist, count_not_g >= 1 for all groups present    m_g = sum_not_g / count_not_g    # Per-x statistics excluding rows of the same group    # We need for each row i: among rows with x == x[i] and group != group[i], compute S and n    # First aggregate per (x, group) pair excluding the group itself    # Create mask for all rows not in group[i]    # Efficient approach: for each unique x value, collect all rows with that x    # Then for each row i, filter out rows with group == group[i] from x[i]'s rows    # Precompute per-x sums and counts excluding each group    # Build dict: x_val -> list of (group, y) pairs    x_to_groups = {}    for xi, gi, yi in zip(x, group, y):        if xi not in x_to_groups:            x_to_groups[xi] = []        x_to_groups[xi].append((gi, yi))    # For each row i, compute S and n among rows with x == x[i] and group != group[i]    encoded = np.empty(n, dtype=float)    for i in range(n):        xi = x[i]        gi = group[i]        # Get all rows with same x value        if xi not in x_to_groups:            # No other rows with same x (should not happen since x[i] exists)            encoded[i] = m_g[gi] if count_not_g[gi] > 0 else m_g[gi]            continue        # Filter rows with same x and group != gi        vals = [yi for (gj, yj) in x_to_groups[xi] if gj != gi]        if len(vals) == 0:            # No rows with same x and different group; use m_g[gi]            encoded[i] = m_g[gi]        else:            S = np.sum(vals)            n_same = len(vals)            # leakage-free formula: (S + alpha * m_g[gi]) / (n_same + alpha)            if n_same == 0:                encoded[i] = m_g[gi]            else:                encoded[i] = (S + alpha * m_g[gi]) / (n_same + alpha)    return encoded",
+    "ae44bff128cf497b339abfd92292d9d42259ed13d90cfa27a7495242de4598c9": "\"\"\"Grouped leakage-free target encoding for 1D NumPy arrays.\"\"\"\nimport numpy as np\nfrom sklearn.utils import check_array\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"\n    Encode 1D integer labels with leakage-free target encoding.\n\n    Parameters\n    ----------\n    x : array-like of int\n        1D array of integer labels.\n    y : array-like of float\n        1D array of finite floating point targets.\n    group : array-like of int\n        1D array of integer group labels, same length as x and y.\n    alpha : float\n        Non-negative smoothing parameter.\n\n    Returns\n    -------\n    encoded : ndarray of float\n        1D array of encoded values in original order.\n\n    Raises\n    ------\n    ValueError\n        If fewer than two groups are present or alpha is negative.\n    \"\"\"\n    # Validate inputs\n    x = check_array(x, dtype=int, ensure_1d=True)\n    y = check_array(y, dtype=float, ensure_1d=True)\n    group = check_array(group, dtype=int, ensure_1d=True)\n\n    if len(np.unique(group)) < 2:\n        raise ValueError(\"Fewer than two groups.\")\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative.\")\n\n    n = len(x)\n    # Ensure all arrays have same length\n    assert len(y) == n and len(group) == n, \"Input arrays must have same length\"\n\n    # Compute global target means per group, excluding the row itself\n    # First compute overall mean per group (including all rows)\n    group_counts = np.bincount(group)\n    group_sums = np.bincount(group, weights=y)\n    # Avoid division by zero; group_counts > 0 for groups present\n    group_means = group_sums / group_counts\n\n    # For each row i, we need the mean of y for all rows NOT in group[i],\n    # but also excluding row i itself from its group's contribution.\n    # Let m be the remaining target mean among rows not in group[i].\n    # Actually \"discard EVERY row of its group, including i\" means:\n    # For row i, consider all rows whose group != group[i].\n    # Among those rows, compute the mean m of y.\n    # Then among rows with x == x[i] and group != group[i] (i.e., same x value but different group),\n    # compute S and n (sum and count of y among those rows).\n    # Return (S + alpha * m) / (n + alpha), or m if n == 0.\n\n    # Precompute m for each group: mean of y over all rows not in that group\n    # Total sum and count of all y\n    total_sum = np.sum(y)\n    total_count = n\n\n    # For each group g, sum_y_not_g = total_sum - group_sums[g]\n    # count_not_g = total_count - group_counts[g]\n    # m_g = sum_y_not_g / count_not_g if count_not_g > 0 else np.nan (but groups have at least one other group)\n    # Since we have at least two groups, count_not_g >= 1 for each group? Not necessarily if one group has all rows.\n    # But we have at least two groups, so for a group g, if all rows are in g, then count_not_g = 0 -> invalid? \n    # However, \"fewer than two groups\" already checked, so there is at least one other group with at least one row.\n    # So count_not_g >= 1 for each group.\n\n    sum_not_g = total_sum - group_sums\n    count_not_g = total_count - group_counts\n    m_g = sum_not_g / count_not_g  # shape: number of groups\n\n    # Now for each row i:\n    # Let g_i = group[i], x_i = x[i]\n    # Among rows with group != g_i and x == x_i, collect S and n.\n    # We need to compute per (x_i, g_i) pair? Actually \"among the remaining rows of category x[i]\" \n    # means among rows where x == x[i] and group != g_i (since we discard every row of its group).\n    # So we need to aggregate over rows with same x value but different group.\n\n    # Efficient approach: iterate over unique x values and groups?\n    # Since n may be small, we can loop over rows and collect using binning.\n    # Simpler: for each row i, compute S and n by scanning all rows j != i with group[j] != group[i] and x[j] == x[i].\n    # But that would be O(n^2). However, for implementation correctness we can do O(n^2) for clarity,\n    # but we should aim for vectorized. Given the task is small, we can implement straightforwardly.\n\n    # However, we must ensure no input mutation.\n\n    # We'll implement a straightforward loop for clarity and correctness.\n    encoded = np.empty(n, dtype=float)\n\n    for i in range(n):\n        g_i = group[i]\n        x_i = x[i]\n\n        # Find all rows j where group[j] != g_i and x[j] == x_i\n        mask = (group != g_i) & (x == x_i)\n        # Among those rows, get y values\n        y_vals = y[mask]\n        n_i = np.sum(mask)\n        if n_i == 0:\n            # No other rows with same x and different group; return m for group g_i\n            encoded[i] = m_g[g_i]\n        else:\n            S_i = np.sum(y_vals)\n            # m is the mean of y among rows NOT in group g_i (i.e., all rows with group != g_i)\n            m = m_g[g_i]\n            # Return (S_i + alpha * m) / (n_i + alpha)\n            encoded[i] = (S_i + alpha * m) / (n_i + alpha)\n\n    return encoded\n"
+  },
+  "case": "target",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-override": 1,
+    "recursive-lattice-result": 1,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 6
+  },
+  "final": "3ec86f95557b6af3513f94408aef2a1816978214c68dd0ac426aba00a80efdc3",
+  "initial": "27b965b6e61e806fcf6b2d9ddfd669548919aaf6223cc13b67fe6ad969e61983",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "7af787b5f829f24d4f90c4aa6ab9c571b6904ed89fcbcf1c7106390eeb658d5c",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8355,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "054105aca0130db2d152d193146ef9b3e93dbcc3fcbc9a06b4da5aa8b7a218a8",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 9099,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "120951a88beea21835f7de97cb2708c6841f1f0437ab8b9502a1ecb39a9b2519",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 9099,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "41ceefbf1003fece6b959fc9eab3b4d382249c4fb68b06d260c4e0f0043d3f90",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 6852,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "fa0b8fe2523a94f9ccabf6a4211f22430f78c1beeb90e4add3182eeca23547ab",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 2045,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "898f9312fe22348c8d8def59325e08f49872c3de638bfb5ae89eea394b2a22fa",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 13020,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "d81c5705c40440d4cab77dcccc7edd97a0d0b8e42a4e0dc52fa605953bcdf4f0",
+      "index": 7,
+      "parent_evidence": false,
+      "payload_bytes": 13110,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "89b69482f3f760526025ab89b6d4a021079dec54c2e1d0fb33b3539088358697",
+      "index": 8,
+      "parent_evidence": false,
+      "payload_bytes": 12822,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 3,
+      "candidate": "ae44bff128cf497b339abfd92292d9d42259ed13d90cfa27a7495242de4598c9",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 4,
+      "candidate": "9059f1fdf123be473828396d40e170193852079f1a7bc8916555d95080428a75",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 5,
+      "candidate": "6db571a6fa84607171445bebc687e20cbd786798c507f04f9af92bd0aa225e08",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "ae44bff128cf497b339abfd92292d9d42259ed13d90cfa27a7495242de4598c9",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 7,
+      "candidate": "88bcec1915d2f6b2d66652eb6fa65e6bdd298cc32983d05d91732124c953408a",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 8,
+      "candidate": "3ec86f95557b6af3513f94408aef2a1816978214c68dd0ac426aba00a80efdc3",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 127.799,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 4992,
+    "calls": 8,
+    "cost": 0.00216654,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 28,
+    "tokens": 28084,
+    "tokens_in": 20238,
+    "tokens_out": 7846,
+    "truncated_outputs": 1
+  }
+}

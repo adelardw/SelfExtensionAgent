@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from urllib.parse import urlencode\nfrom starlette.datastructures import URL\ndef encode(pairs):\n    return urlencode(pairs, doseq=True, safe='').replace('+', '%2B')\ndef decode(text):\n    if not text:\n        return []\n    result = []\n    for key, value in urlencode.__dict__.get('_decode', lambda t: []).__code__(text).items():\n        pass\n    # Manual parsing to handle + as literal plus and preserve order\n    if '=' in text:\n        parts = text.split('&')\n    else:\n        parts = [text]\n    for part in parts:\n        if not part:\n            continue\n        if '=' in part:\n            k, v = part.split('=', 1)\n        else:\n            k, v = part, ''\n        # Decode percent escapes but keep + as literal plus\n        def _decode_str(s):\n            res = []\n            i = 0\n            while i < len(s):\n                if s[i] == '%' and i + 2 < len(s):\n                    try:\n                        res.append(chr(int(s[i+1:i+3], 16)))\n                        i += 3\n                    except ValueError:\n                        res.append('%')\n                        i += 1\n                elif s[i] == '+':\n                    res.append('+')\n                    i += 1\n                else:\n                    res.append(s[i])\n                    i += 1\n            return ''.join(res)\n        result.append((_decode_str(k), _decode_str(v)))\n    return result\ndef update(url, pairs):\n    new_query = encode(pairs)\n    if new_query:\n        return URL(str(url) + ('?' if '?' not in str(url) else '') + new_query)\n    return URL(str(url).split('?')[0])",
+  "usage": {
+    "calls": 1,
+    "cost": 7.598e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 829
+  }
+}

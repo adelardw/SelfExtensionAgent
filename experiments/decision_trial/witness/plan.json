@@ -1,0 +1,131 @@
+{
+  "criterion": "Original held-out acceptance on repaired final within fork caps. Diagnostic only: hand-written extra checks after seeing errors, no claim of generalization or autonomous test design.",
+  "fork": "0648646a4305de1a6bbc94ae87453ba78c4875ba15dc45867a40d9a0b2e54d70",
+  "jobs": [
+    [
+      0,
+      "single"
+    ],
+    [
+      0,
+      "swarm"
+    ],
+    [
+      2,
+      "single"
+    ],
+    [
+      2,
+      "swarm"
+    ],
+    [
+      5,
+      "swarm"
+    ],
+    [
+      5,
+      "single"
+    ],
+    [
+      6,
+      "single"
+    ],
+    [
+      6,
+      "swarm"
+    ],
+    [
+      8,
+      "single"
+    ],
+    [
+      8,
+      "swarm"
+    ]
+  ],
+  "ml": "b3b1c2e032e8b14f0b1393b790559af0732b4d37c5fb95957b9e296567c26d1d",
+  "parent": "6154dc5c3cc1106bb22d8eb636095a680bcf98154f5ef80040f3d2b44922758f",
+  "properties": {
+    "backfill": "\ndef probe():\n    ev=pd.DataFrame({'group':['x','y','x'],'t':[7,3,1]})\n    qr=pd.DataFrame({'group':['y','x','x'],'t':[4,2,9]},index=[7,7,5])\n    got=previous(ev,qr,3)\n    np.testing.assert_array_equal(previous(ev,qr.iloc[::-1],3),got[::-1],err_msg=\"Permuting query rows must permute the output\")\nprobe()\n",
+    "outage": "\ndef probe():\n    graph=nx.path_graph(3)\n    before=outage(graph.copy())\n    graph.add_node(9)\n    assert outage(graph)==before, \"Adding an isolated node cannot change any edge loss. Count only pairs connected BEFORE deletion.\"\nprobe()\n",
+    "ranking": "\ndef probe():\n    y=np.array([1,0,0])\n    scores=np.ones(3)\n    g=np.zeros(3,dtype=int)\n    def f(Y): return macro_at_k(Y,scores,g,1)\n    assert abs(f(y)-f(y[::-1]))<1e-8, \"Permuting tied scores must not change expected precision\"\n    assert abs(f(y)+f(1-y)-1)<1e-8, \"Complementing all labels complements expected precision, including a tie at the cutoff\"\nprobe()\n",
+    "target": "\ndef probe():\n    # With all categories unique no category survives exclusion.\n    x=np.arange(4)\n    y=np.array([1.,5.,4.,8.])\n    g=np.array([0,0,1,1])\n    v=encode(x,y,g,2.)\n    np.testing.assert_allclose(v,[6.,6.,3.,3.],err_msg=\"Unique categories must fall back to the mean outside this group\")\n    y[:2]+=100\n    np.testing.assert_allclose(encode(x,y,g,2.)[:2],v[:2],err_msg=\"Excluded targets must not affect their own predictions\")\nprobe()\n"
+  },
+  "script": "34247e7d43d955653ccf1ee0e8a58611dc2831e375739b1e7c7cc8a86afd5931",
+  "selection": "Every Qwen public final rejected by an additional property. Use identical input and extra feedback for both repair arms. Keep all other public finals in the offline check.",
+  "sources": "3f24c188a6533a9fc18418c510738a60b3b8f2469c648fa490fc4c828de0a25c",
+  "tests": [
+    {
+      "arm": "single",
+      "case": "outage",
+      "diagnostic": "raph)==before, \"Adding an isolated node cannot change any edge loss. Count only pairs connected BEFORE deletion.\"\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Adding an isolated node cannot change any edge loss. Count only pairs connected BEFORE deletion.\n",
+      "key": "0dfab58722885508bfb3822911f1840c5a46387da479b72e9176282bbd8c34ec",
+      "model": 0,
+      "ok": false
+    },
+    {
+      "arm": "swarm",
+      "case": "outage",
+      "diagnostic": "FINISHED_TESTS\n",
+      "key": "7b11049ac4273b7970ea65ee7f8f38d723451cd34d0d9245289c49e345d81ddc",
+      "model": 1,
+      "ok": true
+    },
+    {
+      "arm": "swarm",
+      "case": "outage",
+      "diagnostic": "raph)==before, \"Adding an isolated node cannot change any edge loss. Count only pairs connected BEFORE deletion.\"\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Adding an isolated node cannot change any edge loss. Count only pairs connected BEFORE deletion.\n",
+      "key": "300ad288ba0e69bddc411c9439cf12f4d8c14eddfaa36fdf3d173201c6e5a7bd",
+      "model": 0,
+      "ok": false
+    },
+    {
+      "arm": "single",
+      "case": "outage",
+      "diagnostic": "FINISHED_TESTS\n",
+      "key": "485452fdf37840d4b8dd05da806adb7188c1ab65e4bc69a3b24fdf5ca797a41c",
+      "model": 1,
+      "ok": true
+    },
+    {
+      "arm": "single",
+      "case": "target",
+      "diagnostic": "FINISHED_TESTS\n",
+      "key": "95ec4ea28d4e375ad9eb45164e13d5cc0059587f1ab10819dd1e3232acf3e2f0",
+      "model": 1,
+      "ok": true
+    },
+    {
+      "arm": "swarm",
+      "case": "target",
+      "diagnostic": "~~~~~^^\n  File \"ROOT/CASE/grader.py\", line 14, in probe\n    v=encode(x,y,g,2.)\n  File \"ROOT/CASE/solution.py\", line 82, in encode\n    encoded[i] = m\n                 ^\nUnboundLocalError: cannot access local variable 'm' where it is not associated with a value\n",
+      "key": "24de025e242b8d2c3a40251e3ac85c4a720e24656f93c884378a4a8cb0052e82",
+      "model": 0,
+      "ok": false
+    },
+    {
+      "arm": "single",
+      "case": "target",
+      "diagnostic": " 4.5 (ACTUAL), 6.0 (DESIRED)\n [2]: 4.5 (ACTUAL), 3.0 (DESIRED)\n [3]: 4.5 (ACTUAL), 3.0 (DESIRED)\nMax absolute difference among violations: 1.5\nMax relative difference among violations: 0.5\n ACTUAL: array([4.5, 4.5, 4.5, 4.5])\n DESIRED: array([6., 6., 3., 3.])\n",
+      "key": "45a2c9a4fa9fe42fc0353d9a4dc513e34c04852f482c4f252199861af72e7305",
+      "model": 0,
+      "ok": false
+    },
+    {
+      "arm": "single",
+      "case": "backfill",
+      "diagnostic": "left_values, \"left\")\n  File \"HOME/Desktop/self_extension_agent/.venv/lib/python3.13/site-packages/pandas/core/reshape/merge.py\", line 2183, in _convert_values_for_libjoin\n    raise ValueError(f\"{side} keys must be sorted\")\nValueError: left keys must be sorted\n",
+      "key": "454d8d3b7b84b99707d1613f67218938621c6638710ec3742a751dcc2cf68759",
+      "model": 1,
+      "ok": false
+    },
+    {
+      "arm": "swarm",
+      "case": "ranking",
+      "diagnostic": "~~^^\n  File \"ROOT/CASE/grader.py\", line 14, in probe\n    assert abs(f(y)-f(y[::-1]))<1e-8, \"Permuting tied scores must not change expected precision\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Permuting tied scores must not change expected precision\n",
+      "key": "019c712a499bae972e23421653b9c0a387234639b6762ff4f0895a60c75ee540",
+      "model": 0,
+      "ok": false
+    }
+  ]
+}

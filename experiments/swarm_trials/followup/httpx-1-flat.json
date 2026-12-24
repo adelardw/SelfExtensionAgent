@@ -1,0 +1,174 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 47002,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 10,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 16998,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 34.467,
+  "peak": 3,
+  "problems": [],
+  "public": false,
+  "source": "from datetime import datetime, timezone\nfrom typing import Optional\n\nimport httpx\n\n\ndef retry_delay(response: httpx.Response, now: datetime, cap: int) -> Optional[int]:\n    \"\"\"\n    Calculate the delay before retrying a request based on Retry-After header.\n    \n    Returns None unless status is 429 or 503.\n    Parses Retry-After as ASCII unsigned whole seconds or valid timezone-aware HTTP date.\n    Rounds positive waits up to next whole second and clamps to [0, cap].\n    Missing, duplicate, malformed or timezone-naive values yield None.\n    \"\"\"\n    if response.status_code not in (429, 503):\n        return None\n    \n    headers = response.headers.get('Retry-After')\n    if headers is None:\n        return None\n    \n    # Strip surrounding whitespace\n    headers = headers.strip()\n    if not headers:\n        return None\n    \n    # Try parsing as integer seconds first\n    try:\n        # Check if it's all digits (possibly with leading zeros)\n        if headers.isdigit():\n            seconds = int(headers)\n            if seconds >= 0:\n                # Round up to next whole second for positive values\n                if seconds > 0:\n                    seconds = -(-seconds)  # Ceiling division by 1\n                # Clamp to [0, cap]\n                if seconds > cap:\n                    seconds = cap\n                return seconds\n        return None\n    except ValueError:\n        pass\n    \n    # Try parsing as HTTP date\n    # HTTP date format: \"Mon, DD Mon YYYY HH:MM:SS GMT\" or similar\n    # Must be timezone-aware\n    try:\n        # Parse HTTP date using email.message which handles RFC 2822 dates\n        msg = email.message.EmailMessage()\n        msg['Date'] = headers\n        \n        parsed_date = msg.get('Date')\n        if parsed_date is None:\n            return None\n        \n        # Parse the date string\n        dt = datetime.fromisoformat(parsed_date.replace('Z', '+00:00'))\n        \n        # Check if timezone-aware\n        if dt.tzinfo is None:\n            return None\n        \n        # Calculate delay\n        delta = dt - now\n        total_seconds = delta.total_seconds()\n        \n        if total_seconds < 0:\n            return None\n        \n        # Round up to next whole second for positive values\n        if total_seconds > 0:\n            seconds = -(-int(total_seconds))  # Ceiling\n        else:\n            seconds = 0\n        \n        # Clamp to [0, cap]\n        if seconds > cap:\n            seconds = cap\n        \n        return seconds\n    except Exception:\n        return None\n",
+  "source_hash": "c69e852734a0cda6b104dff05c2a8416ae7a5f51d5ec1e94876c629f2789e3fb",
+  "stage": 1,
+  "status": "paused",
+  "stop": "no_progress",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "643df6042d853f8e7223244c0bee45c2c1489f0b206d0760fd202efd1bbb4993",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2343,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2343,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2343,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "8274c0a492e001e1bca2e8d4164488e7f29e9408724c5a94c1c29e8b44b3ce5f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "edc993e6d981e937f7a79a43d666742d204f8249c164ec16b3d7f13887d2efb3",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "56285efb4e6bce39805727fa469e470cbe073369e08a1f454636d37f291f7c90",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "643df6042d853f8e7223244c0bee45c2c1489f0b206d0760fd202efd1bbb4993",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 4480,
+    "calls": 13,
+    "cost": 0.00425305,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1805,
+    "reasoning_usage_calls": 13,
+    "tokens": 47002,
+    "tokens_in": 34325,
+    "tokens_out": 12677,
+    "truncated_outputs": 0
+  }
+}

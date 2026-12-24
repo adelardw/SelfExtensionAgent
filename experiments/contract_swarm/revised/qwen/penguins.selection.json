@@ -1,0 +1,137 @@
+{
+  "arms": {
+    "contracts": {
+      "checks": [
+        "fd3026746b56a5ae9825a4e8c11c3f3afebdd037bfc08c96302a2b43cc442147",
+        "01e6f2e3854de2999423f2218b20b1209702a451b916d2617f46a615fd859f83",
+        "d466f558d3da24566c0272974aa717719621efff190edbec94482ae7603406e5"
+      ],
+      "cost": 0.00062736,
+      "events": [
+        {
+          "dependencies": [
+            [],
+            [
+              "transform"
+            ]
+          ],
+          "kind": "partition",
+          "units": [
+            "transform",
+            "predict"
+          ]
+        },
+        {
+          "depth": 1,
+          "kind": "wave",
+          "left": 4,
+          "parent": "main",
+          "roles": [
+            "repair"
+          ],
+          "units": [
+            "transform"
+          ]
+        },
+        {
+          "actor": "a1",
+          "kind": "rejected_patch",
+          "unit": "transform"
+        },
+        {
+          "depth": 2,
+          "kind": "wave",
+          "left": 3,
+          "parent": "a1",
+          "roles": [
+            "repair"
+          ],
+          "units": [
+            "transform"
+          ]
+        },
+        {
+          "actors": [
+            "a2"
+          ],
+          "digest": "01e6f2e3854de2999423f2218b20b1209702a451b916d2617f46a615fd859f83",
+          "kind": "assemble"
+        },
+        {
+          "actor": "a2",
+          "checks": [],
+          "digest": "01e6f2e3854de2999423f2218b20b1209702a451b916d2617f46a615fd859f83",
+          "kind": "retain"
+        },
+        {
+          "depth": 3,
+          "kind": "wave",
+          "left": 2,
+          "parent": "a2",
+          "roles": [
+            "repair"
+          ],
+          "units": []
+        },
+        {
+          "actor": "a3",
+          "checks": [],
+          "digest": "d466f558d3da24566c0272974aa717719621efff190edbec94482ae7603406e5",
+          "kind": "retain"
+        },
+        {
+          "depth": 1,
+          "kind": "wave",
+          "left": 1,
+          "parent": "main",
+          "roles": [
+            "repair"
+          ],
+          "units": []
+        },
+        {
+          "actor": "a4",
+          "checks": [],
+          "digest": "d466f558d3da24566c0272974aa717719621efff190edbec94482ae7603406e5",
+          "kind": "retain"
+        },
+        {
+          "depth": 1,
+          "kind": "wave",
+          "left": 0,
+          "parent": "main",
+          "roles": [
+            "repair"
+          ],
+          "units": []
+        },
+        {
+          "actor": "a5",
+          "checks": [],
+          "digest": "d466f558d3da24566c0272974aa717719621efff190edbec94482ae7603406e5",
+          "kind": "retain"
+        }
+      ],
+      "pick": null,
+      "tokens": 6258,
+      "used": [
+        "e7e57d3b09fb4141d346b8318fc0e26523a7950c94847842d6c5b0eec8f77ace",
+        "53e23afea6655d81e16ccf3124d271256702430130aad95cf40327d09b00eeca",
+        "93bbfcb449918990ae4f3a424c111b1fc604d6e2b017ba1651b2131173e3824d",
+        "93287d6200b0581cdca548f37a0c800c0da8e730d58f7466a9666152e278e0ff",
+        "a7144756a5f309b9583dfc1032d626e85b3e7080d805681d6a9e222e4a8d3b0e",
+        "2c0f6fbb97646fda477f4cf4829b47be12524ae3c769fee689e6cb822fa8e4fa"
+      ]
+    }
+  },
+  "artifacts": {
+    "01e6f2e3854de2999423f2218b20b1209702a451b916d2617f46a615fd859f83": "import numpy as np\n\ndef transform(X, Z):\n    X = X.copy()\n    Z = Z.copy()\n    mask = np.isnan(X)\n    medians = np.nanmedian(X, axis=0)\n    X[mask] = medians\n    mean = np.mean(X, axis=0)\n    std = np.std(X, ddof=0, axis=0)\n    std[std == 0] = 1\n    return ((X - mean) / std, Z)\n\ndef predict(X, y, X_test):\n    X_t, _ = transform(X, np.zeros((len(X), 1)))\n    X_test_t, _ = transform(X_test, np.zeros((len(X_test), 1)))\n    centroids = {}\n    for i in range(len(y)):\n        if y[i] not in centroids:\n            centroids[y[i]] = []\n        centroids[y[i]].append(X_t[i])\n    centroids = {k: np.array(v).mean(axis=0) for k, v in centroids.items()}\n    labels = []\n    for row in X_test_t:\n        dists = {k: np.sum((row - c)**2) for k, c in centroids.items()}\n        min_dist = min(dists.values())\n        candidates = [k for k, d in dists.items() if d == min_dist]\n        labels.append(min(candidates))\n    return np.array(labels)\n",
+    "d466f558d3da24566c0272974aa717719621efff190edbec94482ae7603406e5": "import numpy as np\n\ndef transform(X, Z):\n    X = X.copy()\n    Z = Z.copy()\n    mask = np.isnan(X)\n    medians = np.nanmedian(X, axis=0)\n    if np.any(mask):\n        X[mask] = medians\n    mean = np.mean(X, axis=0)\n    std = np.std(X, ddof=0, axis=0)\n    std[std == 0] = 1.0\n    return ((X - mean) / std, Z)\n\ndef predict(X, y, X_test):\n    X_t, _ = transform(X, np.zeros((len(X), 1)))\n    X_test_t, _ = transform(X_test, np.zeros((len(X_test), 1)))\n    centroids = {}\n    for i in range(len(y)):\n        label = int(y[i])\n        if label not in centroids:\n            centroids[label] = []\n        centroids[label].append(X_t[i])\n    centroids = {k: np.array(v).mean(axis=0) for k, v in centroids.items()}\n    labels = []\n    for row in X_test_t:\n        dists = {k: float(np.sum((row - c)**2)) for k, c in centroids.items()}\n        min_dist = min(dists.values())\n        candidates = [k for k, d in dists.items() if d == min_dist]\n        labels.append(min(candidates))\n    return np.array(labels, dtype=int)",
+    "fd3026746b56a5ae9825a4e8c11c3f3afebdd037bfc08c96302a2b43cc442147": "import numpy as np\n\ndef transform(X, Z):\n    X = X.copy()\n    Z = Z.copy()\n    mask = ~np.isnan(X)\n    medians = np.nanmedian(X, axis=0)\n    X[mask] = 0\n    X[~mask] = medians\n    mean = np.mean(X, axis=0)\n    std = np.std(X, ddof=0, axis=0)\n    std[std == 0] = 1\n    return (X - mean) / std, Z\n\ndef predict(X, y, X_test):\n    X_t, _ = transform(X, np.zeros((len(X), 1)))\n    X_test_t, _ = transform(X_test, np.zeros((len(X_test), 1)))\n    centroids = {}\n    for i in range(len(y)):\n        if y[i] not in centroids:\n            centroids[y[i]] = []\n        centroids[y[i]].append(X_t[i])\n    centroids = {k: np.array(v).mean(axis=0) for k, v in centroids.items()}\n    labels = []\n    for row in X_test_t:\n        dists = {k: np.sum((row - c)**2) for k, c in centroids.items()}\n        min_dist = min(dists.values())\n        candidates = [k for k, d in dists.items() if d == min_dist]\n        labels.append(min(candidates))\n    return np.array(labels)\n"
+  },
+  "public": {
+    "01e6f2e3854de2999423f2218b20b1209702a451b916d2617f46a615fd859f83": false,
+    "d466f558d3da24566c0272974aa717719621efff190edbec94482ae7603406e5": false,
+    "fd3026746b56a5ae9825a4e8c11c3f3afebdd037bfc08c96302a2b43cc442147": false
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "actors": [
+    "main"
+  ],
+  "answer": {
+    "triples.py": "from bisect import bisect_right\n\ndef brute(x):\n    \"\"\"Enumerate all triples i < j < k with x[i] < x[j] < x[k].\"\"\"\n    n = len(x)\n    count = 0\n    for i in range(n):\n        for j in range(i + 1, n):\n            if x[i] >= x[j]:\n                continue\n            for k in range(j + 1, n):\n                if x[j] < x[k]:\n                    count += 1\n    return count\n\ndef triples(x):\n    \"\"\"Count strictly increasing index triples i < j < k with x[i] < x[j] < x[k] in O(n log n).\"\"\"\n    n = len(x)\n    if n < 3:\n        return 0\n    \n    # For each position j, count pairs (i, k) such that i < j < k and x[i] < x[j] < x[k]\n    # This equals: (count of elements before j smaller than x[j]) * (count of elements after j larger than x[j])\n    \n    # Build sorted list of prefix counts using coordinate compression or direct comparison\n    # We'll use a Fenwick tree approach with coordinate compression\n    \n    # Get all unique values and sort them for coordinate compression\n    sorted_vals = sorted(set(x))\n    val_to_idx = {v: i for i, v in enumerate(sorted_vals)}\n    m = len(sorted_vals)\n    \n    # Fenwick tree for counting\n    def update(tree, idx, delta):\n        while idx <= m:\n            tree[idx] += delta\n            idx += idx & (-idx)\n    \n    def query(tree, idx):\n        s = 0\n        while idx > 0:\n            s += tree[idx]\n            idx -= idx & (-idx)\n        return s\n    \n    total = 0\n    left_smaller = [0] * n  # count of elements to the left smaller than x[j]\n    right_larger = [0] * n  # count of elements to the right larger than x[j]\n    \n    # Compute left_smaller for each position\n    tree = [0] * (m + 1)\n    for j in range(n):\n        idx = val_to_idx[x[j]]\n        left_smaller[j] = query(tree, idx)\n        update(tree, idx + 1, 1)\n    \n    # Compute right_larger for each position\n    tree = [0] * (m + 1)\n    for j in range(n - 1, -1, -1):\n        idx = val_to_idx[x[j]]\n        # Count elements to the right that are larger than x[j]\n        # That's total elements to the right minus those <= x[j]\n        right_count = (n - 1 - j) - query(tree, idx)\n        right_larger[j] = right_count\n        update(tree, idx + 1, 1)\n    \n    # Sum up products\n    for j in range(n):\n        total += left_smaller[j] * right_larger[j]\n    \n    return total\n"
+  },
+  "arm": "solo",
+  "case": "triple",
+  "domain": "algorithms",
+  "events": [],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [],
+  "public": true,
+  "seconds": 6.647,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00025166,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 2621,
+    "tokens_in": 1899,
+    "tokens_out": 722
+  }
+}

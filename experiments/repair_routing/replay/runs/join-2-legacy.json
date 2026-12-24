@@ -1,0 +1,239 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "preview": 5,
+    "read": 12,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom typing import List, Tuple, Optional\n\ndef indexer(left: List[Tuple], right: List[Tuple], tolerance: Optional[int] = None) -> List[int]:\n    \"\"\"\n    Perform a grouped, backward nearest-time join.\n\n    Args:\n        left: List of (key, time) pairs in left input order.\n        right: List of (key, time) pairs in right input order.\n        tolerance: Maximum allowed gap between left and right times (inclusive).\n\n    Returns:\n        List of right positions in left input order.\n    \"\"\"\n    right_by_key = {}\n    for idx, (key, time) in enumerate(right):\n        if key not in right_by_key:\n            right_by_key[key] = []\n        right_by_key[key].append((time, idx))\n\n    for key in right_by_key:\n        right_by_key[key].sort()\n\n    result = []\n    for left_key, left_time in left:\n        if left_key not in right_by_key:\n            result.append(-1)\n            continue\n\n        times, indices = zip(*right_by_key[left_key])\n        left_times = np.array(times)\n        right_indices = np.array(indices)\n\n        if tolerance is None:\n            valid_times = left_times[left_times <= left_time]\n            if len(valid_times) == 0:\n                result.append(-1)\n                continue\n            max_valid_time = valid_times.max()\n            valid_mask = (left_times == max_valid_time)\n            if not valid_mask.any():\n                result.append(-1)\n                continue\n            last_valid_idx = np.argmax(valid_mask)\n            result.append(right_indices[last_valid_idx])\n        else:\n            valid_times = left_times[left_times >= left_time - tolerance]\n            if len(valid_times) == 0:\n                result.append(-1)\n                continue\n            max_valid_time = valid_times.max()\n            valid_mask = (left_times == max_valid_time)\n            if not valid_mask.any():\n                result.append(-1)\n                continue\n            last_valid_idx = np.argmax(valid_mask)\n            result.append(right_indices[last_valid_idx])\n\n    return result",
+  "arm": "legacy",
+  "case": "join",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a053db9d6f600f19010ed27ed75694c7823fbed1c1f44ac20c73310f4b6d92cc",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 9,
+      "context_bytes": 1585,
+      "kind": "reference",
+      "path": "pandas/core/algorithms.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5059
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2640
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5059,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2640,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "d423540c9298d884af064bb042c1d00ae2f44550dd89deb9baa855a8b8c914ff",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "6d542136d5beab6e247ff68298ce40e38a4c426bb37774ea0c6b1c20ec913dce",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 39499,
+      "evidence_weight": 1,
+      "expected_tokens": 1584,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 3168,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2640
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2640,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "f19832e6bcb5a3e330f90f3c7da825c2770ff7bbd62d3bac9732076d78c8ce48",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 38217,
+      "evidence_weight": 1,
+      "expected_tokens": 1282,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1282,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 3,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "a053db9d6f600f19010ed27ed75694c7823fbed1c1f44ac20c73310f4b6d92cc",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 21.108,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 4246,
+    "calls": 4,
+    "cost": 0.00070126,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 4
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 10834,
+    "tokens_in": 6659,
+    "tokens_out": 4175,
+    "truncated_outputs": 1
+  }
+}

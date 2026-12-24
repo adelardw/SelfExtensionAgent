@@ -1,0 +1,683 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 1,
+    "preview": 9,
+    "read": 21,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Robust projection preprocessing.\n\nThis module provides leakage-free scaling for held-out rows using medians and\npercentile-based scales.\n\"\"\"\nfrom typing import Tuple, Union\n\nimport numpy as np\nfrom sklearn.utils import check_array\nfrom sklearn.utils.validation import check_is_fitted\n\n\ndef _clip(x: np.ndarray) -> np.ndarray:\n    \"\"\"Clip values to [-3, 3].\"\"\"\n    return np.clip(x, -3.0, 3.0)\n\n\ndef _percentile_range(x: np.ndarray, q1: float, q3: float) -> float:\n    \"\"\"Compute q3 - q1 for 1D array ignoring NaNs.\"\"\"\n    # Use np.nanpercentile which ignores NaNs\n    q1_val = np.nanpercentile(x, 25)\n    q3_val = np.nanpercentile(x, 75)\n    return q3_val - q1_val\n\n\ndef fit(X: np.ndarray) -> np.ndarray:\n    \"\"\"Fit robust projection parameters.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data. May contain NaNs.\n\n    Returns\n    -------\n    params : ndarray of shape (2, n_features)\n        First row: median per feature (ignoring NaNs).\n        Second row: scale per feature (linearly interpolated 75th - 25th\n        percentile). Missing columns have center 0 and scale 1.\n    \"\"\"\n    X = check_array(X, ensure_2d=True, dtype=float)\n    n_samples, n_features = X.shape\n\n    # Compute median and scale per column ignoring NaNs\n    medians = np.empty(n_features)\n    scales = np.empty(n_features)\n\n    for j in range(n_features):\n        col = X[:, j]\n        # Remove NaNs for median and percentile calculation\n        valid = ~np.isnan(col)\n        if np.any(valid):\n            medians[j] = np.median(col[valid])\n            # Compute 25th and 75th percentiles ignoring NaNs\n            q1 = np.nanpercentile(col, 25)\n            q3 = np.nanpercentile(col, 75)\n            scale = q3 - q1\n        else:\n            medians[j] = 0.0\n            scale = 0.0\n\n        # Replace zero or missing scale by 1\n        if scale <= 0.0:\n            scale = 1.0\n        scales[j] = scale\n\n    # Return stacked medians and scales as (2, n_features)\n    params = np.vstack((medians, scales))\n    return params\n\n\ndef transform(X: np.ndarray, Z: np.ndarray) -> np.ndarray:\n    \"\"\"Transform data using fitted parameters.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_train_samples, n_features)\n        Training data used to fit.\n    Z : array-like of shape (n_query_samples, n_features)\n        Query data to transform. May contain NaNs.\n\n    Returns\n    -------\n    out : ndarray of shape (n_query_samples, n_features)\n        Transformed query data, clipped to [-3, 3].\n    \"\"\"\n    # Fit on X (leakage-free: fit only uses X)\n    params = fit(X)\n    medians = params[:, 0]\n    scales = params[:, 1]\n\n    # Check that Z has same number of features as X\n    Z = check_array(Z, ensure_2d=True, dtype=float)\n    if Z.shape[1] != medians.shape[0]:\n        raise ValueError(\n            f\"Z must have {medians.shape[0]} features, got {Z.shape[1]}\"\n        )\n\n    n_features = medians.shape[0]\n    n_query = Z.shape[0]\n\n    # Fill missing Z entries with training centers (medians)\n    # We need to know which entries are missing? The spec says \"fills missing Z entries with training centers\"\n    # Since Z may contain NaNs, we fill NaNs with medians.\n    Z_filled = Z.copy()\n    for j in range(n_features):\n        mask = np.isnan(Z_filled[:, j])\n        if np.any(mask):\n            Z_filled[mask, j] = medians[j]\n\n    # Center and divide: (Z_filled - medians) / scales\n    # Replace zero scale with 1 (already ensured in fit)\n    out = (Z_filled - medians) / scales\n\n    # Clip to [-3, 3]\n    out = _clip(out)\n\n    return out\n\n\n# For backward compatibility with public.py import\n# The public tests import fit and transform from solution (which will import this module)",
+  "arm": "recursive",
+  "case": "robust",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f9f80096357ad68e19791dae1e1c15dcc44d344712945dc3b8cd0b64444876cd",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "available": false,
+      "count": 1,
+      "digest": "f9f80096357ad68e19791dae1e1c15dcc44d344712945dc3b8cd0b64444876cd",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 36938,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 19,
+      "context_bytes": 1575,
+      "kind": "reference",
+      "path": "sklearn/preprocessing/_data.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 3044
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 3050
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 3130
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3044,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3050,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3130,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "b895371abbbe1552bc22b16961016a715fde6549c94d0c6f081a6def191d94c4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "available": false,
+      "count": 1,
+      "digest": "b895371abbbe1552bc22b16961016a715fde6549c94d0c6f081a6def191d94c4",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "939b4b09ce86c67a331725a68af398c025fab627c5fe1bd001441b17d2f4f1d9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "available": false,
+      "count": 1,
+      "digest": "939b4b09ce86c67a331725a68af398c025fab627c5fe1bd001441b17d2f4f1d9",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "adfdd659033644a5f76a7bdf3b0f0a51140e08c351352ef20407caf877a7c4c0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": false,
+      "count": 1,
+      "digest": "adfdd659033644a5f76a7bdf3b0f0a51140e08c351352ef20407caf877a7c4c0",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "d0c4f943d8d6f69b7db7070c68fdeeed8591fd9949ad0b7b73f9857d80d4a9ad",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "available": false,
+      "count": 1,
+      "digest": "d0c4f943d8d6f69b7db7070c68fdeeed8591fd9949ad0b7b73f9857d80d4a9ad",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 32472,
+      "evidence_weight": 2,
+      "expected_tokens": 1489,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 4466,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 3,
+      "stalls": 1,
+      "workers": 3
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "mind-3",
+      "payload_bytes": 3352
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3352,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "55d27c56336b37bf509b4d54f224d9fdda01b5e509095938838e1ed3f6308bca",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "available": false,
+      "count": 1,
+      "digest": "55d27c56336b37bf509b4d54f224d9fdda01b5e509095938838e1ed3f6308bca",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "return",
+      "available_tokens": 30798,
+      "evidence_weight": 1,
+      "expected_tokens": 1674,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1674,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6355
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6355,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "4b76136143e25a675980366283d617f47e557ad1189ffa8664bd6d8f76f50de5",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-5",
+      "available": false,
+      "count": 1,
+      "digest": "4b76136143e25a675980366283d617f47e557ad1189ffa8664bd6d8f76f50de5",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "dependencies": [
+        [],
+        [],
+        [],
+        [
+          "_clip",
+          "fit"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "_clip",
+        "_percentile_range",
+        "fit",
+        "transform"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 60,
+      "slots": 3,
+      "targets": [
+        "fit",
+        "_clip",
+        "_percentile_range"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "low",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "fit",
+        "_clip",
+        "_percentile_range"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "fit"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "_clip"
+    },
+    {
+      "actor": "mind-3",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "_percentile_range"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2",
+        "mind-3"
+      ],
+      "digest": "4227de8aae8d86a7f9234229e743fa7d5c3ac2a3d598bd4e5aac67cece728f49",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-3",
+      "base": "56f112135388957da88c52e422c1906f19e03f89ddb7df5cf631ef4b72594e66",
+      "digest": "4227de8aae8d86a7f9234229e743fa7d5c3ac2a3d598bd4e5aac67cece728f49",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "56f112135388957da88c52e422c1906f19e03f89ddb7df5cf631ef4b72594e66",
+      "digest": "4a5d5fd212d945d981d9a95d82c19895fca8c39577220fe73bdbc01989be2d30",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "56f112135388957da88c52e422c1906f19e03f89ddb7df5cf631ef4b72594e66",
+      "digest": "469ca905135d9defa3745b7d26446c4ce9daca9cec493cd91a62bee9a5282369",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "56f112135388957da88c52e422c1906f19e03f89ddb7df5cf631ef4b72594e66",
+      "digest": "5ae3676458200d0ae2101e491de27652f46e752311396772a5abece300203601",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -3
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [],
+      "digest": "4227de8aae8d86a7f9234229e743fa7d5c3ac2a3d598bd4e5aac67cece728f49",
+      "kind": "contract-retain"
+    },
+    {
+      "calls": 3,
+      "gap": "inconclusive",
+      "kind": "contract-experiment",
+      "observed": 0,
+      "panel": [
+        "probe:transform:transform_batch:41102c1455a5",
+        "probe:transform:transform_batch:3f8aae9e70d7",
+        "probe:transform:transform_batch:3895c3dd2ad7"
+      ],
+      "pool": [
+        "4227de8aae8d86a7f9234229e743fa7d5c3ac2a3d598bd4e5aac67cece728f49",
+        "5ae3676458200d0ae2101e491de27652f46e752311396772a5abece300203601",
+        "469ca905135d9defa3745b7d26446c4ce9daca9cec493cd91a62bee9a5282369"
+      ]
+    },
+    {
+      "allowance": 2,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 20,
+      "slots": 1,
+      "targets": [
+        "transform"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "mind-3",
+      "parents": [
+        "mind-3"
+      ],
+      "roles": [
+        "implement"
+      ],
+      "units": [
+        "transform"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-3",
+      "role": "implement",
+      "target": "transform"
+    },
+    {
+      "actors": [
+        "mind-4"
+      ],
+      "digest": "7cbcdc904c7d0a69158ee954e962b52d8afd29edc408427f49fcd732e7d7ccdf",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-4",
+      "base": "4227de8aae8d86a7f9234229e743fa7d5c3ac2a3d598bd4e5aac67cece728f49",
+      "digest": "7cbcdc904c7d0a69158ee954e962b52d8afd29edc408427f49fcd732e7d7ccdf",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "7cbcdc904c7d0a69158ee954e962b52d8afd29edc408427f49fcd732e7d7ccdf",
+      "kind": "contract-retain"
+    },
+    {
+      "calls": 6,
+      "gap": "inconclusive",
+      "kind": "contract-experiment",
+      "observed": 0,
+      "panel": [
+        "probe:transform:transform_batch:e008924de404",
+        "probe:transform:transform_batch:f1fcb03ec303",
+        "probe:transform:transform_batch:d62dfe4c9e6d"
+      ],
+      "pool": [
+        "7cbcdc904c7d0a69158ee954e962b52d8afd29edc408427f49fcd732e7d7ccdf",
+        "5ae3676458200d0ae2101e491de27652f46e752311396772a5abece300203601",
+        "469ca905135d9defa3745b7d26446c4ce9daca9cec493cd91a62bee9a5282369"
+      ]
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "base": "7cbcdc904c7d0a69158ee954e962b52d8afd29edc408427f49fcd732e7d7ccdf",
+      "digest": "3d69c0427e4754cbc25acfa9c9a2479a2b44e28535b63e0032c405bffb6aa9e7",
+      "gained": [
+        "public"
+      ],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "checks": [
+        "public"
+      ],
+      "digest": "3d69c0427e4754cbc25acfa9c9a2479a2b44e28535b63e0032c405bffb6aa9e7",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "f9f80096357ad68e19791dae1e1c15dcc44d344712945dc3b8cd0b64444876cd",
+      "unique": 7
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 95.772,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 11360,
+    "calls": 12,
+    "cost": 0.0027663,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 4208,
+    "tokens": 40039,
+    "tokens_in": 30315,
+    "tokens_out": 9724,
+    "truncated_outputs": 1
+  }
+}

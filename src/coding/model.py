@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 import re
 import asyncio
 import time
@@ -10,18 +11,25 @@ import httpx
 from pydantic import BaseModel
 
 from src.config.config_paths import load_base_config
-from .budget import BudgetExceeded, budget_for
+from .budget import BudgetExceeded, budget_for, integration_usd
 
 
 class LocalModel:
+    def check_profile(self):
+        expected = self.config.get('evaluated_local_model')
+        if expected is not None and expected != dict(parameters=self.parameter_count,
+                filename=getattr(self,'model_file',None),size=getattr(self,'model_size_bytes',None)):
+            raise ValueError('Loaded model metadata differs from evaluated local profile')
+
     def __init__(self, config: dict | None = None):
         self.config = config if config is not None else dict(load_base_config().get("coding", {}))
         from src.llm.llm import ollama_base_url
-        self.base = ollama_base_url().removesuffix("/v1")
+        self.base = str(self.config.get('base_url') or ollama_base_url()).rstrip('/').removesuffix("/v1")
         self.name = str(self.config.get("model", "qwen3:8b"))
         self.input_tokens = self.output_tokens = self.calls = 0
         self.ready = False
         self.thinking = False
+        self.parameter_count = 0
 
     async def prepare(self, client):
         r = await client.post(self.base + "/api/show", json={"model": self.name})
@@ -35,14 +43,16 @@ class LocalModel:
                 count = float(m[1]) * {"B": 1e9, "M": 1e6, "K": 1e3}[m[2].upper()]
         if not count:
             raise ValueError("Ollama не сообщил размер модели; профиль требует проверяемую модель ≤10B.")
-        if float(count) > min(10, float(self.config.get("max_parameters_b", 10))) * 1e9:
+        if not 0 < float(count) <= min(10, float(self.config.get("max_parameters_b", 10))) * 1e9:
             raise ValueError(f"{self.name}: модель превышает лимит локального профиля 10B.")
+        self.parameter_count = int(count)
         self.thinking = "thinking" in data.get("capabilities", [])
+        self.check_profile()
         self.ready = True
 
     async def __call__(self, messages: list[dict], schema: type[BaseModel], effort: str):
         timeout = float(self.config.get("timeout_seconds", 180))
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
             if not self.ready:
                 await self.prepare(client)
             output = {"low": 1536, "medium": 3072, "high": 4096}[effort]
@@ -80,6 +90,7 @@ class LocalModel:
 
     def usage(self) -> dict:
         return {"calls": self.calls, "tokens_in": self.input_tokens,
+                **({'parameter_count': self.parameter_count} if hasattr(self, 'parameter_count') else {}),
                 "tokens_out": self.output_tokens, "tokens": self.input_tokens + self.output_tokens,
                 "model": self.name, "provider": "ollama"}
 
@@ -101,6 +112,44 @@ class LlamaCppModel(LocalModel):
         self.model_file = ""
         self.reasoning_calls = 0
 
+    async def fit_local(self, client, messages, schema, context, output, thinking):
+        """Ask the loopback tokenizer only when the UTF-8 upper bound fails."""
+        from urllib.parse import urlsplit
+        from .request import fit_messages, ContextExhausted
+        try:
+            return fit_messages(messages, schema, context, output)
+        except ContextExhausted as original:
+            parsed = urlsplit(self.base)
+            cap = min(context * 8, 262144)
+            if (parsed.hostname not in {'localhost','127.0.0.1','::1'}
+                    or parsed.scheme not in {'http','https'} or parsed.username is not None
+                    or context <= output + 512 or sum(len(m['content'].encode()) for m in messages) > cap):
+                raise
+            # This byte ceiling bounds preprocessing, never the model context.
+            fitted, receipt = fit_messages(messages, schema, cap, output)
+            server = self.base.removesuffix('/v1')
+            try:
+                template = await client.post(server+'/apply-template', json={
+                    'messages': fitted, 'chat_template_kwargs': {'enable_thinking': thinking}})
+                template.raise_for_status()
+                prompt = template.json()['prompt']
+                if not isinstance(prompt, str) or not prompt or len(prompt.encode()) > cap:
+                    raise ValueError('Invalid template')
+                encoded = await client.post(server+'/tokenize', json={
+                    'content': prompt, 'add_special': True, 'parse_special': True})
+                encoded.raise_for_status()
+                ids = encoded.json()['tokens']
+                if not isinstance(ids, list) or not ids or any(type(t) is not int or t < 0 for t in ids):
+                    raise ValueError('Invalid token ids')
+            except (httpx.HTTPError, KeyError, TypeError, ValueError):
+                raise original from None
+            schema_bytes = len(json.dumps(schema.model_json_schema()).encode())
+            if len(ids) + schema_bytes + output + 512 > context:
+                raise ContextExhausted('Local tokenizer confirms insufficient context') from None
+            receipt.update(local_prompt_tokens=len(ids), context_tokens=context,
+                           state_byte_limit=None, fit_method='llama_cpp_template')
+            return fitted, receipt
+
     async def prepare(self, client):
         r = await client.get(self.base + "/models")
         r.raise_for_status()
@@ -109,7 +158,7 @@ class LlamaCppModel(LocalModel):
         if model is None:
             raise ValueError(f"llama.cpp model {self.name!r} not loaded; available: {[m.get('id') for m in models]}")
         count = model.get("meta", {}).get("n_params")
-        if not count or count > min(10, float(self.config.get("max_parameters_b", 10))) * 1e9:
+        if type(count) not in (int, float) or not 0 < count <= min(10, float(self.config.get("max_parameters_b", 10))) * 1e9:
             raise ValueError("llama.cpp must report a loaded model with ≤10B parameters")
         self.parameter_count = int(count)
         self.model_size_bytes = int(model.get("meta", {}).get("size", 0))
@@ -121,17 +170,18 @@ class LlamaCppModel(LocalModel):
             self.model_file = Path(data.get("model_path", "")).name
             settings = data.get("default_generation_settings", {})
             self.server_context = settings.get("n_ctx")
+        self.check_profile()
         self.ready = True
 
     async def __call__(self, messages: list[dict], schema: type[BaseModel], effort: str):
-        async with httpx.AsyncClient(timeout=float(self.config.get("timeout_seconds", 180))) as client:
+        async with httpx.AsyncClient(timeout=float(self.config.get("timeout_seconds", 180)), trust_env=False) as client:
             if not self.ready:
                 await self.prepare(client)
             output = {"low": 1536, "medium": 3072, "high": 4096}[effort]
             context = min(int(self.config.get("context_tokens", 16384)), self.server_context or 16384)
             schema_dict = schema.model_json_schema()
-            from .request import fit_messages
-            messages, self.context_receipt = fit_messages(messages, schema, context, output)
+            messages, self.context_receipt = await self.fit_local(
+                client, messages, schema, context, output, effort != 'low')
             if getattr(self, 'on_event', None): self.on_event('request', {'messages': messages,
                 'receipt': self.context_receipt, 'schema': schema_dict,
                 'generation': {'model': self.name, 'effort': effort, 'seed': self.config.get('seed', 3407)}})
@@ -146,7 +196,8 @@ class LlamaCppModel(LocalModel):
                        "cache_prompt": True, "stream": True, "stream_options": {"include_usage": True}}
             content_parts, reasoning_parts = [], []
             data = {}
-            bound = self.context_receipt['input_utf8_bytes'] + len(json.dumps(schema_dict).encode()) + output + 384
+            prompt_bound = self.context_receipt.get('local_prompt_tokens', self.context_receipt['input_utf8_bytes'])
+            bound = prompt_bound + len(json.dumps(schema_dict).encode()) + output + 512
             with budget_for(self).reserve(bound) as reservation:
                 reservation.sent = True
                 async with client.stream('POST', self.base + '/chat/completions', json=payload) as response:
@@ -210,8 +261,14 @@ def build_local_model(config: dict):
     raise ValueError("coding.backend must be llama_cpp, ollama or explicitly openrouter; no implicit fallback")
 
 
+class SourcePatch(BaseModel):
+    """Data only. The caller must parse, bind and screen every edit."""
+    text: str
+
+
 class ProviderUnavailable(BudgetExceeded):
     """Checkpoint a rejected request instead of treating it as bad model reasoning."""
+    reason = 'provider'
     def __init__(self,message,details=None):
         self.details=dict(details or {})
         super().__init__(message)
@@ -219,11 +276,16 @@ class ProviderUnavailable(BudgetExceeded):
 
 class OutputBudgetExceeded(BudgetExceeded):
     """An exhausted completion budget is not malformed JSON to retry blindly."""
+    reason = 'output'
     def __init__(self, details, provider_draft=''):
         self.details = dict(details)
         self.provider_draft=provider_draft
         super().__init__('Model output budget exhausted: '+json.dumps(details,ensure_ascii=False)+
                          '; checkpoint retained. Adjust reasoning/output allocation within the total spend limit before resuming.')
+
+
+# Per-task override for validated draft data only. Never change a shared model's config.
+draft_text_transport = ContextVar("draft_text_transport", default=False)
 
 
 class OpenRouterModel(LocalModel):
@@ -301,6 +363,13 @@ class OpenRouterModel(LocalModel):
         attempt=0
         while True:
             try:return await self._request(messages,schema,effort,output_cap=output_cap)
+            except httpx.TransportError as exc:
+                # The provider may already have billed a partial stream. Never
+                # replay it, expose transport details, or treat it as a bad patch.
+                self.failed_requests += 1
+                self.provider_error = {"error_type": type(exc).__name__}
+                raise ProviderUnavailable("OpenRouter transport interrupted: " + type(exc).__name__,
+                                          self.provider_error) from exc
             except ProviderUnavailable as exc:
                 detail=exc.details
                 delay=detail.get('retry_after_seconds')
@@ -384,7 +453,15 @@ class OpenRouterModel(LocalModel):
             if not self.ready:
                 await self.prepare(client)
             transport='tools' if native else response_transport(self.config,self.supported_parameters)
-            structured_native=(not native and self.config.get('action_protocol')=='tools'
+            soft_draft = False
+            if (draft_text_transport.get() and not native
+                    and self.config.get('structured_output','auto') == 'auto'):
+                from .swarm_search import Draft, LineDraft
+                from src.harness.compact_edit import Changes
+                soft_draft = schema in (Draft, LineDraft, Changes)
+                if soft_draft:
+                    transport = 'text'
+            structured_native=(schema is not SourcePatch and not native and not soft_draft and self.config.get('action_protocol')=='tools'
                 and self.config.get('structured_output','auto')=='auto'
                 and transport in {'text','json_object'} and 'tools' in (self.supported_parameters or [])
                 and schema.model_json_schema().get('type')=='object')
@@ -400,6 +477,11 @@ class OpenRouterModel(LocalModel):
                 messages=[dict(m) for m in messages]
                 messages[0]['content']+='\nSTRUCTURED RESULT TRANSPORT: invoke submit_result exactly once with the response fields as arguments. Do not print or echo JSON as free text. The function submits data only.'
                 transport='tools'
+            raw_patch = schema is SourcePatch
+            if raw_patch:
+                transport = 'source_patch'
+                native = []
+                structured_native = False
             if transport in {'json_object','text'}:
                 messages=text_schema_messages(messages,schema)
                 # The schema is now in the prompt, not separately sent to a decoder.
@@ -446,16 +528,27 @@ class OpenRouterModel(LocalModel):
             await self._pace_requests()
             token_budget=budget_for(self)
             requested_output=output
-            output=token_budget.output_capacity(prompt_bound+128,output)
-            receipt['output_capacity']={'requested':requested_output,'admitted':output}
-            # Provider routing may choose a faster endpoint above the catalogue minimum.
-            # Reserve at the configured provider ceilings, including a small token margin.
-            reserve = (prompt_bound*float(self.config.get('max_input_usd_per_million',.30))+
-                       (output+128)*float(self.config.get('max_output_usd_per_million',2.0)))/1e6
-            limit = float(self.config.get('max_cost_usd',.10))
-            if self.cost+self.reserved+reserve > limit:
-                raise BudgetExceeded(f'Cloud spend envelope reached (${limit:g}); checkpoint retained')
-            token_reservation = token_budget.reserve(prompt_bound + output + 128)
+            while True:
+                try:
+                    output=token_budget.output_capacity(prompt_bound+128,requested_output)
+                    receipt['output_capacity']={'requested':requested_output,'admitted':output}
+                    # Provider routing may choose a faster endpoint above the catalogue minimum.
+                    # Reserve at the configured provider ceilings, including a small token margin.
+                    reserve = (prompt_bound*float(self.config.get('max_input_usd_per_million',.30))+
+                               (output+128)*float(self.config.get('max_output_usd_per_million',2.0)))/1e6
+                    limit = float(self.config.get('max_cost_usd',.10))
+                    if self.cost+self.reserved+reserve+integration_usd(self) > limit:
+                        raise BudgetExceeded(f'Cloud spend envelope reached (${limit:g}); checkpoint retained',
+                                             reason='cost', request_usd=reserve, limit_usd=limit,
+                                             accounted_usd=self.cost, pending_usd=self.reserved,
+                                             floor_usd=integration_usd(self))
+                    token_reservation = token_budget.reserve(prompt_bound + output + 128, usd=reserve)
+                    break
+                except BudgetExceeded:
+                    if not await token_budget.wait_for_peer():
+                        raise
+                    receipt['reservation_waits']=receipt.get('reservation_waits',0)+1
+                    await self._pace_requests()
             self.reserved += reserve
             accounted = False
             try:
@@ -474,6 +567,8 @@ class OpenRouterModel(LocalModel):
                     if not providers or not all(isinstance(p,str) and p.strip() for p in providers):
                         raise ValueError('provider_only must contain explicit provider slugs')
                     payload['provider'].update(only=providers,allow_fallbacks=False)
+                if raw_patch:
+                    payload.pop('response_format')
                 if transport=='json_object':payload['response_format']={'type':'json_object'}
                 elif transport=='text':payload.pop('response_format')
                 if native:
@@ -512,6 +607,7 @@ class OpenRouterModel(LocalModel):
                     if response.is_error:
                         if response.status_code in {400,401,402,403,404,422,429}:
                             token_reservation.rejected()
+                            accounted = True
                         # Preserve the provider's diagnostic before closing a streamed response.
                         await response.aread()
                         self.reject_response(response,key)
@@ -557,6 +653,10 @@ class OpenRouterModel(LocalModel):
                             if reasoning and getattr(self,'on_event',None): self.on_event('reasoning',reasoning)
                 self.calls += 1
                 self.provider_error=None
+                from src.harness.draft_channel import receipt as draft_receipt
+                delivery = draft_receipt.get()
+                if delivery is not None:
+                    delivery.update(wire=transport, provider=endpoint[:64] if isinstance(endpoint,str) else '')
                 if endpoint: self.endpoints_used[endpoint]=self.endpoints_used.get(endpoint,0)+1
                 self.input_tokens += int(usage.get('prompt_tokens',0))
                 self.output_tokens += int(usage.get('completion_tokens',0))
@@ -604,7 +704,7 @@ class OpenRouterModel(LocalModel):
                             self.json_envelope_repairs+=1
                             if getattr(self,'on_event',None):
                                 self.on_event('json-envelope-repair',repair)
-                    result=schema.model_validate_json(response_text)
+                    result=SourcePatch(text=response_text) if raw_patch else schema.model_validate_json(response_text)
                 except ValueError as exc:
                     if int(usage.get('completion_tokens',0))>=output:
                         raise exhausted()

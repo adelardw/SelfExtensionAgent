@@ -1,0 +1,49 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "projection.py": "def project(x):\n    \"\"\"\n    Euclidean projection of x onto the probability simplex.\n    Returns a list where all components are nonnegative and sum to 1.\n    O(n log n) due to sorting.\n    \"\"\"\n    n = len(x)\n    if n == 0:\n        return []\n    \n    # Create a sorted copy with original indices\n    sorted_x = sorted(x)\n    \n    # Find the threshold k using the standard algorithm\n    # We need to find k such that:\n    # sum(sorted_x[k:]) + (k+1) * (sorted_x[k] - sum(sorted_x[:k+1])/(k+1)) >= 0\n    # This simplifies to finding k where the threshold t satisfies:\n    # t = (sum(sorted_x[:k+1]) - sum(sorted_x[k:])) / k for some k\n    \n    # Algorithm from \"On the Euclidean Projection onto the Simplex\"\n    # by David Goldfarb and Anqi Xiao\n    \n    cumsum = 0.0\n    for i in range(n):\n        cumsum += sorted_x[i]\n        # Check if this is the correct k\n        # The condition is: sum(sorted_x[:i+1]) - (i+1)*sorted_x[i] <= 0\n        # Actually, we need: sum(sorted_x[:i+1]) - (i+1)*t = 0 where t is the threshold\n        # And t must satisfy: t <= sorted_x[i] and t >= sorted_x[i-1] (if exists)\n        # The formula for t given k is: t = (sum(sorted_x[:k+1]) - sum(sorted_x[k:])) / k\n        # But more simply: t = (sum(sorted_x[:k+1]) - (k+1)*sorted_x[k]) / k ? No...\n        \n        # Correct formula: For a given k (0-indexed), the threshold is:\n        # t_k = (sum(sorted_x[:k+1]) - sum(sorted_x[k:])) / k  -- this doesn't look right\n        \n        # Let me use the standard formulation:\n        # We want to find k such that:\n        # sum(sorted_x[:k+1]) - (k+1) * t = 0\n        # where t = sorted_x[k] - something\n        \n        # The correct approach:\n        # t = (sum(sorted_x[:k+1]) - sum(sorted_x[k:])) / k is wrong\n        \n        # Standard algorithm:\n        # For each k from 0 to n-1:\n        #   t_k = (sum(sorted_x[:k+1]) - sum(sorted_x[k:])) / k  -- still wrong\n        \n        # Let me derive it properly:\n        # We clip values at threshold t: result[i] = max(0, x[i] - t)\n        # Sum constraint: sum(max(0, x[i] - t)) = 1\n        # If exactly k+1 values are positive (indices 0 to k after sorting), then:\n        # sum_{i=0}^k (sorted_x[i] - t) = 1\n        # sum(sorted_x[:k+1]) - (k+1)*t = 1\n        # t = (sum(sorted_x[:k+1]) - 1) / (k+1)\n        \n        # But we also need t <= sorted_x[k] (so that sorted_x[k] - t >= 0)\n        # And t >= sorted_x[k-1] (so that sorted_x[k-1] - t <= 0, meaning it gets clipped to 0)\n        \n        # So the condition for k being the correct split point is:\n        # (sum(sorted_x[:k+1]) - 1) / (k+1) <= sorted_x[k]\n        # AND\n        # (sum(sorted_x[:k+1]) - 1) / (k+1) >= sorted_x[k-1] (if k > 0)\n        \n        # Actually, let me reconsider. The standard algorithm finds k such that:\n        # sum(sorted_x[:k+1]) - (k+1) * t = 1\n        # where t = sorted_x[k] - delta for some delta >= 0\n        \n        # Simpler formulation from literature:\n        # Find largest k such that:\n        # sum(sorted_x[:k+1]) - (k+1) * sorted_x[k] >= 1\n        # Then t = (sum(sorted_x[:k+1]) - 1) / (k+1)\n        \n        # Wait, I think I'm confusing things. Let me use the well-known algorithm:\n        \n        # From \"Projection onto the Simplex\" by Dai and Wang:\n        # 1. Sort x in descending order (or ascending, adjust accordingly)\n        # 2. Find rho = max { j | sum(x[0:j]) - j*x[j] > 1 }\n        # 3. theta = (sum(x[0:rho+1]) - 1) / (rho+1)\n        # 4. Return [max(0, x[i] - theta) for i in range(n)]\n        \n        # With ascending sort, we need to adjust. Let's use descending sort.\n        pass\n    \n    # Use descending sort for clarity\n    sorted_desc = sorted(x, reverse=True)\n    \n    # Find rho: largest index such that sum(sorted_desc[:rho+1]) - (rho+1)*sorted_desc[rho] > 1\n    rho = 0\n    cumsum = 0.0\n    for i in range(n):\n        cumsum += sorted_desc[i]\n        if cumsum - (i + 1) * sorted_desc[i] > 1:\n            rho = i\n        else:\n            break\n    \n    # Compute threshold\n    theta = (cumsum - 1) / (rho + 1)\n    \n    # Apply projection\n    result = [max(0.0, xi - theta) for xi in x]\n    \n    return result\n"
+  },
+  "arm": "solo",
+  "case": "simplex",
+  "domain": "science",
+  "events": [],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 36.264,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00446512,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 49264,
+    "tokens_in": 42322,
+    "tokens_out": 6942
+  }
+}

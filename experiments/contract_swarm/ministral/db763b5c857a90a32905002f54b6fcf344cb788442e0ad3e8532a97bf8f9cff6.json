@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import re\nfrom typing import Any, Tuple, List, Optional\n\ndef fields(response: Any) -> Optional[Tuple[str, ...]]:\n    vary_lines = response.headers.get_list('vary', [])\n    headers = []\n    for line in vary_lines:\n        parts = re.split(r',\\s*', line.strip())\n        headers.extend(part.lower() for part in parts if part)\n    unique_headers = []\n    seen = set()\n    for header in headers:\n        if header not in seen:\n            seen.add(header)\n            unique_headers.append(header)\n    return tuple(unique_headers) if '*' not in vary_lines else None\n\ndef cache_key(response: Any, request: Any) -> Optional[Tuple[Tuple[str, Tuple[str, ...]], ...]]:\n    vary_headers = fields(response)\n    if not vary_headers:\n        return None\n    header_values = []\n    for header in vary_headers:\n        values = request.headers.get_list(header, [])\n        header_values.append((header, tuple(values)))\n    return tuple(header_values)",
+  "usage": {
+    "calls": 1,
+    "cost": 6.28e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 628
+  }
+}

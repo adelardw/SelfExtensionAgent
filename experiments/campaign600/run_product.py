@@ -74,7 +74,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--attempt',type=int,default=1)
     parser.add_argument('--resume',action='store_true')
-    parser.add_argument('--context-policy',choices=['single_action','bounded'],default='bounded')
+    parser.add_argument('--context-policy',choices=['single_action','adaptive','bounded'],default='bounded')
     parser.add_argument('--token-limit',type=int)
     parser.add_argument('--completion-review',action='store_true')
     parser.add_argument('--feedback',type=Path)

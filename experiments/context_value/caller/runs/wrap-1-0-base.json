@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "import re\nfrom click._textwrap import TextWrapper\n\ndef paragraphs(text, width, initial_indent, subsequent_indent, preserve_paragraphs):\n    \"\"\"Split text into logical paragraphs.\n\n    Paragraphs are separated by one or more blank lines.\n    Leading/trailing whitespace on blank lines is ignored.\n    \"\"\"\n    # Normalize line endings\n    lines = text.splitlines(keepends=False)\n    # Group lines into paragraphs\n    paras = []\n    cur = []\n    for line in lines:\n        if line.strip() == '':\n            if cur:\n                paras.append(''.join(cur))\n                cur = []\n            continue\n        cur.append(line)\n    if cur:\n        paras.append(''.join(cur))\n    # If preserve_paragraphs is False, join all\n    if not preserve_paragraphs:\n        return '\\n'.join(paras)\n    # Otherwise return list of paragraph strings\n    return paras\n\ndef wrap_text(text: str, width: int = 78,\n              initial_indent: str = '',\n              subsequent_indent: str = '',\n              preserve_paragraphs: bool = False):\n    \"\"\"Wrap text respecting paragraphs.\n\n    If preserve_paragraphs is True, each paragraph is wrapped separately\n    and paragraphs are separated by a blank line.\n    A standalone backspace at paragraph start means keep subsequent lines\n    verbatim without wrapping.\n    \"\"\"\n    # Detect standalone backspace at paragraph start\n    paras = paragraphs(text, width, initial_indent, subsequent_indent, preserve_paragraphs)\n    if not preserve_paragraphs:\n        # Simple wrap\n        wrapper = TextWrapper(width=width,\n                              initial_indent=initial_indent,\n                              subsequent_indent=subsequent_indent,\n                              expand_tabs=True)\n        # Click's TextWrapper already handles tabs and visible width\n        return wrapper.fill(text)\n    # Preserve paragraphs\n    out_lines = []\n    for para in paras:\n        # Check if paragraph starts with a backspace character (\\b)\n        # Standalone means the first non-whitespace character is backspace?\n        # We'll treat a line that starts with '\\b' after stripping leading spaces\n        stripped = para.lstrip()\n        if stripped.startswith('\\\\b') and len(stripped) == 1:\n            # Keep verbatim, but still need to respect width? No wrapping.\n            # Just output para as is, but still apply initial/subsequent indent?\n            # We'll apply indent to first line only if not backspace.\n            # For simplicity, output para with proper indent.\n            # Determine if para contains newline? Already split.\n            # We'll just output para with initial indent on first line.\n            # Find first newline inside para? Not present.\n            # Apply indent to first line of paragraph\n            lines = para.splitlines(keepends=False)\n            if lines:\n                first = lines[0]\n                # Remove any leading spaces that belong to paragraph indentation?\n                # We'll prepend initial_indent to first line and subsequent_indent to rest.\n                out_para = initial_indent + first\n                for ln in lines[1:]:\n                    out_para += '\\n' + subsequent_indent + ln\n                out_lines.append(out_para)\n            continue\n        # Normal wrapping\n        wrapper = TextWrapper(width=width,\n                              initial_indent=initial_indent,\n                              subsequent_indent=subsequent_indent,\n                              expand_tabs=True)\n        wrapped = wrapper.fill(para)\n        out_lines.append(wrapped)\n    # Join paragraphs with blank line\n    return '\\n\\n'.join(out_lines)\n",
+  "cost": 0.00015828,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 316,
+    "caller": false,
+    "kind": "experiment-read"
+  },
+  "seconds": 7.697,
+  "sent": false,
+  "tokens": 1471,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e742d6c73056216b7e9752a93ea82c1c171f3b5eece90b053db8b82ca45f724a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1164,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "ee26cab461738c0e966c1ed965919187281c22ed2364479c94bbeadedaae9499",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

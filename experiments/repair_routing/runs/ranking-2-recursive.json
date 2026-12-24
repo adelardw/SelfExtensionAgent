@@ -1,0 +1,68 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import _check_sample_weight\n\ndef concordance(y, score, w):\n    \"\"\"\n    Compute the weighted concordance score.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Finite scores.\n    w : array-like of shape (n,)\n        Nonnegative floating weights.\n\n    Returns\n    -------\n    float\n        Weighted fraction of positive-negative pairs where the positive ranks higher,\n        awarding half credit for equal scores.\n\n    Raises\n    ------\n    ValueError\n        If either class has zero total weight.\n    \"\"\"\n    y = np.asarray(y, dtype=np.float64)\n    score = np.asarray(score, dtype=np.float64)\n    w = np.asarray(w, dtype=np.float64)\n\n    # Check for zero total weight\n    total_weight_pos = np.sum(w[y == 1])\n    total_weight_neg = np.sum(w[y == 0])\n    if total_weight_pos == 0 or total_weight_neg == 0:\n        raise ValueError(\"Either class has zero total weight.\")\n\n    # Pairwise comparison\n    n = len(y)\n    concordant_weight = 0.0\n\n    for i in range(n):\n        for j in range(i + 1, n):\n            y_i, y_j = y[i], y[j]\n            w_ij = w[i] * w[j]\n\n            if (y_i == 1 and y_j == 0 and score[i] > score[j]) or \\\n               (y_i == 0 and y_j == 1 and score[i] < score[j]):\n                concordant_weight += w_ij\n            elif (y_i == 1 and y_j == 0 and score[i] == score[j]) or \\\n                 (y_i == 0 and y_j == 1 and score[i] == score[j]):\n                concordant_weight += 0.5 * w_ij\n\n    return concordant_weight / (total_weight_pos * total_weight_neg)",
+  "arm": "recursive",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "38c9708af67f9bb7143ec034d010a83ffd570f654b55492c4e7549842216671c",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "38c9708af67f9bb7143ec034d010a83ffd570f654b55492c4e7549842216671c",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/weighted_order.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 11.792,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 896,
+    "calls": 2,
+    "cost": 0.00065546,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 2
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 7361,
+    "tokens_in": 5692,
+    "tokens_out": 1669,
+    "truncated_outputs": 0
+  }
+}

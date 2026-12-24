@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "42f99262254b6f8115777a9c7a0ab52b51cd55f38f1ff2fbd8ebed44aabb817d",
+  "source": "def bezout(a, b):\n    if a == 0 and b == 0:\n        return 0, 0, 0\n    x0, y0 = 0, 1\n    x1, y1 = 1, 0\n    while b != 0:\n        q = a // b\n        r = a % b\n        a, b = b, r\n        x0, x1 = x1, x0 - q * x1\n        y0, y1 = y1, y0 - q * y1\n    g = a\n    if g < 0:\n        g, x0, y0 = -g, -x0, -y0\n    return g, x0, y0\n\ndef solve(a, b, c):\n    if a == 0 and b == 0:\n        if c == 0:\n            return 0, 0\n        else:\n            return None\n    g, x0, y0 = bezout(a, b)\n    if c % g != 0:\n        return None\n    factor = c // g\n    x = x0 * factor\n    y = y0 * factor\n    if b == 0:\n        return x, y\n    abs_b = abs(b)\n    mod = abs_b // g\n    x = x % mod\n    if x < 0:\n        x += mod\n    # Adjust y to satisfy ax + by = c\n    # current: a*x + b*y_old = c\n    # we need: a*x_new + b*y_new = c\n    # let x_new = x + k*mod, then a*(x+k*mod) + b*y_new = c\n    # a*x + a*k*mod + b*y_new = c\n    # b*y_new = c - a*x - a*k*mod\n    # since a*x + b*y_old = c, we have b*y_new = b*y_old - a*k*mod\n    # y_new = y_old - (a/g)*k*(mod/g) ? No.\n    # Actually, simpler: we just need any pair. The problem asks for 0<=x<abs(b)/g.\n    # We found one solution (x, y). General solution is (x + t*b/g, y - t*a/g).\n    # We want x' in [0, abs(b)/g). So x' = x mod (abs(b)/g).\n    # Let's recompute y based on the new x.\n    # a*x_new + b*y_new = c => b*y_new = c - a*x_new => y_new = (c - a*x_new) / b\n    # Since we know it divides, integer division works.\n    x_new = x % mod\n    if x_new < 0:\n        x_new += mod\n    y_new = (c - a * x_new) // b\n    return x_new, y_new\n\ndef count(rows):\n    total_solvable = 0\n    sum_x = 0\n    for row in rows:\n        a, b, c = row\n        res = solve(a, b, c)\n        if res is not None:\n            total_solvable += 1\n            sum_x += res[0]\n    return total_solvable, sum_x",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00012977,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1177
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 4,
+    "preview": 2,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 15277,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 0,
+    "call_limit": 6,
+    "estimated": 0,
+    "limit": 48000,
+    "main_calls": 3,
+    "main_floor": 3,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 32723,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00134338
+  },
+  "candidates": {
+    "7cfcbfe3f2830c07801f4563351f10937efc7dc6025def8b3ba374f9977b1281": "\"\"\"Algorithms for computing boundaries in directed acyclic graphs.\"\"\"\n\nfrom collections import deque\n\nimport networkx as nx\n\n__all__ = [\"boundary\"]\n\n\n@nx._dispatchable\ndef boundary(G):\n    \"\"\"Returns a dict mapping each node to the set of sink nodes reachable from it.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed graph.\n\n    Returns\n    -------\n    dict\n        A dictionary mapping each node to a set of sink nodes reachable from it\n        (including the node itself if it is a sink).\n\n    Raises\n    ------\n    ValueError\n        If the graph contains a cycle.\n\n    Examples\n    --------\n    >>> DG = nx.DiGraph([(0, 1), (0, 2)])\n    >>> boundary(DG)\n    {0: {1, 2}, 1: {1}, 2: {2}}\n\n    See also\n    --------\n    descendants\n    \"\"\"\n    # Check for cycles using Kahn's algorithm (topological sort)\n    try:\n        topo_order = list(nx.topological_sort(G))\n    except nx.NetworkXUnbounded:\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Verify no cycles by checking if we processed all nodes\n    if len(topo_order) != G.number_of_nodes():\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Find all sink nodes (nodes with out-degree 0)\n    sink_nodes = {node for node in G.nodes() if G.out_degree(node) == 0}\n\n    # For each node, find reachable sink nodes\n    result = {}\n    for source in G.nodes():\n        # Perform BFS/DFS to find all reachable nodes\n        reachable = _find_reachable_sinks(G, source, sink_nodes)\n        result[source] = reachable\n\n    return result\n\n\ndef _find_reachable_sinks(G, source, sink_nodes):\n    \"\"\"Find all sink nodes reachable from source using iterative DFS.\"\"\"\n    # Use iterative DFS to avoid recursion depth issues\n    # Limit path length to 2000 as specified\n    max_path_length = 2000\n    \n    visited = set()\n    stack = [(source, 0)]  # (node, current_path_length)\n    \n    while stack:\n        node, path_len = stack.pop()\n        \n        if node in visited:\n            continue\n        \n        visited.add(node)\n        \n        # If this is a sink node, add to results\n        if node in sink_nodes:\n            yield node\n        \n        # Continue traversal if not at max path length\n        if path_len < max_path_length:\n            for neighbor in G.successors(node):\n                if neighbor not in visited:\n                    stack.append((neighbor, path_len + 1))\n"
+  },
+  "case": "boundary",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "marginal": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "final": "7cfcbfe3f2830c07801f4563351f10937efc7dc6025def8b3ba374f9977b1281",
+  "initial": "e122fa64d8f6ea4ac5bf2d86eaf60e26b02f2570f7fb0cb6a44ef556cc82a246",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "4c9954c31d509dddbe5a8c40c350b37390bec04f9545e4fc14c68ece3711813b",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 11171,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "64e1ab38d9a847ec87607d7ba56a3e7e4d314b063eead3726a8bd6dc5e96a01d",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 12065,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "4c74082cb65312aca36eadf1bc37f4b30b3f511e5af2bccdce481a3c02e6c1bc",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 12290,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 0,
+      "candidate": "7cfcbfe3f2830c07801f4563351f10937efc7dc6025def8b3ba374f9977b1281",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 0,
+      "candidate": "7cfcbfe3f2830c07801f4563351f10937efc7dc6025def8b3ba374f9977b1281",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 23.9928,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 2048,
+    "calls": 3,
+    "cost": 0.00134338,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 3
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 15277,
+    "tokens_in": 9060,
+    "tokens_out": 6217,
+    "truncated_outputs": 1
+  }
+}

@@ -1,0 +1,62 @@
+--- a/src/harness/continual.py
++++ b/src/harness/continual.py
+@@ -37,8 +37,7 @@
+ class Profile:
+     """Sliding Beta means with a small deterministic uncertainty bonus."""
+ 
+-    def __init__(self, model, protocol, rows=(), *, conservative=False):
+-        self.conservative = conservative
++    def __init__(self, model, protocol, rows=()):
+         self.key = hashlib.sha256(json.dumps([model, protocol]).encode()).hexdigest()
+         self.rows = []
+         self.pending = []
+@@ -92,14 +91,6 @@
+         if not allowed or any(c not in FORMATS for c in allowed):
+             raise ValueError("no admissible representation")
+         rows = [r for r in self.rows if r["kind"] == kind and r["choice"] in FORMATS]
+-        # Do not pay for forced exploration when the host already consumes
+-        # the default reliably. A rejected representation is excluded on retry.
+-        if self.conservative and default in allowed:
+-            history = [r for r in rows if r["choice"] == default][-32:]
+-            if len(history) >= 10 and sum(
+-                r["status"] == "valid" for r in history
+-            ) * 10 >= 9 * len(history):
+-                return default
+         # Sample an untried interface only after ten comparable observations.
+         # This also permits recovery from a stale preference as the window rolls.
+         if len(rows) >= 10:
+@@ -146,11 +137,10 @@
+             and host.model.config.get("structured_output", "auto") == "auto"
+             and cfg.get("swarm_adapt_transport", True) is True
+         )
+-        self.allow_patch = cfg.get("swarm_line_patches") is True
+         self.path = None
+         self.last = None
+         self.retry_used = False
+-        self.profile = Profile(model, protocol, conservative=True)
++        self.profile = Profile(model, protocol)
+         graph = getattr(host, "swarm_graph", None)
+         if (
+             mode == "project"
+@@ -163,9 +153,7 @@
+             try:
+                 if p.resolve() != p or p.is_symlink():
+                     raise ValueError("unsafe memory path")
+-                self.profile = Profile(
+-                    model, protocol, memory_items(p, strict=True), conservative=True
+-                )
++                self.profile = Profile(model, protocol, memory_items(p, strict=True))
+                 self.path = p
+             except (OSError, ValueError, RecursionError):
+                 search.record("profile-unavailable")
+@@ -197,9 +185,7 @@
+         language = "lean" if chunk.path.endswith(".lean") else "py"
+         allowed = (
+             FORMATS
+-            if self.allow_patch
+-            and language == "py"
+-            and len(chunk.old.splitlines()) >= 10
++            if language == "py" and len(chunk.old.splitlines()) > 1
+             else FORMATS[:2]
+         )
+         reason = None

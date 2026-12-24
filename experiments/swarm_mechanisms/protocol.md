@@ -1,0 +1,7 @@
+# Which decisions actually run?
+
+This is a new small diagnostic with the full CodingHarness. Each arm gets two independent launches on each of three tasks. All use the same routed Qwen3.5 9B and limits from the previous project experiment. Four configurations are solo, flat, adaptive and evolved. We rotate order by task and reverse within each repeat. A pair means same task and repeat index, with no shared sampling seed. Freeze input digests before calls and score all files after generation. No retries or extra model selection. No model calls for offline analysis.
+
+Use one fresh Requests extension, the existing digits data with five fresh splits, and a new theorem on exact context transfer in the project's Lean library. These are small, purpose-built tasks on familiar resources. No claim of independent held-out projects. Count only complete tasks with public and independent acceptance. Also report raw artifact grades, branch counts, observed policies, tokens and cost. Diagnosis includes archived ablations and new counterfactuals on saved candidates, kept separate from live grades.
+
+The budget protects integration in all cooperative arms. The evolved arm activates the full previously fitted profile including extra fallback rules. A difference between arms cannot be attributed to Shapley weighting or the optimizer alone. The six mechanisms are audited individually where compatible with saved data. Outcomes include failures, backend issues are flagged separately.

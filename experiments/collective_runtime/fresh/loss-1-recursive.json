@@ -1,0 +1,204 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": "\"\"\"Smooth penalty (pseudo-Huber loss) function.\n\nProvides the pseudo-Huber loss sqrt(1 + t^2) - 1 for each element t.\n\nStable relative accuracy is ensured for small and large magnitudes.\n\nAttributes\n----------\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\n\ndef smooth_penalty(x: np.ndarray) -> np.ndarray:\n    \"\"\"Return sqrt(1 + t^2) - 1 for each element t in x.\n\n    Parameters\n    ----------\n    x : array-like\n        Nonempty real vector.\n\n    Returns\n    -------\n    y : ndarray, shape = x.shape\n        y[i] = sqrt(1 + x[i]^2) - 1.\n\n    Notes\n    -----\n    The computation is performed in a numerically stable way for all\n    magnitudes of x.\n\n    For small |x|, use the series expansion sqrt(1 + x^2) - 1\n    \u2248 x^2 / (sqrt(1 + x^2) + 1) to avoid cancellation.\n\n    For large |x|, sqrt(1 + x^2) \u2248 |x|, so the result \u2248 |x| - 1.\n\n    The implementation uses a single np.sqrt and avoids subtractive\n    cancellation by computing sqrt(1 + x^2) - 1 directly; however,\n    for very small x the subtraction can lose precision. To mitigate\n    this, we use the equivalent expression\n\n        sqrt(1 + x^2) - 1 = x^2 / (sqrt(1 + x^2) + 1)\n\n    which is more accurate when |x| is small.\n\n    The function selects the more accurate formula automatically\n    based on |x|.\n\n    The input array is not modified.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import smooth_penalty\n    >>> smooth_penalty(np.array([0., 1.]))\n    array([0., 0.4142135623730951])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input array must be nonempty\")\n\n    # Use the stable identity sqrt(1 + x^2) - 1 = x^2 / (sqrt(1 + x^2) + 1)\n    # when |x| is small to avoid cancellation.\n    # Threshold chosen such that the relative error of the direct formula\n    # exceeds that of the stable formula. Empirically, |x| < 1e-4 works well.\n    small = np.abs(x) < 1e-4\n    # Compute sqrt(1 + x^2) once for all elements\n    sqrt_val = np.sqrt(1.0 + x * x)\n    # For small |x| use the stable formula; otherwise use direct subtraction\n    # (both are accurate enough for |x| >= 1e-4).\n    y = np.empty_like(x)\n    # Stable branch\n    y[small] = (x[small] * x[small]) / (sqrt_val[small] + 1.0)\n    # Direct branch\n    y[~small] = sqrt_val[~small] - 1.0\n    return y",
+  "arm": "recursive",
+  "case": "loss",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 303,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 303,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40350,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "6228c9845da0d5d34b13b6f59ab5de639285f66f9af76b662f33a334f442981b",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 33,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "smooth_penalty",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.63333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 296,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 37470,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 475,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 16,
+      "differences": 0,
+      "kind": "crosscheck-compare",
+      "runtime_failures": 0,
+      "verifier": "module"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "6228c9845da0d5d34b13b6f59ab5de639285f66f9af76b662f33a334f442981b",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 291,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 36783,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/smooth_penalty.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 290,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 36783,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 18.27,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2736,
+    "calls": 3,
+    "cost": 0.00034881,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 64,
+    "tokens": 5884,
+    "tokens_in": 4563,
+    "tokens_out": 1321,
+    "truncated_outputs": 0
+  }
+}

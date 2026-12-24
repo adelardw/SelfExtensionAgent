@@ -1,0 +1,65 @@
+{
+  "actions": [
+    [
+      "read",
+      false
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 12026,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 8,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 51974,
+    "reserved": 0
+  },
+  "case": "iris",
+  "domain": "ml",
+  "elapsed": 9.6,
+  "peak": 1,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\n\ndef predict(X_train, y_train, X_test):\n    \"\"\"\n    k-Nearest Neighbors classifier for multiclass classification.\n    \n    Nonparametric method using Euclidean distance and majority voting.\n    \n    Parameters:\n    -----------\n    X_train : ndarray of shape (n_samples_train, n_features)\n        Training feature matrix\n    y_train : ndarray of shape (n_samples_train,)\n        Training labels (integer codes)\n    X_test : ndarray of shape (n_samples_test, n_features)\n        Test feature matrix\n    \n    Returns:\n    --------\n    pred : ndarray of shape (n_samples_test,)\n        Predicted labels for test samples (same integer codes as y_train)\n    \"\"\"\n    # Validate inputs without mutation\n    X_train = np.asarray(X_train, dtype=np.float64)\n    y_train = np.asarray(y_train, dtype=np.int64)\n    X_test = np.asarray(X_test, dtype=np.float64)\n    \n    # Number of features must match\n    assert X_train.shape[1] == X_test.shape[1], \"Feature dimension mismatch\"\n    \n    # Compute squared Euclidean distances between test and training samples\n    # Shape: (n_test, n_train)\n    diff = X_test[:, np.newaxis, :] - X_train[np.newaxis, :, :]\n    sq_dists = np.sum(diff ** 2, axis=2)\n    dists = np.sqrt(sq_dists)\n    \n    # Select k nearest neighbors\n    k = 5\n    \n    # Get indices of k nearest neighbors for each test sample\n    nearest_indices = np.argsort(dists, axis=1)[:, :k]\n    \n    # Collect votes from k nearest neighbors\n    predictions = []\n    for i in range(X_test.shape[0]):\n        neighbor_labels = y_train[nearest_indices[i]]\n        \n        # Count occurrences of each label\n        unique_labels, counts = np.unique(neighbor_labels, return_counts=True)\n        \n        # Find the label with maximum vote count\n        max_count_idx = np.argmax(counts)\n        predictions.append(unique_labels[max_count_idx])\n    \n    return np.array(predictions, dtype=np.int64)\n",
+  "source_hash": "a7e95048f0b3aae7b2409d3c335e99bfa31baa919cb3e093be8eddeb07f3ced4",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00108585,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 898,
+    "reasoning_usage_calls": 4,
+    "tokens": 12026,
+    "tokens_in": 10435,
+    "tokens_out": 1591,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 34401,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 1,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 9,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 29599,
+    "reserved": 0
+  },
+  "case": "starlette",
+  "domain": "swe",
+  "elapsed": 16.024,
+  "peak": 3,
+  "problems": [],
+  "public": false,
+  "source": "from collections import OrderedDict\nfrom typing import Any, Dict, List, Optional\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: Optional[Dict[str, List[str]]]) -> URL:\n    \"\"\"\n    Patch the query parameters of a URL.\n    \n    Args:\n        url: A starlette.datastructures.URL object.\n        updates: An insertion ordered dict from str to list[str] or None.\n                 Each key maps to a list of values (for multi-value params).\n                 None or empty list removes the parameter.\n    \n    Returns:\n        A new URL with patched query parameters.\n    \"\"\"\n    if updates is None:\n        return url\n    \n    # Parse existing query string\n    query_string = url.query\n    if not query_string:\n        original_pairs: List[tuple[str, str]] = []\n    else:\n        from urllib.parse import parse_qsl\n        original_pairs = [\n            (k, v) for k, v in parse_qsl(query_string, keep_blank_values=True, strict_parsing=False)\n        ]\n    \n    # Build new pairs: keep untouched ones in order, then append new/updated\n    new_pairs: List[tuple[str, str]] = []\n    removed_keys: set[str] = set()\n    \n    # Track which keys are being updated\n    update_keys = set(updates.keys())\n    \n    # First pass: keep untouched pairs in original order\n    for key, value in original_pairs:\n        if key not in update_keys:\n            new_pairs.append((key, value))\n    \n    # Second pass: process updates in mapping order\n    for key, values in updates.items():\n        if values is None or len(values) == 0:\n            # Remove the key\n            removed_keys.add(key)\n        else:\n            # Add new values\n            for value in values:\n                new_pairs.append((key, value))\n    \n    # Reconstruct query string\n    if not new_pairs:\n        new_query = \"\"\n    else:\n        new_query = \"&\".join(\n            f\"{key}={value}\" if value is not None and value != \"\" else (key if value == \"\" else \"\")\n            for key, value in new_pairs\n        )\n    \n    # Return new URL without mutating inputs\n    return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, query=new_query)\n",
+  "source_hash": "75b146c6f65790b3cd186cb11971dbe99a44aa3b7e3fdd16b4031b8e52121cc7",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "ebd80c4753f1019b7a246824c2bd308bf5d2ce548ae026007589faaa823e9159",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2417,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2417,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2417,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "7226bbe4867e3b543a52ea5a4c74a28ccf8bd385c9ea918371c433528f84d864",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "2340760a767801906be8cf187140f07b003f8eb45a5ae258e02f3e53df4fc741",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "312ed5eb6b911a5bcaeeb7e59d524e13f096a9f97ea2d2fe747f869d3a72019d",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 0,
+      "replaced": false,
+      "selected": "ebd80c4753f1019b7a246824c2bd308bf5d2ce548ae026007589faaa823e9159",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 3968,
+    "calls": 12,
+    "cost": 0.00301476,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 12,
+    "tokens": 34401,
+    "tokens_in": 31291,
+    "tokens_out": 3110,
+    "truncated_outputs": 0
+  }
+}

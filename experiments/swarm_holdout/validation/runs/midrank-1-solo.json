@@ -1,0 +1,51 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Mid-rank transform for float matrices with NaNs.\n\nThe mid-rank transform computes for each query value the empirical mid-distribution\nvalue using only non-NaN training values in the same column.\n\nFor a column j:\n- Let T_j be the set of non-NaN training values in column j.\n- Let Z_q be a query value (could be NaN).\n- The transformed value is:\n    (number of t in T_j with t < Z_q + 0.5 * number of t in T_j with t == Z_q) / |T_j|\n  if |T_j| > 0.\n  If |T_j| == 0 (all training values missing), the transformed value is 0.5 for\n  non-NaN queries, and NaN for NaN queries (preserving NaNs).\n\nThe function is batch invariant and does not interpolate between training values.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom sklearn.utils import check_array\n\n\ndef transform(X: np.ndarray, Z: np.ndarray) -> np.ndarray:\n    \"\"\"Empirical mid-distribution transform for float matrices with NaNs.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data. May contain NaNs.\n    Z : array-like of shape (n_samples_query, n_features)\n        Query data. May contain NaNs.\n\n    Returns\n    -------\n    T : ndarray of shape (n_samples_query, n_features)\n        Transformed query matrix. Same shape as Z. NaNs in Z are preserved.\n        For each column, only non-NaN training values are used.\n        If a training column is all missing, 0.5 is returned for nonmissing\n        queries and NaN for NaN queries.\n\n    Notes\n    -----\n    The transform is batch invariant and does not interpolate between training\n    values. No quadratic comparison arrays are built.\n    \"\"\"\n    # Ensure inputs are 2-D arrays of floats\n    X = check_array(X, ensure_2d=True, dtype=float, order=\"C\")\n    Z = check_array(Z, ensure_2d=True, dtype=float, order=\"C\")\n\n    n_features = X.shape[1]\n    n_query = Z.shape[0]\n\n    # Initialize output array with NaNs (to preserve NaNs in Z)\n    out = np.empty((n_query, n_features), dtype=float)\n    out.fill(np.nan)\n\n    # Process each feature column independently\n    for j in range(n_features):\n        # Training column j\n        train_col = X[:, j]\n\n        # Mask of non-NaN training values\n        train_mask = ~np.isnan(train_col)\n        train_vals = train_col[train_mask]\n\n        # Number of valid training values\n        n_train_valid = train_vals.size\n\n        # Query column j\n        query_col = Z[:, j]\n\n        # If no valid training values, set output to 0.5 for non-NaN queries,\n        # keep NaN for NaN queries\n        if n_train_valid == 0:\n            # out already NaN; set 0.5 where query is not NaN\n            nan_mask = np.isnan(query_col)\n            out[~nan_mask, j] = 0.5\n            continue\n\n        # For each query value that is not NaN, compute mid-rank\n        # We avoid quadratic pairwise comparisons by using sorting and searchsorted\n        # Sort training values once\n        sorted_train = np.sort(train_vals)\n\n        # For each query value that is not NaN\n        query_mask = ~np.isnan(query_col)\n        if np.any(query_mask):\n            query_vals = query_col[query_mask]\n\n            # Count strictly smaller and equal elements in sorted_train\n            # searchsorted returns insertion points; left=False gives points after equal elements\n            # For strictly smaller: points where value < query_val -> use left=False and subtract equal count\n            # Simpler: use searchsorted with side='left' for < and side='right' for <=\n            # Number strictly smaller = number of elements < query_val\n            # Number equal = number of elements == query_val\n            # We can use np.searchsorted with side='left' for < and side='right' for <=\n            # Let idx_left = np.searchsorted(sorted_train, query_vals, side='left')  # first index >= query_val\n            # Let idx_right = np.searchsorted(sorted_train, query_vals, side='right')  # first index > query_val\n            # Then:\n            #   n_smaller = idx_left\n            #   n_equal = idx_right - idx_left\n            idx_left = np.searchsorted(sorted_train, query_vals, side='left')\n            idx_right = np.searchsorted(sorted_train, query_vals, side='right')\n            n_smaller = idx_left\n            n_equal = idx_right - idx_left\n\n            # Mid-rank = (n_smaller + 0.5 * n_equal) / n_train_valid\n            mid_rank = (n_smaller + 0.5 * n_equal) / n_train_valid\n\n            # Assign back to out (only for non-NaN queries)\n            out[query_mask, j] = mid_rank\n\n    return out",
+  "arm": "solo",
+  "case": "midrank",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 16.938,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2992,
+    "calls": 4,
+    "cost": 0.0006495,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 4
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 79,
+    "tokens": 10735,
+    "tokens_in": 9179,
+    "tokens_out": 1556,
+    "truncated_outputs": 0
+  }
+}

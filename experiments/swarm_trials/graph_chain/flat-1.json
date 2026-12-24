@@ -1,0 +1,23 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "ffcde4410d787b490fa1517105a877028c135ee7fabf893fc60535ef7f0de90b",
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from spans import fuse\n\ndef gaps(busy, start, end):\n    \"\"\"Find maximal free half-open intervals within [start, end) after subtracting busy intervals.\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals\n        start: Start of the window (inclusive)\n        end: End of the window (exclusive)\n        \n    Returns:\n        Sorted list of disjoint (start, end) tuples representing free intervals\n        \n    Raises:\n        ValueError: If start >= end or any busy interval has start >= end\n    \"\"\"\n    # Validate window bounds\n    if start < end:\n        raise ValueError(\"Window bounds must satisfy start <= end\")\n    \n    # Convert to list without mutating original\n    busy = list(busy)\n    \n    # Filter out empty intervals and validate bounds for each busy interval\n    valid_busy = []\n    for b_start, b_end in busy:\n        if b_start < b_end:  # Only keep non-empty intervals\n            valid_busy.append((b_start, b_end))\n    \n    if not valid_busy:\n        return [(start, end)]\n    \n    # Fuse overlapping/touching busy intervals\n    fused_busy = fuse(valid_busy)\n    \n    # Find gaps within [start, end)\n    result = []\n    current_pos = start\n    \n    for b_start, b_end in fused_busy:\n        # Skip busy intervals completely outside the window\n        if b_end <= start:\n            continue\n        if b_start >= end:\n            break\n            \n        # Adjust to window boundaries\n        effective_start = max(b_start, current_pos)\n        effective_end = min(b_end, end)\n        \n        # Add gap before this busy interval\n        if effective_start > current_pos:\n            result.append((current_pos, effective_start))\n        \n        # Update current position past this busy interval\n        current_pos = max(current_pos, effective_end)\n    \n    # Add remaining gap after the last busy interval\n    if current_pos < end:\n        result.append((current_pos, end))\n    \n    return result\n",
+  "status": "paused",
+  "usage": {
+    "calls": 12,
+    "cost": 0.00483982,
+    "cost_estimated": true,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29104
+  },
+  "workers": 3
+}

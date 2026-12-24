@@ -1,0 +1,57 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 3,
+    "failed_edit": 2,
+    "preview": 3,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nAlgorithms for finding corridor and mandatory edges in shortest paths.\n\nThis module provides functions to identify edges and vertices that belong to\nall or at least one minimum-cost path between two nodes in a directed graph.\n\"\"\"\n\nimport networkx as nx\nfrom networkx.algorithms.shortest_paths.weighted import _weight_function, single_source_dijkstra_path_length\n\n\n@nx._dispatchable(edge_attrs=\"cost\")\ndef corridor(G, s, t):\n    \"\"\"Returns a set of (u,v) edges belonging to at least one minimum-cost directed s to t path.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed graph with edge 'cost' attribute (default 1).\n    s : node\n        Starting node.\n    t : node\n        Target node.\n\n    Returns\n    -------\n    set of tuples\n        Set of edges (u, v) that are part of at least one minimum-cost path from s to t.\n        Returns an empty set if t is unreachable from s.\n\n    Examples\n    --------\n    >>> G = nx.DiGraph([(0, 1), (0, 2), (1, 3), (2, 3)])\n    >>> G.add_edge(0, 3, cost=5)\n    >>> corridor(G, 0, 3)\n    {(0, 1), (0, 2), (1, 3), (2, 3)}\n    \"\"\"\n    # Check if nodes exist\n    if s not in G or t not in G:\n        return set()\n\n    # Get the weight function for the 'cost' attribute\n    weight = _weight_function(G, \"cost\")\n\n    # First Dijkstra from source s to get distances from s to all nodes\n    dist_s = single_source_dijkstra_path_length(G, s, weight=weight)\n\n    # If target is unreachable from source\n    if t not in dist_s:\n        return set()\n\n    # Second Dijkstra from target t on the reversed graph to get distances from all nodes to t\n    G_rev = G.reverse(copy=False)\n    dist_t = single_source_dijkstra_path_length(G_rev, t, weight=weight)\n\n    # If target cannot reach back (shouldn't happen if first check passed, but for safety)\n    if s not in dist_t:\n        return set()\n\n    min_cost = dist_s[t]\n\n    # An edge (u, v) is in at least one shortest path if:\n    # dist_s[u] + weight(u,v) + dist_t[v] == min_cost\n    corridor_edges = set()\n    for u in G:\n        if u in dist_s:\n            for v in G.successors(u):\n                if v in dist_t:\n                    w = weight(u, v, G[u][v])\n                    if dist_s[u] + w + dist_t[v] == min_cost:\n                        corridor_edges.add((u, v))\n    return corridor_edges + dist_t[v] == min_cost:\n                        corridor_edges.add((u, v))\n\n    return corridor_edges\n\n\n@nx._dispatchable(edge_attrs=\"cost\")\ndef mandatory(G, s, t):\n    \"\"\"Returns the set of vertices in EVERY minimum-cost s to t path.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed graph with edge 'cost' attribute (default 1).\n    s : node\n        Starting node.\n    t : node\n        Target node.\n\n    Returns\n    -------\n    set\n        Set of vertices that appear in every minimum-cost path from s to t.\n        Includes endpoints s and t when they are part of such paths.\n        Returns an empty set if t is unreachable from s.\n        When s == t, returns {s}.\n\n    Examples\n    --------\n    >>> G = nx.DiGraph([(0, 1), (0, 2), (1, 3), (2, 3)])\n    >>> G.add_edge(0, 3, cost=5)\n    >>> mandatory(G, 0, 3)\n    {0, 3}\n    \"\"\"\n    # Special case: s == t\n    if s == t:\n        return {s}\n\n    # Check if nodes exist\n    if s not in G or t not in G:\n        return set()\n\n    # Get the weight function for the 'cost' attribute\n    weight = _weight_function(G, \"cost\")\n\n    # First Dijkstra from source s to get distances from s to all nodes\n    dist_s = single_source_dijkstra_path_length(G, s, weight=weight)\n\n    # If target is unreachable from source\n    if t not in dist_s:\n        return set()\n\n    # Second Dijkstra from target t on the reversed graph to get distances from all nodes to t\n    G_rev = G.reverse(copy=False)\n    dist_t = single_source_dijkstra_path_length(G_rev, t, weight=weight)\n\n    # If target cannot reach back (shouldn't happen if first check passed, but for safety)\n    if s not in dist_t:\n        return set()\n\n    min_cost = dist_s[t]\n\n    # A vertex v is in every shortest path if:\n    # dist_s[v] + dist_t[v] == min_cost\n    # This means all shortest paths must go through v\n    mandatory_vertices = set()\n    for v in G:\n        if v in dist_s and v in dist_t:\n            if dist_s[v] + dist_t[v] == min_cost:\n                mandatory_vertices.add(v)\n\n    return mandatory_vertices",
+  "arm": "solo",
+  "case": "corridor",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 23.146,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00290731,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 849,
+    "tokens": 30470,
+    "tokens_in": 22536,
+    "tokens_out": 7934,
+    "truncated_outputs": 2
+  }
+}

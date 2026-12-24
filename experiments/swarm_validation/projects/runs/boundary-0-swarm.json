@@ -1,0 +1,182 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 9360,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 2,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 54640,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0008987600000000001
+  },
+  "candidates": {
+    "44c72b7549d76bd820f8dc4bd137b14110eb06947fe1124925ee96e929e24b79": "import networkx as nx\n\ndef boundary(G):\n    \"\"\"Return dict mapping each node to set of sink nodes reachable from it.\"\"\"\n    if not nx.is_directed_acyclic_graph(G):\n        raise ValueError(\"Graph must be a DAG\")\n    \n    result = {}\n    sinks = {node for node in G.nodes() if G.out_degree(node) == 0}\n    \n    for start in G.nodes():\n        reachable = set(nx.dfs_preorder_nodes(G, source=start))\n        result[start] = reachable & sinks\n    \n    return result",
+    "7cfcbfe3f2830c07801f4563351f10937efc7dc6025def8b3ba374f9977b1281": "\"\"\"Algorithms for computing boundaries in directed acyclic graphs.\"\"\"\n\nfrom collections import deque\n\nimport networkx as nx\n\n__all__ = [\"boundary\"]\n\n\n@nx._dispatchable\ndef boundary(G):\n    \"\"\"Returns a dict mapping each node to the set of sink nodes reachable from it.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed graph.\n\n    Returns\n    -------\n    dict\n        A dictionary mapping each node to a set of sink nodes reachable from it\n        (including the node itself if it is a sink).\n\n    Raises\n    ------\n    ValueError\n        If the graph contains a cycle.\n\n    Examples\n    --------\n    >>> DG = nx.DiGraph([(0, 1), (0, 2)])\n    >>> boundary(DG)\n    {0: {1, 2}, 1: {1}, 2: {2}}\n\n    See also\n    --------\n    descendants\n    \"\"\"\n    # Check for cycles using Kahn's algorithm (topological sort)\n    try:\n        topo_order = list(nx.topological_sort(G))\n    except nx.NetworkXUnbounded:\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Verify no cycles by checking if we processed all nodes\n    if len(topo_order) != G.number_of_nodes():\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Find all sink nodes (nodes with out-degree 0)\n    sink_nodes = {node for node in G.nodes() if G.out_degree(node) == 0}\n\n    # For each node, find reachable sink nodes\n    result = {}\n    for source in G.nodes():\n        # Perform BFS/DFS to find all reachable nodes\n        reachable = _find_reachable_sinks(G, source, sink_nodes)\n        result[source] = reachable\n\n    return result\n\n\ndef _find_reachable_sinks(G, source, sink_nodes):\n    \"\"\"Find all sink nodes reachable from source using iterative DFS.\"\"\"\n    # Use iterative DFS to avoid recursion depth issues\n    # Limit path length to 2000 as specified\n    max_path_length = 2000\n    \n    visited = set()\n    stack = [(source, 0)]  # (node, current_path_length)\n    \n    while stack:\n        node, path_len = stack.pop()\n        \n        if node in visited:\n            continue\n        \n        visited.add(node)\n        \n        # If this is a sink node, add to results\n        if node in sink_nodes:\n            yield node\n        \n        # Continue traversal if not at max path length\n        if path_len < max_path_length:\n            for neighbor in G.successors(node):\n                if neighbor not in visited:\n                    stack.append((neighbor, path_len + 1))\n",
+    "d7356ef0d217d98aac1060a7be11feadf9aae915586a359dde67f294517a82ac": "\"\"\"Algorithms for computing boundaries in directed acyclic graphs.\"\"\"\n\nfrom collections import deque\n\nimport networkx as nx\n\n__all__ = [\"boundary\"]\n\n\n@nx._dispatchable\ndef boundary(G):\n    \"\"\"Returns a dict mapping each node to the set of sink nodes reachable from it.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed graph.\n\n    Returns\n    -------\n    dict\n        A dictionary mapping each node to a set of sink nodes reachable from it\n        (including the node itself if it is a sink).\n\n    Raises\n    ------\n    ValueError\n        If the graph contains a cycle.\n\n    Examples\n    --------\n    >>> DG = nx.DiGraph([(0, 1), (0, 2)])\n    >>> boundary(DG)\n    {0: {1, 2}, 1: {1}, 2: {2}}\n\n    See also\n    --------\n    descendants\n    \"\"\"\n    # Check for cycles using Kahn's algorithm\n    try:\n        topo_order = list(nx.topological_sort(G))\n    except nx.NetworkXUnbounded:\n        raise ValueError(\"Graph contains a cycle\")\n\n    if len(topo_order) != G.number_of_nodes():\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Find all sink nodes (nodes with out-degree 0)\n    sink_nodes = {node for node in G.nodes() if G.out_degree(node) == 0}\n\n    # For each node, find reachable sink nodes\n    result = {}\n    for source in G.nodes():\n        reachable = _find_reachable_sinks(G, source, sink_nodes)\n        result[source] = reachable\n\n    return result\n\n\ndef _find_reachable_sinks(G, source, sink_nodes):\n    \"\"\"Find all sink nodes reachable from source using iterative DFS.\"\"\"\n    max_path_length = 2000\n    \n    visited = set()\n    stack = [(source, 0)]\n    \n    while stack:\n        node, path_len = stack.pop()\n        \n        if node in visited:\n            continue\n        \n        visited.add(node)\n        \n        if node in sink_nodes:\n            yield node\n        \n        if path_len < max_path_length:\n            for neighbor in G.successors(node):\n                if neighbor not in visited:\n                    stack.append((neighbor, path_len + 1))\n"
+  },
+  "case": "boundary",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-checks": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-outcome": 4,
+    "joint-plan": 4,
+    "joint-stability": 1,
+    "marginal": 2,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 1,
+    "recursive-group": 2,
+    "recursive-lattice": 2,
+    "recursive-lattice-result": 2,
+    "recursive-return": 1,
+    "recursive-topology": 2,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 2,
+    "selection": 1,
+    "swarm-choice": 3
+  },
+  "final": "44c72b7549d76bd820f8dc4bd137b14110eb06947fe1124925ee96e929e24b79",
+  "initial": "e122fa64d8f6ea4ac5bf2d86eaf60e26b02f2570f7fb0cb6a44ef556cc82a246",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "1ac1aa3b7c267be247593cca10dd5320b56f83c8d23aa5a6ee0ea556d1df84e7",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7955,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "6d1e1da62c3eef76de4f1e7da777bd05e4e54dd31a73e98a30cdc2daeb583ed4",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 10499,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "247832d46b413e18830c3af0570726242b8bfe2290563bd713d091ed359d9437",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 6581,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "ded4dce004667ff06a74ba0fa73d4635f055772c579b3f889c3e105767ef75d7",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 1877,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "7cfcbfe3f2830c07801f4563351f10937efc7dc6025def8b3ba374f9977b1281",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "d7356ef0d217d98aac1060a7be11feadf9aae915586a359dde67f294517a82ac",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "44c72b7549d76bd820f8dc4bd137b14110eb06947fe1124925ee96e929e24b79",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "44c72b7549d76bd820f8dc4bd137b14110eb06947fe1124925ee96e929e24b79",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "44c72b7549d76bd820f8dc4bd137b14110eb06947fe1124925ee96e929e24b79",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 11.3183,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00089876,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1228,
+    "tokens": 9360,
+    "tokens_in": 6781,
+    "tokens_out": 2579,
+    "truncated_outputs": 0
+  }
+}

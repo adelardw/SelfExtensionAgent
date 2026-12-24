@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "2230111815a2d17c182056ec49ff8d9bca6ee29f989f649383505b517004d75f",
+  "source": "import math\nimport re\nimport collections\nimport fractions\nimport itertools\n\ndef trim(cs, m):\n    if m <= 1:\n        raise ValueError(\"m must be greater than 1\")\n    \n    # Convert to list and process in increasing degree order\n    coeffs = list(cs)\n    \n    # Remove trailing zeros from the end (highest degrees)\n    while len(coeffs) > 0 and coeffs[-1] == 0:\n        coeffs.pop()\n    \n    if len(coeffs) == 0:\n        return ()\n    \n    # Reduce coefficients modulo m\n    result = []\n    for c in coeffs:\n        reduced = c % m\n        result.append(reduced)\n    \n    # Check if all coefficients are zero after reduction\n    if all(r == 0 for r in result):\n        return ()\n    \n    return tuple(result)\n\ndef mul(a, b, m):\n    # Trim both inputs first\n    trimmed_a = trim(a, m)\n    trimmed_b = trim(b, m)\n    \n    # If either is empty (zero polynomial), result is zero\n    if not trimmed_a or not trimmed_b:\n        return ()\n    \n    # Perform polynomial multiplication\n    # Determine the maximum degree needed\n    deg_a = len(trimmed_a) - 1\n    deg_b = len(trimmed_b) - 1\n    max_deg = deg_a + deg_b\n    \n    # Initialize result array with zeros\n    result = [0] * (max_deg + 1)\n    \n    # Multiply each pair of coefficients\n    for i in range(len(trimmed_a)):\n        for j in range(len(trimmed_b)):\n            result[i + j] = (result[i + j] + trimmed_a[i] * trimmed_b[j]) % m\n    \n    # Trim the result\n    return trim(iter(result), m)\n\ndef power(a, n, m):\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    \n    base = trim(a, m)\n    \n    # Handle n=0 case: return (1,) even if base is zero\n    if n == 0:\n        return (1,)\n    \n    result = (1,)  # Identity element for multiplication\n    current = base\n    \n    # Binary exponentiation (square and multiply)\n    while n > 0:\n        if n % 2 == 1:\n            result = mul(result, current, m)\n        current = mul(current, current, m)\n        n //= 2\n    \n    return result",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011095,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1022
+  }
+}

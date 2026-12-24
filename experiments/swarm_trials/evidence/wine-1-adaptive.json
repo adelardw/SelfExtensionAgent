@@ -1,0 +1,143 @@
+{
+  "actions": [
+    [
+      "read",
+      false
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 20942,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 43058,
+    "reserved": 0
+  },
+  "case": "wine",
+  "domain": "ml",
+  "elapsed": 18.838,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\ndef predict(X_train, y_train, X_test):\n    mean = X_train.mean(axis=0)\n    std = X_train.std(axis=0) + 1e-8\n    X_train_n = (X_train - mean) / std\n    X_test_n = (X_test - mean) / std\n    \n    classes = np.unique(y_train)\n    n_classes = len(classes)\n    n_features = X_train.shape[1]\n    \n    W = np.zeros((n_features, n_classes))\n    lr = 0.5\n    \n    for _ in range(2000):\n        logits = X_train_n @ W\n        exp_logits = np.exp(logits - logits.max(axis=1, keepdims=True))\n        probs = exp_logits / exp_logits.sum(axis=1, keepdims=True)\n        \n        one_hot = np.zeros_like(probs)\n        one_hot[np.arange(len(y_train)), np.array([classes.tolist().index(c) for c in y_train])] = 1\n        \n        grad = X_train_n.T @ (probs - one_hot)\n        W -= lr * grad\n    \n    logits = X_test_n @ W\n    exp_logits = np.exp(logits - logits.max(axis=1, keepdims=True))\n    probs = exp_logits / exp_logits.sum(axis=1, keepdims=True)\n    \n    pred_idx = np.argmax(probs, axis=1)\n    return np.array([classes[i] for i in pred_idx])",
+  "source_hash": "0ff7ca1ef7d0ccd953354808995e255d2b5646e18a535b5d5a8ca78941076094",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "aa85bc811a6255ff70f0627c170e76b9c973fd119246c15925926fffff648720",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4781,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1923,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1923,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "24756f0c7619c8de540c9dbd29afc2fd6941733760a435be12c61ecf370e6903",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "0ff7ca1ef7d0ccd953354808995e255d2b5646e18a535b5d5a8ca78941076094",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "df9f5272c0377ac4fcad61b86ad5f9a7917999052e505d02f927825546cd4398",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "0ff7ca1ef7d0ccd953354808995e255d2b5646e18a535b5d5a8ca78941076094",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00204027,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 4597,
+    "reasoning_usage_calls": 7,
+    "tokens": 20942,
+    "tokens_in": 14437,
+    "tokens_out": 6505,
+    "truncated_outputs": 0
+  }
+}

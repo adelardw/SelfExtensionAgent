@@ -1,0 +1,75 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "preview": 3,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nMasked probabilities computation.\n\nThis module provides the `probabilities` function that computes a numerically\nstable row-wise softmax over entries selected by a boolean mask, ignoring\nNaNs and negative infinity. If any participating entries are positive\ninfinity, unit mass is uniformly distributed among those entries only.\nRows with no eligible entries produce zero rows.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nimport numpy as np\n\n\ndef probabilities(x: np.ndarray, mask: np.ndarray) -> np.ndarray:\n    \"\"\"\n    Compute masked probabilities from a 2D real NumPy matrix and a boolean mask.\n\n    Parameters\n    ----------\n    x : np.ndarray\n        A 2D real NumPy array (float or integer). Shape (n_samples, n_features).\n    mask : np.ndarray\n        A boolean mask broadcastable to `x`. True entries participate in the\n        probability computation; False entries are ignored.\n\n    Returns\n    -------\n    probs : np.ndarray\n        A floating array of the same shape as `x`. Only True entries participate.\n        Rows with no eligible entries produce zero rows. NaNs and negative\n        infinity are ignored. If any participating entries are positive infinity,\n        unit mass is uniformly distributed among those entries only. Otherwise,\n        a numerically stable row-wise softmax is applied to finite participating\n        entries.\n\n    Notes\n    -----\n    - The function does not mutate the input arrays.\n    - It supports empty dimensions (e.g., shape (0, n) or (n, 0)).\n    - No global NumPy error settings are changed.\n    \"\"\"\n    # Ensure mask is boolean and broadcastable\n    mask = check_bool_like_array(mask, None, None, None)\n\n    # Broadcast mask to match x's shape if needed\n    if mask.shape != x.shape:\n        # Use np.broadcast_arrays to get broadcasted mask\n        x_bc, mask_bc = np.broadcast_arrays(x, mask)\n        # mask_bc has same shape as x_bc\n        # We'll use mask_bc for indexing; x_bc is same values as x\n        x = x_bc\n        mask = mask_bc\n\n    # Get participating entries\n    # First, replace NaN and -inf with masked-out values (e.g., 0) for selection\n    # We'll work with a copy of x where we mark ineligible entries\n    # ineligible: mask==False OR x is NaN OR x is -inf\n    # We'll compute eligible mask\n    eligible = mask & ~(np.isnan(x)) & ~(np.isneginf(x))\n\n    # Count eligible per row\n    eligible_counts = eligible.sum(axis=1, keepdims=True)\n\n    # Find rows with no eligible entries\n    no_eligible = eligible_counts == 0\n\n    # Initialize output with zeros\n    probs = np.zeros_like(x, dtype=float)\n\n    # Process rows with eligible entries\n    if np.any(eligible_counts > 0):\n        # Select eligible entries\n        eligible_vals = np.where(eligible, x, 0.0)  # placeholder for non-eligible\n\n        # Check for positive infinity among eligible entries\n        pos_inf_eligible = eligible & np.isposinf(x)\n\n        # Rows that have any positive infinity among eligible entries\n        rows_with_pos_inf = pos_inf_eligible.any(axis=1, keepdims=True)\n\n        # For rows with positive infinity, uniform distribution among eligible pos-inf entries\n        # But note: if a row has both finite eligible and pos-inf eligible,\n        # the spec says: \"If any participating entries are positive infinity,\n        # distribute unit mass uniformly among those entries only.\"\n        # So for such rows, we ignore finite eligible entries and only consider pos-inf eligible.\n        # For rows without any pos-inf eligible, we do softmax on finite eligible entries.\n\n        # Compute probabilities row-wise\n        for i in range(x.shape[0]):\n            row_eligible = eligible[i]\n            if eligible_counts[i, 0] == 0:\n                continue  # already zero\n\n            if rows_with_pos_inf[i, 0]:\n                # Only consider eligible entries that are +inf\n                pos_inf_vals = x[i][row_eligible & np.isposinf(x[i])]\n                # Number of +inf eligible entries in this row\n                n_pos_inf = pos_inf_vals.sum()  # since they are all +inf, count True\n                # Actually pos_inf_vals are +inf; we just need count of eligible +inf entries\n                n_pos_inf = np.sum(row_eligible & np.isposinf(x[i]))\n                if n_pos_inf > 0:\n                    # Uniform distribution: 1/n_pos_inf for each +inf eligible entry\n                    # Set probability 1/n_pos_inf for those entries, 0 for others (including finite eligible)\n                    probs[i][row_eligible & np.isposinf(x[i])] = 1.0 / n_pos_inf\n                # else should not happen because rows_with_pos_inf[i] is True only if n_pos_inf>0\n            else:\n                # No positive infinity among eligible entries; do softmax on finite eligible entries\n                # Extract finite eligible values (ignore NaN and -inf already masked)\n                finite_vals = x[i][row_eligible]\n                # finite_vals should not contain NaN or -inf because eligible masks them out\n                # But due to floating point, ensure we take only finite numbers\n                finite_vals = finite_vals[np.isfinite(finite_vals)]\n                if len(finite_vals) == 0:\n                    # No finite eligible entries (should not happen because eligible excludes -inf and NaN)\n                    # but if all eligible are +inf? already handled above. So here only finite.\n                    continue\n                # Numerically stable softmax: subtract max\n                max_val = np.max(finite_vals)\n                exp_vals = np.exp(finite_vals - max_val)\n                row_sum = np.sum(exp_vals)\n                if row_sum > 0:\n                    softmax = exp_vals / row_sum\n                    # Map back to original positions\n                    idx_finite = row_eligible & np.isfinite(x[i])\n                    # Only finite eligible positions get softmax; others zero\n                    probs[i][idx_finite] = softmax\n                # else row_sum == 0 (all -inf or NaN, but those are excluded by eligible), so all zero\n\n    return probs",
+  "arm": "solo",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 45.865,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 15664,
+    "calls": 9,
+    "cost": 0.00159549,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 9
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3123,
+    "tokens": 30781,
+    "tokens_in": 25742,
+    "tokens_out": 5039,
+    "truncated_outputs": 1
+  }
+}

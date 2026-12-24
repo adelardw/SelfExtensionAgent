@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "f177370062b514964fb8bdfce7d61f873d2c72ac99fc1c6bb92c32feb643e62b",
+  "source": "def counts(pairs):\n    from collections import defaultdict\n    d = defaultdict(lambda: [0, 0, 0])\n    for true_, pred in pairs:\n        if true_ == pred:\n            d[true_][0] += 1\n        elif pred != '':\n            d[true_][2] += 1\n            d[pred][1] += 1\n        else:\n            d[true_][2] += 1\n    return {k: tuple(v) for k, v in d.items()}\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    r = (1 + beta**2) * precision * recall\n    denom = (beta**2 * precision) + recall\n    if denom == 0:\n        return 0.0\n    return r / denom\n\ndef aggregate(pairs, beta):\n    if not hasattr(pairs, '__iter__') or isinstance(pairs, str):\n        pairs_iter = iter(pairs)\n    else:\n        pairs_iter = pairs\n    \n    # First pass to get counts\n    d = {}\n    for true_, pred in pairs_iter:\n        if true_ not in d:\n            d[true_] = [0, 0, 0]\n        if true_ == pred:\n            d[true_][0] += 1\n        elif pred != '':\n            d[true_][2] += 1\n            if pred not in d:\n                d[pred] = [0, 0, 0]\n            d[pred][1] += 1\n    \n    # Calculate micro F-beta\n    total_tp = sum(c[0] for c in d.values())\n    total_fp = sum(c[1] for c in d.values())\n    total_fn = sum(c[2] for c in d.values())\n    \n    micro_fb = fbeta(total_tp, total_fp, total_fn, beta)\n    \n    # Calculate unweighted macro F-beta\n    if len(d) == 0:\n        macro_fb = 0.0\n    else:\n        macros = []\n        for c in d.values():\n            fb = fbeta(c[0], c[1], c[2], beta)\n            macros.append(fb)\n        macro_fb = sum(macros) / len(macros)\n    \n    return (micro_fb, macro_fb)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011661,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1074
+  }
+}

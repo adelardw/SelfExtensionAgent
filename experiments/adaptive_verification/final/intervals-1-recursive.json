@@ -1,0 +1,319 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 20,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": "\"\"\"Utilities for counting distinct subtotals.\n\nThis module provides :func:`distinct_subtotals`, which counts the number of\ncontiguous nonempty subarrays having pairwise distinct entries and even sum.\n\n\"\"\"\n\n\ndef distinct_subtotals(x):\n    \"\"\"\n    Return the number of contiguous nonempty subarrays of ``x`` having\n    pairwise distinct entries and even sum.\n\n    Parameters\n    ----------\n    x : list of int\n        A nonempty integer list.\n\n    Returns\n    -------\n    int\n        The count of contiguous nonempty subarrays with distinct entries\n        and even sum.\n\n    Examples\n    --------\n    >>> distinct_subtotals([1, 2, 3])\n    2\n    >>> distinct_subtotals([1, 1, 2])\n    1\n    >>> distinct_subtotals([2, 4, 6])\n    3\n    >>> distinct_subtotals([1, 3, 5])\n    0\n    \"\"\"\n    if not x:\n        return 0\n\n    n = len(x)\n    # prefix parity: 0 for even, 1 for odd. pref[0] = 0 (even).\n    pref_parity = [0] * (n + 1)\n    for i in range(1, n + 1):\n        pref_parity[i] = pref_parity[i - 1] ^ (x[i - 1] & 1)\n\n    last = {}\n    L = 0  # left bound of current distinct window\n    # count of pref_parity[l] for l in [L, r] (start indices)\n    count_parity = {0: 1}  # pref_parity[0] = 0 is always present\n    total = 0\n\n    for r in range(n):\n        val = x[r]\n        # update left bound if duplicate\n        if val in last and last[val] >= L:\n            L = last[val] + 1\n        last[val] = r\n\n        # remove pref_parity[l] for l < L\n        while L > 0 and pref_parity[L - 1] in count_parity:\n            p = pref_parity[L - 1]\n            count_parity[p] -= 1\n            if count_parity[p] == 0:\n                del count_parity[p]\n            L += 1\n        # after moving L forward, we need to ensure we only have indices >= L\n        # simpler: rebuild counts for current window [L, r+1] efficiently\n        # we'll maintain counts correctly by removing only the leftmost when L advances\n        # actually we need to remove pref_parity[L-1] when L increases\n        # we already did that in while loop\n\n        # add current pref_parity[r+1] for future starts\n        cur_par = pref_parity[r + 1]\n        if cur_par in count_parity:\n            count_parity[cur_par] += 1\n        else:\n            count_parity[cur_par] = 1\n\n        # count subarrays ending at r with even sum and distinct entries\n        # need pref_parity[l] == pref_parity[r+1] for l in [L, r]\n        target = pref_parity[r + 1]\n        if target in count_parity:\n            total += count_parity[target] - (1 if pref_parity[L] == target else 0)\n            # subtract pref_parity[L] if it equals target because l must be <= r, and pref_parity[L] corresponds to start L which is valid, but our count_parity includes pref_parity[L] already; need careful\n        # simpler recount for current window\n        # let's do direct counting within window\n\n    # The above logic has issues; implement clean sliding window with parity map\n    # Reset and do correct linear pass\n\n    # Clear and redo cleanly\n    last = {}\n    L = 0\n    count_parity = {0: 1}  # pref_parity[0]\n    total = 0\n\n    for r in range(n):\n        val = x[r]\n        if val in last and last[val] >= L:\n            L = last[val] + 1\n        last[val] = r\n\n        # remove pref_parity[L-1] if L > 0\n        if L > 0:\n            left_par = pref_parity[L - 1]\n            count_parity[left_par] -= 1\n            if count_parity[left_par] == 0:\n                del count_parity[left_par]\n\n        # add pref_parity[r+1]\n        cur_par = pref_parity[r + 1]\n        if cur_par in count_parity:\n            count_parity[cur_par] += 1\n        else:\n            count_parity[cur_par] = 1\n\n        # count starts l in [L, r] with pref_parity[l] == pref_parity[r+1]\n        # count_parity currently has pref_parity[l] for l in [L, r+1] (since we added r+1)\n        # but we need l <= r, so exclude pref_parity[r+1] if it was just added? No, pref_parity[r+1] corresponds to start r+1 which is invalid\n        # actually pref_parity indices: l=0..n, subarray l..r uses pref[l] and pref[r+1], l <= r\n        # so valid l are L..r, corresponding to pref indices L..r\n        # our count_parity after adding cur_par (pref[r+1]) includes pref[L]..pref[r+1]\n        # we need to count pref[L]..pref[r] with parity == pref[r+1]\n        # so subtract 1 if pref[r+1] == target from count\n        target = pref_parity[r + 1]\n        cnt = count_parity.get(target, 0)\n        if pref_parity[r + 1] == target:  # always true\n            # pref[r+1] is in count_parity, but start r+1 is invalid\n            # so subtract 1 if pref[r+1] == target\n            cnt -= 1\n        total += cnt\n\n    return total\n",
+  "arm": "recursive",
+  "case": "intervals",
+  "domain": "swe",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 305,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40477,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "76159781c2d4e6fd03bb132be2275268f67a9c5f4dee6607f28932e2843499d3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 36295,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 1073,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.69667,
+        "return": 0.0
+      },
+      "seconds": 276,
+      "selected": "repair",
+      "stage": "repair",
+      "tokens": 36295,
+      "workers": 6
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5889
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5889,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "785004a7bf1d2a00a4a5184ec1fd6a24b425e10bb56b744f06a186b45c003698",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "mind-1",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 32787,
+      "evidence_weight": 4,
+      "expected_tokens": 3508,
+      "gain": 1,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 3508,
+      "new_checks": 1,
+      "new_diagnostics": 0,
+      "slots": 5,
+      "stalls": 0,
+      "workers": 1
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 13,
+      "function": "distinct_subtotals",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "cases": 13,
+      "failed": 7,
+      "kind": "crosscheck-witness"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.468,
+        "expression": 0.666,
+        "module": 0.836,
+        "retain": 0.18
+      },
+      "seconds": 254,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 32787,
+      "workers": 5
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 463,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "control",
+      "role": "verify"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "785004a7bf1d2a00a4a5184ec1fd6a24b425e10bb56b744f06a186b45c003698",
+      "unique": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 251,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 32344,
+      "workers": 4
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "kind": "crosscheck-abstain",
+      "reason": "unresolved-disagreement"
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/distinct_subtotals.py"
+    },
+    {
+      "kind": "graph-abstain",
+      "reason": "unresolved-disagreement"
+    },
+    {
+      "action": "repair",
+      "eligible": false,
+      "kind": "repair-feedback",
+      "scope": "88c4a612a21c2c43d0980ddb77b9e223212da67b45c981a4b21d95850e6ad9d3",
+      "tokens": 3508,
+      "won": true
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 251,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 32344,
+      "workers": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 57.644,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1088,
+    "calls": 4,
+    "cost": 0.0009387,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 4
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 101,
+    "tokens": 10323,
+    "tokens_in": 6231,
+    "tokens_out": 4092,
+    "truncated_outputs": 0
+  }
+}

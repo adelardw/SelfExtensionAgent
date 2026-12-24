@@ -1,0 +1,124 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 5,
+    "preview": 7,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Strict stream codec for packing/unpacking lists of strings.\"\"\"\n\n\ndef pack(strings):\n    \"\"\"Pack a list of strings into a single string.\n    \n    Each record consists of the ASCII decimal code point count (length),\n    followed by a colon, then the original string. No leading zeros except\n    for '0' itself. No terminator.\n    \n    Args:\n        strings: A list of strings to pack.\n        \n    Returns:\n        A concatenated string of all records.\n        \n    Raises:\n        TypeError: If strings is not a list.\n    \"\"\"\n    if not isinstance(strings, list):\n        raise TypeError(\"Expected a list\")\n    \n    result = []\n    for s in strings:\n        length = len(s)\n        length_str = str(length)\n        result.append(f\"{length_str}:{s}\")\n    \n    return ''.join(result)\n\n\ndef unpack(stream):\n    \"\"\"Unpack a packed stream to a list of strings.\n    \n    Parses the whole stream according to the format:\n    <length>:<string><length>:<string>...\n    \n    Args:\n        stream: A string representing the packed data.\n        \n    Returns:\n        A list of strings.\n        \n    Raises:\n        ValueError: On any malformed input including signed lengths,\n                   whitespace in lengths, non-ASCII digits, noncanonical\n                   zeros, truncation or garbage.\n        TypeError: If stream is not a string.\n    \"\"\"\n    if not isinstance(stream, str):\n        raise TypeError(\"Expected a string\")\n    \n    result = []\n    i = 0\n    n = len(stream)\n    \n    while i < n:\n        # Must start with a digit (length)\n        if i >= n or not stream[i].isdigit():\n            raise ValueError(\"Invalid format: expected digit at position %d\" % i)\n        \n        # Read length digits\n        j = i\n        while j < n and stream[j].isdigit():\n            j += 1\n        \n        if j == i:\n            raise ValueError(\"Invalid format: expected digit\")\n        \n        length_str = stream[i:j]\n        i = j\n        \n        # Check for noncanonical zeros (leading zeros except for \"0\")\n        if len(length_str) > 1 and length_str[0] == '0':\n            raise ValueError(\"Invalid format: leading zero in length\")\n        \n        # Check for negative sign (signed length)\n        if length_str.startswith('-'):\n            raise ValueError(\"Invalid format: signed length\")\n        \n        # Expect colon after length\n        if i >= n or stream[i] != ':':\n            raise ValueError(\"Invalid format: expected ':' after length\")\n        i += 1\n        \n        # Read string content until next ':' or end\n        string_start = i\n        k = i\n        while k < n and stream[k] != ':':\n            k += 1\n        \n        string_content = stream[string_start:k]\n        i = k\n        \n        # Verify we consumed exactly the right number of characters\n        if len(string_content) != int(length_str):\n            raise ValueError(\"Invalid format: length mismatch\")\n        \n        result.append(string_content)\n    \n    return resultith('-'):\n            raise ValueError(\"Invalid format: signed length\")\n        \n        length = int(length_str)\n        \n        # Check for truncation\n        if i + length > n:\n            raise ValueError(\"Invalid format: truncated data\")\n        \n        # Extract string\n        string_end = i + length\n        extracted = stream[i:string_end]\n        \n        # Check for trailing garbage (must be ':' or end)\n        if string_end < n and stream[string_end] != ':':\n            raise ValueError(\"Invalid format: unexpected character after string\")\n        \n        result.append(extracted)\n        i = string_end + 1\n    \n    return result\n",
+  "arm": "flat",
+  "case": "frames",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a531cf140540aa7813ae2ea7bce07d5d4530ed9ecdf1acc97e11046f955245ae",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2310,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2310,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2310,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "685a2256793c9356dac089236ae91e6cee1ea12da5fcd8e2421f37eef506fa0a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "e5e28862ab5ed4d1fabb383e0fd68ec45f806e8ad515f6fafde91595c1028697",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "244b82981eabe751a8e70d603575d38132c14e1fb6577848bd9ab5e0ee7e721d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "a531cf140540aa7813ae2ea7bce07d5d4530ed9ecdf1acc97e11046f955245ae",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 62.39,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00380636,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 4153,
+    "tokens": 44539,
+    "tokens_in": 29525,
+    "tokens_out": 15014,
+    "truncated_outputs": 0
+  }
+}

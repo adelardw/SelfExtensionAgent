@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "\"\"\"Lossless adapter for inclusive integer ranges.\n\nProvides compress and merge functions that work with inclusive integer intervals.\n\"\"\"\nfrom __future__ import annotations\n\nimport itertools\nfrom typing import Iterable, List, Tuple, Union\n\nimport numpy as np\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef compress(x: Iterable[int]) -> List[Tuple[int, int]]:\n    \"\"\"\n    Read a possibly unsorted, single-pass iterable of integers.\n\n    Return a sorted list of disjoint inclusive (start, end) tuples\n    representing the set of inputs. Merge adjacent values into maximal ranges.\n\n    Parameters\n    ----------\n    x : Iterable[int]\n        An iterable of integers (may contain duplicates and be unsorted).\n\n    Returns\n    -------\n    List[Tuple[int, int]]\n        Sorted list of disjoint inclusive intervals (start, end) covering\n        exactly the input values.\n\n    Examples\n    --------\n    >>> compress([3, 5, 4, 3, 9])\n    [(3, 5), (9, 9)]\n    \"\"\"\n    # Convert to list to allow multiple passes (single-pass constraint satisfied\n    # by reading all values; algorithm is O(n log n)).\n    data = list(x)\n    if not data:\n        return []\n\n    # Sort the values\n    data.sort()\n\n    # Remove duplicates implicitly via interval merging\n    intervals = []\n    current_start = data[0]\n    current_end = data[0]\n\n    for val in data[1:]:\n        if val == current_end + 1:\n            # Adjacent, extend the current range\n            current_end = val\n        elif val > current_end + 1:\n            # Gap, finalize current interval and start new\n            intervals.append((current_start, current_end))\n            current_start = val\n            current_end = val\n        else:  # val < current_start (duplicate or out-of-order after sort)\n            # Since sorted, val <= current_start; if equal it's a duplicate,\n            # just continue extending if adjacent? Actually duplicate of current_start\n            # doesn't change interval. If val < current_start cannot happen after sort.\n            # But if val == current_start - 1? Already handled by adjacent case.\n            # So just continue (duplicate)\n            pass\n\n    # Append the last interval\n    intervals.append((current_start, current_end))\n\n    # Merge overlapping/adjacent intervals that may arise from duplicates\n    # The above loop already merges adjacent, but duplicates could cause\n    # intervals like (3,3) and (3,5) if we didn't skip? Actually loop handles:\n    # start with (3,3), see 3 again -> val == current_start? val == 3, current_end=3,\n    # val == current_end? yes, but val == current_end + 1? no (3 == 4? no). So it goes to else pass.\n    # That would keep current interval (3,3) and then see 3 again -> val == current_start? yes,\n    # but we don't extend because not adjacent? Actually adjacent means val == current_end + 1.\n    # Duplicate of current_start doesn't extend range, so we should just ignore.\n    # However if we have [3,3,4], after sorting [3,3,4]:\n    # start (3,3), see second 3 -> val == current_end? yes, but not current_end+1, so pass.\n    # then see 4 -> val == current_end+1 (3+1=4) -> extend to (3,4). Works.\n    # So final intervals may contain duplicates inside same interval but that's fine.\n\n    # However the above loop may produce intervals like (3,3) and (4,5) if there is a gap\n    # between 3 and 4? No, adjacent merges.\n\n    # But we need to ensure we don't produce intervals like (3,3) and (3,5) from [3,5,3].\n    # Sorting gives [3,3,5]; loop: start (3,3), second 3 passes, third 5 -> 5 == 3+1? no (4), so gap -> finalize (3,3) and start (5,5). That would be wrong because 3 and 5 are not adjacent? Actually 3 and 5 have gap 4, so intervals should be (3,3) and (5,5). That's correct because input only has 3 and 5, not 4.\n    # But if input is [3,5,4] sorting [3,4,5] -> loop merges to (3,5). Good.\n\n    # However the simple loop above may fail when duplicates appear after a gap? Example [1,1,3,3]:\n    # sort [1,1,3,3]; start (1,1), second 1 passes, third 3 -> 3 == 1+1? no -> finalize (1,1), start (3,3); fourth 3 passes -> intervals [(1,1),(3,3)]. Correct.\n\n    # So the loop works. But we must ensure we don't produce intervals that overlap incorrectly.\n    # Let's implement a standard interval merging algorithm:\n\n    # Re-implement clearly:\n    if not data:\n        return []\n\n    data = sorted(set(data))  # using set removes duplicates, but single-pass constraint?\n    # The spec says \"single-pass iterable\", but we can read all values; using set is fine.\n    # However using set may change order but we sort anyway. Using set is acceptable.\n    # But to be precise, we should not rely on set if we want to preserve single-pass semantics?\n    # The function just reads the iterable; we can consume it once. Using set consumes it and\n    # may use extra memory but that's fine.\n    # We'll use the sorted list without set to avoid extra pass? Actually we need to sort anyway.\n    # Duplicates don't affect the final intervals, so we can deduplicate after sorting.\n    # Let's do:\n\n    # data = sorted(data)  # already sorted\n    # Then merge:\n\n    intervals = []\n    for val in data:\n        if not intervals or val > intervals[-1][1] + 1:\n            # start new interval\n            intervals.append([val, val])\n        else:\n            # extend last interval\n            intervals[-1][1] = val\n\n    # Convert to tuples\n    return [(s, e) for s, e in intervals]\n\n\ndef merge(left: Iterable[Tuple[int, int]],\n          right: Iterable[Tuple[int, int]]) -> List[Tuple[int, int]]:\n    \"\"\"\n    Return the same canonical representation for the union of two iterables\n    of inclusive intervals.\n\n    Inputs may be unsorted, overlapping or contain duplicates.\n    Raise ValueError on start > end.\n\n    Parameters\n    ----------\n    left : Iterable[Tuple[int, int]]\n        Iterable of inclusive intervals (start, end).\n    right : Iterable[Tuple[int, int]]\n        Iterable of inclusive intervals (start, end).\n\n    Returns\n    -------\n    List[Tuple[int, int]]\n        Sorted list of disjoint inclusive intervals representing the union.\n\n    Raises\n    ------\n    ValueError\n        If any interval has start > end.\n\n    Examples\n    --------\n    >>> merge([(0, 2)], [(3, 5)])\n    [(0, 5)]\n    >>> merge([(1, 3)], [(2, 4)])\n    [(1, 4)]\n    \"\"\"\n    # Validate intervals\n    for interval in left:\n        if len(interval) != 2:\n            raise ValueError(\"Interval must be a 2-tuple (start, end)\")\n        start, end = interval\n        if start > end:\n            raise ValueError(f\"Interval start {start} > end {end}\")\n    for interval in right:\n        if len(interval) != 2:\n            raise ValueError(\"Interval must be a 2-tuple (start, end)\")\n        start, end = interval\n        if start > end:\n            raise ValueError(f\"Interval start {start} > end {end}\")\n\n    # Collect all intervals\n    intervals = []\n    for interval in left:\n        intervals.append(list(interval))\n    for interval in right:\n        intervals.append(list(interval))\n\n    # Sort by start\n    intervals.sort(key=lambda iv: iv[0])\n\n    # Merge\n    merged = []\n    for start, end in intervals:\n        if not merged or start > merged[-1][1] + 1:\n            # No overlap or gap\n            merged.append([start, end])\n        else:\n            # Overlap or adjacent, extend\n            merged[-1][1] = max(merged[-1][1], end)\n\n    # Convert to tuples\n    return [(s, e) for s, e in merged]",
+  "arm": "flat",
+  "case": "intervals",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "faaaedc3a86f439a855972353515a3995d797cd71cb4ff01ab7003ba63862294",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2457,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2457,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2457,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "44af3aaec834fc0daafae906618756396006d73649a695090cc0ccbdb977b2ce",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "a6275f9fbd908d81933f8f4901e2f51171e7c1145681653a27b5597279dfea08",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "e9b64ad4f4d7cef950775a3e3cbd2572808e95bc587ef751668cb19b6b1d1c6c",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 4,
+      "replaced": false,
+      "selected": "faaaedc3a86f439a855972353515a3995d797cd71cb4ff01ab7003ba63862294",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 29.181,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 9120,
+    "calls": 5,
+    "cost": 0.00078081,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 19,
+    "tokens": 13846,
+    "tokens_in": 9841,
+    "tokens_out": 4005,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,30 @@
+--- a/src/harness/rebuild.py
++++ b/src/harness/rebuild.py
+@@ -158,14 +158,6 @@
+ def failure_class(result):
+     # Extract only a fixed vocabulary. Never forward a traceback or an arbitrary message.
+     text = str(result.get("output", ""))[-1200:]
+-    last = text.rstrip().split("\n")[-1]
+-    if re.fullmatch(
+-        r"TypeError: (?:expected API return type [A-Za-z_]\w{0,79}"
+-        r"|(?:[\w.]{1,120}\(\) )?returned non-[\w.]{1,80} \(type [\w.]{1,80}\))",
+-        last,
+-        re.ASCII,
+-    ):
+-        return "return type mismatch"
+     matches = re.findall(
+         r"(?m)^(TypeError|AttributeError|NameError|RecursionError|ValueError|KeyError|IndexError|ImportError|ModuleNotFoundError|AssertionError|ZeroDivisionError):",
+         text,
+@@ -345,12 +337,6 @@
+             if not attempt
+             else "Start over from the specification. Use a different standard algorithm or library API."
+         )
+-        if memory.reasons.get(self.name) == "return type mismatch":
+-            strategy = (
+-                "Check the actual return type before serialization. Preserve the existing "
+-                "value computation if correct. Repair the return boundary so the caller "
+-                "can use the required object and methods. Check every return path."
+-            )
+         d = search.experiments.domains[self.name]
+         # A single JSON string preserves multiline code on endpoints that
+         # put several physical lines in each array item. Switch after format errors.

@@ -1,0 +1,45 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 3,
+    "failed_check": 3,
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Simplex projection utilities.\"\"\"\n\nimport numpy as np\n\n\ndef simplex_project(x):\n    \"\"\"Project x onto the probability simplex.\n\n    Returns the Euclidean nearest vector to x with nonnegative entries\n    summing to one.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input vector.\n\n    Returns\n    -------\n    result : ndarray of shape (n,)\n        Projected vector with nonnegative entries summing to one.\n\n    Notes\n    -----\n    This implementation uses the algorithm from \"Efficient Projections onto the\n    l1-Ball for Learning in High Dimensions\" by Duchi et al. (2008).\n    Time complexity is O(n log n) due to sorting.\n    \"\"\"\n    x = np.asarray(x, dtype=np.float64)\n    n = len(x)\n\n    if n == 0:\n        raise ValueError(\"Input vector must be nonempty\")\n\n    # Sort x in descending order\n    sorted_x = np.sort(x)[::-1]\n\n    # Compute cumulative sum\n    cumsum = np.cumsum(sorted_x)\n\n    # Find rho candidates: (cumsum[i] - 1) / (i + 1)\n    rho_candidates = (cumsum - 1) / np.arange(1, n + 1)\n\n    # Find the largest k such that rho_k <= sorted_x[k]\n    # We need to find the rightmost position where rho_candidates[i] <= sorted_x[i]\n    mask = rho_candidates <= sorted_x\n    if not np.any(mask):\n        # All rho_candidates > corresponding sorted_x values\n        # Take the last one\n        rho_idx = n - 1\n    else:\n        # Find the rightmost True in mask\n        # np.argmax(~mask) gives first False position, subtract 1 to get last True\n        rho_idx = np.argmax(~mask) - 1\n\n    rho = rho_candidates[rho_idx]\n\n    # Compute the projection\n    result = np.maximum(x - rho, 0)\n\n    return result\n",
+  "arm": "solo",
+  "case": "prox",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 30.935,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00200358,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3965,
+    "tokens": 20884,
+    "tokens_in": 15173,
+    "tokens_out": 5711,
+    "truncated_outputs": 0
+  }
+}

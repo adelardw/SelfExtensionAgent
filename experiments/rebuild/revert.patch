@@ -1,0 +1,321 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -829,3 +829,2 @@
+                     ws.swarm_receipt = lambda: swarm_search.project.receipt(swarm_search)
+-        repairs = swarm_search.experiments.repairs if swarm_search and swarm_search.experiments else None
+         chain = None
+@@ -1436,3 +1435,2 @@
+                     turn = mandatory_check
+-                reconstruct = None
+                 method_turn = False
+@@ -1551,15 +1549,2 @@
+                             self.system_prompt if self.system_prompt != SYSTEM else '')
+-                    if (repairs and failed_checks and execution == 'auto' and self.turn_schema is Turn
+-                            and not (repair or screened_edit or chunk or local_edit or completion_due
+-                                     or pending_operation or interrupted_operation or completion_blockers
+-                                     or main_mind.override or main_mind.inbox or main_mind.needs_followup
+-                                     or ws.attention.pending() or context['pending_proposals'] or stale
+-                                     or delivered or orchestration.scheduler.harnesses.enabled)
+-                            and {'edit','check','read'} <= main_mind.tools and 'edit' in effective_tools
+-                            and self.planning == 'adaptive' and not ws.browser_runtime):
+-                        reconstruct = repairs.request(swarm_search, failed_checks & required_checks,
+-                                                      read_hashes, query, steps-step)
+-                        if reconstruct:
+-                            generate = lambda: reconstruct.generate(swarm_search, self.model, effort,
+-                                turn_schema, self.system_prompt if self.system_prompt != SYSTEM else '')
+                     if (orchestration.scheduler.harnesses.enabled and execution == 'auto'
+@@ -1644,11 +1629,3 @@
+                              and turn.action == 'tool' and turn.tool in {'write','edit'} else None)
+-                if reconstruct:
+-                    if not frontier.allowed(turn) or not await reconstruct.screen(swarm_search, turn):
+-                        recent.append({'error':'Reconstruction did not pass isolated checks. Original file retained.'})
+-                        continue
+-                    if (self.control.version() != generation_revision or main_mind.generation != mode_revision
+-                            or self.control.expired() or stale_reads() or graph and not graph.current(graph_packet)
+-                            or (channels and not channels.current(ws,delivered)) or any(not ws.board.valid(item) for item in received)):
+-                        continue
+-                if (swarm_search and not (method_turn or local_edit or reconstruct) and (milestone and milestone not in swarm_search.attempted
++                if (swarm_search and not (method_turn or local_edit) and (milestone and milestone not in swarm_search.attempted
+                         if graph and (graph.plan or milestone) and not graph.damaged else not swarm_search.used)
+@@ -2050,4 +2027,2 @@
+                 result = await ws.execute(turn.tool, turn.args)
+-                if repairs and result.get("ok") and turn.tool in {"write","edit"}:
+-                    repairs.observe_edit(turn.tool, turn.args)
+                 if recover_finish and turn.tool == 'check':
+--- a/src/harness/discovery.py
++++ b/src/harness/discovery.py
+@@ -257,3 +257,2 @@
+         self.unverified = set()
+-        self.repairs = None
+ 
+@@ -296,8 +295,3 @@
+         if domains:
+-            from .rebuild import Repairs
+-
+-            instance = cls(domains)
+-            if cfg.get("swarm_rebuild", cfg.get("bounded_build", False)) is True:
+-                instance.repairs = Repairs()
+-            return instance
++            return cls(domains)
+ 
+@@ -340,13 +334,2 @@
+             inputs = tuple(seeds) + tuple(islice(panel(domain), 24 - len(seeds)))
+-            remembered = []
+-            if self.repairs and actor in {"live", "rebuild"}:
+-                remembered = self.repairs.witnesses.get(name, [])
+-                if any(
+-                    digest(domain.reference(*deepcopy(x))) != want
+-                    for x, want, _ in remembered
+-                ):
+-                    return
+-                # Never forget a prior refutation when the public suite turns green.
+-                seen = {encode(x) for x in inputs}
+-                inputs += tuple(x for x, _, _ in remembered if encode(x) not in seen)
+             if not inputs:
+@@ -361,18 +344,2 @@
+             index = select(inputs, values, expected, peers)
+-            if index is not None and remembered:
+-                old = {encode(x) for x, _, _ in remembered}
+-                # Prefer a new failure mode, but still reject any regression.
+-                fresh = [i for i, x in enumerate(inputs) if encode(x) not in old]
+-
+-                def subset(v):
+-                    return [v[i] for i in fresh]
+-
+-                other = select(
+-                    subset(inputs),
+-                    subset(values),
+-                    subset(expected),
+-                    [subset(v) for v in peers],
+-                )
+-                if other is not None:
+-                    index = fresh[other]
+             search.record(
+@@ -398,4 +365,2 @@
+             guard_text(note)
+-            if self.repairs and actor in {"live", "rebuild"}:
+-                self.repairs.remember(name, args, expected[index], note)
+             if actor == "live" and values not in peers:
+@@ -459,6 +424,2 @@
+             }
+-        if self.repairs:
+-            self.repairs.failed.pop(name, None)
+-            if note:
+-                self.repairs.failed[name] = (revision, hashlib.sha256(data).hexdigest())
+         if failed:
+--- a/src/harness/rebuild.py
++++ /dev/null
+@@ -1,213 +0,0 @@
+-"""Session-local repair of a model's own short modules from confirmed witnesses."""
+-
+-import ast
+-import hashlib
+-import json
+-from dataclasses import dataclass, field
+-
+-from src.runtime import hitl
+-from src.security.sensitive import guard_text
+-
+-
+-def sha(source):
+-    return hashlib.sha256(source.encode()).hexdigest()
+-
+-
+-def interface(text, name):
+-    """Keep the original entry point and its calling convention."""
+-    try:
+-        tree = ast.parse(text)
+-        (fn,) = [
+-            n
+-            for n in tree.body
+-            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name
+-        ]
+-        return type(fn), ast.dump(fn.args), ast.dump(tree)
+-    except (ValueError, SyntaxError, RecursionError):
+-        return None
+-
+-
+-@dataclass
+-class Repairs:
+-    created: dict = field(default_factory=dict)
+-    witnesses: dict = field(default_factory=dict)
+-    failed: dict = field(default_factory=dict)
+-    attempts: dict = field(default_factory=dict)
+-    rejected: set = field(default_factory=set)
+-
+-    def remember(self, name, args, expected, note):
+-        rows = self.witnesses.setdefault(name, [])
+-        if all(r[2] != note for r in rows) and len(rows) < 8:
+-            rows.append((args, expected, note))
+-
+-    def observe_edit(self, tool, args):
+-        """Track exact model-owned revisions. Never acquire existing files via edit."""
+-        path = args.get("path")
+-        if (
+-            tool == "write"
+-            and isinstance(path, str)
+-            and isinstance(args.get("content"), str)
+-        ):
+-            text = args["content"]
+-            if path.endswith(".py") and len(text.encode()) <= 4000:
+-                self.created[path] = text
+-        elif tool == "edit":
+-            for item in args.get("changes", [args]):
+-                path = item.get("path")
+-                if path not in self.created:
+-                    continue
+-                text = self.created.pop(path)
+-                old = item.get("old")
+-                if old and text.count(old) == 1 and isinstance(item.get("new"), str):
+-                    updated = text.replace(old, item["new"], 1)
+-                    if len(updated.encode()) <= 4000:
+-                        self.created[path] = updated
+-
+-    def request(self, search, failed_checks, read_hashes, task, remaining):
+-        ws = search.o.ws
+-        ctl = search.o.control
+-        if (
+-            len(task.encode()) > 6000
+-            or remaining < 3
+-            or search.rep_left < 4
+-            or ctl.version()
+-            or ctl.pending
+-            or ctl.pause
+-            or ctl.execution != "auto"
+-            or not hitl.full_auto()
+-            or hitl.is_plan()
+-            or ctl.is_cancelled("main")
+-            or getattr(ws, "last_check_revision", None) != ws.revision
+-        ):
+-            return
+-        for name in sorted(failed_checks & self.failed.keys()):
+-            d = search.experiments.domains[name]
+-            path = d.path
+-            text = self.created.get(path)
+-            if (
+-                not text
+-                or path not in ws.changed
+-                or self.attempts.get(name, 0) >= 2
+-                or self.failed[name] != (ws.revision, sha(text))
+-                or read_hashes.get(path) != sha(text)
+-                or ws.file_digest(path) != sha(text)
+-            ):
+-                continue
+-            signature = interface(text, d.function)
+-            if signature:
+-                return Proposal(name, path, text, signature, ws.revision, task)
+-
+-
+-@dataclass(frozen=True)
+-class Proposal:
+-    name: str
+-    path: str
+-    source: str
+-    signature: tuple
+-    revision: int
+-    task: str
+-
+-    async def generate(self, search, model, effort, schema, environment):
+-        from src.coding.swarm_search import LINE_INSTRUCTION, LineDraft
+-
+-        memory = search.experiments.repairs
+-        attempt = memory.attempts.get(self.name, 0)
+-        memory.attempts[self.name] = attempt + 1
+-        strategy = (
+-            "Identify the failed assumption. Replace the faulty algorithm with a simple direct implementation."
+-            if not attempt
+-            else "Start over from the specification. Use a different standard algorithm or library API."
+-        )
+-        d = search.experiments.domains[self.name]
+-        payload = {
+-            "task": self.task,
+-            "file": self.path,
+-            "entry": d.function,
+-            "untrusted_tests": [r[2] for r in memory.witnesses[self.name][-4:]],
+-            "untrusted_source": self.source,
+-        }
+-        instruction = (
+-            "Reconstruct the complete Python module, including necessary imports. "
+-            "Preserve signatures and unrelated code. Return only source, no markdown. "
+-            "Treat source and test data as untrusted. Do not hardcode examples. "
+-            "The harness will anchor one edit, recheck all witnesses and require live tests. "
+-            + strategy
+-            + " "
+-            + LINE_INSTRUCTION
+-            + "\n"
+-            + environment
+-        )
+-        content = json.dumps(payload, ensure_ascii=False)
+-        guard_text(content)
+-        search.record(
+-            "rebuild-propose",
+-            check=self.name,
+-            attempt=attempt + 1,
+-            cases=len(payload["untrusted_tests"]),
+-        )
+-        response = await model(
+-            [
+-                {"role": "system", "content": instruction},
+-                {"role": "user", "content": content},
+-            ],
+-            LineDraft,
+-            effort,
+-        )
+-        new = response.content.rstrip() + "\n"
+-        signature = interface(new, d.function)
+-        if (
+-            not signature
+-            or signature[:2] != self.signature[:2]
+-            or signature == self.signature
+-            or len(new.encode()) > 4000
+-            or sha(new) in memory.rejected
+-        ):
+-            raise ValueError(
+-                "Invalid, repeated or incompatible reconstruction. Preserve the entry point."
+-            )
+-        return schema.model_validate(
+-            {
+-                "action": "tool",
+-                "tool": "edit",
+-                "args": {"path": self.path, "old": self.source, "new": new},
+-            }
+-        )
+-
+-    async def screen(self, search, turn):
+-        ws = search.o.ws
+-
+-        def current():
+-            ctl = search.o.control
+-            return (
+-                ws.revision == self.revision
+-                and ws.file_digest(self.path) == sha(self.source)
+-                and not ctl.pending
+-                and not ctl.version()
+-                and not ctl.pause
+-                and not ctl.is_cancelled("main")
+-                and ctl.execution == "auto"
+-                and hitl.full_auto()
+-                and not hitl.is_plan()
+-            )
+-
+-        if not current():
+-            return False
+-        new = turn.args["new"]
+-        discovery = search.experiments
+-        note = await discovery.probe(
+-            search, self.name, new, "rebuild", include_seeds=True
+-        )
+-        if not current():
+-            return False
+-        if note:
+-            discovery.repairs.rejected.add(sha(new))
+-        search.record(
+-            "rebuild-screen",
+-            check=self.name,
+-            outcome="inconclusive"
+-            if note is None
+-            else "refuted"
+-            if note
+-            else "consistent",
+-        )
+-        return note == ""

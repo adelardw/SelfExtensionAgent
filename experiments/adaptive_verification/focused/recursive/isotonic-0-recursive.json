@@ -1,0 +1,171 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1"
+  ],
+  "answer": "\"\"\"Monotone fitting utilities for isotonic regression.\"\"\"\n\nfrom numbers import Real\n\nimport numpy as np\n\n\ndef monotone_fit(x):\n    \"\"\"Compute the least squares nondecreasing fit of a 1D array.\n\n    This function implements the Pool Adjacent Violators Algorithm (PAVA)\n    to find the isotonic regression of the input data. It returns the\n    fitted values that are monotonically nondecreasing and minimize\n    the sum of squared errors.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Input data. Must be a 1D array containing only finite values.\n\n    Returns\n    -------\n    y : ndarray of shape (n_samples,)\n        The least squares nondecreasing fit of the input data.\n\n    Notes\n    -----\n    The algorithm runs in O(n log n) time using a deque-based implementation\n    of PAVA. All elements in the output are guaranteed to be monotonically\n    nondecreasing.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing.monotone_fit import monotone_fit\n    >>> x = np.array([3, 1, 2])\n    >>> monotone_fit(x)\n    array([2., 2., 2.])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n\n    if x.ndim != 1 or x.size == 0:\n        raise ValueError(\"Input must be a nonempty 1D array\")\n\n    if not np.all(np.isfinite(x)):\n        raise ValueError(\"Input must contain only finite values\")\n\n    return _isotonic_regression_pava(x)\n\n\ndef _isotonic_regression_pava(x):\n    \"\"\"Pool Adjacent Violators Algorithm for isotonic regression.\n\n    Implements PAVA using a deque-based approach for O(n log n) time complexity.\n    Each element in the deque represents a pool with its average value.\n    When adjacent pools violate monotonicity, they are merged.\n\n    Parameters\n    ----------\n    x : ndarray of shape (n_samples,)\n        Input data with only finite values.\n\n    Returns\n    -------\n    y : ndarray of shape (n_samples,)\n        The isotonic regression of x.\n    \"\"\"\n    n = len(x)\n    result = np.empty(n, dtype=x.dtype)\n\n    # Deque stores tuples of (pool_start_index, pool_sum, pool_count)\n    # representing contiguous pools of indices\n    from collections import deque\n\n    dq = deque()\n\n    for i in range(n):\n        current_val = x[i]\n\n        # Add current point as a new pool\n        dq.append((i, current_val, 1))\n\n        # Merge pools while maintaining monotonicity\n        while len(dq) >= 2:\n            right_pool = dq[-1]\n            left_pool = dq[-2]\n\n            # Check if monotonicity is violated\n            if left_pool[1] / left_pool[2] > right_pool[1] / right_pool[2]:\n                # Merge the two pools\n                merged_start = left_pool[0]\n                merged_sum = left_pool[1] + right_pool[1]\n                merged_count = left_pool[2] + right_pool[2]\n                dq.pop()\n                dq[-1] = (merged_start, merged_sum, merged_count)\n            else:\n                break\n\n        # Fill result for all indices in this pool\n        pool_start, pool_sum, pool_count = dq[-1]\n        for j in range(pool_start, min(pool_start + pool_count, n)):\n            result[j] = pool_sum / pool_count\n\n    return result\n",
+  "arm": "recursive",
+  "case": "isotonic",
+  "domain": "ml",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.67125,
+        "subswarm": 0.7225
+      },
+      "seconds": 307,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "86f59a119ea6505af0fd6001b1a6c7658f8c9d4a0f310e6743fb5b3f2275ecb1",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "monotone_fit",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.63333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 303,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 483,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "control",
+      "role": "verify"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "86f59a119ea6505af0fd6001b1a6c7658f8c9d4a0f310e6743fb5b3f2275ecb1",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 294,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 41982,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/monotone_fit.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 292,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 41982,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.834,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 7.434e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 685,
+    "tokens_in": 282,
+    "tokens_out": 403,
+    "truncated_outputs": 0
+  }
+}

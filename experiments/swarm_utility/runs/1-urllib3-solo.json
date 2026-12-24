@@ -1,0 +1,35 @@
+{
+  "admitted": 4,
+  "arm": "solo",
+  "case": "urllib3",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 8.89,
+  "sha": "ab5266ec4afeb2663ca5e96dbb44886eeb0e6556949286bf055ad92e3ed17602",
+  "source": "\"\"\"Module exposing vary_key function for handling HTTP Vary headers.\"\"\"\n\nfrom typing import Optional, Tuple\n\n\ndef vary_key(request, response):\n    \"\"\"Return vary key information from response and request headers.\n\n    :param request: HTTPHeaderDict containing request headers\n    :param response: HTTPHeaderDict containing response headers\n    :return: None if '*' is in Vary header, otherwise tuple of (name, values) tuples\n    \"\"\"\n    # Get Vary header from response\n    vary_header = response.getlist(\"vary\")\n    \n    if not vary_header:\n        return ()\n    \n    # Join all Vary header values into a single string\n    vary_values = \", \".join(vary_header)\n    \n    # Split on commas, strip spaces and tabs, ignore empty names\n    names = []\n    for name in vary_values.split(\",\"):\n        name = name.strip(\" \\t\")\n        if name:\n            names.append(name.lower())\n    \n    # Check for '*' - not cacheable\n    if \"*\" in names:\n        return None\n    \n    # Deduplicate while preserving first occurrence order\n    seen = set()\n    unique_names = []\n    for name in names:\n        if name not in seen:\n            seen.add(name)\n            unique_names.append(name)\n    \n    # Sort the unique names\n    unique_names.sort()\n    \n    # Build result tuple\n    result = []\n    for name in unique_names:\n        # Get values from request, preserve order, strip only spaces/tabs\n        values = request.getlist(name)\n        stripped_values = tuple(\n            val.strip(\" \\t\") for val in values\n        )\n        result.append((name, stripped_values))\n    \n    return tuple(result)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "checks": 1,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00119245,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 13531,
+    "tokens_in": 12473,
+    "tokens_out": 1058,
+    "truncated_outputs": 0
+  }
+}

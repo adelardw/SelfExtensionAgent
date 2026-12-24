@@ -1,0 +1,329 @@
+{
+  "job": [
+    "scores",
+    1,
+    1
+  ],
+  "answer": {
+    "concord": "def wins(pos, neg):\n    \"\"\"Return twice the number of positive-negative index pairs where the positive score is higher,\n    plus the number tied. Count multiplicity.\"\"\"\n    # pos and neg are lists of integers\n    # We need to count all pairs (i, j) where i indexes pos and j indexes neg\n    # For each pair, compare pos[i] and neg[j]\n    # If pos[i] > neg[j], count 2 (since we return 2 * wins + ties)\n    # If pos[i] == neg[j], count 1 (since ties count as 1 in the return)\n    # If pos[i] < neg[j], count 0\n    total = 0\n    for p in pos:\n        for n in neg:\n            if p > n:\n                total += 2\n            elif p == n:\n                total += 1\n    return total\n",
+    "metrics": "from concord import wins\n\ndef auc(scores, labels):\n    \"\"\"Return AUC using wins from concord.\"\"\"\n    # Filter out None labels (missing class)\n    valid_scores = []\n    valid_labels = []\n    for s, l in zip(scores, labels):\n        if l is None:\n            continue\n        valid_scores.append(s)\n        valid_labels.append(l)\n    \n    if len(valid_labels) == 0:\n        # No valid labels; return None or handle as per spec (missing class gives None)\n        # Since no pairs can be formed, AUC is undefined; return None\n        return None\n    \n    # Count wins using concord.wins\n    # wins returns 2 * (#pos-neg pairs where pos > neg) + (#ties)\n    # We need (#pos-neg pairs where pos > neg) + 0.5 * (#ties)\n    # Let W = wins(valid_scores, valid_labels)\n    # Let P = number of positive labels, N = number of negative labels\n    # Total pairs = P * N\n    # wins = 2 * wins_gt + ties  (where wins_gt = #pairs with pos > neg)\n    # We want AUC = wins_gt / (P * N) + ties / (2 * P * N) = (wins_gt + ties/2) / (P * N)\n    # But wins = 2 * wins_gt + ties  => wins_gt = (wins - ties) / 2\n    # So AUC = ((wins - ties)/2 + ties/2) / (P * N) = wins / (2 * P * N)\n    # Therefore AUC = wins / (2 * P * N)\n    \n    pos_labels = [l for l in valid_labels if l == 1]\n    neg_labels = [l for l in valid_labels if l == 0]\n    P = len(pos_labels)\n    N = len(neg_labels)\n    \n    if P == 0 or N == 0:\n        # No positive or no negative class; AUC undefined\n        return None\n    \n    total_pairs = P * N\n    # Get wins for positive vs negative scores\n    # wins expects two lists of scores: pos scores and neg scores\n    pos_scores = [s for s, l in zip(valid_scores, valid_labels) if l == 1]\n    neg_scores = [s for s, l in zip(valid_scores, valid_labels) if l == 0]\n    \n    # wins(pos, neg) counts pairs where pos > neg (counted twice) plus ties (counted once)\n    w = wins(pos_scores, neg_scores)\n    \n    # AUC = w / (2 * P * N)\n    auc_val = w / (2 * P * N)\n    return auc_val\n"
+  },
+  "error": "",
+  "seconds": 21.959956834092736,
+  "status": "done",
+  "admitted": [
+    "main",
+    "mind-1",
+    "main",
+    "mind-2",
+    "main"
+  ],
+  "used": {
+    "calls": 5,
+    "tokens_in": 4653,
+    "tokens_out": 2345,
+    "tokens": 6998,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00049629,
+    "cost_estimated": false,
+    "cached_tokens": 2992,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 5,
+    "truncated_outputs": 1,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 51,
+      "reasoning_tokens": 0,
+      "visible_chars": 240,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [
+    [
+      "mind-2",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "passed": [
+    "concord",
+    "metrics"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "concord",
+        "owner": "main",
+        "outputs": [
+          "concord.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "metrics",
+        "owner": "main",
+        "outputs": [
+          "metrics.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "concord",
+          "metrics"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "concord"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "concord",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "metrics"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "concord",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "metrics",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "narrow",
+        "reason": "finish-with-uncertainty",
+        "revision": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "stop",
+        "revision": 2,
+        "step": 5
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 5,
+      "tokens_in": 4653,
+      "tokens_out": 2345,
+      "tokens": 6998,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00049629,
+      "cost_estimated": false,
+      "cached_tokens": 2992,
+      "endpoints_used": {
+        "CoreWeave": 5
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 5,
+      "truncated_outputs": 1,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 51,
+        "reasoning_tokens": 0,
+        "visible_chars": 240,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 6998
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": true,
+      "swarm_panel_errors": 1
+    },
+    "edges": [],
+    "claims": [
+      {
+        "kind": "claim",
+        "claim": "b52cdd84102de7e88c37304b218ba911a26af22dc42e00738bc51987437aadcc",
+        "check": "concord",
+        "state": "open",
+        "revision": 0,
+        "source": "beb32a5ecaee5d813cf3bed15a127636533bfd21c73f2ead9a06b4e4a49aa447",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [],
+        "input_versions": {
+          "test_concord.py": "6de6174dd8e1f91b8647ab7b28b92ee2ad180d4e2eb887dcffc9b970f12b9389"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "b52cdd84102de7e88c37304b218ba911a26af22dc42e00738bc51987437aadcc",
+        "check": "concord",
+        "state": "conflict",
+        "revision": 0,
+        "actor": "mind-1",
+        "panel": "deaa5bdcec8a9ce9126810135a1c07fa6fb7bda1b3f331c8e4d565331e7a3cdf",
+        "observations": [
+          {
+            "case": "eda94defbc2a2d4f1b09987a24001e2fca4cbcc3542df6ef1103b11c3aa991d0",
+            "match": false
+          },
+          {
+            "case": "191dcde08caaeb673edb8fcc843a8e49794bcc1ea6480e9b48f61fcf6cd2a8a2",
+            "match": false
+          },
+          {
+            "case": "57361b63331982d3b2000f0840884dc9f5c3e41fcc6ec2e32c9daf4721696adf",
+            "match": true
+          }
+        ],
+        "tested": 3,
+        "conflicts": 2
+      },
+      {
+        "kind": "claim",
+        "claim": "b52cdd84102de7e88c37304b218ba911a26af22dc42e00738bc51987437aadcc",
+        "check": "concord",
+        "state": "insufficient-margin",
+        "revision": 0,
+        "radius": 1,
+        "ceiling": 0
+      },
+      {
+        "kind": "claim",
+        "claim": "b743029270693b4c21e42a69d38233b98272e5f9d2ee01a57fc6090ce91a4e16",
+        "check": "metrics",
+        "state": "open",
+        "revision": 1,
+        "source": "20bdf689e019fa998166bbb7b1afd6c66a9fd9aa4c08de7f3e8188ed48cd52da",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [
+          "concord.py"
+        ],
+        "input_versions": {
+          "concord.py": "beb32a5ecaee5d813cf3bed15a127636533bfd21c73f2ead9a06b4e4a49aa447",
+          "test_metrics.py": "54fcf721bc2b2f4c5f94282314d41d3063c6b24c4d652369359096bf0cb0d749"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "b743029270693b4c21e42a69d38233b98272e5f9d2ee01a57fc6090ce91a4e16",
+        "check": "metrics",
+        "state": "unavailable",
+        "revision": 1
+      }
+    ],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "registered_only",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "recovery-choice",
+    "branch",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "recovery-choice",
+    "branch",
+    "crosscheck-reject",
+    "claim",
+    "selection",
+    "swarm-choice"
+  ]
+}

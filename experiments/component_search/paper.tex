@@ -1,0 +1,181 @@
+\documentclass[11pt]{article}
+\usepackage{amssymb,booktabs,xcolor,hyperref,times}
+\usepackage[cmex10]{amsmath}
+\definecolor{ink}{HTML}{123551}
+\definecolor{teal}{HTML}{006862}
+\definecolor{muted}{HTML}{4B5F73}
+\definecolor{panel}{HTML}{EBF5F2}
+\definecolor{soft}{HTML}{EDF2F8}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,
+pdftitle={When Should a Swarm Stop Recombining?},pdfauthor={}}
+\setlength{\textwidth}{450pt}\setlength{\oddsidemargin}{9pt}
+\setlength{\topmargin}{-30pt}\setlength{\textheight}{655pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{14pt}
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\newcommand{\head}[1]{\par{\color{teal}\sffamily\bfseries\large #1}\par}
+\newcommand{\kicker}[1]{{\sffamily\color{muted}\small FOUNDATIONAL HARNESS \hfill #1}\par\vspace{4pt}{\color{teal}\hrule}\vspace{8pt}}
+\newcommand{\titleline}[1]{{\color{ink}\bfseries\LARGE #1\par}\vspace{3pt}}
+\newcommand{\pre}[2]{\href{https://arxiv.org/abs/#1}{#2}}
+\newcommand{\tabnote}[1]{{\small\color{muted}#1\par}}
+\newcommand{\boxnode}[3]{\colorbox{#1}{\parbox[c][35pt][c]{#2}{\centering\small\sffamily #3}}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\Q}{\mathcal{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\C}{\mathcal{C}}
+\newcommand{\R}{\mathcal{R}}
+\DeclareFontShape{OMX}{cmex}{m}{n}{<->cmex10}{}
+\begin{document}
+\kicker{WORKING PAPER \quad 14 DEC 2026}
+{\color{ink}\bfseries\fontsize{25}{28}\selectfont When Should a Swarm Stop Recombining?\par}
+{\large\color{teal}Dependency-aware verification and a lower bound on repair cost\par}
+\vspace{2pt}
+\textbf{Abstract.} A swarm can fail because it searched poorly, because it trusted a weak test, or because its pool never contained the necessary parts. We distinguish these cases with a finite model of program assembly. A checker receives an exact projection of a candidate and its dependencies. One rejection can therefore eliminate many assemblies. We derive a tight worst-case cost for a gated verification protocol and a lower bound on the cost of changing an exhausted pool. The latter is computed with a subset transform over bitsets. Lean checks the abstract pruning, cost and repair lemmas. In a nine-task pilot with a fixed 9B model, dependency-aware crossover and single-function crossover each passed two held-out suites. Whole-draft selection passed one. A diagnostic enumeration found no public solution in six of nine restricted families. The results support investigating targeted regeneration and expose a limitation of coordination alone.
+
+\head{1 \quad The decision facing a controller}
+Consider a worker that has produced four versions each of a probability mapper, a statistics routine and a calibration metric. There are 64 combinations. If every mapper fails its mandatory boundary test, changing the metric cannot help. In our diagnostic replay four isolated rejections ruled out all 64 assemblies. Conversely, when only the assembled program fails, rejection of a particular mapper would need additional evidence.
+
+\begin{center}
+\boxnode{soft}{83pt}{Isolated workers\\versioned drafts}
+$\longrightarrow$
+\boxnode{soft}{95pt}{Infer dependencies\\check call shapes}
+$\longrightarrow$
+\boxnode{panel}{91pt}{Price outstanding\\local checks}
+$\longrightarrow$
+\boxnode{panel}{64pt}{Full suite\\then stop}\\[7pt]
+\boxnode{soft}{150pt}{Fresh proposal within budget\\re-enter with a new pool}
+$\longleftarrow$
+\boxnode{panel}{119pt}{Least-cost changes\\to escape failures}
+$\longleftarrow$
+\boxnode{soft}{109pt}{Exhausted family\\exact conflicts}
+\end{center}
+\tabnote{Figure 1. Two decisions share evidence. The upper path tests an assembly. The lower path is available on exhaustion. A budget stop has no exhaustion certificate. A new pool starts a fresh verification epoch.}
+
+\head{What is implemented}
+The interactive harness proposes function groups, tests edits on snapshots and can pass its best partial splice to a repair worker. The multi-file solver is an explicit Swarm API with caller-provided verification and proposal callbacks. An exhausted pool can trigger a bounded refresh if the remaining budget covers regeneration and a full verification round. Neither path lets a worker mark a live workspace complete. Existing mandatory checks still govern completion. This separation lets us test the policy without granting a model new tool permissions.
+
+\newpage
+\kicker{MODEL \quad / \quad 02}
+\titleline{What a reusable result actually proves}
+\head{2 \quad Local tests as exact projections}
+Fix $n$ slots with finite version sets $V_i$. A proposal binds a slot to an immutable digest of its path and contents. Let $\X\subseteq\prod_i V_i$ be the family after a structural filter. For assembly $x$ and local test $i$, take the transitive closure $D_i(x)$ of its dependencies, including $i$. Use the key
+\[
+ q_i(x)=\bigl(i,\{(j,x_j):j\in D_i(x)\}\bigr),\qquad
+ \Q(x)=\{q_i(x):1\le i\le n\}\cup\{f_x\}.
+\]
+The private terminal $f_x$ evaluates all files together. Within an epoch the checker, fixed base, environment and test data must be unchanged. Each local checker sees exactly the input of its key. It must return a deterministic Boolean. A missing verdict suspends the search. A pass refers only to the tested predicate. It does not imply semantic equivalence, correct intent or safety of arbitrary code.
+
+\textbf{Boundary discovery.} For top-level Python functions the live crossover builds a conservative union of name references over compatible donors. Strongly connected components move together. A candidate must preserve signatures and relevant import bindings. Tests still run from the start. Across flat files the solver analyzes each chosen version's absolute imports, checks direct calls against exported signatures and groups cycles before deriving scopes. A version can remove an edge and shrink its own key. Cycles share a scope but tests retain separate identities.
+
+\textbf{Limits of inference.} The host registers tests. An optional preview heuristic matches distinct test imports to named task outputs. Ambiguity disables that shortcut. Static inference supports a narrow fragment. Aliases, shadowing, reflection, decorators and unseen environment effects can defeat general static inference. We make no completeness claim for Python outside the admitted family. Sound reuse requires the verifier to enforce isolation. The solver itself only passes a dictionary of files.
+
+\head{3 \quad Ordering verification under a hard cap}
+Let $P$ be the certified keys and $S$ the surviving assemblies. For each $x$ define the unpaid cost $m_P(x)=\sum_{q\in\Q(x)\setminus P}c_q$ with fixed positive integer prices. Discard unaffordable choices for this round. Choose a minimum-cost plan, breaking ties by additive risk and pool order. Among its unpaid local checks choose
+\[
+ \arg\max_q \frac{|\{y\in S:m_P(y)\le B_{\rm rem},\ q\in\Q(y)\}|}{c_q}.
+\]
+This heuristic maximizes immediate exclusion per unit cost \emph{conditional on failure}. It ignores the probability of failure. On a pass, cache the exact key. On a rejection remove every plan requiring it. A terminal can run only after all of its local checks pass. Charge before each invocation. Recompute after each result. A new price table or verifier starts a new call. No probability model or additional LLM judge is required.
+
+\newpage
+\kicker{ANALYSIS \quad / \quad 03}
+\titleline{What can be guaranteed}
+\head{4 \quad Verification complexity}
+\textbf{Proposition 1 (exact rejection).} Suppose acceptance requires $A(q)=1$ for every $q\in\Q(x)$. If $A(q)=0$, deleting $\{x:q\in\Q(x)\}$ preserves exactly the accepting subfamily. Indeed every deleted element contradicts a necessary condition. A terminal rejection deletes one assembly. The claim fails for a proxy test whose success is optional.
+
+\textbf{Proposition 2 (tight gated worst case).} Write $N=|\X|$, $u_i=|\{q_i(x):x\in\X\}|$. With per-test prices $c_i$, terminal price $c_F$ and budget $B$, the algorithm spends at most
+\[
+ \min\{B,C^*\},\qquad C^*=Nc_F+\sum_i c_i u_i.
+\]
+Every key is charged at most once. A negative key leaves no survivor containing it. A positive local key is cached. When $B\ge C^*$, a survivor's remaining keys always fit. Thus the algorithm returns a valid assembly or exhausts the family. For the lower bound assume independent arbitrary Boolean oracles and a deterministic exact solver required to pass locals before a terminal query. Answer true on every local key and false on all terminals. An unqueried terminal could be flipped to true without changing the trace. Completeness forces all terminal queries, and the gate forces their full union of local keys. Hence $C^*$ is attained. Removing the gate removes this particular lower-bound argument. With $m$ versions per independent slot, $u_i=m$ but $N=m^n$. In the worst case final verification still grows exponentially.
+
+\head{5 \quad A lower bound on the next repair}
+Let $\N$ contain failed partial assignments, each sufficient to reject any extension that keeps those exact bindings. Include a conflicting caller--callee pair only when its incompatibility is necessary in the admitted language. A failed terminal contributes its full vector. Let $r_i>0$ be a declared price for introducing one new version at slot $i$. For a retained subset $K$, write $x|_K$ for its bindings. Define
+\[
+ L=\min_{x\in\prod_i V_i,\ K\subseteq[n]}
+ \left\{\sum_{i\notin K} r_i \ \middle|\ 
+       \forall h\in\N,\ h\nsubseteq x|_K\right\}.
+\]
+\textbf{Proposition 3.} Any accepted extension costs at least $L$, provided new versions preserve the meaning of recorded conflicts. Project that extension onto its unchanged old bindings. No conflict can be contained in this projection. Fill the missing slots arbitrarily from the old pool. This supplies a feasible witness at the extension's refresh cost. Conversely, every feasible retained projection escapes the recorded conflicts if fresh versions are distinct. It may still fail unseen tests. In particular, a cheapest slot need not be the faulty one.
+
+\textbf{Computation.} Index the full pre-filter product by bits. For each conflict mark the rows matching its bindings in a bitset indexed by its support. Union the bitsets of all subsets into each mask by the Boolean subset transform. After processing each bit, both choices for that bit are represented. A kept mask is feasible exactly when its bitset leaves some row unmarked. The transform uses $O(n2^n\lceil |\prod_i V_i|/w\rceil)$ word operations for word size $w$. We cap it at 12 slots and 512 rows.
+\newpage
+\kicker{EXPERIMENTS \quad / \quad 04}
+\titleline{What could be solved from a fixed pool?}
+\head{6 \quad Prospective nine-task pilot}
+The fixed model ID \code{qwen/qwen3.5-9b} on OpenRouter received four separately prompted requests per Python task, with no tool access. Three tasks concern software utilities, three implement ML metrics and three implement mathematical algorithms. Each requires three named functions. Neither the public test scripts nor the held-out scripts were sent during generation. The harness recorded 34 nonempty drafts, one rate-limit failure and one output-budget failure. The pool cost \$0.00368647 for 32,505 reported tokens, including 9,415 input tokens. Prices reflect these calls only.
+
+Three policies consumed that identical pool. Each tried distinct originals in request order and stopped at its first public pass. Whole exhausted only originals. Single tried compatible one-function swaps in enumeration order. Group used the live dependency-aware crossover with a replay adapter and public prefix feedback. The ceiling was 12 full public suite calls per policy per task, including rejected artifacts. All selections were frozen before held-out evaluation. The unit of comparison is a task. This isolates selection, with no live iterative model repair.
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Policy & Calls & Abstained & Public pass & False accepts & Held-out pass\\
+\midrule
+Whole draft &31&7&2&1&1/9\\
+Single-function swap &78&6&3&1&2/9\\
+Dependency group &79&6&3&1&2/9\\
+\bottomrule
+\end{tabular}
+\end{center}
+\tabnote{Table 1. Both crossover policies rescued rational arithmetic, where all originals failed. All three passed polynomial arithmetic. The first routing solution passed public tests but failed held-out tests. All six remaining tasks were abstentions.}
+\head{7 \quad Post-hoc diagnostic enumeration}
+We enumerated 775 distinct source texts across tasks, including layout variants. Enumeration kept the same set of top-level definitions within each donor group, included nonempty originals, and required each intermediate splice to pass structural checks. This is a restricted construction family. Its ceiling was three solved tasks. Six families had no public solution. Among 128 routing texts, 64 passed held-out checks and 64 only passed public checks. No change in scheduling alone can create an absent implementation.
+
+A second diagnostic split supported three-function files into synthetic modules. The real graph API inferred scopes. Its sandbox adapter reconstructed just the required functions for each registered test. It eliminated 245 of 375 candidate vectors in 57 local queries, ran three final suites and passed two held-out suites. Each of six exhausted pools yielded a unit-price lower bound of one. The cap was 256 calls. These counts are not directly comparable to Table 1, which uses whole suites, a different family and a tighter cap.
+
+\textbf{Archived project.} On an older three-module interval scheduling task the graph inferred the dependency chain from imports. A pool from adaptive runs passed all three held-out stages. A solo pool passed two. The flat pool lacked the third module. These are retrospective pools from earlier runs with unequal coverage. They provide integration evidence only.
+\newpage
+\kicker{EXPERIMENTS \quad / \quad 05}
+\titleline{What should change after exhaustion?}
+\head{8 \quad One additional 9B request}
+For the six exhausted pools, choose a minimum-price repair set and its retained witness. In every case the set contains one slot. Pair a fresh complete-file attempt with one that replaces only that slot, using the same representative program, public failures and public tests. Alternate request order. Enforce the same model, per-request caps and no retries. Neither intervention passed a single held-out suite. Seven of the twelve assembled outputs reproduced their original syntax tree. This motivated one further exploratory intervention using only signatures in place of the old source text.
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Requested output and context & Bound & Same AST & Held-out & Tokens & USD\\
+\midrule
+File, old source &6/6&4&0/6&10,500&0.00100713\\
+Function, old source &5/6&3&0/6&8,242&0.00073177\\
+Function, signatures &2/6&0&1/6&4,161&0.00040451\\
+\bottomrule
+\end{tabular}
+\end{center}
+\tabnote{Table 2. Bound means a nonempty returned file or a function that could be inserted under the strict one-definition contract. AST comparison includes the retained code. All costs are for generation. Rejected outputs and failures stay in the denominator.}
+Closed-loop replay reproduced the F-measure repair by changing \code{counts} while preserving \code{fbeta} and \code{aggregate}. Four of six replies failed to bind. Some proposed multiple definitions. This is a feasibility example selected after examining prior results. It does not establish that context removal improves average quality.
+
+\head{9 \quad Controlled factorial test}
+Each of four modules has two versions. We vary independent, chain, diamond and version-dependent import graphs, all 16 planted assignments and four rotations of prices $(1,2,3,4)$. Local parity tests use the chosen dependency closures. They force the unique assignment by induction in dependency order. A final query costs three. The baseline checks prefixes by depth-first search (DFS). Memoized DFS has access to the exact scopes. Cells are dependent.
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Condition & Cap & DFS & Memoized DFS & Adaptive\\
+\midrule
+Solved / 256 &18&144&144&143\\
+Solved / 256 &24, 36, 208&256&256&256\\
+Total spend, solvable &208&4,608&4,608&4,632\\
+Total spend, 16 impossible cases &208&1,968&1,568&1,568\\
+\bottomrule
+\end{tabular}
+\end{center}
+\tabnote{Table 3. Impossible cases accept every local projection and reject all terminals. Both caching methods attained the bound in every such case.}
+At cap 18 adaptive search gained eight cases and lost nine against DFS. It solved 44 versus 36 on conditional imports, 30 versus 36 on chains, 33 versus 36 on diamonds and tied at 36 on independent inputs. The 20.3\% saving on exhausted negative controls is explained by caching. We found no overall advantage for the ordering rule.
+
+\newpage
+\kicker{INTERPRETATION \quad / \quad 06}
+\titleline{Scope of the evidence}
+\head{10 \quad Relation to existing methods}
+\textbf{Candidate fusion.} \pre{2607.01597}{PatchFusion} constructs patches from repeated edit evidence across proposals. We instead study which tests must be repeated for a candidate and which retained bindings contradict prior failures. \href{https://fredfeng.github.io/sypet/}{SyPet} illustrates how typed components restrict program synthesis. Our dynamic-language call-shape checks provide much weaker compatibility information.
+
+\textbf{Evidence reuse.} The separation between dependency discovery and invalidation is familiar from \href{https://www.microsoft.com/en-us/research/wp-content/uploads/2018/03/build-systems.pdf}{Build Systems {\`a} la Carte}. Projecting a test onto its scope and recording rejected partial assignments are related to \href{https://ics.uci.edu/~dechter/publications/r218.pdf}{context-based search} and \href{https://fileadmin.cs.lth.se/ai/Proceedings/aaai05/PAPERS/AAAI05-062.pdf}{nogood learning}. Selecting which expensive predicate to evaluate next also appears in \href{https://personalrobotics.cs.washington.edu/publications/dellin2016lazysp.pdf}{lazy planning}. We claim no priority for those techniques.
+
+\textbf{Adaptive harnesses.} \pre{2608.27311}{HarnessLens} selects behavior-relevant verification tasks. \pre{2612.03298}{ReMAS} separates reusable workflow topology from scenario-specific roles. The \pre{2611.22299}{survey of self-improving harnesses} positions verification within a larger improvement loop. Our research question is whether the same scoped failure evidence can guide both verification and context selection for a new worker. The empirical benefit of this combination remains open.
+
+\head{11 \quad Reproducibility and boundaries}
+\textbf{Formal scope.} Lean 4.33.1 with Std checks preservation of the accepted list under pruning, the weighted bound for a duplicate-free trace, the gated lower bound given terminal coverage, a terminal-flip witness, and the repair lower bound for a finite catalog containing the solution projection. Trace uniqueness, the reduction from deterministic completeness to terminal coverage, the Python bitset transform and sandbox isolation are outside the mechanized model. Tests additionally compare 60 small conflict families against explicit subsets.
+
+\textbf{Limits.} The pilot involves one deployment, one draw per role, short Python programs and hand-written tests with no test of scientific novelty. Public examples can miss specification violations. The protocol manifest is local. The evaluator was implemented during this study. Model samples share biases. Source-text counts include whitespace and ordering variants. The archive, stress tests and later interventions serve different estimands. We do not pool their scores as evidence for deployment. No benchmark here measures large-scale service development, theorem discovery or model training.
+
+\textbf{Next falsification test.} Freeze the controller and verifier adapters before a blinded, repository-disjoint study. Compare solo repair, fixed-width workers, memoized DFS and adaptive repair with the same model, dollar cap, environment and wall-clock cap. Randomize method order within task. Include executable ML pipelines and theorem proofs with independent graders. Report paired task-level intervals, false acceptance, total cost and unserved tasks. Require an improvement over memoized DFS before attributing gains to orchestration.
+
+\tabnote{Artifact guide. See README.md, Reuse.lean and the JSON manifests alongside this paper. Working draft. No submission or independent replication is implied.}
+\end{document}

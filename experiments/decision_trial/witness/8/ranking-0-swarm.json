@@ -1,0 +1,193 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 5,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 12804,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 6,
+    "estimated": 0,
+    "limit": 48000,
+    "main_calls": 2,
+    "main_floor": 3,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 35196,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0012949799999999998
+  },
+  "candidates": {
+    "019c712a499bae972e23421653b9c0a387234639b6762ff4f0895a60c75ee540": "\"\"\"Expected precision at k for grouped queries with tie-breaking.\"\"\"\n\nimport numpy as np\n\n\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"Compute macro-averaged expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1).\n    scores : array-like of shape (n,)\n        Finite float scores for ranking.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer specifying the number of top-ranked items to consider.\n\n    Returns\n    -------\n    float\n        Unweighted mean of per-group expected precision at k.\n        For short groups, divides by actual displayed count min(k, group size).\n        Empty input returns 0.0.\n\n    Notes\n    -----\n    Ties in scores are broken uniformly at random within equal scores.\n    The expectation is calculated analytically without sampling.\n    \"\"\"\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    groups = np.asarray(groups)\n\n    if len(y) == 0:\n        return 0.0\n\n    if k <= 0:\n        raise ValueError(\"k must be a positive integer\")\n\n    unique_groups = np.unique(groups)\n    precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        group_y = y[mask]\n        group_scores = scores[mask]\n\n        n_members = len(group_y)\n        n_top = min(k, n_members)\n\n        if n_top == 0:\n            continue\n\n        # Sort by score descending (stable sort preserves original order for ties)\n        # This simulates uniform random tie-breaking\n        sorted_indices = np.argsort(-group_scores, kind='stable')\n\n        # Count positives in top n_top\n        top_labels = group_y[sorted_indices[:n_top]]\n        n_positives = np.sum(top_labels)\n\n        precision = n_positives / n_top\n        precisions.append(precision)\n\n    if len(precisions) == 0:\n        return 0.0\n\n    return np.mean(precisions)\n",
+    "34cc23216516e00555eee097bed94d2ca513f8a1a74dcb4fafad636169d6db3d": "\"\"\"Expected precision at k for grouped queries with tie-breaking.\"\"\"\n\nimport numpy as np\n\n\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"Compute macro-averaged expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1).\n    scores : array-like of shape (n,)\n        Finite float scores for ranking.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer specifying the number of top-ranked items to consider.\n\n    Returns\n    -------\n    float\n        Unweighted mean of per-group expected precision at k.\n        For short groups, divides by actual displayed count min(k, group size).\n        Empty input returns 0.0.\n\n    Notes\n    -----\n    Ties in scores are broken uniformly at random within equal scores.\n    The expectation is calculated analytically without sampling.\n    \"\"\"\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    groups = np.asarray(groups)\n\n    if len(y) == 0:\n        return 0.0\n\n    if k <= 0:\n        raise ValueError(\"k must be a positive integer\")\n\n    unique_groups = np.unique(groups)\n    precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        group_y = y[mask]\n        group_scores = scores[mask]\n\n        n_members = len(group_y)\n        n_top = min(k, n_members)\n\n        if n_top == 0:\n            continue\n\n        # Sort by score descending; stable sort preserves original order for ties\n        sorted_indices = np.argsort(-group_scores, kind='stable')\n\n        # Count positives in top n_top\n        top_labels = group_y[sorted_indices[:n_top]]\n        n_positives = np.sum(top_labels)\n\n        precision = n_positives / n_top\n        precisions.append(precision)\n\n    if len(precisions) == 0:\n        return 0.0\n\n    return np.mean(precisions)\n",
+    "3b4415a35204f9bdced1fc862ea9b24cd2704a348fe9343d50bb8d39805e6c72": "from typing import Union\nimport numpy as np\nfrom sklearn.metrics._ranking import _binary_clf_curve, _precision_recall_curve\n\ndef macro_at_k(y: np.ndarray, scores: np.ndarray, groups: np.ndarray, k: int) -> float:\n    \"\"\"\n    Calculate the unweighted mean of per-group expected precision at k.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary integer labels.\n    scores : array-like of shape (n_samples,)\n        Finite float scores.\n    groups : array-like of shape (n_samples,)\n        Integer query group IDs.\n    k : int\n        Positive integer for precision at k.\n        \n    Returns\n    -------\n    float\n        Unweighted mean of per-group expected precision at k.\n    \"\"\"\n    if len(y) == 0 or k <= 0:\n        return 0.0\n    \n    n_groups = len(np.unique(groups))\n    if n_groups == 0:\n        return 0.0\n    \n    total_expected_precision = 0.0\n    \n    unique_groups = np.unique(groups)\n    \n    for g in unique_groups:\n        mask = groups == g\n        group_y = y[mask]\n        group_scores = scores[mask]\n        n_group = len(group_y)\n        \n        if n_group == 0:\n            continue\n            \n        # Sort by score descending, then by index for deterministic tie-breaking\n        sort_idx = np.argsort(-group_scores, kind='mergesort')\n        sorted_y = group_y[sort_idx]\n        \n        # Count positives in top-k\n        actual_k = min(k, n_group)\n        top_k_positives = np.sum(sorted_y[:actual_k])\n        \n        # For ties, we need to calculate the probability that a positive is included\n        # This requires analyzing the distribution of scores around the cutoff\n        \n        # Find the threshold score at position actual_k\n        if actual_k < n_group:\n            threshold = group_scores[sort_idx[actual_k]]\n        else:\n            threshold = -np.inf\n            \n        # Count how many items have score > threshold and score == threshold\n        above_threshold = np.sum(group_scores > threshold)\n        at_threshold = np.sum((group_scores == threshold) & (sorted_y >= 1))\n        at_threshold_neg = np.sum((group_scores == threshold) & (sorted_y < 1))\n        \n        # Expected number of positives in top-k\n        if at_threshold > 0:\n            # Probability of including each tied item is proportional to their count\n            prob_included = actual_k - above_threshold / (at_threshold + at_threshold_neg)\n            expected_positives = top_k_positives + at_threshold * prob_included\n        else:\n            expected_positives = top_k_positives\n            \n        expected_precision = expected_positives / actual_k\n        total_expected_precision += expected_precision\n        \n    return total_expected_precision / n_groups",
+    "b3057edc1964b75e57d29c29acef09898c9b71679b538badf115739081c2e88b": "\"\"\"Expected precision at k for grouped queries with tie-breaking.\"\"\"\n\nimport numpy as np\n\n\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"Compute macro-averaged expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1).\n    scores : array-like of shape (n,)\n        Finite float scores for ranking.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer specifying the number of top-ranked items to consider.\n\n    Returns\n    -------\n    float\n        Unweighted mean of per-group expected precision at k.\n        For short groups, divides by actual displayed count min(k, group size).\n        Empty input returns 0.0.\n\n    Notes\n    -----\n    Ties in scores are broken uniformly at random within equal scores.\n    The expectation is calculated analytically without sampling.\n    \"\"\"\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    groups = np.asarray(groups)\n\n    if len(y) == 0:\n        return 0.0\n\n    if k <= 0:\n        raise ValueError(\"k must be a positive integer\")\n\n    unique_groups = np.unique(groups)\n    precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        group_y = y[mask]\n        group_scores = scores[mask]\n\n        n_members = len(group_y)\n        n_top = min(k, n_members)\n\n        if n_top == 0:\n            continue\n\n        # Analytical calculation of expected precision at k with random tie-breaking\n        # Group members with same score have equal probability of being in top-k\n        # Expected number of positives in top-k = sum over all members of P(member in top-k) * label\n        \n        # Calculate ranks and handle ties\n        # For each member, compute the probability they appear in top-k\n        # Members with distinct scores: rank determines if in top-k\n        # Members with tied scores: share positions proportionally\n        \n        # Create pairs of (score, index) for stable ordering\n        indices = np.arange(len(group_scores))\n        # Use argsort on negative scores to get descending order\n        # To handle ties correctly for analytical computation, we need to count\n        # how many items with score >= current score would be in top-k\n        \n        # Sort by score descending\n        sorted_order = np.argsort(-group_scores)\n        sorted_scores = group_scores[sorted_order]\n        sorted_labels = group_y[sorted_order]\n        \n        # Find boundaries where scores change\n        # For each position i in sorted list, determine how many items have score >= sorted_scores[i]\n        # Items with same score as sorted_scores[i] form a block\n        \n        # Calculate cumulative counts of positives\n        cumsum_labels = np.cumsum(sorted_labels)\n        \n        # For each distinct score value, find its range in sorted list\n        # and calculate contribution to expected precision\n        \n        expected_positives = 0.0\n        \n        # Process each group of tied scores\n        i = 0\n        while i < n_members:\n            j = i\n            # Find end of current tie block\n            while j < n_members and group_scores[sorted_order[j]] == group_scores[sorted_order[i]]:\n                j += 1\n            \n            # Block from i to j-1 has same score\n            block_size = j - i\n            block_positives = np.sum(sorted_labels[i:j])\n            \n            # Determine how many positions this block can occupy in top-k\n            # Positions available before this block: i\n            # Positions after this block: n_members - j\n            # If k <= i: none of this block can be in top-k\n            # If k > i + block_size - 1: all of this block can be in top-k\n            # Otherwise: some fraction\n            \n            if k <= i:\n                # No position in top-k for this block\n                pass\n            elif k >= i + block_size:\n                # All positions in this block are in top-k\n                expected_positives += block_positives\n            else:\n                # Partial overlap: positions i, i+1, ..., k-1 are filled\n                # We need to fill (k - i) positions from this block of size block_size\n                # Each position in the block has equal probability of being selected\n                # Probability that exactly m items from this block are in top-k follows hypergeometric\n                # But simpler: expected number = (block_size / total_remaining) * (k - i) ? No...\n                # Actually, we're selecting (k-i) items uniformly from block_size items\n                # Expected number of positives = (k-i) * (block_positives / block_size)\n                expected_positives += (k - i) * (block_positives / block_size)\n            \n            i = j\n        \n        precision = expected_positives / n_top\n        precisions.append(precision)\n\n    if len(precisions) == 0:\n        return 0.0\n\n    return np.mean(precisions)\n"
+  },
+  "case": "ranking",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "contract-final": 1,
+    "delivery": 2,
+    "diverse-checks": 1,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-return": 2,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 4,
+    "verification-plan": 1
+  },
+  "final": "b3057edc1964b75e57d29c29acef09898c9b71679b538badf115739081c2e88b",
+  "initial": "2f9351f1fceef75fff582b636dff051bd8ebffebd3c01bdf87d707ce96fe30e6",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "mind-1",
+      "digest": "d85ea447cb4334f92f1eebd56802541ecd2a36601d58eb2398190dc7a080c240",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 6450,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "9d956082ae9450aa5357d8698a19939ae0c1707f0727057aacf07012ac24aba8",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 1998,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "7f5bd0f9eb57d240fc30b8877d13d281f524b1fcb474f4cd335b5d7470e42a4d",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 11308,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "8d67790043762830c1ea1284ff6c6d9a5dbb88ef80f644664c58ac00e06a82d3",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 11308,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 0,
+      "candidate": "019c712a499bae972e23421653b9c0a387234639b6762ff4f0895a60c75ee540",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 1,
+      "candidate": "34cc23216516e00555eee097bed94d2ca513f8a1a74dcb4fafad636169d6db3d",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 2,
+      "candidate": "3b4415a35204f9bdced1fc862ea9b24cd2704a348fe9343d50bb8d39805e6c72",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "019c712a499bae972e23421653b9c0a387234639b6762ff4f0895a60c75ee540",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "b3057edc1964b75e57d29c29acef09898c9b71679b538badf115739081c2e88b",
+      "ok": true
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 20.1431,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00129498,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1643,
+    "tokens": 12804,
+    "tokens_in": 7638,
+    "tokens_out": 5166,
+    "truncated_outputs": 1
+  }
+}

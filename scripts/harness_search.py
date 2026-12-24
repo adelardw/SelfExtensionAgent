@@ -51,12 +51,15 @@ def main(argv=None):
         for key, value in knobs.items():
             setattr(options, key, value)
         options.model, options.provider, options.reasoning = plan.model, plan.provider, plan.reasoning
+        options.backend = plan.backend
         options.seed, options.case, options.suite = stage.seed, stage.cases, 'all'
         options.budget_usd, options.timeout = plan.budget_per_task_usd, plan.timeout_seconds
         options.output, options.work_dir = str(target), str(work)
         options.answer_verification = True
         options.provider_retries = 0
         options.jobs = 1
+        if plan.backend == 'llama_cpp':
+            options.generation_seed = 3407 + int(target.stem.split('-')[-1])
         await quality_ladder.run(options)
 
     def fingerprint():

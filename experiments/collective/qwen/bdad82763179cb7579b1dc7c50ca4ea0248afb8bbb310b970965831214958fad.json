@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    med = np.median(Z, axis=0)\n    q25, q75 = np.percentile(Z, [25, 75], interpolation='linear', axis=0)\n    iqr = q75 - q25\n    iqr[iqr == 0] = 1.0\n    return (X - med) / iqr, iqr\n\ndef predict(X, y, X_test):\n    n_classes = len(np.unique(y))\n    protos = np.zeros((n_classes, X.shape[1]))\n    for k in range(n_classes):\n        mask = y == k\n        if np.any(mask):\n            protos[k] = np.median(X[mask], axis=0)\n    trans_train, _ = transform(X, X)\n    trans_test, _ = transform(X_test, X)\n    dists = np.zeros((len(X_test), n_classes))\n    for k in range(n_classes):\n        dists[:, k] = np.sum((trans_test - protos[k])**2, axis=1)\n    preds = np.argmin(dists, axis=1)\n    eq_mask = np.any(dists.min(axis=1) == 0, axis=None)\n    return y[preds]",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011474,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1211
+  }
+}

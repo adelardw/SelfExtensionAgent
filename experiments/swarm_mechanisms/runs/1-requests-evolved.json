@@ -1,0 +1,183 @@
+{
+  "admitted": 11,
+  "arm": "evolved",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "mind-3",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "rep": 1,
+  "seconds": 66.99,
+  "sha": "46638d67813ea4cd350dd674f3276da6dd7b8764f91d186ee15bfa486e13d424",
+  "source": "\"\"\"Field diff utilities for CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterable, Iterator, Tuple, Union\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef diff(before: CaseInsensitiveDict[str], after: CaseInsensitiveDict[str]) -> list[Tuple[str, Any]]:\n    \"\"\"Compute the difference between two CaseInsensitiveDicts.\n    \n    Returns a list of (name, value) edits:\n    - First, removed fields in before order with old spelling and None\n    - Then, new fields or changed fields in after order\n    \n    Field identity is compared case-insensitively. Reordering alone is not a change.\n    \"\"\"\n    edits: list[Tuple[str, Any]] = []\n    \n    # Build case-insensitive lookups for both dicts\n    after_lower = {k.lower(): k for k in after}\n    before_lower = {k.lower(): k for k in before}\n    \n    # Get the iteration order of 'before'\n    before_keys = list(before)\n    \n    # Track which fields in 'before' are still present in 'after' (case-insensitive)\n    before_present = set()\n    for key in before_keys:\n        if key.lower() in after_lower:\n            before_present.add(key.lower())\n    \n    # First pass: collect removed fields in before order\n    for key in before_keys:\n        lower_key = key.lower()\n        if lower_key not in after_lower:\n            # Field was removed\n            edits.append((key, None))\n    \n    # Second pass: collect new or changed fields in after order\n    after_keys = list(after)\n    for key in after_keys:\n        lower_key = key.lower()\n        \n        # Check if this field existed in before\n        if lower_key in before_lower:\n            # Find the original casing in before\n            before_original_casing = before_lower[lower_key]\n            \n            # Check if the exact key spelling changed\n            if key != before_original_casing:\n                # Key spelling changed\n                edits.append((key, after[key]))\n            elif before[key] != after[key]:\n                # Value changed\n                edits.append((key, after[key]))\n        else:\n            # New field\n            edits.append((key, after[key]))\n    \n    return edits\n\n\ndef apply(before: CaseInsensitiveDict[str], edits: Iterable[Tuple[str, Any]]) -> CaseInsensitiveDict[str]:\n    \"\"\"Apply a sequence of edits to a CaseInsensitiveDict.\n    \n    Args:\n        before: The source dict (not mutated)\n        edits: One-shot iterable of (name, value) pairs where value=None means delete\n        \n    Returns:\n        A fresh CaseInsensitiveDict with edits applied\n        \n    Behavior:\n    - Updates keep their old position with the latest spelling\n    - Removal then addition moves the field to the end\n    - Deletion of absent names is ignored\n    \"\"\"\n    result = before.copy()\n    \n    # Convert to list to allow multiple passes\n    edits_list = list(edits)\n    \n    # Separate deletions and updates\n    deletions = [(name, val) for name, val in edits_list if val is None]\n    updates = [(name, val) for name, val in edits_list if val is not None]\n    \n    # Apply deletions first (in order)\n    for name, _ in deletions:\n        if name in result:\n            del result[name]\n    \n    # Apply updates (in order)\n    for name, value in updates:\n        result[name] = value\n    \n    return result\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "32123384f9ab75a7e8e61c13838e9fd92fc0164d101bb50989e0869de86986aa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "context_bytes": 296,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5233,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1468,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "216045a3b8103f98fd67c4e2a5674642ef8077d4ca0a4fc944bf8b8e99d6d077",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1779,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 4663,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "824b05a9f89543f714b9b601c609eb564adaf81246a374651da2a2e0d5a52ff6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "32123384f9ab75a7e8e61c13838e9fd92fc0164d101bb50989e0869de86986aa",
+      "unique": 3
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00387388,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 41673,
+    "tokens_in": 25951,
+    "tokens_out": 15722,
+    "truncated_outputs": 2
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "admitted": 4,
+  "arm": "feedback",
+  "case": "digits",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 7.872,
+  "sha": "f54f0092e23413587d730848f52ecd173247a640412857d5bbb0e5a10b8a01dd",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Predict class labels for X_test using training data X and y.\n    \n    Args:\n        X: Training feature matrix (n_samples, n_features)\n        y: Training labels (n_samples,)\n        X_test: Test feature matrix (m_samples, n_features)\n    \n    Returns:\n        predictions: 1D array of predicted labels for X_test\n    \"\"\"\n    # Normalize features to [0, 1] range\n    X_min = X.min(axis=0)\n    X_max = X.max(axis=0)\n    X_range = X_max - X_min\n    X_range[X_range == 0] = 1  # Avoid division by zero\n    \n    X_norm = (X - X_min) / X_range\n    X_test_norm = (X_test - X_min) / X_range\n    \n    # Compute mean and std of each feature for normalization\n    X_mean = X.mean(axis=0)\n    X_std = X.std(axis=0)\n    X_std[X_std == 0] = 1\n    \n    # Standardize training data\n    X_std_norm = (X - X_mean) / X_std\n    X_test_std_norm = (X_test - X_mean) / X_std\n    \n    # Use k-nearest neighbors with k=5\n    # For each test point, find k nearest training points and vote\n    def knn_predict(X_train, y_train, X_test, k=5):\n        n_test = X_test.shape[0]\n        predictions = np.zeros(n_test, dtype=int)\n        \n        for i in range(n_test):\n            # Compute distances from test point to all training points\n            diff = X_train - X_test[i]\n            dists = np.sqrt(np.sum(diff ** 2, axis=1))\n            \n            # Get indices of k nearest neighbors\n            k_nearest_idx = np.argsort(dists)[:k]\n            k_nearest_labels = y_train[k_nearest_idx]\n            \n            # Majority vote\n            unique, counts = np.unique(k_nearest_labels, return_counts=True)\n            predictions[i] = unique[np.argmax(counts)]\n        \n        return predictions\n    \n    return knn_predict(X_std_norm, y, X_test_std_norm)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f54f0092e23413587d730848f52ecd173247a640412857d5bbb0e5a10b8a01dd",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "f54f0092e23413587d730848f52ecd173247a640412857d5bbb0e5a10b8a01dd",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00095659,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 10702,
+    "tokens_in": 9529,
+    "tokens_out": 1173,
+    "truncated_outputs": 0
+  }
+}

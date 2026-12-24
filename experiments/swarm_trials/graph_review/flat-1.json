@@ -1,0 +1,17 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "1dbca1692d232bd964940c1b006aefd1f3156f7ba52ee4d142a2a7af247b3557",
+  "problems": [],
+  "public": true,
+  "source": "from spans import fuse\n\n\ndef gaps(busy, start, end):\n    \"\"\"Return the sorted list of maximal free half-open intervals as tuples inside [start, end).\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: The start of the window (inclusive).\n        end: The end of the window (exclusive).\n        \n    Returns:\n        Sorted list of disjoint (start, end) tuples representing free time within [start, end).\n        \n    Raises:\n        ValueError: If any interval has start >= end.\n    \"\"\"\n    # Validate window bounds\n    if start > end:\n        raise ValueError(\"Window bounds must satisfy start <= end\")\n    \n    # Convert busy to list without mutating original (supports iterators)\n    busy_list = list(busy)\n    \n    # Filter out empty intervals and validate bounds\n    valid_busy = []\n    for b_start, b_end in busy_list:\n        if b_start >= b_end:\n            continue  # Empty intervals are ignored\n        valid_busy.append((b_start, b_end))\n    \n    if not valid_busy:\n        # No busy intervals, entire window is free\n        if start == end:\n            return []\n        return [(start, end)]\n    \n    # Fuse overlapping/touching busy intervals using existing function\n    fused_busy = fuse(valid_busy)\n    \n    # Clip busy intervals to the window [start, end)\n    clipped_busy = []\n    for b_start, b_end in fused_busy:\n        # Clip start to window\n        c_start = max(b_start, start)\n        # Clip end to window\n        c_end = min(b_end, end)\n        # Only include if there's actual overlap with the window\n        if c_start < c_end:\n            clipped_busy.append((c_start, c_end))\n    \n    if not clipped_busy:\n        # No busy intervals within window, entire window is free\n        return [(start, end)]\n    \n    # Find gaps between busy intervals within the window\n    result = []\n    current_free_start = start\n    \n    for b_start, b_end in clipped_busy:\n        # Gap before this busy interval\n        if b_start > current_free_start:\n            result.append((current_free_start, b_start))\n        # Update current free start after this busy interval\n        current_free_start = max(current_free_start, b_end)\n    \n    # Gap after the last busy interval\n    if current_free_start < end:\n        result.append((current_free_start, end))\n    \n    return result\n",
+  "status": "done",
+  "usage": {
+    "calls": 11,
+    "cost": 0.00221975,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 25795
+  },
+  "workers": 3
+}

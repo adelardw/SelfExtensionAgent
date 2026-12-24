@@ -1,0 +1,58 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 8,
+  "author_tools": {},
+  "case": "starlette",
+  "elapsed": 8.81,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": true,
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, urlencode, urlsplit, SplitResult\n\n\ndef overlay(url: URL, layers):\n    \"\"\"\n    Apply a one-pass iterable of ordered dicts mapping decoded string keys to lists of strings or None.\n    For EACH layer remove all query pairs whose keys occur in this layer, preserve all other pairs in order,\n    then append new pairs in mapping and value order.\n    None and [] delete. Keep blank values, escaping semantics, path, authority and fragment.\n    Return a URL. Never mutate inputs.\n    \"\"\"\n    # Get the original URL components (immutable)\n    components = url.components\n    \n    # Build the base query from original URL, preserving order\n    # We need to reconstruct the query params from the original URL's query string\n    original_query = components.query\n    if original_query:\n        # Parse the original query string into a list of tuples\n        original_params = parse_qsl(original_query, keep_blank_values=True)\n    else:\n        original_params = []\n    \n    # Process each layer\n    result_params = []\n    \n    for layer in layers:\n        if layer is None or layer == []:\n            # None and [] delete - clear all params\n            result_params = []\n        else:\n            # Get keys that appear in this layer\n            layer_keys = set(layer.keys())\n            \n            # Filter original params: keep only those whose keys are NOT in this layer\n            filtered_params = [(k, v) for k, v in original_params if k not in layer_keys]\n            \n            # Append new pairs from the layer in order\n            for key, values in layer.items():\n                if values is None:\n                    # None means remove this key entirely (but we already filtered it out above)\n                    continue\n                elif values == []:\n                    # Empty list also means remove\n                    continue\n                else:\n                    # Append each value as a separate pair\n                    for value in values:\n                        result_params.append((key, value))\n    \n    # Reconstruct the query string from result_params\n    if result_params:\n        new_query = urlencode(result_params, doseq=True)\n    else:\n        new_query = \"\"\n    \n    # Create a new URL with the updated query but keeping other components unchanged\n    new_url = URL(\"\")\n    new_url._url = url._url.replace(f\"?{components.query}\", f\"?{new_query}\" if new_query else \"\")\n    \n    return new_url\n",
+  "source_hash": "a0185d8cee609a89688dbae748a55167ffe6dfd456e7199dafc136dc05a2f5b7",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00305306,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 35499,
+    "tokens_in": 34608,
+    "tokens_out": 891,
+    "truncated_outputs": 0
+  }
+}

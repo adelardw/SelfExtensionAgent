@@ -1,0 +1,75 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 19925,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 7,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 6,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 44075,
+    "reserved": 0
+  },
+  "case": "starlette",
+  "domain": "swe",
+  "elapsed": 18.416,
+  "peak": 1,
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nfrom typing import Any, Iterator, MutableMapping, Sequence\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: MutableMapping[str, list[str] | None]) -> URL:\n    \"\"\"\n    Patch the query parameters of a URL.\n\n    Args:\n        url: The URL to patch.\n        updates: A mapping from parameter names to lists of values.\n            - If a key exists with a non-empty list, replace all occurrences\n              of that key in the query string with the new values.\n            - If a key exists with an empty list or None, remove all occurrences\n              of that key.\n            - Keys not in the mapping are left unchanged.\n            - Order is preserved: original keys come first (in original order),\n              then new/updated keys (in mapping order).\n\n    Returns:\n        A new URL with the patched query string. Never mutates the input.\n    \"\"\"\n    # Parse the query string into QueryParams\n    from starlette.datastructures import QueryParams\n    query_params = QueryParams(url.query)\n    \n    # Separate original params from those to be removed\n    params_to_remove: set[str] = set()\n    params_to_update: dict[str, list[str]] = {}\n    \n    for key, values in updates.items():\n        if values is None or len(values) == 0:\n            params_to_remove.add(key)\n        else:\n            params_to_update[key] = [str(v) for v in values]\n    \n    # Build the new query params preserving original order\n    # First, keep original params that are not being removed\n    new_list: list[tuple[str, str]] = []\n    seen_keys: set[str] = set()\n    \n    for key, value in query_params.multi_items():\n        if key in params_to_remove:\n            continue\n        if key in params_to_update:\n            # Skip this one, will add from updates later\n            continue\n        new_list.append((key, value))\n        seen_keys.add(key)\n    \n    # Then add the updated/removed keys in mapping order\n    for key, values in params_to_update.items():\n        for value in values:\n            new_list.append((key, value))\n    \n    # Rebuild the query string\n    new_query_string = \"&\".join(\n        f\"{key}={value}\" for key, value in new_list\n    )\n    \n    return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, query=new_query_string, fragment=url.fragment)\n",
+  "source_hash": "fe8d6a78ca332035f430bf984d0a29f703af7710dc791e78a161980327065b77",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00165782,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 280,
+    "reasoning_usage_calls": 6,
+    "tokens": 19925,
+    "tokens_in": 18770,
+    "tokens_out": 1155,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "actions": [
+    [
+      "read",
+      false
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 28555,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 9,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 35445,
+    "reserved": 0
+  },
+  "case": "wine",
+  "domain": "ml",
+  "elapsed": 12.822,
+  "peak": 1,
+  "problems": [],
+  "public": false,
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Multiclass linear softmax classifier with gradient descent.\n    \n    Parameters:\n    - X: training features (n_samples, n_features)\n    - y: training labels (n_samples,)\n    - X_test: test features (m_samples, n_features)\n    \n    Returns:\n    - predictions: 1D array of predicted class labels for X_test\n    \"\"\"\n    # Store original inputs to avoid mutation\n    X_orig = X.copy()\n    y_orig = y.copy()\n    X_test_orig = X_test.copy()\n    \n    # Add bias term\n    n_samples, n_features = X.shape\n    X_augmented = np.hstack([np.ones((n_samples, 1)), X])\n    X_test_augmented = np.hstack([np.ones((X_test.shape[0], 1)), X_test])\n    \n    # Initialize weights and biases deterministically\n    n_classes = len(np.unique(y))\n    W = np.zeros((n_classes, n_features + 1))\n    \n    # Normalize labels to 0..n_classes-1 for internal computation\n    label_map = {label: idx for idx, label in enumerate(sorted(set(y)))}\n    y_normalized = np.array([label_map[label] for label in y])\n    \n    # Learning rate and iterations\n    learning_rate = 0.1\n    n_iterations = 5000\n    \n    # Gradient descent\n    for _ in range(n_iterations):\n        # Forward pass\n        logits = X_augmented @ W  # (n_samples, n_classes)\n        \n        # Softmax with numerical stability\n        exp_logits = np.exp(logits - np.max(logits, axis=1, keepdims=True))\n        probs = exp_logits / np.sum(exp_logits, axis=1, keepdims=True)\n        \n        # Compute gradients\n        errors = probs.copy()\n        errors[np.arange(n_samples), y_normalized] -= 1\n        \n        dW = (X_augmented.T @ errors) / n_samples\n        \n        # Update weights\n        W -= learning_rate * dW\n    \n    # Predict on test set\n    test_logits = X_test_augmented @ W\n    exp_logits = np.exp(test_logits - np.max(test_logits, axis=1, keepdims=True))\n    test_probs = exp_logits / np.sum(exp_logits, axis=1, keepdims=True)\n    \n    # Get predicted normalized labels\n    pred_normalized = np.argmax(test_probs, axis=1)\n    \n    # Map back to original labels\n    pred_labels = np.array([list(label_map.keys())[idx] for idx in pred_normalized])\n    \n    return pred_labels\n",
+  "source_hash": "9517b1a231d2b01a949b4277e993b727f933fb0c7f4f39aa468ae60bf74ad2b9",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00249369,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 9,
+    "tokens": 28555,
+    "tokens_in": 26892,
+    "tokens_out": 1663,
+    "truncated_outputs": 0
+  }
+}

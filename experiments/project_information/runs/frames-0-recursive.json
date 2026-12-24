@@ -1,0 +1,97 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode a signed integer using ZigZag then unsigned LEB128.\"\"\"\n    # ZigZag: map signed to unsigned\n    # 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 2 -> 4, ...\n    zigzag = (x << 1) ^ (x >> 63)\n    return _unsigned_leb128(zigzag)\n\ndef decode(b):\n    \"\"\"Decode bytes from unsigned LEB128 back to signed integer.\"\"\"\n    zigzag = 0\n    shift = 0\n    for byte in b:\n        zigzag |= (byte & 0x7f) << shift\n        if (byte & 0x80) == 0:\n            break\n        shift += 7\n    # ZigZag inverse: recover original signed\n    # If zigzag is even, result is zigzag/2\n    # If zigzag is odd, result is -(zigzag+1)/2\n    if zigzag & 1:\n        return -(zigzag + 1) // 2\n    else:\n        return zigzag // 2\n\ndef _unsigned_leb128(n):\n    \"\"\"Encode unsigned integer as LEB128 bytes (low group first).\"\"\"\n    if n < 0:\n        raise ValueError(\"Negative values not supported\")\n    if n == 0:\n        return bytes([0])\n    \n    result = []\n    while True:\n        byte = n & 0x7f\n        n >>= 7\n        if n != 0:\n            byte |= 0x80\n        result.append(byte)\n        if n == 0:\n            break\n    return bytes(result)\n",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs):\n    \"\"\"Concatenate encoded integers to bytes.\"\"\"\n    result = b''\n    for x in xs:\n        result += encode(x)\n    return result\n\ndef parse(b):\n    \"\"\"Decode bytes back to list of integers.\"\"\"\n    result = []\n    i = 0\n    while i < len(b):\n        # Read one varint\n        value = 0\n        shift = 0\n        while True:\n            if i >= len(b):\n                raise ValueError(\"Incomplete trailing varint\")\n            byte = b[i]\n            i += 1\n            value |= (byte & 0x7f) << shift\n            if (byte & 0x80) == 0:\n                break\n            shift += 7\n        result.append(value)\n    return result\n"
+  },
+  "arm": "recursive",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.66768,
+        "subswarm": 0.71535
+      },
+      "seconds": 306,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 39753,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.66283,
+        "subswarm": 0.70566
+      },
+      "seconds": 299,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 36383,
+      "workers": 6
+    },
+    {
+      "kind": "skip",
+      "reason": "ValueError"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.65565,
+        "subswarm": 0.6913
+      },
+      "seconds": 297,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 32324,
+      "workers": 6
+    }
+  ],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [
+    [
+      "main",
+      "ProviderUnavailable",
+      429
+    ]
+  ],
+  "public": false,
+  "seconds": 11.331,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00090907,
+    "cost_estimated": false,
+    "failed_requests": 1,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 10343,
+    "tokens_in": 9595,
+    "tokens_out": 748
+  }
+}

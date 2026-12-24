@@ -1,0 +1,60 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value into seconds or None",
+        "js_body": "const data = JSON.parse(data);\nlet val = data.value;\nif (!val || typeof val !== 'string') return null;\nval = val.trim();\n// Try numeric first\nif (/^\\d+$/.test(val)) {\n    let n = parseInt(val, 10);\n    return n >= 0 ? n : null;\n}\n// Try ISO 8601 date with timezone\ntry {\n    const dt = new Date(val);\n    if (!isNaN(dt.getTime())) {\n        // Check if timezone-aware by looking at offset\n        const off = dt.getTimezoneOffset() * 60000;\n        const local = new Date(dt.getTime() + off);\n        const utc = new Date(local.toUTCString());\n        const diff = Math.abs((local - utc) / 1000);\n        if (diff > 0 && diff < 3600) {\n            return Math.ceil((dt - new Date()) / 1000);\n        }\n    }\n} catch(e) {}\nreturn null;",
+        "name": "parse_retry_after",
+        "tests": "[[\"{\\\"value\\\":\\\"2\\\"}\",2],[{\"value\":\"Mon, 01 Jan 2024 00:00:00 GMT\"},null]]"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 4,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 9.205,
+  "exported": [],
+  "label": "project",
+  "mode": "project",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Windows-specific retry window calculation.\"\"\"\n\nfrom datetime import datetime, timezone\nfrom typing import Iterable, Optional, Tuple\n\n\ndef retry_window(responses: Iterable, now: datetime, cap: int) -> Optional[Tuple[int, int]]:\n    \"\"\"Calculate retry wait window from response headers.\n    \n    For a finite one-pass iterable of httpx.Response return (earliest,latest) \n    valid wait seconds or None if none. Only statuses 429 and 503 qualify.\n    A single Retry-After header (case insensitive) is valid if ASCII unsigned \n    whole seconds or a timezone-aware HTTP date. Strip outer whitespace. \n    Round positive date differences from aware datetime now up and clamp \n    each wait to [0, cap] for nonnegative integer cap. Skip duplicates, \n    malformed and naive values. Do not mutate inputs.\n    \"\"\"\n    seen = set()\n    waits = []\n    \n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            continue\n        \n        retry_after = resp.headers.get('Retry-After')\n        if retry_after is None:\n            continue\n        \n        val = retry_after.strip()\n        if not val:\n            continue\n        \n        # Check for duplicate\n        if val in seen:\n            continue\n        seen.add(val)\n        \n        wait = _parse_retry_after(val, now)\n        if wait is None:\n            continue\n        \n        # Clamp to [0, cap]\n        if cap >= 0:\n            wait = max(0, min(wait, cap))\n        \n        waits.append(wait)\n    \n    if not waits:\n        return None\n    \n    return (min(waits), max(waits))\n\n\ndef _parse_retry_after(val: str, now: datetime) -> Optional[int]:\n    \"\"\"Parse Retry-After header value into seconds or None.\"\"\"\n    # Try numeric first (ASCII unsigned whole seconds)\n    try:\n        n = int(val)\n        if n >= 0:\n            return n\n    except ValueError:\n        pass\n    \n    # Try ISO 8601/HTTP date with timezone\n    try:\n        dt = datetime.strptime(val, '%a, %d %b %Y %H:%M:%S GMT')\n        dt = dt.replace(tzinfo=timezone.utc)\n        \n        if dt.tzinfo is None:\n            return None\n        \n        diff = (dt - now).total_seconds()\n        if diff > 0:\n            return int(diff) + 1  # Round up\n    except (ValueError, TypeError):\n        pass\n    \n    return None\n",
+  "source_hash": "e4bc3c5a22ced654e508c3aabb18d718c8813e3f9d961d4c66f7fba99c456067",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2560,
+    "calls": 4,
+    "cost": 0.00129944,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1150,
+    "reasoning_usage_calls": 4,
+    "tokens": 14481,
+    "tokens_in": 12223,
+    "tokens_out": 2258,
+    "truncated_outputs": 0
+  }
+}

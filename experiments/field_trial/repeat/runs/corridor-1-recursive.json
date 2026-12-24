@@ -1,0 +1,624 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 1,
+    "preview": 11,
+    "read": 15,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "mind-6",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Corridor and mandatory vertices for minimum-cost directed paths.\n\nThis module provides :func:`corridor` and :func:`mandatory` for a directed graph\nwith positive integer edge costs (default weight ``1``).\n\n\"\"\"\nfrom __future__ import annotations\n\nimport networkx as nx\nfrom typing import Iterable, Set, Tuple, Any\n\n\ndef corridor(G: nx.DiGraph, s: Any, t: Any) -> Set[Tuple[Any, Any]]:\n    \"\"\"Return the set of edges that belong to at least one minimum-cost\n    directed s to t path.\n\n    Parameters\n    ----------\n    G : nx.DiGraph\n        Directed graph with positive integer edge costs. Edge cost is stored\n        under the attribute ``cost`` (default 1). Nodes are arbitrary hashables.\n    s, t : hashable\n        Source and target nodes (must be in G).\n\n    Returns\n    -------\n    set of (u, v) edges\n        Edges (u, v) that appear in at least one shortest (minimum-cost)\n        directed path from s to t. If s == t, returns the empty set (no edges\n        on a path of length zero). If t is unreachable from s, returns an empty\n        set.\n\n    Notes\n    -----\n    The algorithm performs two single-source shortest-distance traversals:\n    one from s forward and one from t backward (on the reversed graph).\n    An edge (u, v) belongs to some shortest s-t path iff\n\n        dist_s[u] + cost(u, v) + dist_t[v] == dist_s[t],\n\n    where ``dist_s`` are distances from s and ``dist_t`` are distances to t\n    (i.e., distances from t in the reversed graph).\n\n    The implementation uses NetworkX's :func:`shortest_path_length` with\n    ``method='dijkstra'`` which works for graphs with positive weights.\n    \"\"\"\n    if s == t:\n        # No edges on a zero-length path\n        return set()\n\n    # Ensure nodes exist\n    if s not in G or t not in G:\n        return set()\n\n    # Forward distances from s\n    try:\n        dist_s = nx.single_source_dijkstra_path_length(G, s, weight=\"cost\")\n    except nx.NetworkXNoPath:\n        # t unreachable from s\n        return set()\n\n    # If t not reachable in forward run, return empty\n    if t not in dist_s:\n        return set()\n\n    # Backward distances to t (on reversed graph)\n    # Build reversed graph with same edge costs\n    H = G.reverse()\n    try:\n        dist_t = nx.single_source_shortest_path_length(\n            H, t, weight=\"cost\", method=\"dijkstra\"\n        )\n    except nx.NetworkXNoPath:\n        # s unreachable from t in reversed graph (should not happen if forward reachable)\n        return set()\n\n    # Minimum cost from s to t\n    min_cost = dist_s[t]\n\n    # Collect edges that satisfy the equality\n    edges = set()\n    for u in G.nodes():\n        for v in G.successors(u):\n            # Edge (u, v) must exist in G\n            if G.has_edge(u, v):\n                cost_uv = G[u][v].get(\"cost\", 1)  # default cost 1\n                # Check if edge lies on some shortest path\n                if (dist_s.get(u, float(\"inf\")) + cost_uv + dist_t.get(v, float(\"inf\")) == min_cost):\n                    edges.add((u, v))\n\n    return edges\n\n\ndef mandatory(G: nx.DiGraph, s: Any, t: Any) -> Set[Any]:\n    \"\"\"Return the set of vertices that appear in every minimum-cost\n    directed s to t path.\n\n    Parameters\n    ----------\n    G : nx.DiGraph\n        Directed graph with positive integer edge costs (default ``1``).\n    s, t : hashable\n        Source and target nodes (must be in G).\n\n    Returns\n    -------\n    set of vertices\n        Vertices that belong to all minimum-cost directed paths from s to t.\n        Always includes s and t (if reachable). If s == t, returns {s}.\n        If t is unreachable from s, returns an empty set.\n\n    Notes\n    -----\n    The algorithm first computes the corridor edges (edges that belong to at\n    least one shortest path). Then it builds the subgraph consisting only of\n    those edges and performs a simple reachability test for each internal\n    vertex: a vertex v (different from s and t) is mandatory iff removing v\n    (and all incident edges) makes t unreachable from s in the corridor\n    subgraph. This test runs in O(|V| + |E|) per vertex, leading to O(|V|\n    * (|V|+|E|)) time, which is polynomial.\n\n    \"\"\"\n    if s == t:\n        return {s}\n\n    # Get corridor edges\n    corridor_edges = corridor(G, s, t)\n    if not corridor_edges:\n        # No shortest path exists (unreachable)\n        return set()\n\n    # Build subgraph of corridor edges\n    H = nx.DiGraph()\n    H.add_nodes_from(G.nodes())\n    H.add_edges_from(corridor_edges)\n\n    # Always include endpoints\n    result = {s, t}\n\n    # Test each internal vertex\n    for v in H.nodes():\n        if v == s or v == t:\n            continue\n        # Temporarily remove v\n        # Create a copy without v\n        H_without = nx.DiGraph()\n        H_without.add_nodes_from(H.nodes())\n        H_without.remove_node(v)\n        # Add back only edges not incident to v\n        for u, w in corridor_edges:\n            if u != v and w != v:\n                H_without.add_edge(u, w)\n        # Check if t is reachable from s in H_without\n        try:\n            nx.has_path(H_without, s, t)\n        except nx.NetworkXNoPath:\n            # No path without v -> v is mandatory\n            result.add(v)\n\n    return result",
+  "arm": "recursive",
+  "case": "corridor",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "2a050aed3d6c789614281c40ed18ffac5a08f7f0e7bf31257ba188921e8fbce6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "blocks": 13,
+      "context_bytes": 1601,
+      "kind": "reference",
+      "path": "networkx/algorithms/shortest_paths/weighted.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2785
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2868
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2785,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2868,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "c56fb3bbdadc6536f173e1b0a993404e28fd9d2b4664059dde35f0986a31c2ae",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "9cbca043821a519f01aa3f89abdd160c4a45e74340efea1d6aaf2d8b4ec75021",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "a9ca4716f26ed9915f737818d85fa655413e1e5a01f4352023ec2e5083322e21",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3347
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 3430
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3347,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3430,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "d59750ff0b7d3f018f961bd6045071d8f1f8d9a73bcfb3890ef9a11fbdc21614",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "8cf228ceb3d922d074d260ad29c1ce11600cd8ff63a4332e5d0629627affb954",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "e3f059d7c6d3acb290482d26da14aae7626ee9556bc7b82871387d4b21355e33",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2984
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2984,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "888336c1db12c30eb61213ce1e9b9096641c726852d3eedc70968ccacdcc40f5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2984
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2984,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "45ffa24988d347672193da854db667d443b6bed2811306e4a839fdca9480df6a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "corridor"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "corridor"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "mandatory"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "a627d134481c11eb5c776a2653fd9ca69e2604aa53fdda69c70c68b8e94bd601",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "b6001cbc1d4d47bdfe9454360f0c279a947f0eb0e485bd38076268272b60bc23",
+      "digest": "a627d134481c11eb5c776a2653fd9ca69e2604aa53fdda69c70c68b8e94bd601",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "b6001cbc1d4d47bdfe9454360f0c279a947f0eb0e485bd38076268272b60bc23",
+      "digest": "3f30c72aa37f6839a75fc3903a01400f10c90168eff8a97ebc22e80632abc4ae",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "b6001cbc1d4d47bdfe9454360f0c279a947f0eb0e485bd38076268272b60bc23",
+      "digest": "143620db6d86bd2c1b7f666c0d70d3b971a6af8933f9de7e2d27710a145a16ab",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1,
+        "implement/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "a627d134481c11eb5c776a2653fd9ca69e2604aa53fdda69c70c68b8e94bd601",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 24,
+      "slots": 2,
+      "targets": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1",
+        "mind-2"
+      ],
+      "roles": [
+        "reason",
+        "reason"
+      ],
+      "units": [
+        "corridor",
+        "mandatory"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "corridor"
+    },
+    {
+      "actor": "mind-4",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "reason",
+      "target": "mandatory"
+    },
+    {
+      "actors": [
+        "mind-3",
+        "mind-4"
+      ],
+      "digest": "bf5019358a3da706ef4eaf85b7a95f3a26860325b3dbd50d177079b4a939d3ec",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-4",
+      "base": "a627d134481c11eb5c776a2653fd9ca69e2604aa53fdda69c70c68b8e94bd601",
+      "digest": "bf5019358a3da706ef4eaf85b7a95f3a26860325b3dbd50d177079b4a939d3ec",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "a627d134481c11eb5c776a2653fd9ca69e2604aa53fdda69c70c68b8e94bd601",
+      "digest": "ba348872209295d7f0c4620bde0ba4f7ffd2380cdfcd425e10cf648d661d8ebe",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "base": "a627d134481c11eb5c776a2653fd9ca69e2604aa53fdda69c70c68b8e94bd601",
+      "digest": "b6247c06e95c6da1b10b08108c3b3600d106e04e4d5f72451bb0f4652bc2a606",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/low": -1,
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "bf5019358a3da706ef4eaf85b7a95f3a26860325b3dbd50d177079b4a939d3ec",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 1,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "base": "bf5019358a3da706ef4eaf85b7a95f3a26860325b3dbd50d177079b4a939d3ec",
+      "digest": "c4d571758694cfd99ece3576874d7a596f4e67646028d5d9e6c7b7769bbd0ed9",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "checks": [],
+      "digest": "c4d571758694cfd99ece3576874d7a596f4e67646028d5d9e6c7b7769bbd0ed9",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-6",
+      "base": "c4d571758694cfd99ece3576874d7a596f4e67646028d5d9e6c7b7769bbd0ed9",
+      "digest": "adb04e10937623a19fb820396bba51b9942b7e7055d7fa8f664b0757aaae76c7",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-6",
+      "checks": [],
+      "digest": "adb04e10937623a19fb820396bba51b9942b7e7055d7fa8f664b0757aaae76c7",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "2a050aed3d6c789614281c40ed18ffac5a08f7f0e7bf31257ba188921e8fbce6",
+      "unique": 9
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 71.281,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 7568,
+    "calls": 12,
+    "cost": 0.00244749,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 1793,
+    "tokens": 33467,
+    "tokens_in": 24800,
+    "tokens_out": 8667,
+    "truncated_outputs": 0
+  }
+}

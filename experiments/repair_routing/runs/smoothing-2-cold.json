@@ -1,0 +1,319 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 1,
+    "preview": 5,
+    "read": 5,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import check_array, check_is_finite\nfrom collections import defaultdict\n\ndef encode(keys, y, alpha):\n    \"\"\"\n    Leave-one-out target encoder.\n\n    Parameters\n    ----------\n    keys : list of hashable categories\n        Arbitrary hashable categories (possibly mixed types and None).\n    y : array-like of finite real numbers\n        Target values to encode.\n    alpha : float >= 0\n        Smoothing parameter.\n\n    Returns\n    -------\n    encoded : numpy.ndarray\n        Encoded target values in input order.\n\n    Notes\n    -----\n    For row i, compute (sum_other_in_category + alpha * global_mean_excluding_i) / \n    (count_other_in_category + alpha). On zero denominator, use global_mean_excluding_i.\n    For one row, return [nan]. For empty input, return an empty array.\n    \"\"\"\n    y = check_array(y, ensure_2d=False)\n    check_is_finite(y)\n\n    if len(y) == 0:\n        return np.array([])\n\n    if len(y) == 1:\n        return np.array([np.nan])\n\n    # Group y by keys and compute statistics for each category\n    category_data = defaultdict(list)\n    for key, val in zip(keys, y):\n        category_data[key].append(val)\n\n    # Compute global mean excluding each row\n    global_mean_excluding_i = np.zeros(len(y))\n    for i in range(len(y)):\n        current_key = keys[i]\n        current_val = y[i]\n        sum_other = sum(category_data[current_key][j] for j in range(len(category_data[current_key]))\n                        if j != i)\n        count_other = len(category_data[current_key]) - 1\n        global_mean_excluding_i[i] = sum_other / count_other if count_other > 0 else np.nan\n\n    # Compute sum_other_in_category and count_other_in_category for each row\n    sum_other_in_category = np.zeros(len(y))\n    count_other_in_category = np.zeros(len(y))\n    for i in range(len(y)):\n        current_key = keys[i]\n        sum_other_in_category[i] = sum(category_data[current_key][j] for j in range(len(category_data[current_key]))\n                                      if j != i)\n        count_other_in_category[i] = len(category_data[current_key]) - 1\n\n    # Compute the encoded values\n    encoded = np.zeros(len(y))\n    for i in range(len(y)):\n        if count_other_in_category[i] == 0:\n            encoded[i] = global_mean_excluding_i[i]\n        else:\n            denominator = count_other_in_category[i] + alpha\n            numerator = sum_other_in_category[i] + alpha * global_mean_excluding_i[i]\n            encoded[i] = numerator / denominator\n\n    return encoded",
+  "arm": "cold",
+  "case": "smoothing",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "c9ecda16bdcb48abfc04b127655dfcd400b4af43083e02c524eb66225059a48a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 37272,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 3,
+      "context_bytes": 75,
+      "kind": "reference",
+      "path": "sklearn/preprocessing/_target_encoder.py"
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4159
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4159,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "581be5cb218ed269999a0cc2c27baad51b2ce0878fae93067c0313c6c9655652",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35443,
+      "evidence_weight": 2,
+      "expected_tokens": 1829,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 1829,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "action": "pair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.5
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 4239
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 1149
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4239,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1149,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "bc19c61220dbeca0ad5261d6fe7b5212eff66ebbeb7e7fc1eb080dbba1337400",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "bcf460ad849e12fe61052c87358e85affc11a48a6dac34a57012a5a62abf1a98",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 32826,
+      "evidence_weight": 1,
+      "expected_tokens": 1309,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 2617,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 3,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "c9ecda16bdcb48abfc04b127655dfcd400b4af43083e02c524eb66225059a48a",
+      "unique": 4
+    },
+    {
+      "action": "repair",
+      "kind": "repair-feedback",
+      "scope": "670e148fd5fd33dbfd6b8266cea65106b275bf98c05c95669275946f6b35603c",
+      "tokens": 1829,
+      "won": false
+    },
+    {
+      "action": "pair",
+      "kind": "repair-feedback",
+      "scope": "670e148fd5fd33dbfd6b8266cea65106b275bf98c05c95669275946f6b35603c",
+      "tokens": 2617,
+      "won": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 51.721,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 2660,
+    "calls": 9,
+    "cost": 0.0015766,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 9
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 25815,
+    "tokens_in": 18583,
+    "tokens_out": 7232,
+    "truncated_outputs": 0
+  }
+}

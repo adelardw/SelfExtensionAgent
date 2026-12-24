@@ -1,0 +1,69 @@
+--- a/src/coding/swarm_grounding.py
++++ b/src/coding/swarm_grounding.py
+@@ -158,3 +158,30 @@
+         if i >= limit:
+             break
+         yield plan
++
++
++def focused_reference(path, observation, task):
++    """Prioritize one named interface over boilerplate within the original read budget."""
++    header, sep, body = observation.partition("\n")
++    if not sep or not header.startswith("FILE ") or len(observation) > 160000:
++        return observation
++    wanted = exports(path, body, task, "")
++    if not wanted:
++        return observation
++    lines = body.splitlines()
++    for pos, line in enumerate(lines):
++        match = re.match(r"^(?:(?:async )?def|class) ([A-Za-z]\w*)\s*[(\:]", line)
++        if not match or match[1] not in wanted:
++            continue
++        name = match[1]
++        section = []
++        for current in lines[pos : pos + 22]:
++            if section and current and not current[0].isspace():
++                break
++            section.append(current)
++        return (
++            f"{header} [excerpt from line {pos + 1}, {wanted[name]}.{name}]\n"
++            + "\n".join(section).rstrip()
++            + "\n[use read for remaining lines]"
++        )
++    return observation
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -824,7 +824,9 @@
+             permitted=(orchestration.scheduler.nodes['main'].tools if orchestration else
+                 {t for b in self.turn_schema.model_json_schema().get('oneOf',[])
+                  for t in b.get('properties',{}).get('tool',{}).get('enum',[])})
++            from .swarm_policy import portfolio
+             prepared=await prefetch_sources(ws,query,prefetch_bytes,permitted=permitted,
++                focus_api=bool(swarm_search and search_mode == 'adaptive' and portfolio(self.config, 'general')),
+                 named_only=focus_sources and 'source_prefetch_bytes' not in self.config,
+                 cancelled=lambda:self.control.pause or self.control.is_cancelled('main'))
+             read_context.update(prepared['reads']);read_hashes.update(prepared['hashes'])
+--- a/src/coding/source_prefetch.py
++++ b/src/coding/source_prefetch.py
+@@ -15,7 +15,7 @@
+ TEXT_NAMES={'Makefile','Dockerfile','CMakeLists.txt'}
+ 
+ 
+-async def prefetch_sources(ws,task,max_bytes,*,permitted,existing=(),record=None,named_only=False,cancelled=lambda:False):
++async def prefetch_sources(ws,task,max_bytes,*,permitted,existing=(),record=None,named_only=False,focus_api=False,cancelled=lambda:False):
+     """Read task-named files, or a small complete inventory, within one byte cap.
+ 
+     A tree result is only a sample in large projects. No relevance/completeness
+@@ -50,7 +50,11 @@
+             after=ws.file_digest(path)
+             if not after or before is not None and before!=after:continue
+         except (ValueError,OSError,UnicodeError,TimeoutError):continue
+-        excerpt=source_window({path:str(observation.get('output',''))},max_bytes=min(2200,remaining)).get(path)
++        text=str(observation.get('output',''))
++        if focus_api and path.endswith('.py') and mentioned(path):
++            from .swarm_grounding import focused_reference
++            text=focused_reference(path,text,task)
++        excerpt=source_window({path:text},max_bytes=min(2200,remaining)).get(path)
+         if not excerpt:continue
+         candidate={**result['reads'],path:excerpt}
+         if len(json.dumps(candidate,ensure_ascii=False).encode())>budget:continue

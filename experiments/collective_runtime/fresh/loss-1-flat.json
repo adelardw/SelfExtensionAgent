@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "\"\"\"Smooth penalty (pseudo-Huber loss) function.\n\nProvides the pseudo-Huber loss sqrt(1 + t^2) - 1 for each element t in x.\nStable relative accuracy is ensured for small and large magnitudes.\n\nAttributes\n----------\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\n__all__ = [\"smooth_penalty\"]\n\n\ndef smooth_penalty(x: np.ndarray) -> np.ndarray:\n    \"\"\"Return sqrt(1 + t^2) - 1 for each element t in x.\n\n    Parameters\n    ----------\n    x : array-like\n        Nonempty real vector.\n\n    Returns\n    -------\n    y : ndarray, shape = x.shape\n        y[i] = sqrt(1 + x[i]^2) - 1.\n\n    Notes\n    -----\n    The computation is performed in a numerically stable way for both\n    small and large |t|.\n\n    For small |t|, using the series expansion sqrt(1 + t^2) - 1\n    \u2248 t^2 / (sqrt(1 + t^2) + 1) avoids cancellation error.\n    For large |t|, sqrt(1 + t^2) \u2248 |t| + 1/(2|t|) and the subtraction\n    sqrt(1 + t^2) - 1 \u2248 |t| - 1 + 1/(2|t|) is stable.\n\n    The implementation uses a single branch that works for all\n    magnitudes by computing t2 = t*t and then:\n\n        if t2 <= 1.0:\n            # small t: use series expansion to avoid cancellation\n            # sqrt(1 + t2) - 1 \u2248 t2 / (sqrt(1 + t2) + 1)\n            # we compute sqrt(1 + t2) once\n            sqrt_val = np.sqrt(1.0 + t2)\n            return t2 / (sqrt_val + 1.0)\n        else:\n            # large t: direct sqrt is fine\n            return np.sqrt(1.0 + t2) - 1.0\n\n    However, the branch introduces extra operations; a simpler and\n    equally stable approach is to always compute np.sqrt(1.0 + t2) - 1.0,\n    because modern IEEE-754 sqrt is accurate to within 0.5 ulp and the\n    subtraction does not cause catastrophic cancellation for large t\n    (since sqrt(1+t^2) \u2248 |t| and subtracting 1 leaves |t|-1, which is\n    well-represented). For very small t, sqrt(1+t^2) - 1 \u2248 t^2/2, and\n    direct computation suffers from cancellation when t^2 is much smaller\n    than machine epsilon relative to 1. The series expansion fixes this.\n\n    Therefore we implement the piecewise stable formula.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import smooth_penalty\n    >>> smooth_penalty(np.array([0., 1.]))\n    array([0.        , 0.41421356])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input must be a nonempty real vector.\")\n\n    t2 = x * x\n    # Use a threshold that works well across magnitudes.\n    # t2 <= 1.0 corresponds to |t| <= 1.0.\n    # For |t| <= 1.0 we use the series expansion to avoid cancellation.\n    # For |t| > 1.0 we use the direct formula.\n    # The threshold can be any positive number; 1.0 is natural.\n    # The piecewise computation is fast and accurate.\n    sqrt_val = np.sqrt(1.0 + t2)\n    # For small t, use t2 / (sqrt_val + 1) which equals sqrt_val - 1\n    # up to machine precision and avoids cancellation.\n    # For large t, sqrt_val - 1 is fine.\n    # We compute both and select the more accurate branch.\n    # However, to keep the function simple and fast, we use the branch.\n    # The branch condition t2 <= 1.0 ensures stability for small t.\n    # For t2 <= 1.0:\n    #   y = t2 / (sqrt_val + 1)  (exact up to rounding)\n    # For t2 > 1.0:\n    #   y = sqrt_val - 1\n    # This avoids cancellation in the small-t regime.\n    y = np.where(t2 <= 1.0, t2 / (sqrt_val + 1.0), sqrt_val - 1.0)\n    return y",
+  "arm": "flat",
+  "case": "loss",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e4246173d43e45d21f7e271312b3ab65f53821b3edef273578d211996798ccc0",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 785,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 785,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 785,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "728f89c691194060773d4a1109b234f27359e70dc74e581a89b64ca389de59fe",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "a08c3e45e2c441eecf600a6f3963e872ddfd5f5fc04010c1a9b04b74f9a9c655",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "c0e4bccc749817a446f3265c38d77e1ed548f0d27890960e4f694103b2a9a1b9",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 4,
+      "replaced": false,
+      "selected": "e4246173d43e45d21f7e271312b3ab65f53821b3edef273578d211996798ccc0",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 27.946,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1872,
+    "calls": 5,
+    "cost": 0.00072045,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 86,
+    "tokens": 8463,
+    "tokens_in": 5164,
+    "tokens_out": 3299,
+    "truncated_outputs": 0
+  }
+}

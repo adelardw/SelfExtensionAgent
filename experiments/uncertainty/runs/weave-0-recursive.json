@@ -1,0 +1,259 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": "\"\"\"Module for alternate_signs algorithm.\"\"\"\n\nfrom typing import List\n\n\ndef alternate_signs(x: List[int]) -> int:\n    \"\"\"\n    Returns the longest contiguous length whose adjacent values have opposite strict signs,\n    after optionally deleting at most one element from the input before choosing the segment.\n    \n    A singleton always works. Linear time.\n    \n    Parameters\n    ----------\n    x : list of int\n        Nonempty integer list.\n        \n    Returns\n    -------\n    int\n        The maximum length of a contiguous subsegment where all adjacent pairs have\n        opposite strict signs (i.e., product < 0), after optionally removing at most\n        one element from the original list.\n    \"\"\"\n    n = len(x)\n    if n == 1:\n        return 1\n    \n    # Helper to compute max alternating segment in a given range [l, r]\n    def max_alternating(l: int, r: int) -> int:\n        if l >= r:\n            return r - l + 1\n        \n        # Find first index i in [l, r-1] where sign change fails\n        i = l\n        while i < r and _has_opposite_sign(x[i], x[i+1]):\n            i += 1\n        \n        # Now we have a segment [l, i] that alternates, and either i=r or\n        # x[i] and x[i+1] don't have opposite signs.\n        # We can try:\n        # 1. Don't delete anything: length = i - l + 1\n        # 2. Delete x[i]: then we need x[i-1] and x[i+1] to have opposite signs\n        # 3. Delete x[i+1]: then we need x[i] and x[i+2] to have opposite signs\n        \n        base_len = i - l + 1\n        \n        # Try deleting x[i]\n        if i > l and i + 1 < r and _has_opposite_sign(x[i-1], x[i+1]):\n            # Can extend left and right\n            # Extend left\n            j = i - 1\n            while j > l and _has_opposite_sign(x[j-1], x[j]):\n                j -= 1\n            left_extend = i - j\n            \n            # Extend right\n            k = i + 1\n            while k < r and _has_opposite_sign(x[k], x[k+1]):\n                k += 1\n            right_extend = k - i\n            \n            return base_len - 1 + left_extend + right_extend\n        \n        # Try deleting x[i+1]\n        if i + 1 < r and i + 2 < r and _has_opposite_sign(x[i], x[i+2]):\n            # Extend left\n            j = i\n            while j > l and _has_opposite_sign(x[j-1], x[j]):\n                j -= 1\n            left_extend = i - j + 1\n            \n            # Extend right\n            k = i + 2\n            while k < r and _has_opposite_sign(x[k], x[k+1]):\n                k += 1\n            right_extend = k - (i + 2) + 1\n            \n            return base_len - 1 + left_extend + right_extend\n        \n        return base_len\n    \n    # Try starting at each position\n    best = 1\n    for start in range(n):\n        # Compute max alternating segment starting at 'start'\n        end = start\n        while end < n - 1 and _has_opposite_sign(x[end], x[end+1]):\n            end += 1\n        \n        # Current segment is [start, end] with length end - start + 1\n        # If we can delete one element to extend it further...\n        \n        # Case 1: No deletion needed\n        current_len = end - start + 1\n        best = max(best, current_len)\n        \n        # Case 2: Delete an element within [start, end] to potentially merge with next segment\n        # Or delete an element to connect two segments\n        \n        # Let's think differently: use dynamic programming\n        pass\n    \n    # Better approach: DP\n    # dp[i][0] = max alternating length ending at i without deletion\n    # dp[i][1] = max alternating length ending at i with one deletion used\n    \n    dp_no_del = [1] * n\n    dp_del = [1] * n\n    \n    for i in range(1, n):\n        # Without deletion: if signs alternate, extend; otherwise reset to 1\n        if _has_opposite_sign(x[i-1], x[i]):\n            dp_no_del[i] = dp_no_del[i-1] + 1\n        else:\n            dp_no_del[i] = 1\n        \n        # With deletion:\n        # Option 1: Delete x[i], then we have segment ending at i-1\n        # Option 2: Delete some x[j] where j < i, and we're extending from i-1\n        \n        # If we delete x[i], the length is dp_no_del[i-1] (but we've used our deletion)\n        if i > 0:\n            dp_del[i] = max(dp_del[i], dp_no_del[i-1])\n        \n        # If we delete x[i-1], we need x[i-2] and x[i] to have opposite signs\n        if i >= 2 and _has_opposite_sign(x[i-2], x[i]):\n            dp_del[i] = max(dp_del[i], dp_no_del[i-2] + 1)\n        \n        # If we continue a deleted segment: if x[i-1] and x[i] alternate, \n        # we could have deleted something earlier and now continuing\n        if _has_opposite_sign(x[i-1], x[i]):\n            dp_del[i] = max(dp_del[i], dp_del[i-1] + 1)\n    \n    return max(max(dp_no_del), max(dp_del))\n\n\ndef _has_opposite_sign(a: int, b: int) -> bool:\n    \"\"\"Check if a and b have opposite strict signs (product < 0).\"\"\"\n    return a * b < 0\n",
+  "arm": "recursive",
+  "case": "weave",
+  "domain": "swe",
+  "events": [
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "771f167cdfdff40cdaa9fae8c043f400912a78cd49b3c5906de9bf901304208b",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 29,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 25,
+      "function": "alternate_signs",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "available": true,
+      "kind": "stress-test",
+      "role": "original",
+      "signals": []
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.50667,
+        "reference": 0.78333,
+        "retain": 0.2
+      },
+      "seconds": 303,
+      "selected": "reference",
+      "stage": "stress",
+      "tokens": 37858,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.68333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 303,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 37858,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 537,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "unavailable",
+      "role": "verify"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.468,
+        "expression": 0.666,
+        "retain": 0.18
+      },
+      "seconds": 288,
+      "selected": "expression",
+      "stage": "verify",
+      "tokens": 36266,
+      "workers": 5
+    },
+    {
+      "actor": "mind-2",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 537,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "invalid-source",
+      "role": "verify"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "retain": 0.18
+      },
+      "seconds": 287,
+      "selected": "retain",
+      "stage": "verify",
+      "tokens": 35970,
+      "workers": 4
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "771f167cdfdff40cdaa9fae8c043f400912a78cd49b3c5906de9bf901304208b",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 287,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35970,
+      "workers": 4
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/alternate_signs.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 286,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 35970,
+      "workers": 4
+    }
+  ],
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 21.991,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3392,
+    "calls": 3,
+    "cost": 0.00065041,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 6697,
+    "tokens_in": 3947,
+    "tokens_out": 2750,
+    "truncated_outputs": 1
+  }
+}

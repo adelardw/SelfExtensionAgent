@@ -1,0 +1,102 @@
+{
+  "admitted": 12,
+  "arm": "flat",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 29.575,
+  "sha": "a767103faaa3b68196ce070f2fa6edd0cffe97d7d5d7a0a5683fb042c98f787d",
+  "source": "\"\"\"Jinja2 filter for grouping consecutive items by key.\"\"\"\n\nfrom typing import Any, Callable, Iterable, List, Optional, Tuple, Union\n\nfrom .utils import consume\nimport jinja2.utils\n\n\ndef _group_consecutive(\n    iterable: Iterable[Any],\n    key_func: Callable[[Any], Any],\n    default: Optional[Any] = None,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys.\n    \n    Args:\n        iterable: Input iterable to group.\n        key_func: Function to extract the key from each item.\n        default: Default value to use for missing/None keys.\n    \n    Returns:\n        List of (key, list_of_items) tuples for consecutive groups.\n    \"\"\"\n    result: List[Tuple[Any, List[Any]]] = []\n    current_key: Optional[Any] = None\n    current_group: List[Any] = []\n    \n    for item in iterable:\n        # Get the key, handling missing values\n        key = key_func(item)\n        \n        # Handle missing values with default\n        if key is None and default is not None:\n            key = default\n        \n        # If key changed or we're starting fresh, save previous group\n        if current_key is not None and key != current_key:\n            result.append((current_key, current_group))\n            current_group = []\n        \n        # Add item to current group\n        current_group.append(item)\n        current_key = key\n    \n    # Don't forget the last group\n    if current_group:\n        result.append((current_key, current_group))\n    \n    return result\n\n\ndef runs(\n    attribute: Optional[str] = None,\n    default: Optional[Any] = None,\n    case_sensitive: bool = False,\n) -> Callable[[Iterable[Any]], List[Tuple[Any, List[Any]]]]:\n    \"\"\"Filter to group consecutive items by a key.\n    \n    Groups consecutive items that have equal keys into lists.\n    Works on iterators without mutating inputs.\n    \n    Args:\n        attribute: Attribute path to use as the key (e.g., 'user.name').\n                   If None, each item itself is used as the key.\n        default: Value to replace missing/None keys with.\n        case_sensitive: If False, string keys are compared case-insensitively\n                       using casefold(), but the first original key is retained.\n    \n    Returns:\n        A list of (key, list_of_original_items) tuples.\n    \n    Usage in templates:\n        rows|runs('user.name')\n        rows|runs\n    \"\"\"\n    def _runs(items: Iterable[Any]) -> List[Tuple[Any, List[Any]]]:\n        # Determine the key extraction function\n        if attribute is not None:\n            # Use make_attrgetter from the environment's utils\n            key_func = make_attrgetter(None, attribute)\n            \n            def _get_key(item: Any) -> Any:\n                key = key_func(item)\n                # Handle missing values\n                if key is None and default is not None:\n                    key = default\n                return key\n        else:\n            # Each item itself is the key\n            def _get_key(item: Any) -> Any:\n                return item\n        \n        # Apply case-insensitive comparison if needed\n        if not case_sensitive:\n            def _compare_key(key: Any) -> Any:\n                if isinstance(key, str):\n                    return key.casefold()\n                return key\n            \n            def _get_display_key(item: Any) -> Any:\n                key = _get_key(item)\n                if isinstance(key, str):\n                    return key  # Keep original for display\n                return key\n            \n            # We need to track both the comparison key and display key\n            # Re-implement with explicit tracking\n            result: List[Tuple[Any, List[Any]]] = []\n            current_compare_key: Optional[Any] = None\n            current_display_key: Optional[Any] = None\n            current_group: List[Any] = []\n            \n            for item in items:\n                raw_key = _get_key(item)\n                compare_key = _compare_key(raw_key)\n                \n                if current_compare_key is not None and compare_key != current_compare_key:\n                    result.append((current_display_key, current_group))\n                    current_group = []\n                \n                current_group.append(item)\n                current_compare_key = compare_key\n                current_display_key = raw_key\n            \n            if current_group:\n                result.append((current_display_key, current_group))\n            \n            return result\n        else:\n            # Case-sensitive grouping\n            result: List[Tuple[Any, List[Any]]] = []\n            current_key: Optional[Any] = None\n            current_group: List[Any] = []\n            \n            for item in items:\n                key = _get_key(item)\n                \n                if current_key is not None and key != current_key:\n                    result.append((current_key, current_group))\n                    current_group = []\n                \n                current_group.append(item)\n                current_key = key\n            \n            if current_group:\n                result.append((current_key, current_group))\n            \n            return result\n    \n    return _runs\n\n\ndef install(environment: Any) -> None:\n    \"\"\"Register the runs filter on the given Jinja2 environment.\n    \n    Args:\n        environment: The Jinja2 Environment instance to register on.\n    \"\"\"\n    environment.filters['runs'] = runs\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "4aa885943130c940969e8db330d9a2c518ce9a0efdc7e83e6b7d1ebdc684b65a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2570,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2570,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2570,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "8c9ddc2f01f31a4fc54573fd121a5c55046b356236e85aeaa354ca90504b085e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "52c03f39384e3fc19eaa05d3996f35982b1d515087d248e9b495c452b0ca4fac",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "9d867c3db2c943fc59632ba6d95c9b0ee35d450e7174038bc82921fd348984a7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "4aa885943130c940969e8db330d9a2c518ce9a0efdc7e83e6b7d1ebdc684b65a",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 3072,
+    "calls": 12,
+    "cost": 0.00297183,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 33797,
+    "tokens_in": 30667,
+    "tokens_out": 3130,
+    "truncated_outputs": 0
+  }
+}

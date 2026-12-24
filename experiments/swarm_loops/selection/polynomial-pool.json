@@ -1,0 +1,102 @@
+{
+  "arm": "pool",
+  "case": "polynomial",
+  "checks": 1,
+  "events": [
+    {
+      "actor": "node-1",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "implement",
+      "targets": [
+        "trim",
+        "mul",
+        "power"
+      ],
+      "units": {
+        "mul": "3c08cc3f905de1c8f4c7560fa519790f032f3737f426ab0fcb689b7fce5c9595",
+        "power": "459b2959775f87e655d57fe9247f4675a53ea63f565c82a80a8822c552b65406",
+        "trim": "4c27c9933dc5d4a07bf048922f889f0b04e66799ae4e35d3b4f343d32c3d36b2"
+      }
+    },
+    {
+      "actor": "node-2",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "reason",
+      "targets": [
+        "trim",
+        "mul",
+        "power"
+      ],
+      "units": {
+        "mul": "cd36044ca860c3f13223973a9cf8f828ca902b6af863e0a2227ad7ede51dd4f4",
+        "power": "cae7c306616deaa16827f5171f2b956455c214c47fe668d3e01d9437b465a8ce",
+        "trim": "1245ee5219e9f6e2722f3940d82836c4df54386bea9a3bac0171953254850c7a"
+      }
+    },
+    {
+      "actor": "node-3",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "boundary",
+      "targets": [
+        "trim",
+        "mul",
+        "power"
+      ],
+      "units": {}
+    },
+    {
+      "actor": "node-4",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "independent",
+      "targets": [
+        "trim",
+        "mul",
+        "power"
+      ],
+      "units": {}
+    },
+    {
+      "bindings": {
+        "mul": "3c08cc3f905de1c8f4c7560fa519790f032f3737f426ab0fcb689b7fce5c9595",
+        "power": "459b2959775f87e655d57fe9247f4675a53ea63f565c82a80a8822c552b65406",
+        "trim": "4c27c9933dc5d4a07bf048922f889f0b04e66799ae4e35d3b4f343d32c3d36b2"
+      },
+      "check": "*",
+      "kind": "verify",
+      "ok": true
+    },
+    {
+      "actors": {
+        "mul": "node-1",
+        "power": "node-1",
+        "trim": "node-1"
+      },
+      "bindings": {
+        "mul": "3c08cc3f905de1c8f4c7560fa519790f032f3737f426ab0fcb689b7fce5c9595",
+        "power": "459b2959775f87e655d57fe9247f4675a53ea63f565c82a80a8822c552b65406",
+        "trim": "4c27c9933dc5d4a07bf048922f889f0b04e66799ae4e35d3b4f343d32c3d36b2"
+      },
+      "kind": "return"
+    }
+  ],
+  "invalid": false,
+  "source": "def trim(cs, m):\n    if m <= 1:\n        raise ValueError('m must be > 1')\n    coeffs = list(cs)\n    while len(coeffs) > 0 and coeffs[-1] == 0:\n        coeffs.pop()\n    if len(coeffs) == 0:\n        return ()\n    result = []\n    for c in coeffs:\n        reduced = c % m\n        if reduced == 0:\n            pass\n        result.append(reduced)\n    while len(result) > 0 and result[-1] == 0:\n        result.pop()\n    if len(result) == 0:\n        return ()\n    return tuple(result)\n\ndef mul(a, b, m):\n    poly_a = list(trim(a, m))\n    poly_b = list(trim(b, m))\n    if not poly_a or not poly_b:\n        return ()\n    deg_a = len(poly_a) - 1\n    deg_b = len(poly_b) - 1\n    total_deg = deg_a + deg_b\n    result = [0] * (total_deg + 1)\n    for i in range(len(poly_a)):\n        for j in range(len(poly_b)):\n            result[i + j] = (result[i + j] + poly_a[i] * poly_b[j]) % m\n    while len(result) > 0 and result[-1] == 0:\n        result.pop()\n    if len(result) == 0:\n        return ()\n    return tuple(result)\n\ndef power(a, n, m):\n    if n < 0:\n        raise ValueError('n must be nonnegative')\n    base = list(trim(a, m))\n    if n == 0:\n        return (1,)\n    result = [1]\n    base_trimmed = list(base)\n    while n > 0:\n        if n % 2 == 1:\n            result = mul(result, base_trimmed, m)\n        base_trimmed = mul(base_trimmed, base_trimmed, m)\n        n //= 2\n    if not result:\n        return ()\n    return tuple(result)\n",
+  "used": [
+    "polynomial-implement",
+    "polynomial-reason",
+    "polynomial-boundary",
+    "polynomial-independent"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "bb75ee92172e466a6e434c846f8216495ee85531f52b894c98bf46b05604f151",
+  "source": "def fields(line):\n    result = []\n    current = []\n    i = 0\n    n = len(line)\n    while i < n:\n        c = line[i]\n        if c == '\\\\':\n            if i + 1 >= n:\n                raise ValueError('dangling escape')\n            next_c = line[i + 1]\n            if next_c == '|':\n                current.append('|')\n                i += 2\n                continue\n            elif next_c == '\\\\':\n                current.append('\\\\')\n                i += 2\n                continue\n            else:\n                raise ValueError('unknown escape')\n        elif c == '|':\n            result.append(''.join(current))\n            current = []\n            i += 1\n            continue\n        else:\n            current.append(c)\n            i += 1\n    result.append(''.join(current))\n    return result\n\ndef pack(parts):\n    if not hasattr(parts, '__iter__') or (not isinstance(parts, str) and not hasattr(parts, '__next__')):\n        # Check if it's a generator or iterator\n        try:\n            iter(parts)\n        except TypeError:\n            pass\n        else:\n            # It is iterable but we need to check if it's empty\n            # We can't easily check emptiness of an iterator without consuming it\n            # So we assume the caller provides a proper one-shot iterable\n            pass\n    \n    # Convert to list to check for emptiness\n    parts_list = list(parts)\n    if not parts_list:\n        raise ValueError('empty iterable')\n    \n    result = []\n    for part in parts_list:\n        result.append(part)\n        # Escape pipe and backslash in this part\n        escaped_part = ''\n        for c in part:\n            if c == '|':\n                escaped_part += '\\\\|'\n            elif c == '\\\\':\n                escaped_part += '\\\\\\\\'\n            else:\n                escaped_part += c\n        result.append(escaped_part)\n    \n    return '|'.join(result[:-1]) + ('' if len(result) == 1 else '|')\n\ndef select(lines, i):\n    try:\n        lines_iter = iter(lines)\n    except TypeError:\n        raise ValueError('lines must be iterable')\n    \n    rows = []\n    for line in lines_iter:\n        fields_list = fields(line)\n        if i < 0 or i >= len(fields_list):\n            raise ValueError('missing field')\n        rows.append(fields_list[i])\n    \n    return pack(iter(rows))\n",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010675,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1011
+  }
+}

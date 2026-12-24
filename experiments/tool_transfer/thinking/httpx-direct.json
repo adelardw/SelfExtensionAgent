@@ -1,0 +1,71 @@
+{
+  "actions": [
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden name getattr"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError invalid syntax (<unknown>, line 72)"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError invalid syntax (<unknown>, line 69)"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "SyntaxError invalid syntax (<unknown>, line 69)"
+    }
+  ],
+  "admissions": 8,
+  "author_tools": {},
+  "case": "httpx",
+  "elapsed": 18.32,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Backoff utilities for HTTP retries.\"\"\"\n\nfrom datetime import datetime, timezone\nfrom typing import Optional\nimport math\n\n\ndef retry_delay(response: object, now: datetime, cap: int) -> Optional[int]:\n    \"\"\"Calculate retry delay from Retry-After header.\n    \n    Args:\n        response: An httpx.Response object.\n        now: A timezone-aware datetime representing current time.\n        cap: Maximum delay in seconds (non-negative integer).\n    \n    Returns:\n        Delay in seconds rounded up to next whole second, clamped to [0, cap],\n        or None if status is not 429/503, Retry-After is missing/malformed,\n        or value is timezone-naive.\n    \"\"\"\n    # Check status code - only 429 and 503 trigger retry logic\n    status = response.status_code\n    if status not in (429, 503):\n        return None\n    \n    # Get headers\n    headers = response.headers\n    \n    retry_after_str = headers.get('Retry-After', '').strip()\n    if not retry_after_str:\n        return None\n    \n    # Try parsing as integer seconds first\n    try:\n        wait = int(retry_after_str)\n        if wait < 0:\n            return None\n        # Round up to next whole second (already integer, so just ensure positive)\n        if wait > 0:\n            wait = math.ceil(wait)\n        # Clamp to [0, cap]\n        if cap is not None and wait > cap:\n            wait = cap\n        return wait\n    except (ValueError, TypeError):\n        pass\n    \n    # Try parsing as HTTP date\n    try:\n        from email.utils import parsedate_to_datetime\n        parsed_dt = parsedate_to_datetime(retry_after_str)\n        if parsed_dt is None:\n            return None\n        # Ensure timezone-aware\n        if parsed_dt.tzinfo is None:\n            return None\n        # Calculate difference from now\n        delta = parsed_dt - now\n        total_seconds = delta.total_seconds()\n        if total_seconds < 0:\n            return None\n        # Round up to next whole second\n        wait = math.ceil(total_seconds)\n        # Clamp to [0, cap]\n        if cap is not None and wait > cap:\n            wait = cap\n        return wait\n    except Exception:\n        return Nonern None\n    \n    status = response.status_code\n    if status not in (429, 503):\n        return None\n    \n    # Get Retry-After header\n    headers = getattr(response, 'headers', {})\n    retry_after = None\n    \n    if isinstance(headers, dict):\n        retry_after = headers.get('Retry-After')\n    elif hasattr(headers, 'get'):\n        retry_after = headers.get('Retry-After')\n    \n    if retry_after is None:\n        return None\n    \n    # Strip whitespace\n    retry_after = retry_after.strip()\n    \n    if not retry_after:\n        return None\n    \n    # Try parsing as seconds first (ASCII unsigned whole seconds)\n    # Allow surrounding whitespace which we already stripped\n    try:\n        # Check if it's a valid ASCII unsigned whole number\n        if re.match(r'^[0-9]+$', retry_after):\n            seconds = int(retry_after)\n            if seconds < 0:\n                return None\n            # Already a whole number, no rounding needed\n            wait = seconds\n        else:\n            raise ValueError(\"Not a valid integer\")\n    except ValueError:\n        # Try parsing as HTTP date\n        parsed_date = _parse_http_date(retry_after)\n        if parsed_date is None:\n            return None\n        \n        # Calculate difference\n        delta = parsed_date - now\n        \n        # If past, return 0\n        if delta.total_seconds() <= 0:\n            return 0\n        \n        # Round up to next whole second\n        total_seconds = delta.total_seconds()\n        wait = int(total_seconds) + 1\n    \n    # Clamp to [0, cap]\n    if wait < 0:\n        wait = 0\n    if cap is not None and wait > cap:\n        wait = cap\n    \n    return wait\n",
+  "source_hash": "34746d09d08f12c153b4e94b5af6e153e102cc926c142e3e8f2c9a003590958a",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00283782,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2098,
+    "reasoning_usage_calls": 8,
+    "tokens": 30659,
+    "tokens_in": 24864,
+    "tokens_out": 5795,
+    "truncated_outputs": 0
+  }
+}

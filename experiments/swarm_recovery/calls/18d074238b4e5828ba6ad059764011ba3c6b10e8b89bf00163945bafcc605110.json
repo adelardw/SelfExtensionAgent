@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    from collections import defaultdict\n    grouped = defaultdict(lambda: [0, 0])\n    for score, label in rows:\n        if label == 1:\n            grouped[score][0] += 1\n        else:\n            grouped[score][1] += 1\n    result = []\n    for score in sorted(grouped.keys()):\n        pos, neg = grouped[score]\n        result.append((score, pos, neg))\n    return result\n\ndef total(rows):\n    if not rows:\n        return None\n    unique_scores = set()\n    unique_labels = set()\n    for _, label in rows:\n        if label not in (0, 1):\n            return None\n        unique_labels.add(label)\n        unique_scores.add(label)\n    if len(unique_labels) < 2:\n        return None\n    \n    # Group by score to handle ties efficiently\n    score_groups = defaultdict(list)\n    for score, label in rows:\n        score_groups[score].append(label)\n    \n    # Sort scores\n    sorted_scores = sorted(score_groups.keys())\n    \n    # Calculate AUC using the trapezoidal rule on the ROC curve\n    # For each unique score, calculate the TPR and FPR\n    tpr_values = []\n    fpr_values = []\n    \n    total_positives = sum(1 for s, l in rows if l == 1)\n    total_negatives = sum(1 for s, l in rows if l == 0)\n    \n    cumulative_positives = 0\n    cumulative_negatives = 0\n    \n    for score in sorted_scores:\n        labels_at_score = score_groups[score]\n        positives_at_score = sum(labels_at_score)\n        negatives_at_score = len(labels_at_score) - positives_at_score\n        \n        cumulative_positives += positives_at_score\n        cumulative_negatives += negatives_at_score\n        \n        tpr = cumulative_positives / total_positives if total_positives > 0 else 0\n        fpr = cumulative_negatives / total_negatives if total_negatives > 0 else 0\n        \n        tpr_values.append(tpr)\n        fpr_values.append(fpr)\n    \n    # Add starting point (0,0)\n    tpr_values.insert(0, 0.0)\n    fpr_values.insert(0, 0.0)\n    \n    # Calculate area under the curve using trapezoidal rule\n    auc = 0.0\n    for i in range(1, len(tpr_values)):\n        x0, y0 = fpr_values[i-1], tpr_values[i-1]\n        x1, y1 = fpr_values[i], tpr_values[i]\n        auc += (x1 - x0) * (y0 + y1) / 2\n    \n    return auc",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00012864,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1417
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\nclass Predictor:\n    def __init__(self):\n        self.coef = None\n        self.intercept = None\n        self.feature_map = {}\n        self.poly_order = 2\n\n    def fit(self, X, y):\n        X = X.copy()\n        X = np.hstack([X, np.ones((X.shape[0], 1))])\n        X = np.hstack([X, X[:, 0:1].copy()])  # Redundant copy\n\n        # Feature expansion\n        X_poly = np.column_stack([\n            X[:, i] ** (i + 1) for i in range(X.shape[1])\n        ])\n        X_poly = np.hstack([X, X_poly])\n\n        # Ridge regression with L2 penalty\n        self.coef = np.linalg.lstsq(X_poly, y, rcond=None)[0]\n        self.intercept = self.coef[-1]\n        self.coef = self.coef[:-1]\n\n    def predict(self, X_test):\n        X_test = X_test.copy()\n        X_test = np.hstack([X_test, np.ones((X_test.shape[0], 1))])\n        X_test = np.hstack([X_test, X_test[:, 0:1].copy()])\n\n        # Apply feature expansion\n        X_test_poly = np.column_stack([\n            X_test[:, i] ** (i + 1) for i in range(X_test.shape[1])\n        ])\n        X_test_poly = np.hstack([X_test, X_test_poly])\n\n        return self.intercept + np.dot(X_test_poly, self.coef)\n\n# Example usage (not part of the solution):\n# predictor = Predictor()\n# predictor.fit(X_train, y_train)\n# predictions = predictor.predict(X_test)",
+  "usage": {
+    "calls": 1,
+    "cost": 8.39e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 839
+  }
+}

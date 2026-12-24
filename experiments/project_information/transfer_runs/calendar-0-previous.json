@@ -1,0 +1,655 @@
+{
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "cycle.py": "def split(n):\n    \"\"\"Return (day, minute) for any signed integer n.\n    day in 0..1439, minute in 0..59.\n    \"\"\"\n    # Normalize to positive range [0, 28799] where 28799 = 1440*19 + 1439\n    # Actually we want: n = day * 60 + minute, with day in 0..1439 and minute in 0..59\n    # So n can be from -1440*60-59 to 1439*60+59 = -86459 to 86399\n    # But the problem says \"any signed integer\", so we need to handle arbitrary values.\n    # The standard approach is to use modulo arithmetic.\n    \n    # We want: n = day * 60 + minute\n    # With day in [0, 1439] and minute in [0, 59]\n    # This means n mod 60 gives us minute, and then we compute day accordingly.\n    \n    # For negative numbers, Python's % operator returns a result with the same sign as the divisor\n    # So -1 % 60 = 59, which is what we want.\n    \n    minute = n % 60\n    # Now we need to find day such that day * 60 + minute = n (mod something large enough)\n    # Actually, we want exact equality, not just modulo.\n    # Let's think differently:\n    # n = day * 60 + minute\n    # => day = (n - minute) / 60\n    # Since minute = n % 60, we have n - minute divisible by 60.\n    \n    day = (n - minute) // 60\n    \n    # But this doesn't guarantee day is in [0, 1439].\n    # We need to adjust day to be in the correct range.\n    # The range of valid n values would be [0*60+0, 1439*60+59] = [0, 86399]\n    # But the problem says \"any signed integer\", so we need to handle values outside this range.\n    \n    # Re-reading the problem: \"split(n) returning the tuple (day,minute) for any signed integer minute offset\"\n    # I think the interpretation is that n represents a time offset in minutes from some reference,\n    # and we want to convert it to (day, minute) where day wraps around 1440 days.\n    \n    # So if n = 1440, that's 1440 minutes = 24 hours = 1 day, 0 minutes -> (1, 0)? \n    # Wait, let me check the test case: local(1440, 1) == (1, 1)\n    # local(n, offset) = split(n + offset)\n    # So split(1440 + 1) = split(1441) = (1, 1)\n    # That means 1441 minutes = 1 day and 1 minute.\n    # 1440 minutes = 24 hours = 1 day, so 1441 minutes = 1 day and 1 minute. Correct!\n    \n    # So the formula is: day = n // 60, minute = n % 60\n    # But we need day in [0, 1439], so we take day % 1440.\n    \n    day = (n // 60) % 1440\n    minute = n % 60\n    \n    return (day, minute)\n\ndef join(day, minute):\n    \"\"\"Return the original n from (day, minute).\"\"\"\n    return day * 60 + minute\n",
+    "offsets.py": "from cycle import split, join\n\ndef local(n, offset):\n    \"\"\"Return split(n + offset).\"\"\"\n    return split(n + offset)\n\ndef utc(pair, offset):\n    \"\"\"Reverse local: given (day, minute), return day - offset minutes.\"\"\"\n    day, minute = pair\n    n = day * 60 + minute\n    return split(n - offset)\n\ndef back(n, offset):\n    \"\"\"Compose local then utc: should return n unchanged.\"\"\"\n    # local(n, offset) = split(n + offset)\n    # utc(split(n + offset), offset) = split((n + offset) - offset) = split(n)\n    # But we want back(n, offset) == n, not split(n)\n    # Let me re-read the problem...\n    # \"back(x,y) == x for all integers\"\n    # So back should be the inverse of local in some sense.\n    # If local(n, offset) = split(n + offset), then to get back from a result,\n    # we need to reverse the operation.\n    # But split returns (day, minute), and we can't directly invert it to get n.\n    # Unless... back is meant to work differently.\n    # \n    # Let me think about this more carefully.\n    # The problem says: \"back(n,offset) composing local then utc\"\n    # And \"back(x,y) == x for all integers\"\n    # \n    # If we have a value x and an offset y, and we do:\n    #   local(x, y) -> gives us some (day, minute)\n    #   utc(day, minute, y) -> should give us back x\n    # \n    # So back(x, y) = utc(local(x, y)[0], local(x, y)[1], y)\n    # But that would be utc(split(x+y), y) = split((x+y)*60 + minute - y) which doesn't simplify nicely.\n    # \n    # Wait, I think I'm misunderstanding. Let me re-read.\n    # \"utc(pair,offset) reversing local\"\n    # This suggests utc is the inverse of local.\n    # If local(n, offset) = split(n + offset), then utc should take the result and subtract offset.\n    # But utc takes a pair (day, minute) and an offset.\n    # \n    # Actually, I think the issue is that split and join are inverses:\n    #   join(split(n)) = n\n    #   split(join(d, m)) = (d, m)\n    # \n    # For local and utc to be inverses with an offset:\n    #   local(n, offset) = split(n + offset)\n    #   utc(result, offset) should give us n\n    # \n    # If utc takes (day, minute) and offset, it could compute:\n    #   n = join(day, minute) - offset\n    #   return n\n    # \n    # Let's check: utc(local(n, offset), offset) = utc(split(n+offset), offset)\n    #   = join(split(n+offset)[0], split(n+offset)[1]) - offset\n    #   = (n+offset) - offset = n\n    # \n    # That works! So utc(pair, offset) = join(pair[0], pair[1]) - offset\n    # \n    # Now for back(n, offset):\n    #   back(n, offset) = utc(local(n, offset), offset)\n    #                   = utc(split(n+offset), offset)\n    #                   = join(split(n+offset)[0], split(n+offset)[1]) - offset\n    #                   = (n+offset) - offset = n\n    # \n    # Perfect! So back(n, offset) = n for all n, offset.\n    \n    day, minute = split(n + offset)\n    return join(day, minute) - offset\n"
+  },
+  "arm": "previous",
+  "case": "calendar",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "4c2f0d6bca98d310c0ee9e2295bd8f2eb5359c12d87c67aca784868916000870",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 39727,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "action": "components",
+      "category": "logic",
+      "cold": "components",
+      "general_support": {
+        "components": 0,
+        "whole": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "components": 0.65,
+        "whole": 0.44
+      },
+      "support": {
+        "components": 0,
+        "whole": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 984
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 967
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 984,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 967,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "2ec2827a6c61c40e252a4d3ba06cd3e7ff2829cc00c2e16a5e605265e7ae93e9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e7b59fea579a816ad86ced12749b7933a23f65b6f5fa419403619529ea4fb860",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "00593de04e2d25c7871e88761719999c10a18a2ad25477c6a54b8ce2c374211d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 38591,
+      "evidence_weight": 1,
+      "expected_tokens": 1000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 1136,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 984
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 984,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "2a63a9f4568cbbc84429f5803d206b11f27f8d19c1d371962afa39edcfa8f8b9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 37039,
+      "evidence_weight": 1,
+      "expected_tokens": 1552,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1552,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.64,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "rebuild",
+      "signal": "logic"
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "draft",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 1077
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 1077,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "rebuild",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "acc544e554f1a5f90cd1d3795408d2c3fc31eee42a461aeb514c50c9eb0b2086",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        []
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "join",
+        "split"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "join",
+        "split"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "join",
+        "split"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "join"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "split"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "4b940bb47346f704ff87baad311ec917587316299bd6abde19ab40075d48f895",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "68525a2fd799da01c11f0e239a9cfedb89c315c6762c2082ae13b7277ed90fcc",
+      "digest": "4b940bb47346f704ff87baad311ec917587316299bd6abde19ab40075d48f895",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "68525a2fd799da01c11f0e239a9cfedb89c315c6762c2082ae13b7277ed90fcc",
+      "digest": "7929ccf9ee3d29eb6c463b05e931bf1891899dfc180c3cc893b058097c812712",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "68525a2fd799da01c11f0e239a9cfedb89c315c6762c2082ae13b7277ed90fcc",
+      "digest": "810c942cb9aacdcd116fbc1dbe7e006148ad754a8dfe55820f93db4d32d9f13f",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -2
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "4b940bb47346f704ff87baad311ec917587316299bd6abde19ab40075d48f895",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 15,
+      "slots": 1,
+      "targets": [
+        "join"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "join"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "join"
+    },
+    {
+      "actors": [
+        "mind-3"
+      ],
+      "digest": "a4bc4f78320a7b8fe2d05a2c0970a6f8a77112d0441097a5d52f3e6cb4babf17",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-3",
+      "base": "4b940bb47346f704ff87baad311ec917587316299bd6abde19ab40075d48f895",
+      "digest": "a4bc4f78320a7b8fe2d05a2c0970a6f8a77112d0441097a5d52f3e6cb4babf17",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [],
+      "digest": "a4bc4f78320a7b8fe2d05a2c0970a6f8a77112d0441097a5d52f3e6cb4babf17",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-4",
+      "base": "a4bc4f78320a7b8fe2d05a2c0970a6f8a77112d0441097a5d52f3e6cb4babf17",
+      "digest": "4eb078651b1f3a0d405d047249569cb7f4ed2a1fadc5fbf51bdd2e0a2a87fdb5",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "4eb078651b1f3a0d405d047249569cb7f4ed2a1fadc5fbf51bdd2e0a2a87fdb5",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "4c2f0d6bca98d310c0ee9e2295bd8f2eb5359c12d87c67aca784868916000870",
+      "unique": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 289,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35247,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 285,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 32292,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 273,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 25268,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 267,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 20350,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 267,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 20350,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 266,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 17068,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 265,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 11962,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 263,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 8115,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 262,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 3052,
+      "workers": 0
+    }
+  ],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 45.737,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00366911,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 39615,
+    "tokens_in": 32069,
+    "tokens_out": 7546
+  }
+}

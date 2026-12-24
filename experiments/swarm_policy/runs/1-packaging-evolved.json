@@ -1,0 +1,92 @@
+{
+  "admitted": 5,
+  "arm": "evolved",
+  "case": "packaging",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 18.81,
+  "sha": "ec306fd3f13094d4447f63df0a4184604534be46335e0e219650b5cd6699668b",
+  "source": "\"\"\"Channel selection utilities for packaging versions.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Iterable, Optional\n\nfrom packaging.specifiers import SpecifierSet\nfrom packaging.version import InvalidVersion, Version\n\n\ndef choose(\n    tags: Iterable[str],\n    spec: str,\n    *,\n    allow_pre: bool = False,\n) -> Optional[str]:\n    \"\"\"Choose the highest satisfying version from an iterable of version strings.\n\n    :param tags: An iterable of version strings to consider.\n    :param spec: A valid packaging specifier string (e.g., \">=1.0,<2.0\").\n    :param allow_pre: If False, exclude prerelease and dev releases even when\n        the spec mentions one. If True, include them.\n    :return: The original spelling of the highest satisfying version, or None\n        if no version satisfies the spec. Retains the first spelling on ties.\n    \"\"\"\n    try:\n        sset = SpecifierSet(spec)\n    except InvalidVersion as e:\n        raise InvalidVersion(f\"Invalid specifier: {spec!r}\") from e\n\n    def _is_prerelease_or_dev(version: Version) -> bool:\n        return version.is_prerelease or version.is_devrelease\n\n    def _should_include(version: Version) -> bool:\n        if not allow_pre and _is_prerelease_or_dev(version):\n            return False\n        return True\n\n    def _satisfies(version: Version) -> bool:\n        return sset.contains(version)\n\n    tag_list = list(tags)\n    candidates: list[tuple[Version, str]] = []\n    for tag in tag_list:\n        try:\n            v = Version(tag)\n        except InvalidVersion:\n            continue\n        if not _should_include(v):\n            continue\n        if not _satisfies(v):\n            continue\n        candidates.append((v, tag))\n\n    if not candidates:\n        return None\n\n    candidates.sort()\n    return candidates[-1][1]",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "0ed0a2a7c1ce838e540cad9f1bd5cd59dd1cbecaebf5e7e2b261008010af3310",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "context_bytes": 1126,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4899,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ec306fd3f13094d4447f63df0a4184604534be46335e0e219650b5cd6699668b",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "verify",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "ec306fd3f13094d4447f63df0a4184604534be46335e0e219650b5cd6699668b",
+      "unique": 2
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00141309,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 15586,
+    "tokens_in": 13379,
+    "tokens_out": 2207,
+    "truncated_outputs": 0
+  }
+}

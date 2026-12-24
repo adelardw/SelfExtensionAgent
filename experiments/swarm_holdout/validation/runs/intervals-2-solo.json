@@ -1,0 +1,48 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 2,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom typing import List, Tuple\n\n\ndef compress(x: List[int]) -> List[Tuple[int, int]]:\n    \"\"\"Compress a list of integers into inclusive (start, end) tuples.\n\n    Args:\n        x: A list of integers, possibly unsorted.\n\n    Returns:\n        A sorted list of disjoint inclusive (start, end) tuples.\n\n    Raises:\n        ValueError: If start > end in any interval.\n    \"\"\"\n    if not x:\n        return []\n\n    x_sorted = sorted(x)\n    intervals = []\n    start = x_sorted[0]\n\n    for num in x_sorted[1:]:\n        if num == start + 1:\n            continue  # Merge with previous interval\n        else:\n            intervals.append((start, start))  # Add the current value as a single-point interval\n            start = num\n\n    intervals.append((start, start))  # Add the last value as a single-point interval\n    return intervals\n\n\ndef merge(left: List[Tuple[int, int]], right: List[Tuple[int, int]]) -> List[Tuple[int, int]]:\n    \"\"\"Merge two lists of inclusive intervals into a canonical representation.\n\n    Args:\n        left: First list of intervals.\n        right: Second list of intervals.\n\n    Returns:\n        A canonical list of merged intervals.\n\n    Raises:\n        ValueError: If start > end in any interval.\n    \"\"\"\n    if not left and not right:\n        return []\n    if not left:\n        return right\n    if not right:\n        return left\n\n    # Validate intervals\n    for interval in left + right:\n        if interval[0] > interval[1]:\n            raise ValueError(f\"Invalid interval: {interval}\")\n\n    # Merge intervals\n    merged = []\n    left_ptr = right_ptr = 0\n    left_len, right_len = len(left), len(right)\n\n    while left_ptr < left_len or right_ptr < right_len:\n        current_start = None\n        current_end = None\n\n        # Determine the next interval to process\n        if left_ptr < left_len and (right_ptr >= right_len or left[left_ptr][1] < right[right_ptr][0]):\n            current_start, current_end = left[left_ptr]\n            left_ptr += 1\n        elif right_ptr < right_len and (left_ptr >= left_len or right[right_ptr][1] < left[left_ptr][0]):\n            current_start, current_end = right[right_ptr]\n            right_ptr += 1\n        else:\n            # Overlapping or adjacent intervals\n            if left_ptr < left_len and right_ptr < right_len:\n                start = min(left[left_ptr][0], right[right_ptr][0])\n                end = max(left[left_ptr][1], right[right_ptr][1])\n                current_start, current_end = start, end\n                left_ptr += 1\n                right_ptr += 1\n            else:\n                raise ValueError(\"Invalid interval merging logic\")\n\n        # Merge with previous interval if applicable\n        if merged and merged[-1][1] + 1 >= current_start:\n            merged[-1] = (merged[-1][0], max(merged[-1][1], current_end))\n        else:\n            merged.append((current_start, current_end))\n\n    return merged",
+  "arm": "solo",
+  "case": "intervals",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 26.914,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 1536,
+    "calls": 3,
+    "cost": 0.00141996,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 3
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 15582,
+    "tokens_in": 9420,
+    "tokens_out": 6162,
+    "truncated_outputs": 1
+  }
+}

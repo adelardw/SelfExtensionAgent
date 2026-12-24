@@ -1,0 +1,109 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 6484,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 57516,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00047859
+  },
+  "candidates": {
+    "58904be03834df5babc9e86cd43d4dd3601cc9a6074a2e3c43c7a285a01d798a": "\"\"\"Grouped leakage-free target encoding for 1D integer labels.\n\nThis module provides a simple encoding function that computes target\nencoding without leakage by excluding all rows of the same group\nwhen computing the mean for a given row.\n\nAttributes\n----------\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Union\n\n\ndef encode(x: np.ndarray, y: np.ndarray, group: np.ndarray, alpha: float) -> np.ndarray:\n    \"\"\"Encode 1D integer labels without leakage by excluding all rows of the same group.\n\n    Parameters\n    ----------\n    x : ndarray of int, shape (n_,)\n        Feature labels (integer).\n    y : ndarray of float, shape (n_,)\n        Target values (finite floating point).\n    group : ndarray of int, shape (n_,)\n        Group labels (integer). Must have same length as x and y.\n    alpha : float, non-negative\n        Smoothing parameter.\n\n    Returns\n    -------\n    ndarray of float, shape (n_,)\n        Encoded values in original order.\n\n    Raises\n    ------\n    ValueError\n        If fewer than two groups are present or if alpha is negative.\n    \"\"\"\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    # Check number of unique groups\n    unique_groups = np.unique(group)\n    if len(unique_groups) < 2:\n        raise ValueError(\"fewer than two groups\")\n\n    n = len(x)\n    # Pre-allocate result array\n    out = np.empty(n, dtype=np.float64)\n\n    # For each index i, we need the mean of y among all rows whose group\n    # is NOT equal to group[i].\n    # Efficiently compute per-group means excluding the group of each row.\n    # We'll compute total sum and count per group, then for each group g,\n    # the excluded mean m_g = total_sum_excluding_g / total_count_excluding_g.\n    # Then for a row i with feature value x[i] and group g = group[i],\n    # we need the sum and count of y among rows with group != g and feature == x[i].\n\n    # First compute per-group total sum and count of y\n    group_sum = np.zeros(len(unique_groups), dtype=np.float64)\n    group_count = np.zeros(len(unique_groups), dtype=np.int64)\n    # Map group label to index in unique_groups\n    group_to_idx = {g: idx for idx, g in enumerate(unique_groups)}\n\n    for idx in range(n):\n        g_idx = group_to_idx[group[idx]]\n        group_sum[g_idx] += y[idx]\n        group_count[g_idx] += 1\n\n    # Compute overall mean excluding each group? Actually m for row i is\n    # the mean of y among all rows whose group != group[i].\n    # We can compute total sum and total count, then for each group g,\n    # sum_excluding_g = total_sum - group_sum[g], count_excluding_g = total_count - group_count[g].\n    total_sum = group_sum.sum()\n    total_count = group_count.sum()\n\n    # Precompute m_g for each group g: mean of y among rows with group != g\n    # m_g = (total_sum - group_sum[g]) / (total_count - group_count[g]) if total_count - group_count[g] > 0 else 0?\n    # But spec: \"Let m be the remaining target mean\" among rows of its group? Actually:\n    # \"For row i discard EVERY row of its group, including i. Let m be the remaining target mean\"\n    # So m is the mean of y among all rows whose group != group[i].\n    # We'll compute m_g for each group g.\n    m = np.zeros(len(unique_groups), dtype=np.float64)\n    for g_idx in range(len(unique_groups)):\n        excl_count = total_count - group_count[g_idx]\n        if excl_count == 0:\n            m[g_idx] = 0.0  # no remaining rows, mean undefined; but formula will use m in denominator? Actually m is used in smoothing for feature x[i]'s group.\n        else:\n            m[g_idx] = (total_sum - group_sum[g_idx]) / excl_count\n\n    # Now for each row i:\n    # Let g = group[i], let fg = x[i] (feature label).\n    # Among remaining rows (group != g), consider only those with feature == fg.\n    # Let S be sum of y among those rows, n be count.\n    # Return (S + alpha * m_g) / (n + alpha), or m_g if n == 0 (i.e., denominator zero? spec: \"or m for zero denominator\")\n    # \"Return (S+alpha*m)/(n+alpha), or m for zero denominator.\" Means if n == 0 then return m (the remaining target mean for that group).\n\n    # We need per (group != g) and feature == fg: sum and count.\n    # We can compute per (group, feature) counts and sums among all rows, then subtract the group g contribution.\n    # Since groups and features are integers, we can use a dict or array if ranges small.\n    # But we don't know range; use dict keyed by (group_idx, feature) where group_idx is index in unique_groups.\n    # However we need to exclude group g entirely, not just feature g.\n    # Simpler: for each row i, loop over all rows j != i where group[j] != group[i] and x[j] == x[i], compute S and n.\n    # That would be O(n^2) but acceptable for small n; spec doesn't require efficiency.\n    # We'll implement straightforward O(n^2) for clarity.\n\n    for i in range(n):\n        g_i = group[i]\n        g_idx_i = group_to_idx[g_i]\n        m_i = m[g_idx_i]\n\n        # Find all rows j where group[j] != g_i and x[j] == x[i]\n        # We'll loop\n        S = 0.0\n        n_feat = 0\n        for j in range(n):\n            if group[j] == g_i:\n                continue\n            if x[j] == x[i]:\n                S += y[j]\n                n_feat += 1\n\n        if n_feat == 0:\n            out[i] = m_i\n        else:\n            out[i] = (S + alpha * m_i) / (n_feat + alpha)\n\n    return out\n"
+  },
+  "case": "target",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "contract-final": 1,
+    "dispatch": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 3,
+    "verification-plan": 1
+  },
+  "final": "58904be03834df5babc9e86cd43d4dd3601cc9a6074a2e3c43c7a285a01d798a",
+  "initial": "27b965b6e61e806fcf6b2d9ddfd669548919aaf6223cc13b67fe6ad969e61983",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "7af787b5f829f24d4f90c4aa6ab9c571b6904ed89fcbcf1c7106390eeb658d5c",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8355,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "054105aca0130db2d152d193146ef9b3e93dbcc3fcbc9a06b4da5aa8b7a218a8",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 9099,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "58904be03834df5babc9e86cd43d4dd3601cc9a6074a2e3c43c7a285a01d798a",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "58904be03834df5babc9e86cd43d4dd3601cc9a6074a2e3c43c7a285a01d798a",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 25.4936,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1472,
+    "calls": 2,
+    "cost": 0.00047859,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 39,
+    "tokens": 6484,
+    "tokens_in": 4753,
+    "tokens_out": 1731,
+    "truncated_outputs": 0
+  }
+}

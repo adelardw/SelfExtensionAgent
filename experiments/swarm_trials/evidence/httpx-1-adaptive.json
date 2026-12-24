@@ -1,0 +1,148 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 15690,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 48310,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 14.807,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Backoff utilities for HTTP retries.\"\"\"\n\nfrom datetime import datetime, timezone\nimport math\nimport re\nfrom typing import Optional\n\n\ndef retry_delay(response: \"httpx.Response\", now: datetime, cap: int) -> Optional[int]:\n    \"\"\"Calculate delay before retry based on Retry-After header.\n    \n    Returns None unless status is 429 or 503.\n    Parses Retry-After as ASCII unsigned whole seconds or a valid timezone-aware HTTP date.\n    Rounds positive waits up to the next whole second and clamps to [0, cap].\n    Missing, duplicate, malformed or timezone-naive values yield None.\n    \"\"\"\n    if response.status_code not in (429, 503):\n        return None\n    \n    raw = response.headers.get(\"Retry-After\")\n    if raw is None:\n        return None\n    \n    # Join multiple header values with space\n    headers = \" \".join(raw.split())\n    if not headers:\n        return None\n    \n    # Try ASCII unsigned whole seconds first\n    if re.fullmatch(r\"[0-9]+\", headers):\n        try:\n            seconds = int(headers)\n            if seconds >= 0:\n                wait = math.ceil(float(seconds))\n                return max(0, min(wait, cap))\n        except ValueError:\n            pass\n    \n    # Try parsing as HTTP date\n    from email.utils import parsedate_to_datetime\n    try:\n        parsed_date = parsedate_to_datetime(headers)\n        if parsed_date is None or parsed_date.tzinfo is None:\n            return None\n        \n        delta = parsed_date - now\n        total_seconds = delta.total_seconds()\n        \n        if total_seconds <= 0:\n            return 0\n        \n        wait = math.ceil(total_seconds)\n        return max(0, min(wait, cap))\n    except Exception:\n        return None",
+  "source_hash": "8a302f213489426bd214e9c3d44de57cac1af020e680462e46c2b8db99aff661",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "532ffa2677c1d7e13ce3548edc0272e5efdb57baf4bebf9efe56a24ac8991eb5",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "context_bytes": 1365,
+      "text": "api"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 6416,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2595,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1206,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "8a302f213489426bd214e9c3d44de57cac1af020e680462e46c2b8db99aff661",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "8ac205315b4a0839d31a0b7161ce56cd9cba24b0206351534fe6d53ee22251b4",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "count": 1,
+      "text": "lint"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "fbe2efcc2773636c680ebef254259a9b37a1199c607fd2e6fbeaa053eee2b29b",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "operation": "write",
+      "passed": 2,
+      "replaced": true,
+      "selected": "8a302f213489426bd214e9c3d44de57cac1af020e680462e46c2b8db99aff661",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 3072,
+    "calls": 6,
+    "cost": 0.00146038,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2042,
+    "reasoning_usage_calls": 6,
+    "tokens": 15690,
+    "tokens_in": 11869,
+    "tokens_out": 3821,
+    "truncated_outputs": 0
+  }
+}

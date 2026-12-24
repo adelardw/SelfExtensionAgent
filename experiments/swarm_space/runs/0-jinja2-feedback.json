@@ -1,0 +1,329 @@
+{
+  "admitted": 11,
+  "arm": "feedback",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-2",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 49.713,
+  "sha": "9c35aa89fc4091138eca51880a7a7ac20897aff494b955b0de30dbb55ccbed7a",
+  "source": "\"\"\"Jinja2 filter for grouping consecutive items by key.\"\"\"\n\nfrom typing import Any, Callable, Dict, List, Optional, Tuple, Union\n\nfrom jinja2.utils import pass_context, make_attrgetter\n\n\ndef _group_consecutive(\n    iterable: Any,\n    key_func: Callable[[Any], Any],\n    default: Optional[Any] = None,\n    case_sensitive: bool = True,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys.\n    \n    Args:\n        iterable: An iterable of items to group.\n        key_func: A function to extract the key from each item.\n        default: Value to use when key extraction fails or returns missing.\n        case_sensitive: Whether to treat keys as case-sensitive.\n    \n    Returns:\n        List of (key, list_of_original_items) tuples.\n    \"\"\"\n    result: List[Tuple[Any, List[Any]]] = []\n    current_key: Optional[Any] = None\n    current_group: List[Any] = []\n    \n    for item in iterable:\n        try:\n            key = key_func(item)\n        except Exception:\n            if default is not None:\n                key = default\n            else:\n                continue\n        \n        # Handle case-insensitive comparison for strings\n        if isinstance(key, str) and not case_sensitive:\n            key_for_comparison = key.casefold()\n        else:\n            key_for_comparison = key\n        \n        if current_key is None:\n            current_key = key\n            current_group = [item]\n        elif key_for_comparison == current_key:\n            current_group.append(item)\n        else:\n            result.append((current_key, current_group))\n            current_key = key\n            current_group = [item]\n    \n    if current_group:\n        result.append((current_key, current_group))\n    \n    return result\n\n\ndef runs(\n    self: Any,\n    attribute: Optional[str] = None,\n    default: Optional[Any] = None,\n    case_sensitive: bool = False,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items by a key attribute.\n    \n    Usage in templates: rows|runs('user.name') or rows|runs\n    \n    Args:\n        attribute: Attribute path to use as key (e.g., 'name', 'user.name').\n                   If None, each item is used as its own key.\n        default: Value to use when attribute access fails or returns missing.\n        case_sensitive: Whether to treat string keys as case-sensitive.\n                       When False, uses casefold for comparison but retains\n                       the first original key.\n    \n    Returns:\n        List of (key, list_of_original_items) tuples for consecutive equal keys.\n    \"\"\"\n    if attribute is None:\n        key_func = lambda x: x\n    else:\n        key_func = make_attrgetter(self.environment, attribute)\n    \n    return _group_consecutive(\n        self,\n        key_func,\n        default=default,\n        case_sensitive=case_sensitive,\n    )\n\n\ndef install(env: Any) -> None:\n    \"\"\"Register the runs filter on the given environment.\n    \n    Args:\n        env: The Jinja2 Environment to register the filter on.\n    \"\"\"\n    env.filters['runs'] = runs",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "2d1b3f5734a696176e384b1fb8a7bf842104896d8d7bf604704acf7fcddae526",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        178
+      ],
+      "kind": "dispatch",
+      "net": [
+        10
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "main",
+      "tokens_available": 28000,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1325
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "target_function"
+      ],
+      "context_bytes": 1325,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "incompatible",
+      "reason": "graft"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        8
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "main",
+      "tokens_available": 27073,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1147
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        6
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "main",
+      "tokens_available": 22516,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1147
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1147,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "88353fa43492e55118c0b79cec6fe5b053f8c95ab5ae553103759f3641616db3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1681
+      ],
+      "kind": "dispatch",
+      "net": [
+        12
+      ],
+      "parent": "mind-3",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-3",
+      "tokens_available": 21757,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-3",
+      "payload_bytes": 2828
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2828,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "e3d8339215eb4e63604b60cd184e1253476edc188e48cc0d5397f4e823a147c2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        126
+      ],
+      "kind": "dispatch",
+      "net": [
+        10
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "mind-4",
+      "tokens_available": 20617,
+      "workers": 1
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1273
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "interfaces",
+        "target_function"
+      ],
+      "context_bytes": 1273,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "incompatible",
+      "reason": "graft"
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "budget",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "2d1b3f5734a696176e384b1fb8a7bf842104896d8d7bf604704acf7fcddae526",
+      "unique": 3
+    },
+    {
+      "checks": 6,
+      "contexts": {
+        "main": {
+          "archived_observations_removed": 0,
+          "archived_sources": 7,
+          "over_target_calls": 2,
+          "packet_bytes_after": 54200,
+          "packet_bytes_before": 59285,
+          "peak_packet_bytes": 9074,
+          "policy": "adaptive",
+          "prepared_calls": 7
+        }
+      },
+      "kind": "replay",
+      "sha": "2d1b3f5734a696176e384b1fb8a7bf842104896d8d7bf604704acf7fcddae526"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00208276,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 23993,
+    "tokens_in": 18282,
+    "tokens_out": 5711,
+    "truncated_outputs": 1
+  }
+}

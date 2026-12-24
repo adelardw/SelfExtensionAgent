@@ -1,0 +1,18 @@
+{
+  "case": "rational",
+  "error": "",
+  "problems": [],
+  "role": 1,
+  "sha": "51f2d19edc8dc7459f4567f4f5b3ea9d6b82eb80edf229472747c1c17c68e02c",
+  "source": "def normal(n, d):\n    if d == 0:\n        raise ValueError(\"denominator cannot be zero\")\n    \n    # Handle negative denominator by flipping signs\n    if d < 0:\n        n = -n\n        d = -d\n    \n    # Compute GCD of absolute values\n    a = abs(n)\n    b = d\n    while b != 0:\n        a, b = b, a % b\n    gcd = a\n    \n    num = n // gcd\n    den = d // gcd\n    \n    return (num, den)\n\ndef nearest(n, d):\n    \"\"\"\n    Returns the nearest integer to the rational number n/d.\n    Ties go to the even integer.\n    Uses normal() for normalization and handles huge integers correctly.\n    \"\"\"\n    if d == 0:\n        raise ValueError(\"denominator cannot be zero\")\n    \n    # Normalize first to ensure positive denominator and coprime numerator/denominator\n    num, den = normal(n, d)\n    \n    # If denominator is 1, it's already an integer\n    if den == 1:\n        return num\n    \n    # Calculate 2 * (n/d) to avoid floating point issues\n    # We want to compare floor(n/d + 0.5) with ceil(n/d - 0.5)\n    # This is equivalent to checking if 2*n rounds up or down\n    # Let's compute: remainder = n % den\n    # If remainder * 2 >= den, we round up, else down\n    # But we need to handle ties (remainder * 2 == den) specially\n    \n    remainder = n % den\n    double_remainder = remainder * 2\n    \n    if double_remainder > den:\n        # Round up\n        return (n // den) + 1\n    elif double_remainder < den:\n        # Round down\n        return n // den\n    else:\n        # Tie case: remainder * 2 == den\n        # Round to even integer\n        quotient = n // den\n        if quotient % 2 == 0:\n            return quotient\n        else:\n            return quotient + 1\n\ndef balance(rows):\n    \"\"\"\n    Takes an iterable of (numerator, denominator) tuples.\n    Returns the sum of each entry minus its nearest integer, normalized.\n    Empty input returns (0, 1).\n    \"\"\"\n    total_num = 0\n    total_den = 1\n    \n    for row in rows:\n        num, den = row\n        # Normalize the current fraction\n        norm_num, norm_den = normal(num, den)\n        \n        # Find nearest integer\n        nearest_int = nearest(norm_num, norm_den)\n        \n        # The difference is (norm_num/norm_den) - nearest_int\n        # = (norm_num - nearest_int * norm_den) / norm_den\n        diff_num = norm_num - nearest_int * norm_den\n        diff_den = norm_den\n        \n        # Add this difference to our running total\n        # total += diff_num/diff_den\n        # new_total = (total_num * diff_den + diff_num * total_den) / (total_den * diff_den)\n        total_num = total_num * diff_den + diff_num * total_den\n        total_den = total_den * diff_den\n    \n    # Normalize the final result\n    return normal(total_num, total_den)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00011942,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1036,
+    "tokens_in": 252,
+    "tokens_out": 784
+  }
+}

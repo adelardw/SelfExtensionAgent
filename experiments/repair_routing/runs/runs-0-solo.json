@@ -1,0 +1,39 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main"
+  ],
+  "answer": "\"\"\"Streaming run index for arbitrary equality-comparable records.\"\"\"\n\nfrom typing import Any, Iterator, List, Tuple\n\n\ndef runs(xs: Any) -> Iterator[Tuple[Any, int, int]]:\n    \"\"\"Yield (value, start, stop) for consecutive equal records.\n    \n    Works on single-pass streams including unhashable lists and None.\n    Uses at most one element of lookahead and constant auxiliary space.\n    \"\"\"\n    if not hasattr(xs, '__iter__'):\n        return\n    \n    iterator = iter(xs)\n    try:\n        first = next(iterator)\n    except StopIteration:\n        return\n    \n    current_value = first\n    start = 0\n    stop = 1\n    \n    for value in iterator:\n        if value == current_value:\n            stop += 1\n        else:\n            yield (current_value, start, stop)\n            current_value = value\n            start = stop\n            stop += 1\n    \n    yield (current_value, start, stop)\n\n\ndef stitch(chunks: List[List[Any]]) -> Iterator[Tuple[Any, int, int]]:\n    \"\"\"Yield (value, start, stop) for concatenated chunks with coalesced runs.\n    \n    Handles empty chunks and uses runs internally. Constant auxiliary space.\n    \"\"\"\n    if not chunks:\n        return\n    \n    # Flatten the stream of chunks while tracking global offsets\n    chunk_index = 0\n    local_offset = 0\n    global_start = 0\n    \n    for chunk in chunks:\n        # Process each element in the current chunk\n        if not chunk:\n            # Empty chunk - just continue to next chunk\n            local_offset = 0\n            continue\n        \n        # Get the first element of this chunk\n        first = chunk[0]\n        \n        # If we're starting a new chunk, we need to check if it continues\n        # a run from the previous chunk\n        if chunk_index > 0 and local_offset == 0:\n            # We need to look back at the last yielded value\n            # But since we can't do that without state, we'll use a different approach\n            pass\n        \n        # Actually, let's reconsider the approach\n        # We need to flatten all chunks and then apply runs\n        # But we need to do it lazily/streaming\n        \n        # The key insight is that we need to maintain state across chunks\n        # Let's use a generator that yields from each chunk sequentially\n        pass\n    \n    # Better approach: create a flat iterator over all chunks\n    def flat_iterator():\n        for chunk in chunks:\n            for item in chunk:\n                yield item\n    \n    for value, start, stop in runs(flat_iterator()):\n        yield (value, start, stop)\n",
+  "arm": "solo",
+  "case": "runs",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 6.383,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00031688,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 3995,
+    "tokens_in": 3370,
+    "tokens_out": 625,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 14121,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 3,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 49879,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 7.791,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from datetime import datetime, timezone\nfrom typing import Optional\n\ndef retry_delay(response: \"httpx.Response\", now: datetime, cap: int) -> Optional[int]:\n    if response.status_code not in (429, 503):\n        return None\n    \n    headers = response.headers.get(\"Retry-After\")\n    if headers is None:\n        return None\n    \n    headers = headers.strip()\n    if not headers:\n        return None\n    \n    try:\n        if headers.isdigit():\n            wait_seconds = int(headers)\n            if wait_seconds < 0:\n                return None\n            return min(cap, max(0, wait_seconds))\n    except ValueError:\n        pass\n    \n    try:\n        from email.utils import parsedate_to_datetime\n        dt = parsedate_to_datetime(headers)\n        if dt.tzinfo is None:\n            return None\n        delta = dt - now\n        if delta.total_seconds() < 0:\n            return 0\n        total = int(delta.total_seconds()) + (1 if delta.microseconds > 0 else 0)\n        return min(cap, max(0, total))\n    except Exception:\n        return None",
+  "source_hash": "4ca398ce239b93e6325f6554811c9ace6ba30a1858c7f4f1fde4a25b19836fca",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "f18bbcd8e22725c617f0474bebcca2c3f9329851e90882b506d016e4ae9d884f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5838,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2343,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2343,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "4ca398ce239b93e6325f6554811c9ace6ba30a1858c7f4f1fde4a25b19836fca",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "a0005ec4077b23aa517fb3128b0f3595a5928f21292473f25ef30b896ad0f5e7",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "c83e26ac5887057157b69cdcd42060eadc7b018a5faf8eb2422cdb74d8f3bee2",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 1,
+      "replaced": true,
+      "selected": "4ca398ce239b93e6325f6554811c9ace6ba30a1858c7f4f1fde4a25b19836fca",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00127772,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 6,
+    "tokens": 14121,
+    "tokens_in": 12185,
+    "tokens_out": 1936,
+    "truncated_outputs": 0
+  }
+}

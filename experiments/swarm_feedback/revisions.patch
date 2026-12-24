@@ -1,0 +1,138 @@
+--- a/src/coding/swarm_feedback.py
++++ b/src/coding/swarm_feedback.py
+@@ -89,7 +89,7 @@
+     return ranked[:capacity]
+ 
+ 
+-def options(s, strategies, actor, draft, error, advanced):
++def options(s, strategies, actor, draft, error, advanced, fresh):
+     index = s.progress[actor][0]
+     if not s.expected and s.path.endswith(".py"):
+         # Independent failing diagnostics may justify several disjoint targets.
+@@ -108,10 +108,10 @@
+                     specific,
+                     "Rebuild just the requested function from its interface.",
+                 )
+-    if advanced and error:
++    if (advanced or fresh) and error:
+         yield Offer(
+             "repair",
+-            10,
++            16 if fresh else 10,
+             {"draft": draft, "failure": error},
+             strategies["repair"],
+         )
+@@ -140,7 +140,17 @@
+     o = s.o
+     dispatched = False
+     attempted = set()
++    repaired = set()
+     best = None
++
++    def fresh_child(who):
++        return (
++            who != "main"
++            and who not in repaired
++            and who in o.scheduler.nodes
++            and s.capacity(who) > 0
++        )
++
+     while s.current():
+         available = o.policy.budget.packet()["remaining"] - o.parent_reserve
+         parent = "main"
+@@ -160,13 +170,19 @@
+             ]
+             reason = "warning"
+         else:
+-            actor, draft, error = max(s.failed, key=lambda r: s.progress[r[0]])
++            # Equal verifier progress can hide complementary failures. Each
++            # distinct worker may receive one vertical repair, including ties.
++            # Prefer a complete new draft over a stale root on a tied score.
++            actor, draft, error = max(
++                reversed(s.failed), key=lambda r: (s.progress[r[0]], fresh_child(r[0]))
++            )
+             rank = s.progress[actor]
+             advanced = best is None or rank > best
+-            reason = "progress" if advanced else "plateau"
++            fresh = fresh_child(actor)
++            reason = "progress" if advanced else "untried-child" if fresh else "plateau"
+             best = rank
+-            offers = options(s, strategies, actor, draft, error, advanced)
+-            if advanced and actor in o.scheduler.nodes and s.capacity(actor):
++            offers = options(s, strategies, actor, draft, error, advanced, fresh)
++            if (advanced or fresh) and actor in o.scheduler.nodes and s.capacity(actor):
+                 parent = actor
+         capacity = min(
+             s.capacity(parent),
+@@ -190,6 +206,8 @@
+             )
+             return s.passing[0] if s.passing else None
+         attempted.update(identity(a) for a in wave)
++        if any(a.role == "repair" for a in wave):
++            repaired.add(actor)
+         dispatched = True
+         s.record(
+             "dispatch",
+@@ -209,7 +227,11 @@
+         if not s.current():
+             return None
+         if not rows:
+-            return s.passing[0] if s.passing else None
++            # Only recover from model truncation or a malformed structured reply.
++            # Transport, cancellation and authorization errors terminate the wave.
++            if s.passing or not s.recoverable_wave:
++                return s.passing[0] if s.passing else None
++            continue
+         for row in rows:
+             # Failed or interrupted siblings may be absent from the returned batch.
+             target = row.get("target_function")
+@@ -217,6 +239,8 @@
+                 merged = graft(draft, row["result"].content, target)
+                 if merged:
+                     await s.evaluate(row["id"], merged)
++                else:
++                    s.record("incompatible", actor=row["id"], reason="graft")
+             else:
+                 await s.evaluate_child(row)
+         if (
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -231,13 +231,14 @@
+ 
+     async def wave(self, requests, parent='main'):
+         o = self.o
++        self.recoverable_wave = False
+         requests = requests[:self.capacity(parent)]
+         if not requests or not self.current():
+             return []
+         branches = [Branch(mode=mode, context='isolated', task=instruction, tools=[])
+                     for mode, instruction, _ in requests]
+         packets = [data for _, _, data in requests]
+-        targets = {}
++        targets, retryable = {}, set()
+         self.spawned = o.policy.assisted = True
+ 
+         async def run(node, data):
+@@ -321,13 +322,21 @@
+                 return await o.model(messages, Selection if selection else Draft, effort)
+ 
+             with worker_scope(o.parent_reserve, node, usd=o.parent_usd):
+-                answer = await o.scheduler.call(node, generate)
++                from .model import OutputBudgetExceeded
++                from pydantic import ValidationError
++                try:
++                    answer = await o.scheduler.call(node, generate)
++                except (OutputBudgetExceeded, ValidationError):
++                    retryable.add(node.id)
++                    raise
+             if (not self.current() or o.control.is_cancelled(node.id)
+                     or key != (node.generation, o.control.version(node.id))):
+                 raise Steered()
+             return answer
+ 
+         rows = await o.scheduler.group(parent, branches, run, packets=packets)
++        self.recoverable_wave = bool(rows) and all(
++            r['status'] == 'error' and r.get('id') in retryable for r in rows)
+         for r in rows:
+             if r.get('id') in targets:
+                 r['target_function'] = targets[r['id']]

@@ -3,9 +3,18 @@ import copy
 import json
 
 
+class ContextExhausted(ValueError):
+    """Local admission failure. There was no invalid model response to retry."""
+
+
 def compact_packet(packet):
     """Remove duplicate observations, not operator constraints or evidence identities."""
     data=copy.deepcopy(packet)
+    # A caller may reuse an observation as the failure or retained result.
+    # Replacing the duplicate output must not overwrite the retained copy.
+    for key in ('active_failure', 'completed_results'):
+        if key in data:
+            data[key] = copy.deepcopy(data[key])
     # Digests are checked by runtime before retrieval and again before actions.
     # Keep evidence IDs visible; do not repeatedly pay for opaque hash metadata.
     for rows in (data.get('shared_context',[]),data.get('experience',[]),
@@ -15,7 +24,7 @@ def compact_packet(packet):
     memory=data.get('working_memory',{})
     reads={**reads,**memory.get('inspected_content',{})}
     failure_id=data.get('active_failure',{}).get('evidence_id')
-    retained_results={r['evidence_id'] for r in data.get('completed_results',[])}
+    retained_results={r['evidence_id'] for r in data.get('completed_results',[]) if 'output' in r}
     for records in (data.get('recent',[]),memory.get('observations',[])):
         for item in records:
             if item.get('evidence_id') in retained_results and item.get('output'):
@@ -142,7 +151,7 @@ def fit_messages(messages, schema, context_tokens, output_tokens):
     budget = context_tokens - output_tokens - schema_bytes - 512
     remaining = budget - sum(len(m['content'].encode()) for m in messages[:-1])
     if remaining < 1200:
-        raise ValueError('context too small for system, schema and output; use at least 16384 tokens')
+        raise ContextExhausted('context too small for system, schema and output; use at least 16384 tokens')
     text = messages[-1]['content']
     try:
         data = json.loads(text)
@@ -151,11 +160,29 @@ def fit_messages(messages, schema, context_tokens, output_tokens):
     if isinstance(data, dict):
         protected = {'task', 'human_steering', 'checks', 'phase', 'plan', 'notes',
                      'obligations', 'completion_blockers', 'human_action', 'clarification_replies',
-                     'pending_proposals', 'interrupted_operation', 'capabilities',
-                     'next_action_hint', 'recovery_note', 'continuation'}
+                     'returns', 'pending_proposals', 'interrupted_operation', 'capabilities',
+                     'next_action_hint', 'recovery_note', 'continuation', 'required_checks', 'missing_checks'}
+        if 'test_impact' in data and len(text.encode()) > remaining:
+            data.pop('test_impact')
+            text = json.dumps(data, ensure_ascii=False)
+        if 'swarm_graph' in data and len(text.encode()) > remaining:
+            data.pop('swarm_graph')
+        adaptive = data.get('continuation', {}).get('policy') == 'adaptive'
+        optional = ('verified_workflows', 'experience', 'shared_context')
+        if adaptive:
+            from .packing import pack, size
+            if size(data) > remaining:
+                data = pack(data, data['continuation']['context_id'], remaining)
+            protected.update({'active_failure', 'recent', 'evidence', 'working_memory',
+                              'inspected_content', 'completed_results', 'followthrough',
+                              'failed_checks', 'artifact_observations', 'delegation_recovery', 'delegation_gate'})
+        else:
+            optional = ('recent', 'evidence', 'inspected_content', *optional)
         def encode():
+            if adaptive:
+                return json.dumps(data, ensure_ascii=False, separators=(',', ':'))
             return json.dumps(data, ensure_ascii=False)
-        for key in ('recent', 'evidence', 'verified_workflows', 'inspected_content', 'experience', 'shared_context'):
+        for key in optional:
             while len(encode().encode()) > remaining and data.get(key):
                 value = data[key]
                 if isinstance(value, list) and len(value) > 1:
@@ -182,23 +209,30 @@ def fit_messages(messages, schema, context_tokens, output_tokens):
                     for value in obj: visit(value, (*path,'[]'))
             visit(data)
             if not candidates:
-                raise ValueError('task, human steering and required continuation state exceed context; use a larger context or shorten the request')
+                raise ContextExhausted(f'task, human steering and required continuation state exceed context '
+                                       f'({len(encode().encode())} bytes for {remaining} remaining); use a larger context or shorten the request')
             _, parent, key = max(candidates, key=lambda v:v[0])
             value = parent[key]
             parent[key] = value[:len(value)//4] + '\n[omitted; use evidence]\n' + value[-len(value)//4:]
         text = encode()
         if len(text.encode()) > remaining:
-            raise ValueError('required context exceeds budget after bounded compaction')
+            raise ContextExhausted('required context exceeds budget after bounded compaction')
     elif len(text.encode()) > remaining:
-        raise ValueError('unstructured request exceeds the context budget')
+        raise ContextExhausted('unstructured request exceeds the context budget')
     messages[-1]['content'] = text
     effective = data if isinstance(data, dict) else {}
     recovery=effective.get('output_recovery')
     if not isinstance(recovery,dict) or not isinstance(recovery.get('provider_returned_draft'),str):
         recovery=None
-    receipt = {'experience': [x['id'] for x in effective.get('experience', [])],
+    receipt = {'swarm_graph': [x['id'] for x in effective.get('swarm_graph', {}).get('checked', [])],
+               'swarm_graph_failed': [x['id'] for x in effective.get('swarm_graph', {}).get('failed', [])],
+               'experience': [x['id'] for x in effective.get('experience', [])],
                'shared': [x['id'] for x in effective.get('shared_context', [])],
                'peer_findings': [x['id'] for x in effective.get('cooperation', {}).get('recent_findings', [])],
+               'returns': [x['from'] for x in effective.get('returns', [])],
+               'archived_reports': [x['id'] for x in effective.get('shared_context', []) +
+                         effective.get('cooperation', {}).get('recent_findings', []) +
+                         effective.get('cooperation', {}).get('peers', []) if x.get('archived')],
                'peers': [x['id'] for x in effective.get('cooperation', {}).get('peers', [])],
                'steering': [x['id'] for x in effective.get('human_steering', [])],
                'mode': effective.get('cognitive_mode', effective.get('phase')),
@@ -211,10 +245,16 @@ def fit_messages(messages, schema, context_tokens, output_tokens):
                'active_failure': effective.get('active_failure', {}).get('evidence_id'),
                'focus_requirement':(effective.get('followthrough',{}).get('focus') or {}).get('requirement'),
                'human_action':[q['id'] for q in effective.get('human_action',[])],
-               'completed_results': [x['evidence_id'] for x in effective.get('completed_results', [])],
+               'completed_results': [x['evidence_id'] for x in effective.get('completed_results', []) if not x.get('archived')],
+               'archived_results': [x['evidence_id'] for x in effective.get('completed_results', []) if x.get('archived')],
                'output_recovery': ({'draft_chars':len(recovery['provider_returned_draft']),
                                     'status':recovery.get('status')} if recovery else None),
                'context_policy': effective.get('continuation',{}).get('policy','bounded'),
                'context_archive_id': effective.get('continuation',{}).get('context_id'),
+               'archived_source_paths': effective.get('continuation',{}).get('archived_source_paths', []),
+               'masked_outputs': effective.get('continuation',{}).get('masked_outputs', 0),
+               'state_byte_limit': remaining,
                'input_utf8_bytes': sum(len(m['content'].encode()) for m in messages)}
+    if isinstance(effective.get('test_impact'), dict):
+        receipt['impact_tests'] = effective['test_impact'].get('tests', [])[:3]
     return messages, receipt

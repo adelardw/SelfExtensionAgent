@@ -1,0 +1,31 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "cycle.py": "def split(n):\n    \"\"\"Return (day, minute) for any signed integer minute offset,\n    minute in 0..1439, where n is total minutes offset from day 1 minute 0.\n    \"\"\"\n    # Normalize n to a value within a single day cycle of 1440 minutes.\n    # We want minute in [0, 1439] and day such that n = day*1440 + minute,\n    # with minute in [0, 1439]. For negative n, we should wrap around to previous days.\n    # Example: n = -1 should give day = 0? Let's define day starting from 0 or 1?\n    # The spec says \"day\" and \"minute\" with minute in 0..1439. It doesn't specify day range.\n    # We need split(n) returning (day, minute) such that n = day*1440 + minute, minute in [0,1439].\n    # For any integer n (positive or negative), we can compute day = floor(n / 1440) and minute = n % 1440,\n    # but Python's % for negative numbers gives a positive remainder (e.g., -1 % 1440 = 1439).\n    # That works: minute = n % 1440 gives 0..1439, day = (n - minute) // 1440.\n    # However, floor division in Python for negative numbers floors toward negative infinity,\n    # which matches floor(n/1440). So day = n // 1440 (floor division) and minute = n % 1440.\n    # Let's test: n = 0 -> day=0, minute=0. n=1439 -> day=0, minute=1439. n=1440 -> day=1, minute=0.\n    # n=-1 -> day=-1, minute=1439 (since -1 // 1440 = -1, -1 % 1440 = 1439). That seems reasonable.\n    # The join function should reconstruct n = day*1440 + minute.\n    day = n // 1440\n    minute = n % 1440\n    return (day, minute)\n\n\ndef join(day, minute):\n    \"\"\"Given day and minute (minute in 0..1439), return total minutes n = day*1440 + minute.\"\"\"\n    # Ensure minute is within 0..1439? The spec says minute in 0..1439 for split output,\n    # so join should accept minute in that range. We don't need to validate.\n    return day * 1440 + minute",
+    "offsets.py": "from cycle import split, join\n\ndef local(n, offset):\n    \"\"\"Return split(n + offset).\"\"\"\n    return split(n + offset)\n\ndef utc(pair, offset):\n    \"\"\"Reverse local: given (day, minute) = local(n, offset), return n.\"\"\"\n    # pair = (day, minute) from local(n, offset) = split(n + offset)\n    # So n + offset = join(pair) = pair[0]*1440 + pair[1]\n    # Thus n = join(pair) - offset\n    day, minute = pair\n    return join(day, minute) - offset\n\ndef back(n, offset):\n    \"\"\"Compose local then utc: back(n, offset) = utc(local(n, offset), offset).\"\"\"\n    # local(n, offset) gives pair = split(n + offset)\n    # utc(pair, offset) gives join(pair) - offset = (n + offset) - offset = n\n    # So back(n, offset) should equal n for all integers.\n    # Implement directly:\n    pair = split(n + offset)\n    return utc(pair, offset)"
+  },
+  "arm": "solo",
+  "case": "calendar",
+  "domain": "project",
+  "events": [],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 9.651,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 2224,
+    "calls": 3,
+    "cost": 0.00053037,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 9021,
+    "tokens_in": 8030,
+    "tokens_out": 991
+  }
+}

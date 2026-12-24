@@ -1,0 +1,323 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 6,
+    "preview": 4,
+    "read": 18,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency ordering utilities.\"\"\"\n\nfrom collections import defaultdict\n\n\ndef order(nodes, edges, targets):\n    \"\"\"\n    Order nodes based on dependencies.\n    \n    Parameters\n    ----------\n    nodes : iterable\n        All available keys (hashable, not necessarily orderable).\n    edges : iterable of tuples\n        Each tuple (u, v) means u is needed by v.\n    targets : iterable\n        Target nodes whose dependencies should be returned.\n    \n    Returns\n    -------\n    list\n        List of exactly the targets and their transitive prerequisites,\n        ordered by earliest availability in nodes order.\n    \n    Raises\n    ------\n    ValueError\n        If there is a cycle within the closure of targets.\n    \"\"\"\n    # Convert to sets for fast lookup\n    nodes_set = set(nodes)\n    targets_set = set(targets)\n    \n    # Build reverse adjacency: adj[v] = [u] means u is needed by v\n    adj = defaultdict(list)\n    in_degree = defaultdict(int)\n    \n    # Track all nodes involved in edges\n    all_nodes_in_edges = set()\n    \n    for u, v in edges:\n        adj[v].append(u)\n        all_nodes_in_edges.add(u)\n        all_nodes_in_edges.add(v)\n    \n    # Find all nodes in the closure of targets (transitive dependencies)\n    # Using BFS to find all ancestors of targets\n    closure = set()\n    queue = list(targets)\n    visited = set()\n    \n    while queue:\n        node = queue.pop(0)\n        if node in visited:\n            continue\n        visited.add(node)\n        closure.add(node)\n        \n        # Find all nodes that need this node (i.e., this node is needed by them)\n        # We need to find all ancestors\n        for dependent in adj.get(node, []):\n            if dependent not in visited:\n                queue.append(dependent)\n    \n    # Filter closure to only include nodes that are in the input nodes\n    closure &= nodes_set\n    \n    # Build subgraph restricted to closure\n    # For each node in closure, compute its in-degree (number of dependencies within closure)\n    sub_adj = defaultdict(list)\n    sub_in_degree = defaultdict(int)\n    \n    for node in closure:\n        sub_in_degree[node] = 0\n    \n    for u, v in edges:\n        if u in closure and v in closure:\n            sub_adj[v].append(u)\n            sub_in_degree[u] += 1\n    \n    # Kahn's algorithm with priority based on nodes order\n    # Use a list and maintain order by scanning nodes in order\n    result = []\n    remaining = set(closure)\n    \n    # Precompute in-degrees for nodes in closure\n    # Only count edges where both endpoints are in closure\n    for node in closure:\n        sub_in_degree[node] = sum(1 for dep in sub_adj[node] if dep in closure)\n    \n    # Process nodes in order of appearance in nodes\n    for node in nodes:\n        if node not in closure:\n            continue\n        \n        # Check if all dependencies are satisfied\n        deps_satisfied = True\n        for dep in sub_adj[node]:\n            if dep in remaining:\n                deps_satisfied = False\n                break\n        \n        if deps_satisfied:\n            result.append(node)\n            remaining.remove(node)\n    \n    # Verify we got all closure nodes\n    if len(result) != len(closure):\n        # There's a cycle within the closure\n        raise ValueError(\"Cycle detected within the closure of targets\")\n    \n    # Verify targets are included\n    for t in targets:\n        if t not in result:\n            raise ValueError(f\"Target {t} not found in result\")\n    \n    return result\n",
+  "arm": "cold",
+  "case": "closure",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "2144a954e8d2e6b673ed27a2d0fd2e04c96ed0619fbb15b5e883a5cbb40562f3",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 980,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "action": "repair",
+      "category": "types",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6235
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6235,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "6da33541b1af1675cd745b82101bd7cf31bc79f41c1bbb3a8fc7e890b5e6250d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 40421,
+      "evidence_weight": 1,
+      "expected_tokens": 2246,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2246,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2073
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 4923
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "review",
+      "parent": "mind-1",
+      "payload_bytes": 5689
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2073,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4923,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft"
+      ],
+      "context_bytes": 5689,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "review",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "skip-draft"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "3b151447f2e624e59b32f99c2ee4993b5421b3cc14f2b726738c2a4162f4ef95",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 32739,
+      "evidence_weight": 1,
+      "expected_tokens": 2561,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 7682,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 3
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason",
+        "repair",
+        "review"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "recursive-repeat",
+      "ref": "8508a518b9e9fd23f840dfbdf46f324c320a125fde48a87f5f90e03574bd1278"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-4"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "2144a954e8d2e6b673ed27a2d0fd2e04c96ed0619fbb15b5e883a5cbb40562f3",
+      "unique": 3
+    },
+    {
+      "action": "repair",
+      "kind": "repair-feedback",
+      "scope": "675545346839ceb42e1fa772bc96eeb41dc190ccd0c208844a9faad29b95ced2",
+      "tokens": 2246,
+      "won": false
+    }
+  ],
+  "problems": [
+    [
+      "mind-2",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 43.391,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.0041128,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 8044,
+    "tokens": 46131,
+    "tokens_in": 27501,
+    "tokens_out": 18630,
+    "truncated_outputs": 2
+  }
+}

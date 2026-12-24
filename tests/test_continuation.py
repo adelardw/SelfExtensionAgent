@@ -120,7 +120,7 @@ def test_cognitive_memory_keeps_plan_and_summary_but_only_latest_observation(ws)
     for key in ('summary','plan','handoff','validation','evidence_ids'): assert result[key] == memory[key]
 
 
-@pytest.mark.parametrize('policy', ['bounded','single_action'])
+@pytest.mark.parametrize('policy', ['bounded','adaptive','single_action'])
 def test_real_repair_recovers_an_old_fact_without_repeating_the_computation(tmp_path, monkeypatch, policy):
     monkeypatch.setattr(hitl, '_work_mode', {'':'auto'})
     (tmp_path/'app.py').write_text('VALUE = 0\n')

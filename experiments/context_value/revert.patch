@@ -1,0 +1,231 @@
+--- a/src/coding/swarm_runtime.py
++++ b/src/coding/swarm_runtime.py
+@@ -486,7 +486,6 @@
+         }
+         strategies["swarm_uncertainty"] = strategies["swarm_uncertainty"] is True
+         strategies["swarm_panel_errors"] = self.owner.config.get("swarm_panel_errors", 1)
+-        strategies["swarm_reference_peer"] = self.owner.config.get("swarm_reference_peer", "answer")
+         verdicts = [e for e in self.events if e["action"] == "reference"]
+         return {
+             "configured": strategies,
+--- a/src/harness/discovery.py
++++ b/src/harness/discovery.py
+@@ -7,7 +7,7 @@
+ import sys
+ import time
+ from collections import Counter
+-from dataclasses import dataclass, replace
++from dataclasses import dataclass
+ from itertools import pairwise
+ from pathlib import Path
+ from tempfile import TemporaryDirectory
+@@ -34,9 +34,6 @@
+     reference: object
+     observe: object = None
+     generate: object = None
+-    # Opt-in only for domains whose generated arguments and reference values
+-    # may be disclosed to a sibling. Never derive this permission from task text.
+-    share_witness: bool = False
+ 
+ 
+ def variations(args):
+@@ -256,8 +253,6 @@
+     def __init__(self, domains):
+         self.domains = domains
+         self.history = {}
+-        self.offers = {}
+-        self.probed = set()
+         self.hints = {}
+         self.unverified = set()
+         self.repairs = None
+@@ -296,9 +291,6 @@
+                     spec = threshold(paths[0], task, examples) or invariant(
+                         paths[0], task, examples
+                     )
+-                    # These two generators only transform operator-published cases.
+-                    if spec and cfg.get("swarm_case_witness") is True:
+-                        spec = replace(spec, share_witness=True)
+             if isinstance(spec, Domain) and _identifier(spec.function):
+                 domains[name] = spec
+         if domains:
+@@ -315,10 +307,6 @@
+ 
+         domain = self.domains[name]
+         ctl = search.o.control
+-        revision = getattr(getattr(search.o, "ws", None), "revision", None)
+-        if domain.share_witness is True:
+-            self.probed.add((name, actor))
+-        self.offers.pop((name, actor), None)
+ 
+         def ready():
+             return (
+@@ -418,21 +406,6 @@
+             if actor == "live" and values not in peers:
+                 self.history[key] = [*peers[-3:], values]
+             search.record("experiment-confirmed", check=name, actor=actor, index=index)
+-            if (
+-                domain.share_witness is True
+-                and revision is not None
+-                and revision == search.o.ws.revision
+-                and actor not in {"live", "rebuild", "local", "main"}
+-            ):
+-                # Only host data. Neither the worker output nor its private failure
+-                # message is a source of examples. Revalidate at the point of use.
+-                self.offers[name, actor] = (
+-                    domain,
+-                    revision,
+-                    digest(source),
+-                    deepcopy(args),
+-                    expected[index],
+-                )
+             return note
+         except BudgetExceeded:
+             raise
+--- a/src/harness/peer_sequence.py
++++ b/src/harness/peer_sequence.py
+@@ -1,107 +1,13 @@
+ """Evaluate the first sibling before allocating the second single-slot request."""
+ 
+-from copy import deepcopy
+ from dataclasses import replace
+-
+-from src.security.sensitive import SecurityViolation, guard_text
+ 
+ from .collective_policy import residual
+ from .peer_examples import public_delta
+ 
+ 
+-def domain_route(controller, search):
+-    """A public, repeatable reference can replace a per-case failure ledger."""
+-    lab = getattr(search, "experiments", None)
+-    if not lab or len(search.checks) != 1 or search.expected:
+-        return False
+-    domain = lab.domains.get(search.checks[0])
+-    collective = getattr(getattr(search, "joint", None), "collective", None)
+-    return bool(
+-        domain
+-        and domain.share_witness is True
+-        and domain.path == search.path
+-        and controller.exchange == "auto"
+-        and controller.lattice
+-        and controller.lattice.ceiling & 1
+-        and collective
+-        and collective.addressed
+-        and collective.control
+-        and search.o.harness.config.get("swarm_sequential_peer", True) is True
+-        and search.o.harness.config.get("swarm_reference_peer", "answer")
+-        in ("input", "answer")
+-    )
+-
+-
+-async def verified_card(controller, search, donor):
+-    """One-use counterexample. No private code, observations or test identifiers."""
+-    if not donor or donor.passed or not domain_route(controller, search):
+-        return None
+-    from .discovery import digest, encode
+-
+-    lab = search.experiments
+-    name = search.checks[0]
+-    owner = search.o
+-    node = owner.scheduler.nodes.get(donor.actor)
+-
+-    def valid():
+-        return (
+-            node
+-            and not node.generation
+-            and controller.shareable(donor.actor)
+-            and not owner.control.version(donor.actor)
+-            and not owner.control.pending
+-            and not owner.control.version()
+-            and not owner.scheduler.harnesses.enabled
+-            and search.current()
+-            and "read" in owner.scheduler.nodes["main"].tools
+-        )
+-
+-    if not valid():
+-        return None
+-    key = name, donor.actor
+-    # A red public suite normally short-circuits the extra panel. Spend at
+-    # most two sandbox calls, leaving two for checking the next candidate.
+-    if key not in lab.offers and key not in lab.probed and search.rep_left >= 4:
+-        await lab.probe(search, name, donor.source, donor.actor, include_seeds=True)
+-    offer = lab.offers.pop(key, None)
+-    if not offer or not valid():
+-        return None
+-    domain, revision, source, args, expected = offer
+-    if (
+-        owner.ws.revision != revision
+-        or lab.domains[name] is not domain
+-        or digest(donor.source) != source
+-    ):
+-        return None
+-    try:
+-        answer = domain.reference(*deepcopy(args))
+-        if digest(answer) != expected:
+-            return None
+-        card = {"actor": donor.actor, "function": domain.function, "args": args}
+-        if owner.harness.config.get("swarm_reference_peer", "answer") == "answer":
+-            card["reference_result"] = answer
+-        text = encode(card)
+-        if len(text) > 512:
+-            return None
+-        guard_text(text)
+-        return card
+-    except SecurityViolation:
+-        raise
+-    except (
+-        ValueError,
+-        TypeError,
+-        ArithmeticError,
+-        LookupError,
+-        RecursionError,
+-        OSError,
+-    ):
+-        return None
+-
+-
+ def eligible(controller, search, jobs):
+-    if len(jobs) != 2 or not (
+-        controller._addressed() or domain_route(controller, search)
+-    ):
++    if len(jobs) != 2 or not controller._addressed():
+         return False
+     scheduler = search.o.scheduler
+     return (
+@@ -153,7 +59,6 @@
+     trial = None
+     channel = search.joint.collective.context
+     card = None
+-    kind = None
+     if (
+         controller.lattice.ceiling & 1
+         and "peer_evidence" not in issues
+@@ -161,17 +66,10 @@
+         and not search.o.control.version()
+         and search.o.harness.config.get("swarm_sequential_peer", True) is True
+     ):
+-        card = await verified_card(controller, search, first)
+-        if not search.current():
+-            return None
+-        if not card and (
+-            not getattr(search, "experiments", None) or controller._addressed()
+-        ):
+-            card = witness(controller, first)
++        card = witness(controller, first)
+     start = len(search.trace)
+     if card:
+-        kind = "reference-peer" if "args" in card else "peer_evidence"
+-        trial, send = channel.assign(kind)
++        trial, send = channel.assign("peer_evidence")
+         if send:
+             job = replace(
+                 job,
+@@ -182,7 +80,7 @@
+             )
+             # This packet was assigned after pricing. Do not reward the old lattice.
+             controller.decision = None
+-    search.record("peer-window", offered=bool(card), channel=kind)
++    search.record("peer-window", offered=bool(card))
+     try:
+         second = await run(job)
+     except BaseException:

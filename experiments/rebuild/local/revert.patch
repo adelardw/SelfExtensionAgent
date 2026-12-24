@@ -1,0 +1,147 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -1357,6 +1357,3 @@
+                         # workspace gates. A preview is never a final receipt.
+-                        rebuilt = (repairs and len(missing_checks) == 1
+-                                   and repairs.pending_check == (missing_checks[0], ws.revision)
+-                                   and hitl.full_auto() and not hitl.is_plan())
+-                        if (window == {'check'} and (self.native_tools or rebuilt) and len(missing_checks) == 1
++                        if (window == {'check'} and self.native_tools and len(missing_checks) == 1
+                                 and missing_checks[0] in initial_checks and not interrupted_operation
+@@ -1565,11 +1562,4 @@
+                         if reconstruct:
+-                            turn = await reconstruct.local(swarm_search, turn_schema)
+-                            local_edit = turn is not None
+-                            if (self.control.version() != generation_revision or self.control.pause
+-                                    or self.control.is_cancelled('main') or self.control.expired()
+-                                    or main_mind.generation != mode_revision or ws.revision != reconstruct.revision):
+-                                continue
+-                            if not local_edit:
+-                                generate = lambda: reconstruct.generate(swarm_search, self.model, effort,
+-                                    turn_schema, self.system_prompt if self.system_prompt != SYSTEM else '')
++                            generate = lambda: reconstruct.generate(swarm_search, self.model, effort,
++                                turn_schema, self.system_prompt if self.system_prompt != SYSTEM else '')
+                     if (orchestration.scheduler.harnesses.enabled and execution == 'auto'
+@@ -2062,4 +2052,2 @@
+                     repairs.observe_edit(turn.tool, turn.args)
+-                    if reconstruct and turn.tool == 'edit':
+-                        repairs.pending_check = (reconstruct.name, ws.revision)
+                 if recover_finish and turn.tool == 'check':
+--- a/src/harness/rebuild.py
++++ b/src/harness/rebuild.py
+@@ -98,61 +98,2 @@
+ 
+-def comparison_variants(source, name):
+-    """Finite neighborhood of a single sum/difference compared to a bound."""
+-    tree = ast.parse(source)
+-    fn = entry(tree, name)
+-    if any(
+-        isinstance(
+-            n,
+-            (
+-                ast.While,
+-                ast.Try,
+-                ast.With,
+-                ast.Yield,
+-                ast.YieldFrom,
+-                ast.Raise,
+-                ast.Nonlocal,
+-                ast.Global,
+-            ),
+-        )
+-        for n in ast.walk(fn)
+-    ):
+-        return
+-    targets = [
+-        n.test
+-        for n in ast.walk(fn)
+-        if isinstance(n, ast.If)
+-        and isinstance(n.test, ast.Compare)
+-        and len(n.test.ops) == 1
+-        and isinstance(n.test.ops[0], (ast.Lt, ast.Gt, ast.LtE, ast.GtE))
+-        and isinstance(n.test.left, ast.BinOp)
+-        and isinstance(n.test.left.op, (ast.Add, ast.Sub))
+-        and all(
+-            isinstance(v, ast.Name)
+-            for v in (n.test.left.left, n.test.left.right, n.test.comparators[0])
+-        )
+-    ]
+-    if len(targets) != 1:
+-        return
+-    test = targets[0]
+-    if test.lineno != test.end_lineno:
+-        return
+-    left, right = test.left.left.id, test.left.right.id
+-    bound = test.comparators[0].id
+-    if len({left, right, bound}) != 3:
+-        return
+-    lines = source.encode().splitlines(keepends=True)
+-    line = lines[test.lineno - 1]
+-    for expr in (f"{left} + {right}", f"{left} - {right}", f"{right} - {left}"):
+-        for op in ("<", "<=", ">", ">="):
+-            replacement = f"{expr} {op} {bound}"
+-            if ast.dump(test) == ast.dump(ast.parse(replacement, mode="eval").body):
+-                continue
+-            lines[test.lineno - 1] = (
+-                line[: test.col_offset]
+-                + replacement.encode()
+-                + line[test.end_col_offset :]
+-            )
+-            yield b"".join(lines).decode()
+-
+-
+ def failure_class(result):
+@@ -196,4 +137,2 @@
+ class Repairs:
+-    pending_check: tuple | None = None
+-    local_tried: set = field(default_factory=set)
+     reasons: dict = field(default_factory=dict)
+@@ -277,48 +216,2 @@
+     task: str
+-
+-    async def local(self, search, schema):
+-        discovery = search.experiments
+-        memory = discovery.repairs
+-        domain = discovery.domains[self.name]
+-        if (
+-            domain.observe is not None
+-            or self.name in memory.local_tried
+-            or memory.reasons.get(self.name) != "independent mismatch"
+-            or search.rep_left < 26
+-        ):
+-            return
+-        memory.local_tried.add(self.name)
+-        candidates = list(comparison_variants(self.source, domain.function))
+-        if not candidates or any(len(x.encode()) > 4000 for x in candidates):
+-            return
+-        winner = None
+-        for i, source in enumerate(candidates):
+-            # Private probes never contribute a witness or evidence to another actor.
+-            note = await discovery.probe(
+-                search, self.name, source, "local", include_seeds=True
+-            )
+-            if note is None or (not note and winner is not None):
+-                search.record(
+-                    "rebuild-local",
+-                    check=self.name,
+-                    tested=i + 1,
+-                    outcome="inconclusive" if note is None else "ambiguous",
+-                )
+-                return
+-            if not note:
+-                winner = source
+-        search.record(
+-            "rebuild-local",
+-            check=self.name,
+-            tested=len(candidates),
+-            outcome="unique" if winner else "none",
+-        )
+-        if winner:
+-            return schema.model_validate(
+-                {
+-                    "action": "tool",
+-                    "tool": "edit",
+-                    "args": {"path": self.path, "old": self.source, "new": winner},
+-                }
+-            )
+ 

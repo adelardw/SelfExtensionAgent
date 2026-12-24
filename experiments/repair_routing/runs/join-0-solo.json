@@ -1,0 +1,39 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main"
+  ],
+  "answer": "\"\"\"\nGrouped backward nearest-time join.\n\nThis module provides the `indexer` function for matching (key, time) pairs\nfrom a left iterable to a right iterable based on key equality and time proximity.\n\"\"\"\n\nimport bisect\nfrom typing import Any, Iterable, List, Optional, Tuple\n\n\ndef indexer(\n    left: Iterable[Tuple[Any, int]],\n    right: Iterable[Tuple[Any, int]],\n    tolerance: Optional[int] = None,\n) -> List[int]:\n    \"\"\"\n    Find the backward nearest-time match for each row in left against rows in right.\n\n    For each (key, time) in left, find the last occurrence of the same key in right\n    with time <= left.time, breaking ties by the last original position. If no such\n    match exists (or if tolerance is violated), return -1.\n\n    Parameters\n    ----------\n    left : iterable of (key, time) pairs\n        The query rows. Keys are hashable; times are arbitrary precision integers.\n    right : iterable of (key, time) pairs\n        The reference rows.\n    tolerance : int or None, optional\n        Maximum allowed gap between left.time and matched right.time.\n        If provided, only matches within this gap are considered.\n\n    Returns\n    -------\n    list of int\n        Positions in right that match each row in left, in left's order.\n        -1 indicates no valid match.\n\n    Complexity\n    ----------\n    O((L + R) log(R)) where L = len(left), R = len(right).\n    \"\"\"\n    # Convert to lists to allow multiple passes\n    left_list = list(left)\n    right_list = list(right)\n\n    L = len(left_list)\n    R = len(right_list)\n\n    result = [-1] * L\n\n    # Group right entries by key\n    # Each group will be sorted by time, and we'll store (time, original_index)\n    from collections import defaultdict\n\n    key_groups: dict[Any, List[Tuple[int, int]]] = defaultdict(list)\n    for idx, (key, time) in enumerate(right_list):\n        key_groups[key].append((time, idx))\n\n    # Sort each group by time\n    for key in key_groups:\n        key_groups[key].sort(key=lambda x: x[0])\n\n    # Process each left entry\n    for i, (left_key, left_time) in enumerate(left_list):\n        if left_key not in key_groups:\n            continue\n\n        group = key_groups[left_key]\n        if not group:\n            continue\n\n        # Binary search for the largest time <= left_time\n        # We want the rightmost element with time <= left_time\n        # Using bisect_right to find insertion point after all elements <= left_time\n        times = [t for t, _ in group]\n        pos = bisect.bisect_right(times, left_time) - 1\n\n        if pos < 0:\n            continue\n\n        # Check tolerance\n        if tolerance is not None:\n            if left_time - group[pos][0] > tolerance:\n                continue\n\n        # Return the original index\n        result[i] = group[pos][1]\n\n    return result\n",
+  "arm": "solo",
+  "case": "join",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 4.334,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00032961,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 4116,
+    "tokens_in": 3380,
+    "tokens_out": 736,
+    "truncated_outputs": 0
+  }
+}

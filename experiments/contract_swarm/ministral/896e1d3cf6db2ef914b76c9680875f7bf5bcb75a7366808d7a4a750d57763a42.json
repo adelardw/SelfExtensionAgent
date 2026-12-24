@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), med_X, X)\n    imputed_Z = np.where(np.isnan(Z), med_Z, Z)\n    imputed = np.hstack((imputed_X, imputed_Z))\n    mean = np.nanmean(imputed, axis=0)\n    std = np.nanstd(imputed, axis=0)\n    std = np.where(std == 0, 1, std)\n    return (imputed - mean) / std\n\n\ndef predict(X, y, X_test):\n    X_transformed, Z_transformed = transform(X, X_test)\n    centroids = np.array([np.mean(X_transformed[y == c], axis=0) for c in np.unique(y)])\n    distances = np.sum((X_transformed - centroids[:, np.newaxis])**2, axis=2)\n    labels = np.argmin(distances, axis=0)\n    return np.array([c for c in np.unique(y) if np.min(labels) == c][0])\n",
+  "usage": {
+    "calls": 1,
+    "cost": 6.41e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 641
+  }
+}

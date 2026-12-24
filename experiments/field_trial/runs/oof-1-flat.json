@@ -1,0 +1,132 @@
+{
+  "activity": {
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Out-of-fold prediction utilities for grouped data.\n\nThis module provides leak-free multiclass out-of-fold predictions respecting\ngroup constraints. It uses :class:`sklearn.model_selection.LeaveOneGroupOut`\nto ensure no data from the same group appears in both training and test folds.\n\nPublic API\n----------\n- aligned\n- out_of_fold\n\"\"\"\n\nfrom __future__ import annotations\n\nimport numpy as np\n\nfrom sklearn.base import clone\nfrom sklearn.model_selection import LeaveOneGroupOut\nfrom sklearn.utils import check_array\n\n\ndef aligned(estimator, X, classes) -> np.ndarray:\n    \"\"\"Return probabilities in the requested class order with zero columns\n    for absent classes.\n\n    Parameters\n    ----------\n    estimator : estimator object\n        A fitted estimator that implements ``predict_proba``.\n    X : array-like, shape (n_samples, n_features)\n        Input data (unused for prediction; kept for API consistency).\n    classes : array-like, 1-D, shape (n_classes,)\n        Sorted unique class labels.\n\n    Returns\n    -------\n    proba : ndarray, shape (n_samples, n_classes)\n        Predicted probabilities for each sample and each class in the order\n        given by ``classes``. Classes not present in the estimator's\n        ``classes_`` attribute receive zero columns.\n    \"\"\"\n    # Ensure classes is a 1-D array of unique integers\n    classes = np.asarray(classes, dtype=int).ravel()\n    # Get the global class order from the estimator\n    estimator_classes = getattr(estimator, \"classes_\", None)\n    if estimator_classes is None:\n        raise AttributeError(\n            \"Estimator must have a `classes_` attribute after fitting.\"\n        )\n    # Map estimator's class indices to global class order\n    # Find positions of estimator_classes within `classes`\n    # estimator_classes should be a subset of classes (may be permuted)\n    # Use np.isin to find which estimator classes are in global classes\n    # and then reorder accordingly\n    # Build a mapping from estimator class index to global class index\n    # If a class in estimator_classes is not in classes (should not happen),\n    # we still need to output zeros for missing classes; but aligned expects\n    # that classes passed are the global sorted unique labels.\n    # We simply take the estimator's predict_proba and reorder its columns\n    # to match `classes`.\n    proba_est = estimator.predict_proba(X)  # shape (n_samples, n_est_classes)\n\n    # Find indices of estimator_classes within `classes`\n    # Use np.isin with searchsorted for exact match\n    # Since both are integer labels, we can use a dictionary mapping\n    class_to_global_idx = {cls_est: i for i, cls_global in enumerate(classes)\n                            for cls_est in [cls_est] if cls_est == cls_global}\n    # Actually, we need mapping from estimator class label to global index\n    # Build mapping by scanning\n    mapping = {}\n    for i_est, cls_est in enumerate(estimator_classes):\n        # find position in classes\n        # classes is sorted unique, estimator_classes may be in any order\n        # use np.where\n        idxs = np.where(classes == cls_est)[0]\n        if len(idxs) == 0:\n            # class not in global classes? should not happen if classes is global\n            # but for safety, assign to first missing? spec says zero columns for absent classes\n            # we will later pad with zeros\n            continue\n        # take the first occurrence (should be unique)\n        mapping[cls_est] = idxs[0]\n\n    # Determine global class indices that appear in estimator\n    global_present = np.array([mapping[cls_est] for cls_est in estimator_classes],\n                              dtype=int)\n\n    # Create an array of zeros for all global classes\n    n_global = len(classes)\n    proba_aligned = np.zeros((proba_est.shape[0], n_global), dtype=proba_est.dtype)\n\n    # Fill in the columns corresponding to present classes\n    for i_est, cls_est in enumerate(estimator_classes):\n        if cls_est in mapping:\n            i_global = mapping[cls_est]\n            proba_aligned[:, i_global] = proba_est[:, i_est]\n\n    return proba_aligned\n\n\ndef out_of_fold(estimator, X, y, groups) -> np.ndarray:\n    \"\"\"Compute out-of-fold predictions using LeaveOneGroupOut.\n\n    Parameters\n    ----------\n    estimator : estimator object implementing `fit`, `predict_proba`,\n                 and supporting `sklearn.base.clone`.\n    X : array-like, shape (n_samples, n_features)\n        Input data.\n    y : array-like, shape (n_samples,)\n        Target labels (arbitrary integers).\n    groups : array-like, shape (n_samples,)\n        Group labels for each sample. At least two groups.\n\n    Returns\n    -------\n    oof_proba : ndarray, shape (n_samples, n_classes)\n        Out-of-fold predicted probabilities in the global sorted class order\n        (i.e., sorted unique labels from y), with rows in the original sample\n        order.\n    \"\"\"\n    # Validate inputs\n    X = check_array(X, preserve_ndim=True)\n    y = np.asarray(y, dtype=int).ravel()\n    groups = np.asarray(groups, dtype=int).ravel()\n\n    # Get global sorted unique classes\n    classes = np.sort(np.unique(y))\n\n    # Use LeaveOneGroupOut to generate folds\n    loo = LeaveOneGroupOut()\n    # Get the indices of all samples\n    n_samples = X.shape[0]\n    # Generate train/test splits\n    # We'll collect predictions for each test sample across folds\n    # Initialize array of zeros for out-of-fold probabilities\n    oof_proba = np.zeros((n_samples, len(classes)), dtype=float)\n\n    # Iterate over folds\n    for train_idx, test_idx in loo.split(X, y, groups):\n        # Clone the estimator for this fold\n        fold_est = clone(estimator)\n        # Fit on training data\n        fold_est.fit(X[train_idx], y[train_idx], groups=groups[train_idx])\n        # Get aligned probabilities for the test samples in this fold\n        # Use the global classes order\n        test_proba = aligned(fold_est, X[test_idx], classes)\n        # Place predictions back into oof_proba at correct test indices\n        oof_proba[test_idx] = test_proba\n\n    return oof_proba",
+  "arm": "flat",
+  "case": "oof",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "1df35e2bce660e867046135286d322e26ffa7a52c6c7afded83461d385896208",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2614,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2614,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2614,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "03a206aab075fea198fd4f970a2c07f83201a10c22989a9c75b58e8014aae211",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "224a663c12822498ef2032af1f9e38c23d18739308b633cf86155ee029b698d8",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "0d520e15f03946f5de98dab2d37465ca028bd082186c42b156d0262560a7870f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "1df35e2bce660e867046135286d322e26ffa7a52c6c7afded83461d385896208",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 45.047,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 8688,
+    "calls": 8,
+    "cost": 0.00170361,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 18,
+    "tokens": 24492,
+    "tokens_in": 17547,
+    "tokens_out": 6945,
+    "truncated_outputs": 0
+  }
+}

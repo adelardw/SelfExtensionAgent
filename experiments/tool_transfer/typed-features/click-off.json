@@ -1,0 +1,75 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Forbidden attribute __name__"
+    }
+  ],
+  "admissions": 9,
+  "author_tools": {},
+  "case": "click",
+  "elapsed": 10.686,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Window type for Click that parses duration strings like '1h30m45s'.\"\"\"\n\nimport re\nfrom typing import Any, Optional, Tuple\n\nfrom .core import Parameter, Context\nfrom .exceptions import BadParameter\n\n\nclass Window(click.ParamType):\n    \"\"\"A parameter type that converts a string to an inclusive pair of integer seconds.\n    \n    The input string should be in the format 'LOW..HIGH' where LOW and HIGH are\n    nonempty unsigned durations in h,m,s format with units strictly descending\n    (e.g., '1h30m', '2h', '45s'). Whitespace is allowed around the endpoints\n    but not within a duration. The LOW value must be less than or equal to HIGH.\n    \n    Examples:\n        \"0h0m0s..1h0m0s\" -> (0, 3600)\n        \"1h..2h30m\" -> (3600, 9000)\n        \"30s..1m\" -> (30, 60)\n    \"\"\"\n    \n    name = \"window\"\n    \n    # Pattern to match a duration like '1h30m45s' or '1h30m' or '45s'\n    # Units must be strictly descending: h > m > s\n    # Each component is optional except at least one unit must be present\n    DURATION_PATTERN = re.compile(\n        r'^\\s*'\n        r'(?:'\n        r'(?P<hours>\\d+)h'\n        r'(?:'\n        r'(?P<minutes>\\d+m)'\n        r'(?:'\n        r'(?P<seconds>\\d+s)'\n        r')?'\n        r')?'\n        r')'\n        r'\\s*$'\n    )\n    \n    def __init__(self) -> None:\n        pass\n    \n    def convert(\n        self,\n        value: Any,\n        param: Optional[Parameter] = None,\n        ctx: Optional[Context] = None,\n    ) -> Tuple[int, int]:\n        \"\"\"Convert a string to an inclusive pair of integer seconds.\n        \n        Args:\n            value: The value to convert. Must be a string.\n            param: The parameter that holds this value.\n            ctx: The context object for the command.\n            \n        Returns:\n            A tuple of (low_seconds, high_seconds).\n            \n        Raises:\n            BadParameter: If the value is invalid.\n        \"\"\"\n        if not isinstance(value, str):\n            raise BadParameter(\n                f\"The {param.name!r} parameter is required to be a string, \"\n                f\"not {type(value).__name__}.\",\n                param=param,\n                ctx=ctx,\n            )\n        \n        # Strip whitespace from the entire string\n        value = value.strip()\n        \n        if not value:\n            raise BadParameter(\n                f\"The {param.name!r} parameter is required.\",\n                param=param,\n                ctx=ctx,\n            )\n        \n        # Split by '..' to get low and high parts\n        if '..' not in value:\n            raise BadParameter(\n                f\"The {param.name!r} parameter must be in the format 'LOW..HIGH'.\",\n                param=param,\n                ctx=ctx,\n            )\n        \n        parts = value.split('..')\n        if len(parts) != 2:\n            raise BadParameter(\n                f\"The {param.name!r} parameter must contain exactly one '..'.\",\n                param=param,\n                ctx=ctx,\n            )\n        \n        low_str, high_str = parts\n        \n        # Parse low duration\n        try:\n            low_seconds = self._parse_duration(low_str)\n        except ValueError as e:\n            raise BadParameter(str(e), param=param, ctx=ctx)\n        \n        # Parse high duration\n        try:\n            high_seconds = self._parse_duration(high_str)\n        except ValueError as e:\n            raise BadParameter(str(e), param=param, ctx=ctx)\n        \n        # Check LOW <= HIGH\n        if low_seconds > high_seconds:\n            raise BadParameter(\n                f\"The {param.name!r} parameter requires LOW <= HIGH, \"\n                f\"but got {low_seconds}s > {high_seconds}s.\",\n                param=param,\n                ctx=ctx,\n            )\n        \n        return (low_seconds, high_seconds)\n    \n    def _parse_duration(self, duration_str: str) -> int:\n        \"\"\"Parse a duration string and return the total seconds.\n        \n        Args:\n            duration_str: A string like '1h30m45s', '2h', or '45s'.\n            \n        Returns:\n            The total number of seconds.\n            \n        Raises:\n            ValueError: If the duration string is invalid.\n        \"\"\"\n        # Strip whitespace\n        duration_str = duration_str.strip()\n        \n        if not duration_str:\n            raise ValueError(\"Duration cannot be empty.\")\n        \n        # Match against our pattern\n        match = self.DURATION_PATTERN.match(duration_str)\n        if not match:\n            raise ValueError(\n                f\"Invalid duration format '{duration_str}'. \"\n                \"Expected format like '1h30m45s', '2h', or '45s'.\"\n            )\n        \n        hours = int(match.group('hours') or 0)\n        minutes = int(match.group('minutes') or 0)\n        seconds = int(match.group('seconds') or 0)\n        \n        # Calculate total seconds\n        total = hours * 3600 + minutes * 60 + seconds\n        \n        return total\n    \n    def fail(\n        self,\n        message: str,\n        param: Optional[Parameter] = None,\n        ctx: Optional[Context] = None,\n    ) -> None:\n        \"\"\"Raise a BadParameter exception with the given message.\"\"\"\n        raise BadParameter(message, param=param, ctx=ctx)\n    \n    def to_info_dict(self) -> dict[str, Any]:\n        \"\"\"Return information about this parameter type.\"\"\"\n        return {}\n    \n    def __repr__(self) -> str:\n        return \"<Window>\"\n",
+  "source_hash": "46ada9842184a70d81aa31dfaab0fc5fc0d659fa656aff5050851bc47676f0c0",
+  "stage": 2,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00280359,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 9,
+    "tokens": 31614,
+    "tokens_in": 28704,
+    "tokens_out": 2910,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": false
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 8, in <module>\n    v=patch(u,{'a':['two','3']})\n  File \"/privatePROJECT/starlette/query_patch.py\", line 24, in patch\n    query_params = url.query_params\n                   ^^^^^^^^^^^^^^^^\nAttributeError: 'URL' object has no attribute 'query_params'\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 8, in <module>\n    v=patch(u,{'a':['two','3']})\n  File \"/privatePROJECT/starlette/query_patch.py\", line 56, in patch\n    return URL(scheme=url.scheme, host=url.host, port=url.port,\n                                       ^^^^^^^^\nAttributeError: 'URL' object has no attribute 'host'\n"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "=url.hostname, port=url.port,\n               username=url.username, password=url.password,\n               path=url.path, query=query_string, fragment=url.fragment)\n  File \"/privatePROJECT/starlette/datastructures.py\", line 65, in __init__\n    url = URL(\"\").replace(**components).components.geturl()\n          ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"/privatePROJECT/starlette/datastructures.py\", line 126, in replace\n    if hostname[-1] != \"]\":\n       ~~~~~~~~^^^^\nIndexError: string index out of range\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 5, in <module>\n    from starlette.query_patch import patch\n  File \"/privatePROJECT/starlette/query_patch.py\", line 6, in <module>\n    from starlette.datastructures import URL, URLComponents\nImportError: cannot import name 'URLComponents' from 'starlette.datastructures' (/privatePROJECT/starlette/datastructures.py)\n"
+    }
+  ],
+  "admissions": 12,
+  "author_tools": {},
+  "case": "starlette",
+  "elapsed": 21.583,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Query parameter patching for Starlette URLs.\"\"\"\n\nfrom collections import OrderedDict\nfrom typing import Any, Dict, List, Optional\n\nfrom starlette.datastructures import URL, URLComponents\n\n\ndef patch(url: URL, updates: Optional[Dict[str, List[str]]]) -> URL:\n    \"\"\"Patch query parameters on a URL.\n    \n    Args:\n        url: A Starlette URL object.\n        updates: An ordered dict from str to list[str] or None.\n                 None or empty removes the key.\n    \n    Returns:\n        A new URL with patched query parameters.\n    \"\"\"\n    if not updates:\n        return url\n    \n    # Parse existing query params\n    from urllib.parse import parse_qsl, urlencode\n    \n    # Get raw query string and parse it\n    query_string = url.query\n    if not query_string:\n        new_query_items: List[tuple[str, str]] = []\n    else:\n        # Parse query string preserving order\n        new_query_items: List[tuple[str, str]] = []\n        seen_keys: set[str] = set()\n        \n        for key, value in parse_qsl(query_string, keep_blank_values=True):\n            if key in updates:\n                seen_keys.add(key)\n            else:\n                new_query_items.append((key, value))\n        \n        # Then append new/updated pairs in mapping and value order\n        for key, values in updates.items():\n            if values is None or len(values) == 0:\n                # Remove the key if None or empty\n                continue\n            \n            for value in values:\n                new_query_items.append((key, value))\n        \n        # Reconstruct the query string\n        query_string = \"&\".join(\n            f\"{key}={value}\" for key, value in new_query_items\n        )\n    \n    # Create new URL without mutating the original\n    return URL(scheme=url.scheme, host=url.hostname, port=url.port, \n               username=url.username, password=url.password,\n               path=url.path, query=query_string, fragment=url.fragment)\n",
+  "source_hash": "5264e945ab2c904ef26e87b5c08c7da4ff19dbac98e51fa8275eb8252a9e562b",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00391703,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3153,
+    "reasoning_usage_calls": 12,
+    "tokens": 43391,
+    "tokens_in": 37671,
+    "tokens_out": 5720,
+    "truncated_outputs": 0
+  }
+}

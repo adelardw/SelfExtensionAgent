@@ -1,0 +1,223 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": "\"\"\"Isotonic regression functions.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef fit_isotonic(x):\n    \"\"\"Compute the least-squares nondecreasing fit of the sequence x.\n    \n    This implements the Pool Adjacent Violators Algorithm (PAVA) to find\n    the isotonic regression of x, which is the nondecreasing sequence that\n    minimizes the sum of squared differences from x.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input sequence. All observations have unit weight.\n    \n    Returns\n    -------\n    y : ndarray of shape (n,)\n        The isotonic regression of x (nondecreasing fit).\n    \n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import fit_isotonic\n    >>> fit_isotonic(np.array([3., 1., 4.]))\n    array([2., 2., 4.])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    n = len(x)\n    \n    if n == 0:\n        return np.array([], dtype=float)\n    \n    # Stack-based PAVA implementation\n    # Each element is (start_index, end_index, sum_of_values, count)\n    stack = []\n    \n    for i in range(n):\n        # Push current point as a new block\n        stack.append((i, i, x[i], 1))\n        \n        # Merge blocks while maintaining nondecreasing order\n        while len(stack) >= 2:\n            top = stack[-1]\n            second_top = stack[-2]\n            \n            # Check if we need to merge (top block mean < second_top block mean)\n            top_mean = top[2] / top[3]\n            second_top_mean = second_top[2] / second_top[3]\n            \n            if top_mean < second_top_mean:\n                # Merge the two blocks\n                merged_start = second_top[0]\n                merged_end = top[1]\n                merged_sum = second_top[2] + top[2]\n                merged_count = second_top[3] + top[3]\n                \n                stack.pop()\n                stack[-1] = (merged_start, merged_end, merged_sum, merged_count)\n            else:\n                break\n    \n    # Reconstruct the result from the final blocks\n    result = np.zeros(n, dtype=float)\n    for start, end, block_sum, block_count in stack:\n        block_mean = block_sum / block_count\n        result[start:end + 1] = block_mean\n    \n    return result\n",
+  "arm": "recursive",
+  "case": "monotone",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40405,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "bc9e281a61723489be83262655ca32af14961a7962200d4095d8eb59a71810c0",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 33,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 20,
+      "function": "fit_isotonic",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "available": true,
+      "kind": "stress-test",
+      "role": "original",
+      "signals": []
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.50667,
+        "reference": 0.78333,
+        "retain": 0.2
+      },
+      "seconds": 301,
+      "selected": "reference",
+      "stage": "stress",
+      "tokens": 35402,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.63333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 301,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 35402,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 469,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 20,
+      "differences": 0,
+      "kind": "crosscheck-compare",
+      "runtime_failures": 0,
+      "verifier": "module"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "bc9e281a61723489be83262655ca32af14961a7962200d4095d8eb59a71810c0",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 293,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 34502,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/fit_isotonic.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 292,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 34502,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.866,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.0007787,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 824,
+    "tokens": 8165,
+    "tokens_in": 6048,
+    "tokens_out": 2117,
+    "truncated_outputs": 0
+  }
+}

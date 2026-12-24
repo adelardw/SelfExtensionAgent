@@ -1,0 +1,88 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 19,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Text frame encoding utilities for sympy.\"\"\"\n\n\ndef pack(x):\n    \"\"\"\n    Pack a list of strings into a single encoded string.\n    \n    Each record consists of the ASCII decimal code point count (length),\n    a colon, then the original string. Records are concatenated without\n    separator. No leading zeros except for 0 itself.\n    \n    Examples\n    ========\n    \n    >>> from sympy.utilities.text_frames import pack\n    >>> pack(['', 'ab', '\u00e9'])\n    '0:2:ab1:\u00e9'\n    \n    \"\"\"\n    result = []\n    for s in x:\n        length_str = str(len(s))\n        result.append(f\"{length_str}:{s}\")\n    return ''.join(result)\n\n\ndef unpack(s):\n    \"\"\"\n    Unpack an encoded string back to a list of strings.\n    \n    Parses the whole stream to extract records. Raises ValueError on any\n    malformed input, including signed lengths, whitespace in lengths,\n    non-ASCII digits, noncanonical zeros, truncation or garbage.\n    Empty stream means empty list.\n    \n    Examples\n    ========\n    \n    >>> from sympy.utilities.text_frames import unpack\n    >>> unpack('2:::1:x')\n    ['::', 'x']\n    >>> unpack('')\n    []\n    \n    \"\"\"\n    if not s:\n        return []\n    \n    i = 0\n    result = []\n    \n    while i < len(s):\n        # Find the start of the length (first digit)\n        j = i\n        while j < len(s) and s[j].isdigit():\n            j += 1\n        \n        # If no digits found, it's malformed\n        if j == i:\n            raise ValueError(\"Malformed input: expected length\")\n        \n        # Extract the length string\n        length_str = s[i:j]\n        \n        # Check for noncanonical zeros (leading zeros like \"00\", \"01\", etc.)\n        # Only \"0\" is canonical; \"00\", \"01\", \"05\" are not\n        if len(length_str) > 1 and length_str[0] == '0':\n            raise ValueError(\"Noncanonical zero in length\")\n        \n        # Try to parse as integer\n        try:\n            length = int(length_str)\n        except ValueError:\n            raise ValueError(\"Invalid length\")\n        \n        # Check for negative sign (shouldn't be there)\n        if length < 0:\n            raise ValueError(\"Signed length not allowed\")\n        \n        # Move past the length digits\n        i = j\n        \n        # Expect a colon\n        if i >= len(s) or s[i] != ':':\n            raise ValueError(\"Expected colon after length\")\n        i += 1\n        \n        # Extract the content\n        if i + length > len(s):\n            raise ValueError(\"Truncated content\")\n        \n        content = s[i:i + length]\n        result.append(content)\n        \n        # Move past the content\n        i = i + length\n    \n    return result\n",
+  "arm": "recursive",
+  "case": "frames",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "df1117373af33b66fa20d18df5e2bdaf156fbfccf3ac36a04f805698fce3cb7a",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 1,
+      "digest": "df1117373af33b66fa20d18df5e2bdaf156fbfccf3ac36a04f805698fce3cb7a",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 3,
+      "failed": [],
+      "kind": "challenge"
+    },
+    {
+      "actor": "main",
+      "count": 1,
+      "kind": "lint"
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 1167,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "df1117373af33b66fa20d18df5e2bdaf156fbfccf3ac36a04f805698fce3cb7a",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/text_frames.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 6.539,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.0005395,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 858,
+    "tokens": 6571,
+    "tokens_in": 5005,
+    "tokens_out": 1566,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    if len(y) == 0:\n        return np.zeros(len(X_test), dtype=int)\n    \n    # Identify column types based on training data statistics\n    pixel_cols = []\n    noise_cols = []\n    const_cols = []\n    \n    for i in range(X.shape[1]):\n        col = X[:, i]\n        if np.allclose(col, col[0], atol=1e-5):\n            const_cols.append(i)\n        elif np.std(col) > 1.0:\n            noise_cols.append(i)\n        else:\n            pixel_cols.append(i)\n    \n    # Extract and normalize features\n    X_train = X[:, pixel_cols]\n    X_train = (X_train - X_train.mean(axis=0)) / (X_train.std(axis=0) + 1e-8)\n    \n    X_test = X_test[:, pixel_cols]\n    X_test = (X_test - X_train.mean(axis=0)) / (X_train.std(axis=0) + 1e-8)\n    \n    # KNN with k=3\n    k = 3\n    dists = np.sum((X_train[:, None] - X_test[None]) ** 2, axis=2)\n    \n    preds = np.zeros(len(X_test), dtype=int)\n    for i in range(len(X_test)):\n        idx = np.argsort(dists[i])[:k]\n        preds[i] = int(np.median(y[idx]))\n    \n    return preds",
+  "usage": {
+    "calls": 1,
+    "cost": 8.1e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 783
+  }
+}

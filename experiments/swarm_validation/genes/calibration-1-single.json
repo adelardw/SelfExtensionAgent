@@ -1,0 +1,139 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 4,
+    "preview": 5,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 13698,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 0,
+    "call_limit": 6,
+    "estimated": 0,
+    "limit": 48000,
+    "main_calls": 3,
+    "main_floor": 3,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 34302,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00126612
+  },
+  "candidates": {
+    "33a92cc44c5e623d6b5cbcb66be463d4ebc9aede3cdb569224c312335fc5f34c": "import numpy as np\n\ndef calibration(y, p, g, bins):\n    \"\"\"\n    Compute the group-wise expected calibration error (ECE).\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n\n    p : array-like of shape (n_samples,)\n        Finite probabilities in the range [0, 1].\n\n    g : array-like of shape (n_samples,)\n        Integer group IDs.\n\n    bins : int\n        Number of bins for calibration.\n\n    Returns\n    -------\n    float\n        Unweighted mean of ECE over all groups. Returns 0.0 if inputs are empty.\n    \"\"\"\n    y = np.asarray(y, dtype=np.float64)\n    p = np.asarray(p, dtype=np.float64)\n    g = np.asarray(g, dtype=np.int64)\n\n    if y.size == 0 or p.size == 0 or g.size == 0:\n        return 0.0\n\n    unique_groups = np.unique(g)\n    group_data = {}\n\n    for group in unique_groups:\n        mask = g == group\n        group_y = y[mask]\n        group_p = p[mask]\n        if len(group_y) == 0:\n            continue\n\n        bin_indices = np.minimum(np.floor(p * bins), bins - 1).astype(int)\n        bin_counts = np.bincount(bin_indices, minlength=bins)\n        bin_probs = bin_counts / len(group_y)\n\n        bin_label_means = np.zeros(bins)\n        for bin_idx in range(bins):\n            mask_bin = bin_indices == bin_idx\n            if np.any(mask_bin):\n                bin_label_means[bin_idx] = np.mean(group_y[mask_bin])\n\n        ece = 0.0\n        for bin_idx in range(bins):\n            if bin_counts[bin_idx] > 0:\n                bin_prob = bin_probs[bin_idx]\n                bin_label = bin_label_means[bin_idx]\n                ece += np.abs(bin_label - bin_prob) * bin_prob\n\n        group_data[group] = ece\n\n    return np.mean(list(group_data.values())) if group_data else 0.0",
+    "852f8eeb5e9fa232536f9b239b67dfb2e4e364253fb8f16965b08e248f5fba86": "import numpy as np\n\ndef calibration(y, p, g, bins):\n    \"\"\"\n    Compute the group-wise expected calibration error (ECE).\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n\n    p : array-like of shape (n_samples,)\n        Finite probabilities in the range [0, 1].\n\n    g : array-like of shape (n_samples,)\n        Integer group IDs.\n\n    bins : int\n        Number of bins for calibration.\n\n    Returns\n    -------\n    float\n        Unweighted mean of ECE over all groups. Returns 0.0 if inputs are empty.\n    \"\"\"\n    y = np.asarray(y, dtype=np.float64)\n    p = np.asarray(p, dtype=np.float64)\n    g = np.asarray(g, dtype=np.int64)\n\n    if y.size == 0 or p.size == 0 or g.size == 0:\n        return 0.0\n\n    unique_groups = np.unique(g)\n    group_data = {}\n\n    for group in unique_groups:\n        mask = g == group\n        group_y = y[mask]\n        group_p = p[mask]\n        if len(group_y) == 0:\n            continue\n\n        bin_indices = np.minimum(np.floor(p * bins), bins - 1).astype(int)\n        bin_counts = np.bincount(bin_indices, minlength=bins)\n        bin_probs = bin_counts / len(group_y)\n\n        bin_label_means = np.zeros(bins)\n        for bin_idx in range(bins):\n            mask_bin = bin_indices == bin_idx\n            if np.any(mask_bin):\n                bin_label_means[bin_idx] = np.mean(group_y[mask_bin])\n\n        ece = 0.0\n        for bin_idx in range(bins):\n            if bin_counts[bin_idx] > 0:\n                bin_prob = bin_counts[bin_idx] / len(group_y)\n                bin_label = bin_label_means[bin_idx]\n                ece += np.abs(bin_label - bin_prob) * bin_prob\n\n        group_data[group] = ece\n\n    return np.mean(list(group_data.values())) if group_data else 0.0",
+    "c71146732aee01604d34d2d8fabbf2d35db2b60ce60d382758e370336cc40427": "import numpy as np\n\ndef calibration(y, p, g, bins):\n    \"\"\"\n    Compute the group-wise expected calibration error (ECE).\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n\n    p : array-like of shape (n_samples,)\n        Finite probabilities in the range [0, 1].\n\n    g : array-like of shape (n_samples,)\n        Integer group IDs.\n\n    bins : int\n        Number of bins for calibration.\n\n    Returns\n    -------\n    float\n        Unweighted mean of ECE over all groups. Returns 0.0 if inputs are empty.\n    \"\"\"\n    y = np.asarray(y, dtype=np.float64)\n    p = np.asarray(p, dtype=np.float64)\n    g = np.asarray(g, dtype=np.int64)\n\n    if y.size == 0 or p.size == 0 or g.size == 0:\n        return 0.0\n\n    unique_groups = np.unique(g)\n    group_data = {}\n\n    for group in unique_groups:\n        mask = g == group\n        group_y = y[mask]\n        group_p = p[mask]\n        if len(group_y) == 0:\n            continue\n\n        bin_indices = np.minimum(np.floor(p * bins), bins - 1).astype(int)\n        bin_counts = np.bincount(bin_indices, minlength=bins)\n\n        bin_probs = bin_counts / len(group_y)\n        bin_label_means = np.mean(group_y, axis=0)\n\n        ece = 0.0\n        for bin_idx in range(bins):\n            if bin_counts[bin_idx] > 0:\n                bin_prob = bin_probs[bin_idx]\n                bin_label = bin_label_means[bin_idx]\n                ece += np.abs(bin_label - bin_prob) * bin_prob\n\n        group_data[group] = ece\n\n    return np.mean(list(group_data.values())) if group_data else 0.0",
+    "d4cf61f182d9ca0b0474af862d7388533d87ddb4c18c6f4b50ad2969d4611026": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\ndef calibration(y, p, g, bins):\n    \"\"\"\n    Compute the group-wise expected calibration error (ECE).\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (0 or 1).\n\n    p : array-like of shape (n_samples,)\n        Finite probabilities in the range [0, 1].\n\n    g : array-like of shape (n_samples,)\n        Integer group IDs.\n\n    bins : int\n        Number of bins for calibration.\n\n    Returns\n    -------\n    float\n        Unweighted mean of ECE over all groups. Returns 0.0 if inputs are empty.\n    \"\"\"\n    y = check_array(y, dtype=np.float64)\n    p = check_array(p, dtype=np.float64)\n    g = check_array(g, dtype=np.int64)\n\n    if y.size == 0 or p.size == 0 or g.size == 0:\n        return 0.0\n\n    unique_groups = np.unique(g)\n    group_data = {}\n\n    for group in unique_groups:\n        mask = g == group\n        group_y = y[mask]\n        group_p = p[mask]\n        if len(group_y) == 0:\n            continue\n\n        bin_indices = np.minimum(np.floor(p * bins), bins - 1).astype(int)\n        bin_counts = np.bincount(bin_indices, minlength=bins)\n\n        bin_probs = bin_counts / len(group_y)\n        bin_label_means = np.mean(group_y, axis=0)\n\n        ece = 0.0\n        for bin_idx in range(bins):\n            if bin_counts[bin_idx] > 0:\n                bin_prob = bin_probs[bin_idx]\n                bin_label = bin_label_means[bin_idx]\n                ece += np.abs(bin_label - bin_prob) * bin_prob\n\n        group_data[group] = ece\n\n    return np.mean(list(group_data.values())) if group_data else 0.0"
+  },
+  "case": "calibration",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "marginal": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "final": "852f8eeb5e9fa232536f9b239b67dfb2e4e364253fb8f16965b08e248f5fba86",
+  "initial": "a520cae249a2e4adbce7ff28b92ab8fac9675d09d2f576dd40baee90019ece3e",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "56920eddf8041e30f2b7df451ac8e1278131bfdbcf1a106e0e8c645328c4ea24",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 11172,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "07dd86753df14faf2fb57d820f00b8de4c931cb1b26944e7c4ed4e438c564467",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 11896,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "26404467e7bc99fab92d22904271bf1f5004362a566dd90cd203cd996ea52ad0",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 11690,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 0,
+      "candidate": "d4cf61f182d9ca0b0474af862d7388533d87ddb4c18c6f4b50ad2969d4611026",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 0,
+      "candidate": "d4cf61f182d9ca0b0474af862d7388533d87ddb4c18c6f4b50ad2969d4611026",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 1,
+      "candidate": "c71146732aee01604d34d2d8fabbf2d35db2b60ce60d382758e370336cc40427",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "33a92cc44c5e623d6b5cbcb66be463d4ebc9aede3cdb569224c312335fc5f34c",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "852f8eeb5e9fa232536f9b239b67dfb2e4e364253fb8f16965b08e248f5fba86",
+      "ok": false
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "seconds": 25.4765,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 1152,
+    "calls": 3,
+    "cost": 0.00126612,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 3
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 13698,
+    "tokens_in": 9003,
+    "tokens_out": 4695,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "config": {
+    "action_protocol": "tools",
+    "adaptive_tools": true,
+    "allow_web": false,
+    "backend": "openrouter",
+    "checks": {
+      "public": [
+        "public"
+      ]
+    },
+    "cloud_context_tokens": 49152,
+    "context_target_bytes": 8500,
+    "learn": false,
+    "max_cost_usd": 0.0015,
+    "max_failed_checks": 4,
+    "max_input_usd_per_million": 0.12,
+    "max_output_tokens": 1400,
+    "max_output_usd_per_million": 0.2,
+    "max_total_tokens": 9000,
+    "max_turns": 16,
+    "max_wall_seconds": 86400,
+    "model": "qwen/qwen3.5-9b",
+    "navigation": {
+      "backend": "lexical"
+    },
+    "planning": "adaptive",
+    "provider_only": [
+      "primeintellect/bf16"
+    ],
+    "provider_retries": 0,
+    "required_checks": [
+      "public"
+    ],
+    "source_prefetch_bytes": 3000,
+    "stall_turns": 7,
+    "structured_output": "auto",
+    "supervisor_review": false,
+    "temperature": 0.2,
+    "timeout_seconds": 70,
+    "trajectory_logging": false
+  },
+  "contracts": {
+    "confusion": {
+      "contract": "unit(rows) consumes one-shot (true_class,predicted_class,weight) triples of integers, weights nonnegative. Return dict class -> tuple (TP,FP,FN) of weighted counts, for every class appearing on either side of a positive-weight triple. Ignore zero-weight rows.",
+      "facts": [
+        "weighted",
+        "predicted-union-true",
+        "one-pass"
+      ],
+      "probes": [
+        "unit(iter([(1,2,3),(1,1,2)]))=={1:(2,0,3),2:(0,3,0)}",
+        "unit(iter([(1,1,0),(2,3,5),(3,2,7)]))=={2:(0,7,5),3:(0,5,7)}",
+        "unit(iter([(0,-1,2),(0,-1,1),(-1,-1,6)]))=={0:(0,0,3),-1:(6,3,0)}"
+      ],
+      "tasks": {
+        "fscore": [
+          "Return dict class -> F2, defined as 5TP/(5TP+4FN+FP).",
+          "total(iter([(1,2,1),(1,1,1)]))=={1:5/9,2:0}"
+        ],
+        "iou": [
+          "Return the smallest class ID among classes minimizing intersection-over-union TP/(TP+FP+FN), None if empty.",
+          "total(iter([(3,2,1),(1,1,3)]))==2 and total([]) is None"
+        ],
+        "micro": [
+          "Return micro precision across all classes, None if undefined.",
+          "total(iter([(0,1,2),(1,1,3)]))==.6 and total([]) is None"
+        ],
+        "precision": [
+          "Return macro precision averaged only over classes with positive predicted support, None if undefined.",
+          "total(iter([(1,2,1),(2,2,3)]))==.75 and total([]) is None"
+        ],
+        "tp": [
+          "Return sum of all true positives.",
+          "total(iter([(0,1,2),(1,1,3)]))==3"
+        ]
+      }
+    },
+    "paths": {
+      "contract": "unit(rows) consumes a one-shot iterable of absolute POSIX path strings. Return a list of canonical paths, preserving first appearance only after normalization. Ignore empty segments and '.', resolve '..' without going above root. No imports. Keep case.",
+      "facts": [
+        "absolute",
+        "ordered-unique",
+        "root-clamp"
+      ],
+      "probes": [
+        "unit(iter(['/a/./b/','/a//b','/']))==['/a/b','/']",
+        "unit(iter(['/../../x','/y/../x','/./','/z/..']))==['/x','/']",
+        "unit(iter(['/B','/a','/B','/b','/a/x/..']))==['/B','/a','/b']"
+      ],
+      "tasks": {
+        "basename": [
+          "Return a dict of basename -> count over all nonroot canonical paths.",
+          "total(iter(['/a/x','/x','/','/b']))=={'x':2,'b':1}"
+        ],
+        "common": [
+          "Return longest shared ancestor including self, '/' if no shared segments or empty input.",
+          "total(iter(['/aa/b','/aa/b/c']))=='/aa/b' and total([])=='/'"
+        ],
+        "depth": [
+          "Return the maximum number of segments, zero if empty.",
+          "total(iter(['/a','/a/b','/']))==2 and total([])==0"
+        ],
+        "parents": [
+          "Return sorted unique immediate parents of all nonroot canonical paths, as absolute strings in a list.",
+          "total(iter(['/a','/a/z','/b/c','/']))==['/','/a','/b']"
+        ],
+        "under": [
+          "Return all canonical paths strictly below /app, as a list in canonical input order.",
+          "total(iter(['/app','/apple/z','/app/a','/app/./a']))==['/app/a']"
+        ]
+      }
+    },
+    "rational": {
+      "contract": "unit(rows) consumes one-shot integer (p,q) pairs q nonzero representing fractions. Return sorted list of distinct pairs in strictly increasing numerical order, reduced, denominator positive. Arbitrarily large integers. Exact arithmetic. You may import fractions inside functions.",
+      "facts": [
+        "exact",
+        "signed",
+        "canonical",
+        "sorted"
+      ],
+      "probes": [
+        "unit(iter([(2,-4),(0,-9),(1,2),(-1,2)]))==[(-1,2),(0,1),(1,2)]",
+        "unit(iter([(10**25+1,10**25),(1,1),(3,-3)]))==[(-1,1),(1,1),(10**25+1,10**25)]",
+        "unit(iter([(3,7),(1,3),(-1,-3),(2,9)]))==[(2,9),(1,3),(3,7)]"
+      ],
+      "tasks": {
+        "between": [
+          "Return count of distinct fractions strictly between -1/3 and 2/5.",
+          "total(iter([(-1,3),(0,1),(2,5),(1,4)]))==2"
+        ],
+        "count": [
+          "Return count of distinct fractions.",
+          "total(iter([(1,2),(2,4)]))==1"
+        ],
+        "floors": [
+          "Return sorted list of distinct integer floors of the fractions.",
+          "total(iter([(-1,2),(1,5),(3,7)]))==[-1,0]"
+        ],
+        "median": [
+          "Return lower median as a reduced pair, None for empty.",
+          "total(iter([(3,5),(1,4),(1,7),(2,1)]))==(1,4) and total([]) is None"
+        ],
+        "span": [
+          "Return largest minus smallest as a reduced pair with positive denominator or None for empty.",
+          "total(iter([(-1,3),(1,6)]))==(1,2) and total([]) is None"
+        ]
+      }
+    }
+  },
+  "files": {
+    "experiments/swarm_memory/hidden.py": "e8c1f95b88216dc199cc4bfea6cdbbb794c2e827b138eaac7f455538f51e430b",
+    "experiments/swarm_memory/protocol.md": "16277dfbcef9a9705f68fa8292a2b351cf6073db38f82af8f82f187287b8778b",
+    "experiments/swarm_memory/run.py": "df2f892c0350f0c21379cfece2ce13f87b01a7d3e200af215d492e9bb7d73826",
+    "experiments/swarm_memory/tasks.py": "5a3f38542f5a6a447012e6390e8d0f5c1c1d73541fcc14999d97afb9846e655c",
+    "experiments/swarm_recovery/run.py": "cbfaae7e890039cc35d2663484f1b8d65eb2a92e8efa22cbaf41aba755d68cdd",
+    "src/harness/memory.py": "05f9d95666c39fd0c41920349585d89b70d2a88ccbdd7c8d6902197073d5256d",
+    "src/harness/recovery.py": "fab5d6451a8df489ba19f45e085f58e15bc9c1f321532da37e1b8eae5911d6ad",
+    "src/harness/swarm.py": "2fe685348cc87aaae7aaf9026ff0459b432bcebb2aa016eba422ea006de59bc8"
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from numbers import Integral\nimport numpy as np\n\nclass MidRankTransformer:\n    \"\"\"\n    Transform continuous data using empirical mid-rank distribution.\n    \n    For each feature, computes the rank of query values based on training data,\n    where rank = (count strictly smaller + 0.5 * count equal) / total valid training values.\n    \"\"\"\n    \n    def __init__(self):\n        self._valid_counts_ = None\n        self._thresholds_ = None\n        \n    def fit(self, X):\n        \"\"\"\n        Fit the transformer on training data X.\n        \n        Parameters\n        ----------\n        X : array-like of shape (n_samples, n_features)\n            Training data.\n            \n        Returns\n        -------\n        self : object\n            Fitted estimator.\n        \"\"\"\n        X = np.asarray(X, dtype=np.float64)\n        n_samples, n_features = X.shape\n        \n        self._valid_counts_ = np.zeros(n_features, dtype=np.int64)\n        self._thresholds_ = []\n        \n        for j in range(n_features):\n            col = X[:, j]\n            valid_mask = ~np.isnan(col)\n            self._valid_counts_[j] = np.sum(valid_mask)\n            if self._valid_counts_[j] > 0:\n                sorted_vals = np.sort(col[valid_mask])\n                self._thresholds_.append(sorted_vals)\n            else:\n                self._thresholds_.append(np.array([]))\n        \n        return self\n    \n    def transform(self, Z):\n        \"\"\"\n        Transform query data Z using fitted mid-rank distributions.\n        \n        Parameters\n        ----------\n        Z : array-like of shape (n_samples, n_features)\n            Query data to transform.\n            \n        Returns\n        -------\n        Z_transformed : ndarray of shape (n_samples, n_features)\n            Transformed query data with ranks in [0, 1].\n        \"\"\"\n        Z = np.asarray(Z, dtype=np.float64)\n        n_samples, n_features = Z.shape\n        result = np.empty_like(Z)\n        \n        for j in range(n_features):\n            thresholds = self._thresholds_[j]\n            valid_count = self._valid_counts_[j]\n            \n            if valid_count == 0:\n                # All training values are missing; return 0.5 for non-NaN queries\n                mask = ~np.isnan(Z[:, j])\n                result[mask, j] = 0.5\n                continue\n            \n            col = Z[:, j]\n            nan_mask = np.isnan(col)\n            \n            # Count strictly smaller and equal for each query value\n            if len(thresholds) > 0:\n                # Use searchsorted for efficiency: no quadratic comparison\n                # Lower bound gives count of values <= query\n                lower_idx = np.searchsorted(thresholds, col, side='left')\n                # Upper bound gives count of values < query  \n                upper_idx = np.searchsorted(thresholds, col, side='right')\n                \n                count_equal = lower_idx - upper_idx\n                count_smaller = upper_idx\n                \n                rank = (count_smaller + 0.5 * count_equal) / valid_count\n                result[~nan_mask, j] = rank\n            else:\n                # No valid training values but some exist (shouldn't happen due to check above)\n                result[~nan_mask, j] = 0.5\n            \n            # Preserve NaNs\n            result[nan_mask, j] = np.nan\n        \n        return result\n\n\ndef transform(X, Z):\n    \"\"\"\n    Transform query matrix Z using training matrix X.\n    \n    Parameters\n    ----------\n    X : array-like of shape (n_train_samples, n_features)\n        Training data.\n    Z : array-like of shape (n_query_samples, n_features)\n        Query data to transform.\n        \n    Returns\n    -------\n    Z_transformed : ndarray of shape (n_query_samples, n_features)\n        Transformed query data.\n    \"\"\"\n    transformer = MidRankTransformer()\n    transformer.fit(X)\n    return transformer.transform(Z)",
+  "arm": "flat",
+  "case": "midrank",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "35576930d23194e40989775f3fea96e795c69af490dd9f58aea1d9d325c2795a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2431,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2431,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2431,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "2d49082ec133c50fcf0ecbd1b57bcc96bbe2befec867eafb7b6d15ecabef8bf7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "0ca1bbbd56ceb8fba5d18a902a8d5b387705eb45dae63a636e993c21460b2ca9",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "0ca1bbbd56ceb8fba5d18a902a8d5b387705eb45dae63a636e993c21460b2ca9",
+      "unique": 3
+    }
+  ],
+  "problems": [
+    [
+      "mind-2",
+      "ProviderUnavailable",
+      429
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 20.192,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 704,
+    "calls": 4,
+    "cost": 0.00105565,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 1,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 849,
+    "tokens": 10871,
+    "tokens_in": 7431,
+    "tokens_out": 3440,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "admitted": 4,
+  "arm": "adaptive",
+  "case": "height",
+  "domain": "ml",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 7.509,
+  "sha": "364e4ab0d3a8db7d8aee9cf1d39cf82c998588f1e86017fcb90aea818882ba51",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Predict elevations for test coordinates using local spatial information.\n    \n    Uses k-nearest neighbors with inverse distance weighting to estimate\n    elevation at each test point based on nearby training points.\n    \n    Args:\n        X: Training coordinates (n_train, 2) array of (row, column)\n        y: Training elevations (n_train,) array\n        X_test: Test coordinates (n_test, 2) array of (row, column)\n    \n    Returns:\n        Predicted elevations (n_test,) array\n    \"\"\"\n    n_test = len(X_test)\n    predictions = np.zeros(n_test)\n    \n    # Number of neighbors to consider\n    k = min(10, len(X))\n    \n    for i in range(n_test):\n        test_point = X_test[i]\n        \n        # Compute squared Euclidean distances to all training points\n        diff = X - test_point\n        dist_sq = np.sum(diff**2, axis=1)\n        \n        # Get indices of k nearest neighbors\n        nearest_indices = np.argsort(dist_sq)[:k]\n        nearest_distances = np.sqrt(dist_sq[nearest_indices])\n        nearest_y = y[nearest_indices]\n        \n        # Inverse distance weighting (add epsilon to avoid division by zero)\n        eps = 1e-8\n        weights = 1.0 / (nearest_distances + eps)\n        weights /= weights.sum()  # Normalize weights\n        \n        # Weighted average prediction\n        predictions[i] = np.sum(weights * nearest_y)\n    \n    return predictions\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "364e4ab0d3a8db7d8aee9cf1d39cf82c998588f1e86017fcb90aea818882ba51",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "364e4ab0d3a8db7d8aee9cf1d39cf82c998588f1e86017fcb90aea818882ba51",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00098401,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 11098,
+    "tokens_in": 9869,
+    "tokens_out": 1229,
+    "truncated_outputs": 0
+  }
+}

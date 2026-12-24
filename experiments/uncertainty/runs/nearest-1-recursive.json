@@ -1,0 +1,224 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": "\"\"\"Nearest taller (strictly greater) indices.\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef nearest_taller(x: AnyArrayLike) -> List[int]:\n    \"\"\"\n    Return a list of the indices of the nearest strictly greater value\n    on either side of each position. Prefer smaller index on distance ties.\n    Use -1 for missing. Linear time.\n\n    Parameters\n    ----------\n    x : list-like of integers\n        Nonempty integer list.\n\n    Returns\n    -------\n    list[int]\n        For each position i, the index of the nearest element > x[i]\n        among positions < i and > i. If none exists on either side,\n        returns -1. In case of equal distance to left and right,\n        the left index (smaller index) is chosen.\n\n    Examples\n    --------\n    >>> nearest_taller([3, 1, 2])\n    [-1, 0, 0]\n    \"\"\"\n    # Convert to list of ints for simplicity; ensure nonempty\n    if len(x) == 0:\n        raise ValueError(\"x must be nonempty\")\n    # Use Python list for integer values\n    arr = list(x)\n    n = len(arr)\n\n    # left[i] = index of nearest greater element to the left of i,\n    # or -1 if none.\n    left = [-1] * n\n    stack = []  # stores indices with decreasing values (strictly decreasing)\n    for i in range(n):\n        # pop while stack top value <= current (we need strictly greater)\n        while stack and arr[stack[-1]] <= arr[i]:\n            stack.pop()\n        if stack:\n            left[i] = stack[-1]\n        stack.append(i)\n\n    # right[i] = index of nearest greater element to the right of i,\n    # or -1 if none.\n    right = [-1] * n\n    stack.clear()\n    for i in range(n - 1, -1, -1):\n        while stack and arr[stack[-1]] <= arr[i]:\n            stack.pop()\n        if stack:\n            right[i] = stack[-1]\n        stack.append(i)\n\n    # Choose nearest; tie prefers left (smaller index)\n    res = []\n    for i in range(n):\n        l_idx = left[i]\n        r_idx = right[i]\n        # distances (in terms of index difference)\n        l_dist = i - l_idx if l_idx != -1 else None\n        r_dist = r_idx - i if r_idx != -1 else None\n\n        if l_idx == -1 and r_idx == -1:\n            res.append(-1)\n        elif l_idx == -1:\n            res.append(r_idx)\n        elif r_idx == -1:\n            res.append(l_idx)\n        else:\n            # both exist\n            if l_dist < r_dist:\n                res.append(l_idx)\n            elif r_dist < l_dist:\n                res.append(r_idx)\n            else:  # equal distance\n                # prefer smaller index (left)\n                res.append(l_idx)\n\n    return res",
+  "arm": "recursive",
+  "case": "nearest",
+  "domain": "swe",
+  "events": [
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 38921,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "3f247e5b89b1f49a642f8c6ef934dca18b3fd313eca9b2a3885c132d77bd2b1d",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 29,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 25,
+      "function": "nearest_taller",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "available": true,
+      "kind": "stress-test",
+      "role": "original",
+      "signals": []
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.50667,
+        "reference": 0.78333,
+        "retain": 0.2
+      },
+      "seconds": 293,
+      "selected": "reference",
+      "stage": "stress",
+      "tokens": 34121,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.68333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 293,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 34121,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 487,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "cases": 25,
+      "differences": 0,
+      "kind": "crosscheck-compare",
+      "runtime_failures": 0,
+      "verifier": "module"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "3f247e5b89b1f49a642f8c6ef934dca18b3fd313eca9b2a3885c132d77bd2b1d",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 288,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 33386,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/nearest_taller.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 287,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 33386,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 20.727,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 7616,
+    "calls": 3,
+    "cost": 0.00036228,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 340,
+    "tokens": 9281,
+    "tokens_in": 7635,
+    "tokens_out": 1646,
+    "truncated_outputs": 0
+  }
+}

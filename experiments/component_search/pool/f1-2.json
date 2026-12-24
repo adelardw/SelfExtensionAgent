@@ -1,0 +1,18 @@
+{
+  "case": "f1",
+  "error": "",
+  "problems": [],
+  "role": 2,
+  "sha": "c9909040197234b87f80bef8e33530e90bd137af8fac1eb6e97112077eed0ae5",
+  "source": "def counts(pairs):\n    d = {}\n    for t, p in pairs:\n        if t not in d:\n            d[t] = [0, 0, 0]\n        if p not in d:\n            d[p] = [0, 0, 0]\n        # d[label] stores [tp, fp, fn] relative to that label being true\n        # We need a unified view. Let's track per-label stats.\n        pass\n    \n    # Actually, the standard way to aggregate (tp,fp,fn) over union of labels is:\n    # For each unique label L:\n    #   TP_L = count where True==L and Pred==L\n    #   FP_L = count where True!=L and Pred==L\n    #   FN_L = count where True==L and Pred!=L\n    \n    # But the problem asks for dict label -> (tp,fp,fn). Which label?\n    # \"over union\" suggests we are computing metrics for each label present in the data.\n    # However, tp/fp/fn are usually defined per class.\n    # Let's assume the input pairs are (true_label, predicted_label).\n    # We want to compute for each unique label L encountered:\n    #   TP: sum(1 for t,p in pairs if t==L and p==L)\n    #   FP: sum(1 for t,p in pairs if t!=L and p==L)\n    #   FN: sum(1 for t,p in pairs if t==L and p!=L)\n    \n    # This requires knowing all possible labels or iterating multiple times.\n    # Since we can only iterate once, we must collect all labels first.\n    \n    # Revised approach:\n    # 1. Collect all unique labels from both true and predicted.\n    # 2. Initialize counters for each label.\n    # 3. Iterate through pairs to update counters.\n    \n    labels = set()\n    for t, p in pairs:\n        labels.add(t)\n        labels.add(p)\n    \n    result = {}\n    for l in labels:\n        tp = 0\n        fp = 0\n        fn = 0\n        for t, p in pairs:\n            if t == l and p == l:\n                tp += 1\n            elif t != l and p == l:\n                fp += 1\n            elif t == l and p != l:\n                fn += 1\n        result[l] = (tp, fp, fn)\n    \n    return result\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"Beta must be positive\")\n    \n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    \n    if precision + recall == 0:\n        return 0.0\n    \n    f1 = 2 * precision * recall / (precision + recall)\n    \n    # F-beta formula: (1 + beta^2) * P * R / (beta^2 * P + R)\n    numerator = (1 + beta**2) * precision * recall\n    denominator = beta**2 * precision + recall\n    \n    if denominator == 0:\n        return 0.0\n    \n    return numerator / denominator\n\ndef aggregate(pairs, beta):\n    # First pass: get counts\n    counts_dict = counts(pairs)\n    \n    if not counts_dict:\n        return (0.0, 0.0)\n    \n    # Micro F-beta: aggregate TP, FP, FN across all labels\n    micro_tp = 0\n    micro_fp = 0\n    micro_fn = 0\n    \n    for l in counts_dict:\n        tp, fp, fn = counts_dict[l]\n        micro_tp += tp\n        micro_fp += fp\n        micro_fn += fn\n    \n    micro_fb = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    \n    # Macro F-beta: average of F-beta scores for each label\n    macro_fb_sum = 0.0\n    for l in counts_dict:\n        tp, fp, fn = counts_dict[l]\n        macro_fb_sum += fbeta(tp, fp, fn, beta)\n    \n    macro_fb = macro_fb_sum / len(counts_dict)\n    \n    return (micro_fb, macro_fb)",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00015177,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1299,
+    "tokens_in": 265,
+    "tokens_out": 1034
+  }
+}

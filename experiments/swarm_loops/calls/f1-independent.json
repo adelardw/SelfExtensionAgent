@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "69f1d2ec9073bc04ae344e3c5394d8fbbebb0fd8cc498fb43cae1a8fa3d89735",
+  "source": "def counts(pairs):\n    d = {}\n    for true_, pred in pairs:\n        if true_ not in d:\n            d[true_] = (0, 0, 0)\n        if pred not in d:\n            d[pred] = (0, 0, 0)\n        tp, fp, fn = d[true_]\n        if true_ == pred:\n            d[true_] = (tp + 1, fp, fn)\n        else:\n            d[true_] = (tp, fp + 1, fn)\n            d[pred] = (d[pred][0], d[pred][1] + 1, d[pred][2])\n            if true_ != pred:\n                d[true_] = (tp, fp, fn + 1)\n    return {k: v for k, v in d.items()}\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    return (1 + beta**2) * precision * recall / (beta**2 * precision + recall)\n\ndef aggregate(pairs, beta):\n    if not hasattr(pairs, '__iter__'):\n        pairs = list(pairs)\n    c = counts(pairs)\n    if not c:\n        return (0.0, 0.0)\n    micro_tp = sum(x[0] for x in c.values())\n    micro_fp = sum(x[1] for x in c.values())\n    micro_fn = sum(x[2] for x in c.values())\n    micro_f = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    macro_f = sum(fbeta(*x, beta) for x in c.values()) / len(c)\n    return (micro_f, macro_f)",
+  "usage": {
+    "calls": 1,
+    "cost": 9.862e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 931
+  }
+}

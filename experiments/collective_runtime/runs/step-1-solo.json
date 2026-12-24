@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nStep cut algorithm.\n\nProvides step_cut(x) that returns the zero-based start index of the longest\ncontiguous window whose maximum minus minimum is at most 2.\nIn case of ties (multiple windows with same maximum length),\nthe latest start index is returned.\n\nThe algorithm runs in linear time O(n).\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List\n\nfrom pandas._typing import ArrayLike\n\n\ndef step_cut(x: ArrayLike) -> int:\n    \"\"\"\n    Return the zero-based start index of the longest contiguous window\n    whose maximum minus minimum is at most 2.\n\n    In case of ties (multiple windows with same maximum length),\n    the latest start index is returned.\n\n    Parameters\n    ----------\n    x : list or array-like of integers\n        Nonempty integer list/array.\n\n    Returns\n    -------\n    int\n        Zero-based start index of the longest qualifying window.\n\n    Examples\n    --------\n    >>> step_cut([0, 5, 6])\n    1\n    >>> step_cut([1, 2, 3, 4])\n    1  # window [2,3,4] length 3 vs [1,2,3] length 3, pick later start 1\n    >>> step_cut([5, 1, 2, 3, 0])\n    1  # window [1,2,3] length 3\n    \"\"\"\n    # Convert to list of ints for simplicity; input is integer list\n    # but may be array-like; ensure we have a sequence of ints\n    # We'll work with a plain Python list for O(n) sliding window.\n    # If x is a numpy array, convert to list via .tolist() or iterate.\n    # Use a simple approach: iterate through values.\n    # Edge case: nonempty integer list guaranteed.\n\n    # First, extract integer values as Python ints\n    # Using list comprehension works for any sequence.\n    vals = []\n    for v in x:\n        # assume integer; no need to check\n        vals.append(int(v))\n    # vals is now a list of ints\n\n    n = len(vals)\n    if n == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    best_start = 0\n    best_len = 1\n\n    # sliding window [left, right] inclusive\n    left = 0\n    # We'll maintain min and max in the window efficiently using deque?\n    # But constraint max-min <=2 and integers, we can simply expand right\n    # and shrink left when condition violated. Since integers, we can keep\n    # track of min and max with simple updates; O(n) works because each\n    # element enters and leaves once.\n    # Simple approach: for each right, move left forward while condition fails.\n    # Keep current min and max of window; when moving left forward, need to\n    # recompute min/max? We can use two deques or just recompute? O(n^2) worst-case.\n    # Better: use two deques for min and max (monotonic queues) to get O(n).\n    # However given small constraint (max-min <=2) and integers, we can use\n    # a simpler method: since values are integers, the window can contain\n    # at most 3 distinct values that differ by at most 2? Actually could be\n    # e.g., [0,1,2] or [1,2,3] etc. But duplicates allowed.\n    # We'll implement sliding window with maintaining min and max via\n    # updating when left moves: we can keep a frequency dict and current min/max.\n    # Since integers and small range relative to window, we can recompute min/max\n    # when left moves? That could be O(n^2) in worst case if window size large.\n    # Use deque approach for correctness and O(n).\n\n    from collections import deque\n\n    # deques store indices of vals in increasing order for min and decreasing for max\n    min_deque = deque()\n    max_deque = deque()\n\n    for right in range(n):\n        # add vals[right] to deques\n        while min_deque and vals[min_deque[-1]] >= vals[right]:\n            min_deque.pop()\n        min_deque.append(right)\n\n        while max_deque and vals[max_deque[-1]] <= vals[right]:\n            max_deque.pop()\n        max_deque.append(right)\n\n        # shrink window while max - min > 2\n        while vals[max_deque[0]] - vals[min_deque[0]] > 2:\n            # move left forward\n            if min_deque[0] == left:\n                min_deque.popleft()\n            if max_deque[0] == left:\n                max_deque.popleft()\n            left += 1\n\n        # now window [left, right] satisfies condition\n        cur_len = right - left + 1\n        if cur_len > best_len:\n            best_len = cur_len\n            best_start = left\n        elif cur_len == best_len and left > best_start:\n            # tie: prefer later start\n            best_start = left\n\n    return best_start",
+  "arm": "solo",
+  "case": "step",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 18.899,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1152,
+    "calls": 2,
+    "cost": 0.0005115,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 38,
+    "tokens": 7379,
+    "tokens_in": 6039,
+    "tokens_out": 1340,
+    "truncated_outputs": 0
+  }
+}

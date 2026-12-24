@@ -1,0 +1,115 @@
+--- a/src/harness/discovery.py
++++ b/src/harness/discovery.py
+@@ -26,7 +26,6 @@
+     reference(*args) is a cheap, deterministic, host-owned function. observe
+     optionally replaces the standalone Python sandbox, e.g. for an installed
+     package or another language. It must isolate subjects and return JSON values.
+-    Preserve contract-relevant types before projecting a custom result into JSON.
+     """
+ 
+     path: str
+@@ -202,32 +201,8 @@
+         return spec
+ 
+ 
+-def typed_value(x):
+-    """Lossless for the supported Python values, before JSON erases tuples and keys."""
+-    kind = type(x)
+-    if kind in (list, tuple):
+-        return [kind.__name__, [typed_value(v) for v in x]]
+-    if kind is dict:
+-        return [
+-            "dict",
+-            sorted(
+-                [[typed_value(k), typed_value(v)] for k, v in x.items()],
+-                key=lambda row: json.dumps(row[0], allow_nan=False),
+-            ),
+-        ]
+-    if x is None or kind in (bool, int, float, str):
+-        return [kind.__name__, x]
+-    raise TypeError("Unsupported result representation")
+-
+-
+-def expected_digest(domain, value):
+-    return digest(typed_value(value) if domain.observe is None else value)
+-
+-
+ async def python_observe(domain, source, inputs):
+     """Standalone, importable subjects only. No expected values inside sandbox."""
+-    from inspect import getsource
+-
+     from src.coding.harness import Workspace
+ 
+     module = domain.path[:-3]
+@@ -239,9 +214,8 @@
+         return
+     script = (
+         "import sys,json\nsys.path.insert(0,'.')\n"
+-        + getsource(typed_value)
+-        + f"\nfrom {module} import {domain.function} as subject\n"
+-        + f"print(json.dumps([typed_value(subject(*args)) for args in {inputs!r}],allow_nan=False))\n"
++        f"from {module} import {domain.function} as subject\n"
++        f"print(json.dumps([subject(*args) for args in {inputs!r}],allow_nan=False))\n"
+     )
+     with TemporaryDirectory() as td:
+         root = Path(td).resolve()
+@@ -380,7 +354,7 @@
+             if self.repairs and actor in {"live", "rebuild"}:
+                 remembered = self.repairs.witnesses.get(name, [])
+                 if any(
+-                    expected_digest(domain, domain.reference(*deepcopy(x))) != want
++                    digest(domain.reference(*deepcopy(x))) != want
+                     for x, want, _ in remembered
+                 ):
+                     return
+@@ -394,9 +368,7 @@
+                     )[:24]
+             if not inputs:
+                 return
+-            expected = tuple(
+-                expected_digest(domain, domain.reference(*deepcopy(x))) for x in inputs
+-            )
++            expected = tuple(digest(domain.reference(*deepcopy(x))) for x in inputs)
+             values = await sample(deepcopy(inputs))
+             if not values:
+                 return
+@@ -433,9 +405,9 @@
+             # Only replicated counterexamples may guide future splits.
+             args = inputs[index]
+             answer = domain.reference(*deepcopy(args))
+-            if expected_digest(domain, answer) != expected[index] or await sample(
+-                (deepcopy(args),)
+-            ) != (values[index],):
++            if digest(answer) != expected[index] or await sample((deepcopy(args),)) != (
++                values[index],
++            ):
+                 return
+             note = f"Independent counterexample: {domain.function}{args!r} must return {answer!r}. Repair the general rule."
+             if len(note.encode()) > 720:
+--- a/src/harness/peer_sequence.py
++++ b/src/harness/peer_sequence.py
+@@ -36,7 +36,7 @@
+     """One-use counterexample. No private code, observations or test identifiers."""
+     if not donor or donor.passed or not domain_route(controller, search):
+         return None
+-    from .discovery import digest, encode, expected_digest
++    from .discovery import digest, encode
+ 
+     lab = search.experiments
+     name = search.checks[0]
+@@ -75,14 +75,11 @@
+         return None
+     try:
+         answer = domain.reference(*deepcopy(args))
+-        if expected_digest(domain, answer) != expected:
++        if digest(answer) != expected:
+             return None
+         card = {"actor": donor.actor, "function": domain.function, "args": args}
+         if owner.harness.config.get("swarm_reference_peer", "answer") == "answer":
+             card["reference_result"] = answer
+-            if domain.observe is None:
+-                # JSON alone cannot preserve a tuple or a non-string key.
+-                card["python_result"] = repr(answer)
+         text = encode(card)
+         if len(text) > 512:
+             return None

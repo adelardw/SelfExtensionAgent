@@ -1,0 +1,155 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 4,
+    "read": 6,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 3056,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 1,
+    "call_limit": 6,
+    "estimated": 0,
+    "limit": 48000,
+    "main_calls": 0,
+    "main_floor": 3,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 44944,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00031136
+  },
+  "candidates": {
+    "24de025e242b8d2c3a40251e3ac85c4a720e24656f93c884378a4a8cb0052e82": "\"\"\"Grouped leakage-free target encoding for 1D NumPy arrays.\"\"\"\n\nfrom numbers import Real\n\nimport numpy as np\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"Encode features using grouped leakage-free target encoding.\n\n    For each row i, all rows belonging to the same group as i are excluded\n    from the calculation. The encoding uses the mean of remaining targets\n    for the category x[i], shrunk towards the global mean.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Feature values (integer labels).\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group labels (integer).\n\n    alpha : float\n        Smoothing parameter (non-negative finite).\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded feature values in original order.\n\n    Raises\n    ------\n    ValueError\n        If fewer than two groups exist or alpha is negative.\n    \"\"\"\n    x = np.asarray(x, dtype=np.int64)\n    y = np.asarray(y, dtype=np.float64)\n    group = np.asarray(group, dtype=np.int64)\n    alpha = np.atleast_1d(alpha).ravel()[0]\n\n    if not isinstance(alpha, Real) or alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    # Check number of unique groups\n    n_groups = len(np.unique(group))\n    if n_groups < 2:\n        raise ValueError(\"fewer than two groups\")\n\n    n_samples = len(x)\n    encoded = np.empty(n_samples, dtype=np.float64)\n\n    # Compute global mean\n    global_mean = np.mean(y)\n\n    # Get unique categories and their indices\n    categories = np.unique(x)\n\n    # Precompute group membership masks\n    # For efficiency, we'll compute per-category statistics excluding groups\n    for cat_idx, cat in enumerate(categories):\n        cat_mask = x == cat\n        cat_indices = np.where(cat_mask)[0]\n\n        # For each sample in this category, exclude its group\n        for i in cat_indices:\n            g = group[i]\n            # Exclude all rows in the same group\n            excluded_mask = group == g\n            remaining_mask = ~excluded_mask & cat_mask\n\n            if np.sum(remaining_mask) > 0:\n                remaining_y = y[remaining_mask]\n                S = np.sum(remaining_y)\n                n = len(remaining_y)\n                m = np.mean(remaining_y)\n                encoded[i] = (S + alpha * m) / (n + alpha)\n            else:\n                # No remaining samples in category after excluding group\n                encoded[i] = m\n\n    return encoded\n",
+    "46003f5d9a68166f02835923aacba712b6923c2701875acd1976c362bf132b0b": "from typing import Union\nimport numpy as np\nfrom sklearn.utils.validation import check_array, check_consistent_length\n\ndef encode(x: np.ndarray, y: np.ndarray, group: np.ndarray, alpha: float) -> np.ndarray:\n    \"\"\"\n    Compute leakage-free target encoding for grouped data.\n    \n    For each row i, the target mean is computed excluding all rows belonging to\n    the same group as row i. The result is a weighted average of the global mean\n    and the excluded-group mean.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Feature values (used to identify groups).\n    y : array-like of shape (n_samples,)\n        Target values.\n    group : array-like of shape (n_samples,)\n        Group labels for each sample.\n    alpha : float\n        Smoothing parameter. Must be non-negative.\n    \n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded target values.\n    \n    Raises\n    ------\n    ValueError\n        If fewer than two unique groups exist or if alpha is negative.\n    \"\"\"\n    # Validate inputs\n    x = check_array(x, ensure_2d=False)\n    y = check_array(y, ensure_2d=False)\n    group = check_array(group, ensure_2d=False, dtype=int)\n    \n    if len(np.unique(group)) < 2:\n        raise ValueError(\"At least two unique groups are required.\")\n    \n    if alpha < 0:\n        raise ValueError(\"Alpha must be non-negative.\")\n    \n    n_samples = len(x)\n    encoded = np.empty(n_samples, dtype=np.float64)\n    \n    # Precompute group statistics\n    unique_groups = np.unique(group)\n    group_means = {}\n    group_counts = {}\n    group_sums = {}\n    \n    for g in unique_groups:\n        mask = group == g\n        group_means[g] = np.mean(y[mask])\n        group_counts[g] = int(np.sum(mask))\n        group_sums[g] = np.sum(y[mask])\n    \n    # Global statistics\n    global_mean = np.mean(y)\n    global_sum = np.sum(y)\n    global_count = n_samples\n    \n    for i in range(n_samples):\n        current_group = group[i]\n        remaining_sum = global_sum - group_sums[current_group]\n        remaining_count = global_count - group_counts[current_group]\n        remaining_mean = remaining_sum / remaining_count if remaining_count > 0 else global_mean\n        \n        if remaining_count + alpha == 0:\n            encoded[i] = remaining_mean\n        else:\n            encoded[i] = (remaining_sum + alpha * remaining_mean) / (remaining_count + alpha)\n    \n    return encoded\n",
+    "6b78a3707aea6fdf77e4873f9bce9ab978dde5cc074d593ab73c96291c9117ce": "\"\"\"Grouped leakage-free target encoding for 1D NumPy arrays.\"\"\"\n\nfrom numbers import Real\nimport numpy as np\n\ndef encode(x, y, group, alpha):\n    \"\"\"Encode features using grouped leakage-free target encoding.\n\n    For each row i, all rows belonging to the same group as i are excluded\n    from the calculation. The encoding uses the mean of remaining targets\n    for the category x[i], shrunk towards the global mean.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Feature values (integer labels).\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group labels (integer).\n\n    alpha : float\n        Smoothing parameter (non-negative finite).\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded feature values in original order.\n\n    Raises\n    ------\n    ValueError\n        If fewer than two groups exist or alpha is negative.\n    \"\"\"\n    x = np.asarray(x, dtype=np.int64)\n    y = np.asarray(y, dtype=np.float64)\n    group = np.asarray(group, dtype=np.int64)\n    alpha = np.atleast_1d(alpha).ravel()[0]\n\n    if not isinstance(alpha, Real) or alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    n_groups = len(np.unique(group))\n    if n_groups < 2:\n        raise ValueError(\"fewer than two groups\")\n\n    n_samples = len(x)\n    encoded = np.empty(n_samples, dtype=np.float64)\n    global_mean = np.mean(y)\n    categories = np.unique(x)\n\n    # Precompute per-category statistics excluding groups\n    cat_stats = {}\n    for cat in categories:\n        cat_mask = x == cat\n        cat_indices = np.where(cat_mask)[0]\n        \n        for i in cat_indices:\n            g = group[i]\n            excluded_mask = group == g\n            remaining_mask = ~excluded_mask & cat_mask\n            \n            if np.sum(remaining_mask) > 0:\n                remaining_y = y[remaining_mask]\n                S = np.sum(remaining_y)\n                n = len(remaining_y)\n                m = np.mean(remaining_y)\n                val = (S + alpha * m) / (n + alpha)\n            else:\n                val = global_mean\n            \n            if cat not in cat_stats:\n                cat_stats[cat] = []\n            cat_stats[cat].append(val)\n\n    for i in range(n_samples):\n        encoded[i] = cat_stats[x[i]][0]\n\n    return encoded"
+  },
+  "case": "target",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "contract-final": 1,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 1,
+    "joint-cap": 1,
+    "joint-outcome": 1,
+    "joint-plan": 3,
+    "marginal": 1,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 1,
+    "recovery-result": 1,
+    "recursive-group": 1,
+    "recursive-lattice": 1,
+    "recursive-lattice-result": 1,
+    "recursive-topology": 1,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 1,
+    "repair-symptom": 2,
+    "selection": 1,
+    "swarm-choice": 2,
+    "verification-plan": 1
+  },
+  "final": "46003f5d9a68166f02835923aacba712b6923c2701875acd1976c362bf132b0b",
+  "initial": "27b965b6e61e806fcf6b2d9ddfd669548919aaf6223cc13b67fe6ad969e61983",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "mind-1",
+      "digest": "a3bacc73b305600a9e255d96cce3ffde1be98fdca8dcca296c0b53474e69ccd0",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 5731,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "369f8d8cd9cf424daa7a50666ddacb5921c802d6a743e22c3306e998e0a74d69",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 2073,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 0,
+      "candidate": "24de025e242b8d2c3a40251e3ac85c4a720e24656f93c884378a4a8cb0052e82",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 2,
+      "candidate": "6b78a3707aea6fdf77e4873f9bce9ab978dde5cc074d593ab73c96291c9117ce",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 2,
+      "candidate": "46003f5d9a68166f02835923aacba712b6923c2701875acd1976c362bf132b0b",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "46003f5d9a68166f02835923aacba712b6923c2701875acd1976c362bf132b0b",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 10.9242,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00031136,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 3056,
+    "tokens_in": 1766,
+    "tokens_out": 1290,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 3,
+    "preview": 4,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "single",
+  "budget": {
+    "accounted": 24060,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 6,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 39940,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00154215
+  },
+  "candidates": {
+    "ab342e903bbaeb899c09f446a40102def31c9cc78de32682eed9b7d081bf5ba2": "\"\"\"Metrics for tied precision at k with random tie-breaking.\n\nFunctions named as ``*_score`` return a scalar value to maximize: the higher\nthe better.\n\nFunction named as ``*_error`` or ``*_loss`` return a scalar value to minimize:\nthe lower the better.\n\"\"\"\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\nfrom ..utils import check_array, check_consistent_length\nfrom ..utils.validation import check_integer\n\n\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"\n    Return the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1). Equal-length 1D NumPy array of\n        binary integer labels.\n    scores : array-like of shape (n,)\n        Finite float scores.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer.\n\n    Returns\n    -------\n    macro_at_k : float\n        Unweighted mean of per-group expected precision at k.\n\n    Notes\n    -----\n    Rank highest score first, break ties uniformly at random within equal\n    scores. For short groups divide by actual displayed count\n    min(k, group size). Calculate expectation analytically, no sampling\n    or permutation enumeration. Empty input returns 0.0.\n    \"\"\"\n    # Convert inputs to arrays\n    y = check_array(y, dtype=int, ensure_1d=True)\n    scores = check_array(scores, ensure_1d=True)\n    groups = check_array(groups, dtype=int, ensure_1d=True)\n\n    # Validate types\n    if not ((y == 0).all() or (y == 1).all()):\n        raise ValueError(\"y must be binary (0 or 1).\")\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"scores must be finite floats.\")\n    if not np.all(np.issubdtype(groups.dtype, np.integer)):\n        raise ValueError(\"groups must be integer IDs.\")\n\n    # Validate k\n    k = check_integer(k, min_value=1, max_value=None)\n\n    # Empty input\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Unique groups\n    unique_groups = np.unique(groups)\n\n    # Per-group results\n    group_precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        if not np.any(mask):\n            continue\n\n        y_g = y[mask]\n        scores_g = scores[mask]\n        size_g = mask.sum()\n\n        # If group size is zero (should not happen), precision 0\n        if size_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Number of relevant items in this group\n        pos_g = (y_g == 1).sum()\n        neg_g = size_g - pos_g\n\n        # If k >= size_g, denominator is size_g (min(k, size_g) = size_g)\n        # Otherwise denominator is k\n        denom = min(k, size_g)\n\n        # Expected precision at k for this group under random tie-breaking\n        # among equal scores.\n\n        # Sort scores descending; we need the distribution of ranks of positives\n        # under random permutation among ties.\n        # We compute the expected number of positives among the top k\n        # when ties are broken uniformly at random.\n\n        # Approach: For each positive item, compute probability that it appears\n        # in top k after random tie-breaking. Sum these probabilities.\n        # Because of symmetry among items with equal scores, we can group\n        # by score value.\n\n        # Get unique score values and their counts within the group\n        unique_scores_g, inv = np.unique(scores_g, return_inverse=True)\n        # sort unique scores descending\n        desc_idx = np.argsort(-unique_scores_g)\n        unique_scores_g = unique_scores_g[desc_idx]\n        inv = inv[desc_idx]\n\n        # For each unique score, count how many positives and negatives have that score\n        pos_counts = []\n        neg_counts = []\n        for sc in unique_scores_g:\n            mask_sc = scores_g == sc\n            pos_c = (y_g[mask_sc] == 1).sum()\n            neg_c = mask_sc.sum() - pos_c\n            pos_counts.append(pos_c)\n            neg_counts.append(neg_c)\n\n        # Walk through scores from highest to lowest, accumulating counts\n        # until we reach k positions.\n        # We need expected number of positives in top k.\n        # For each score level, if we have remaining slots, we draw uniformly\n        # from all items with that score (including both positives and negatives).\n\n        remaining = k\n        expected_pos = 0.0\n\n        for i, (sc, pos_c, neg_c) in enumerate(zip(pos_counts, neg_counts)):\n            total_c = pos_c + neg_c\n            if remaining <= 0:\n                break\n\n            # If we have enough items of this score level to fill remaining slots,\n            # we draw uniformly from this level.\n            if total_c <= remaining:\n                # All items of this level are selected\n                expected_pos += pos_c\n                remaining -= total_c\n            else:\n                # We select a random subset of size remaining from total_c items\n                # Expected number of positives selected = remaining * (pos_c / total_c)\n                expected_pos += remaining * (pos_c / total_c)\n                remaining = 0\n\n        # Expected precision = expected_pos / denom\n        # Note: denom = min(k, size_g) ensures we divide by the number of positions\n        # displayed (k if k < size_g, else size_g). This matches \"divide by actual\n        # displayed count min(k, group size)\".\n        precision_g = expected_pos / denom if denom > 0 else 0.0\n        group_precisions.append(precision_g)\n\n    # Unweighted mean over groups that have at least one element\n    if not group_precisions:\n        return 0.0\n    return np.mean(group_precisions)\n",
+    "c2fa6128b1549632246adce356e44108c8f064f72c450bb9d56a7c41971be3bb": "\"\"\"Metrics for tied precision at k with random tie-breaking.\n\nFunctions named as ``*_score`` return a scalar value to maximize: the higher\nthe better.\n\nFunction named as ``*_error`` or ``*_loss`` return a scalar value to minimize:\nthe lower the better.\n\"\"\"\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\nimport numpy as np\nfrom numbers import Integral, Real\n\nimport numpy as np\n\nfrom sklearn.utils import check_array\nfrom sklearn.utils.validation import check_integer\n\n\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"\n    Return the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1). Equal-length 1D NumPy array of\n        binary integer labels.\n    scores : array-like of shape (n,)\n        Finite float scores.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer.\n\n    Returns\n    -------\n    macro_at_k : float\n        Unweighted mean of per-group expected precision at k.\n\n    Notes\n    -----\n    Rank highest score first, break ties uniformly at random within equal\n    scores. For short groups divide by actual displayed count\n    min(k, group size). Calculate expectation analytically, no sampling\n    or permutation enumeration. Empty input returns 0.0.\n    \"\"\"\n    # Convert inputs to arrays\n    y = check_array(y, dtype=int, ensure_1d=True)\n    scores = check_array(scores, ensure_1d=True)\n    groups = check_array(groups, dtype=int, ensure_1d=True)\n\n    # Validate types\n    if not ((y == 0).all() or (y == 1).all()):\n        raise ValueError(\"y must be binary (0 or 1).\")\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"scores must be finite floats.\")\n    if not np.all(np.issubdtype(groups.dtype, np.integer)):\n        raise ValueError(\"groups must be integer IDs.\")\n\n    # Validate k\n    k = check_integer(k, min_value=1, max_value=None)\n\n    # Empty input\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Unique groups\n    unique_groups = np.unique(groups)\n\n    # Per-group results\n    group_precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        if not np.any(mask):\n            continue\n\n        y_g = y[mask]\n        scores_g = scores[mask]\n        size_g = mask.sum()\n\n        # If group size is zero (should not happen), precision 0\n        if size_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Number of relevant items in this group\n        pos_g = (y_g == 1).sum()\n        neg_g = size_g - pos_g\n\n        # If k >= size_g, denominator is size_g (min(k, size_g) = size_g)\n        # Otherwise denominator is k\n        denom = min(k, size_g)\n\n        # Expected precision at k for this group under random tie-breaking\n        # among equal scores.\n\n        # Sort scores descending; we need the distribution of ranks of positives\n        # under random permutation among ties.\n        # We compute the expected number of positives among the top k\n        # when ties are broken uniformly at random.\n\n        # Approach: For each positive item, compute probability that it appears\n        # in top k after random tie-breaking. Sum these probabilities.\n        # Because of symmetry among items with equal scores, we can group\n        # by score value.\n\n        # Get unique score values and their counts within the group\n        unique_scores_g, inv = np.unique(scores_g, return_inverse=True)\n        # sort unique scores descending\n        desc_idx = np.argsort(-unique_scores_g)\n        unique_scores_g = unique_scores_g[desc_idx]\n        inv = inv[desc_idx]\n\n        # For each unique score, count how many positives and negatives have that score\n        pos_counts = []\n        neg_counts = []\n        for sc in unique_scores_g:\n            mask_sc = scores_g == sc\n            pos_c = (y_g[mask_sc] == 1).sum()\n            neg_c = mask_sc.sum() - pos_c\n            pos_counts.append(pos_c)\n            neg_counts.append(neg_c)\n\n        # Walk through scores from highest to lowest, accumulating counts\n        # until we reach k positions.\n        # We need expected number of positives in top k.\n        # For each score level, if we have remaining slots, we draw uniformly\n        # from all items with that score (including both positives and negatives).\n\n        remaining = k\n        expected_pos = 0.0\n\n        for i, (sc, pos_c, neg_c) in enumerate(zip(pos_counts, neg_counts)):\n            total_c = pos_c + neg_c\n            if remaining <= 0:\n                break\n\n            # If we have enough items of this score level to fill remaining slots,\n            # we draw uniformly from this level.\n            if total_c <= remaining:\n                # All items of this level are selected\n                expected_pos += pos_c\n                remaining -= total_c\n            else:\n                # We select a random subset of size remaining from total_c items\n                # Expected number of positives selected = remaining * (pos_c / total_c)\n                expected_pos += remaining * (pos_c / total_c)\n                remaining = 0\n\n        # Expected precision = expected_pos / denom\n        # Note: denom = min(k, size_g) ensures we divide by the number of positions\n        # displayed (k if k < size_g, else size_g). This matches \"divide by actual\n        # displayed count min(k, group size)\".\n        precision_g = expected_pos / denom if denom > 0 else 0.0\n        group_precisions.append(precision_g)\n\n    # Unweighted mean over groups that have at least one element\n    if not group_precisions:\n        return 0.0\n    return np.mean(group_precisions)\n",
+    "daf4933a1eb522cab752d445cde49211de22ea74a5003fdf012963d1e8aa5060": "\"\"\"Metrics for tied precision at k with random tie-breaking.\n\nFunctions named as ``*_score`` return a scalar value to maximize: the higher\nthe better.\n\nFunction named as ``*_error`` or ``*_loss`` return a scalar value to minimize:\nthe lower the better.\n\"\"\"\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\nfrom sklearn.utils import check_array\nfrom sklearn.utils.validation import check_integer\n\n\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"\n    Return the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1). Equal-length 1D NumPy array of\n        binary integer labels.\n    scores : array-like of shape (n,)\n        Finite float scores.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer.\n\n    Returns\n    -------\n    macro_at_k : float\n        Unweighted mean of per-group expected precision at k.\n\n    Notes\n    -----\n    Rank highest score first, break ties uniformly at random within equal\n    scores. For short groups divide by actual displayed count\n    min(k, group size). Calculate expectation analytically, no sampling\n    or permutation enumeration. Empty input returns 0.0.\n    \"\"\"\n    # Convert inputs to arrays\n    y = check_array(y, dtype=int, ensure_1d=True)\n    scores = check_array(scores, ensure_1d=True)\n    groups = check_array(groups, dtype=int, ensure_1d=True)\n\n    # Validate types\n    if not ((y == 0).all() or (y == 1).all()):\n        raise ValueError(\"y must be binary (0 or 1).\")\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"scores must be finite floats.\")\n    if not np.all(np.issubdtype(groups.dtype, np.integer)):\n        raise ValueError(\"groups must be integer IDs.\")\n\n    # Validate k\n    k = check_integer(k, min_value=1, max_value=None)\n\n    # Empty input\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Unique groups\n    unique_groups = np.unique(groups)\n\n    # Per-group results\n    group_precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        if not np.any(mask):\n            continue\n\n        y_g = y[mask]\n        scores_g = scores[mask]\n        size_g = mask.sum()\n\n        # If group size is zero (should not happen), precision 0\n        if size_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Number of relevant items in this group\n        pos_g = (y_g == 1).sum()\n        neg_g = size_g - pos_g\n\n        # If k >= size_g, denominator is size_g (min(k, size_g) = size_g)\n        # Otherwise denominator is k\n        denom = min(k, size_g)\n\n        # Expected precision at k for this group under random tie-breaking\n        # among equal scores.\n\n        # Sort scores descending; we need the distribution of ranks of positives\n        # under random permutation among ties.\n        # We compute the expected number of positives among the top k\n        # when ties are broken uniformly at random.\n\n        # Approach: For each positive item, compute probability that it appears\n        # in top k after random tie-breaking. Sum these probabilities.\n        # Because of symmetry among items with equal scores, we can group\n        # by score value.\n\n        # Get unique score values and their counts within the group\n        unique_scores_g, inv = np.unique(scores_g, return_inverse=True)\n        # sort unique scores descending\n        desc_idx = np.argsort(-unique_scores_g)\n        unique_scores_g = unique_scores_g[desc_idx]\n        inv = inv[desc_idx]\n\n        # For each unique score, count how many positives and negatives have that score\n        pos_counts = []\n        neg_counts = []\n        for sc in unique_scores_g:\n            mask_sc = scores_g == sc\n            pos_c = (y_g[mask_sc] == 1).sum()\n            neg_c = mask_sc.sum() - pos_c\n            pos_counts.append(pos_c)\n            neg_counts.append(neg_c)\n\n        # Walk through scores from highest to lowest, accumulating counts\n        # until we reach k positions.\n        # We need expected number of positives in top k.\n        # For each score level, if we have remaining slots, we draw uniformly\n        # from all items with that score (including both positives and negatives).\n\n        remaining = k\n        expected_pos = 0.0\n\n        for i, (sc, pos_c, neg_c) in enumerate(zip(pos_counts, neg_counts)):\n            total_c = pos_c + neg_c\n            if remaining <= 0:\n                break\n\n            # If we have enough items of this score level to fill remaining slots,\n            # we draw uniformly from this level.\n            if total_c <= remaining:\n                # All items of this level are selected\n                expected_pos += pos_c\n                remaining -= total_c\n            else:\n                # We select a random subset of size remaining from total_c items\n                # Expected number of positives selected = remaining * (pos_c / total_c)\n                expected_pos += remaining * (pos_c / total_c)\n                remaining = 0\n\n        # Expected precision = expected_pos / denom\n        # Note: denom = min(k, size_g) ensures we divide by the number of positions\n        # displayed (k if k < size_g, else size_g). This matches \"divide by actual\n        # displayed count min(k, group size)\".\n        precision_g = expected_pos / denom if denom > 0 else 0.0\n        group_precisions.append(precision_g)\n\n    # Unweighted mean over groups that have at least one element\n    if not group_precisions:\n        return 0.0\n    return np.mean(group_precisions)\n",
+    "e5331e4cfab53ca32b98f2fc59862a485aece4fab41275ebd5fbdd7ed9fc996c": "\"\"\"Metrics for tied precision at k with random tie-breaking.\n\nFunctions named as ``*_score`` return a scalar value to maximize: the higher\nthe better.\n\nFunction named as ``*_error`` or ``*_loss`` return a scalar value to minimize:\nthe lower the better.\n\"\"\"\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\nfrom sklearn.utils import check_array, check_consistent_length\nfrom sklearn.utils.validation import check_integer\n\n\ndef macro_at_k(y, scores, groups, k):\n    \"\"\"\n    Return the unweighted mean of per-group expected precision at k.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary integer labels (0 or 1). Equal-length 1D NumPy array of\n        binary integer labels.\n    scores : array-like of shape (n,)\n        Finite float scores.\n    groups : array-like of shape (n,)\n        Integer query group IDs.\n    k : int\n        Positive integer.\n\n    Returns\n    -------\n    macro_at_k : float\n        Unweighted mean of per-group expected precision at k.\n\n    Notes\n    -----\n    Rank highest score first, break ties uniformly at random within equal\n    scores. For short groups divide by actual displayed count\n    min(k, group size). Calculate expectation analytically, no sampling\n    or permutation enumeration. Empty input returns 0.0.\n    \"\"\"\n    # Convert inputs to arrays\n    y = check_array(y, dtype=int, ensure_1d=True)\n    scores = check_array(scores, ensure_1d=True)\n    groups = check_array(groups, dtype=int, ensure_1d=True)\n\n    # Validate types\n    if not ((y == 0).all() or (y == 1).all()):\n        raise ValueError(\"y must be binary (0 or 1).\")\n    if not np.all(np.isfinite(scores)):\n        raise ValueError(\"scores must be finite floats.\")\n    if not np.all(np.issubdtype(groups.dtype, np.integer)):\n        raise ValueError(\"groups must be integer IDs.\")\n\n    # Validate k\n    k = check_integer(k, min_value=1, max_value=None)\n\n    # Empty input\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Unique groups\n    unique_groups = np.unique(groups)\n\n    # Per-group results\n    group_precisions = []\n\n    for g in unique_groups:\n        mask = groups == g\n        if not np.any(mask):\n            continue\n\n        y_g = y[mask]\n        scores_g = scores[mask]\n        size_g = mask.sum()\n\n        # If group size is zero (should not happen), precision 0\n        if size_g == 0:\n            group_precisions.append(0.0)\n            continue\n\n        # Number of relevant items in this group\n        pos_g = (y_g == 1).sum()\n        neg_g = size_g - pos_g\n\n        # If k >= size_g, denominator is size_g (min(k, size_g) = size_g)\n        # Otherwise denominator is k\n        denom = min(k, size_g)\n\n        # Expected precision at k for this group under random tie-breaking\n        # among equal scores.\n\n        # Sort scores descending; we need the distribution of ranks of positives\n        # under random permutation among ties.\n        # We compute the expected number of positives among the top k\n        # when ties are broken uniformly at random.\n\n        # Approach: For each positive item, compute probability that it appears\n        # in top k after random tie-breaking. Sum these probabilities.\n        # Because of symmetry among items with equal scores, we can group\n        # by score value.\n\n        # Get unique score values and their counts within the group\n        unique_scores_g, inv = np.unique(scores_g, return_inverse=True)\n        # sort unique scores descending\n        desc_idx = np.argsort(-unique_scores_g)\n        unique_scores_g = unique_scores_g[desc_idx]\n        inv = inv[desc_idx]\n\n        # For each unique score, count how many positives and negatives have that score\n        pos_counts = []\n        neg_counts = []\n        for sc in unique_scores_g:\n            mask_sc = scores_g == sc\n            pos_c = (y_g[mask_sc] == 1).sum()\n            neg_c = mask_sc.sum() - pos_c\n            pos_counts.append(pos_c)\n            neg_counts.append(neg_c)\n\n        # Walk through scores from highest to lowest, accumulating counts\n        # until we reach k positions.\n        # We need expected number of positives in top k.\n        # For each score level, if we have remaining slots, we draw uniformly\n        # from all items with that score (including both positives and negatives).\n\n        remaining = k\n        expected_pos = 0.0\n\n        for i, (sc, pos_c, neg_c) in enumerate(zip(pos_counts, neg_counts)):\n            total_c = pos_c + neg_c\n            if remaining <= 0:\n                break\n\n            # If we have enough items of this score level to fill remaining slots,\n            # we draw uniformly from this level.\n            if total_c <= remaining:\n                # All items of this level are selected\n                expected_pos += pos_c\n                remaining -= total_c\n            else:\n                # We select a random subset of size remaining from total_c items\n                # Expected number of positives selected = remaining * (pos_c / total_c)\n                expected_pos += remaining * (pos_c / total_c)\n                remaining = 0\n\n        # Expected precision = expected_pos / denom\n        # Note: denom = min(k, size_g) ensures we divide by the number of positions\n        # displayed (k if k < size_g, else size_g). This matches \"divide by actual\n        # displayed count min(k, group size)\".\n        precision_g = expected_pos / denom if denom > 0 else 0.0\n        group_precisions.append(precision_g)\n\n    # Unweighted mean over groups that have at least one element\n    if not group_precisions:\n        return 0.0\n    return np.mean(group_precisions)\n"
+  },
+  "case": "ranking",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "marginal": 1,
+    "preview": 1,
+    "profile-start": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 6
+  },
+  "final": "c2fa6128b1549632246adce356e44108c8f064f72c450bb9d56a7c41971be3bb",
+  "initial": "2f9351f1fceef75fff582b636dff051bd8ebffebd3c01bdf87d707ce96fe30e6",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "197f72ae8dee100368e11f3907ae1a76ee1f8c9635536fa2ca36d3e1898dda41",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 7814,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "099bffb79e47fcb9caa590cfb7b964eabb796d73df023db41d943ea3138f4574",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 15494,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "ac76c8ae82ab5d804d53e035f25a2791914b9dde843bb111b31c071ba60df22a",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 11737,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "2e956c3ccf078af743c804a3adbbf1a1f904062bb035fb98225b8b36e51f162f",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 12112,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "9c278ba2fd6c431517dc54bb35012fbeab8eac3aa77e4e53b6b2a328f407c2f9",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 12112,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "5eb90b666d086be779b23ae0e9c0122bcdd0cd8b39ae6ea8ba686e8f7f395625",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 12081,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "ab342e903bbaeb899c09f446a40102def31c9cc78de32682eed9b7d081bf5ba2",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "ab342e903bbaeb899c09f446a40102def31c9cc78de32682eed9b7d081bf5ba2",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "e5331e4cfab53ca32b98f2fc59862a485aece4fab41275ebd5fbdd7ed9fc996c",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "daf4933a1eb522cab752d445cde49211de22ea74a5003fdf012963d1e8aa5060",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 68.5268,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 7104,
+    "calls": 6,
+    "cost": 0.00154215,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 6
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 2737,
+    "tokens": 24060,
+    "tokens_in": 19413,
+    "tokens_out": 4647,
+    "truncated_outputs": 1
+  }
+}

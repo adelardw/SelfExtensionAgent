@@ -1,0 +1,53 @@
+{
+  "arm": "solo",
+  "case": "f1",
+  "checks": 1,
+  "events": [
+    {
+      "actor": "node-1",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "implement",
+      "targets": [
+        "counts",
+        "fbeta",
+        "aggregate"
+      ],
+      "units": {
+        "aggregate": "7a2bf0f9eb8d769888f3c4af91e6105869987d89a2c3979d892861d928dd2203",
+        "counts": "abeca1d0b21441db8bfd088d00e799bc8daff79f95441565304c5d18c41ca354",
+        "fbeta": "92edad64a5221f964c91c57793cfa62fe8f940205f62d251157f19295787e5f6"
+      }
+    },
+    {
+      "bindings": {
+        "aggregate": "7a2bf0f9eb8d769888f3c4af91e6105869987d89a2c3979d892861d928dd2203",
+        "counts": "abeca1d0b21441db8bfd088d00e799bc8daff79f95441565304c5d18c41ca354",
+        "fbeta": "92edad64a5221f964c91c57793cfa62fe8f940205f62d251157f19295787e5f6"
+      },
+      "check": "*",
+      "kind": "verify",
+      "ok": true
+    },
+    {
+      "actors": {
+        "aggregate": "node-1",
+        "counts": "node-1",
+        "fbeta": "node-1"
+      },
+      "bindings": {
+        "aggregate": "7a2bf0f9eb8d769888f3c4af91e6105869987d89a2c3979d892861d928dd2203",
+        "counts": "abeca1d0b21441db8bfd088d00e799bc8daff79f95441565304c5d18c41ca354",
+        "fbeta": "92edad64a5221f964c91c57793cfa62fe8f940205f62d251157f19295787e5f6"
+      },
+      "kind": "return"
+    }
+  ],
+  "invalid": false,
+  "source": "def counts(pairs):\n    from collections import defaultdict\n    d = defaultdict(lambda: [0, 0, 0])\n    for true_, pred in pairs:\n        if true_ == pred:\n            d[true_][0] += 1\n        elif pred != '':\n            d[true_][2] += 1\n            d[pred][1] += 1\n        else:\n            d[true_][2] += 1\n    return {k: tuple(v) for k, v in d.items()}\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError('beta must be positive')\n    precision = tp / (tp + fp) if tp + fp > 0 else 0.0\n    recall = tp / (tp + fn) if tp + fn > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    r = (1 + beta ** 2) * precision * recall\n    denom = beta ** 2 * precision + recall\n    if denom == 0:\n        return 0.0\n    return r / denom\n\ndef aggregate(pairs, beta):\n    if not hasattr(pairs, '__iter__') or isinstance(pairs, str):\n        pairs_iter = iter(pairs)\n    else:\n        pairs_iter = pairs\n    d = {}\n    for true_, pred in pairs_iter:\n        if true_ not in d:\n            d[true_] = [0, 0, 0]\n        if true_ == pred:\n            d[true_][0] += 1\n        elif pred != '':\n            d[true_][2] += 1\n            if pred not in d:\n                d[pred] = [0, 0, 0]\n            d[pred][1] += 1\n    total_tp = sum((c[0] for c in d.values()))\n    total_fp = sum((c[1] for c in d.values()))\n    total_fn = sum((c[2] for c in d.values()))\n    micro_fb = fbeta(total_tp, total_fp, total_fn, beta)\n    if len(d) == 0:\n        macro_fb = 0.0\n    else:\n        macros = []\n        for c in d.values():\n            fb = fbeta(c[0], c[1], c[2], beta)\n            macros.append(fb)\n        macro_fb = sum(macros) / len(macros)\n    return (micro_fb, macro_fb)\n",
+  "used": [
+    "f1-implement"
+  ]
+}

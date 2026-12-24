@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from httpx import Response\nfrom datetime import datetime, timezone\nimport math\n\ndef schedule(responses: iter[Response], now: datetime, cap: int, total: int) -> list[int]:\n    delays = []\n    remaining_total = total\n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            break\n        retry_after = None\n        for header_name, header_value in resp.headers.items():\n            if header_name.lower() == 'retry-after':\n                retry_after = header_value.strip()\n                break\n        if retry_after is None:\n            continue\n        try:\n            if ',' in retry_after:\n                # HTTP date format\n                dt = datetime.fromisoformat(retry_after.replace(' ', 'T').replace('+00:00', '+00:00'))\n                delta = dt - now\n                seconds = max(0, math.ceil(delta.total_seconds()))\n            else:\n                # ASCII unsigned decimal seconds\n                seconds = int(retry_after)\n                if seconds < 0:\n                    seconds = 0\n                else:\n                    seconds = math.ceil(seconds)\n        except ValueError:\n            continue\n        wait = min(seconds, cap)\n        if wait > remaining_total:\n            break\n        delays.append(wait)\n        remaining_total -= wait\n    return delays",
+  "usage": {
+    "calls": 1,
+    "cost": 8.509e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 859
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from numbers import Integral\nimport numpy as np\n\ndef centers(X, y):\n    \"\"\"Compute class centroids for integer labels.\n    \n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data.\n    y : array-like of shape (n_samples,)\n        Integer labels.\n    \n    Returns\n    -------\n    labels : ndarray of int\n        Sorted unique labels.\n    means : ndarray of float\n        Class means in the order of labels.\n    \"\"\"\n    X = np.asarray(X)\n    y = np.asarray(y).astype(int)\n    \n    if len(y) == 0:\n        return np.array([], dtype=int), np.array([])\n    \n    unique_labels = np.unique(y)\n    n_classes = len(unique_labels)\n    \n    # Initialize means with zeros\n    means = np.zeros((n_classes, X.shape[1]), dtype=float)\n    counts = np.zeros(n_classes, dtype=int)\n    \n    # Compute sums and counts per class\n    for i, label in enumerate(unique_labels):\n        mask = y == label\n        count = np.sum(mask)\n        counts[i] = count\n        means[i] = np.mean(X[mask], axis=0)\n    \n    return unique_labels.astype(int), means\n\ndef predict(X, y, Z):\n    \"\"\"Predict class labels using nearest centroid rule.\n    \n    Parameters\n    ----------\n    X : array-like of shape (n_samples_train, n_features)\n        Training data.\n    y : array-like of shape (n_samples_train,)\n        Integer labels.\n    Z : array-like of shape (n_samples_query, n_features)\n        Query data.\n    \n    Returns\n    -------\n    pred : ndarray of int\n        Predicted labels for each query sample.\n    \"\"\"\n    labels, means = centers(X, y)\n    \n    if len(labels) == 0 or len(Z) == 0:\n        return np.array([], dtype=int)\n    \n    Z = np.asarray(Z)\n    means = np.asarray(means)\n    \n    # Compute squared Euclidean distances: ||Z - mean||^2 = ||Z||^2 - 2*Z.mean + ||mean||^2\n    z_norms = np.sum(Z ** 2, axis=1, keepdims=True)\n    mean_norms = np.sum(means ** 2, axis=1)\n    cross_terms = 2 * np.dot(Z, means.T)\n    \n    dists = z_norms - cross_terms + mean_norms\n    \n    # Find minimum distance indices, breaking ties by smallest label\n    min_dists = np.min(dists, axis=1)\n    diff = dists - min_dists[:, np.newaxis]\n    \n    # Create boolean mask for minimum distances\n    is_min = diff <= 1e-15\n    \n    # For each row, find the first column where is_min is True (smallest label on tie)\n    pred = np.empty(len(Z), dtype=int)\n    for i in range(len(Z)):\n        candidates = np.where(is_min[i])[0]\n        pred[i] = labels[candidates[0]]\n    \n    return pred\n",
+  "arm": "flat",
+  "case": "prototype",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "edaa00a876432972f335d9817ec7129d23cb351fc760121cbb294ea78a700390",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2384,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2384,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2384,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ed7163790a72096f8b352b28979bf15f2ffc38689b049186283ffdf985290c72",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "817b2c5cec41c7e2a85c1af0376f49db439ae50ce4132dd84a98030a2dbfbe20",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "f014857be319ddeb9bda47e3106f8e6104adf2aed7567a5fa55f0024a1fa86d0",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "f014857be319ddeb9bda47e3106f8e6104adf2aed7567a5fa55f0024a1fa86d0",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 13.23,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 5,
+    "cost": 0.00095849,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 346,
+    "tokens": 11465,
+    "tokens_in": 7896,
+    "tokens_out": 3569,
+    "truncated_outputs": 0
+  }
+}

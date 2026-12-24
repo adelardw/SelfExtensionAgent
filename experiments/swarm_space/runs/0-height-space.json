@@ -1,0 +1,381 @@
+{
+  "admitted": 11,
+  "arm": "space",
+  "case": "height",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 42.595,
+  "sha": "5ade3f8bff0ef51f0e93155f490a32ab708f200707db4fae38afdef319dadf24",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Predict elevation values using local spatial interpolation.\n    \n    Args:\n        X: Training coordinates (n_train, 2) - [row, col]\n        y: Training elevations (n_train,)\n        X_test: Test coordinates (n_test, 2) - [row, col]\n    \n    Returns:\n        pred: Predicted elevations (n_test,)\n    \"\"\"\n    n_train = len(X)\n    n_test = len(X_test)\n    pred = np.zeros(n_test, dtype=np.float64)\n    \n    # Extract coordinates directly - assume X is already [row, col]\n    train_coords = X\n    test_coords = X_test\n    \n    # Vectorized distance computation\n    # Shape: (n_test, n_train, 2)\n    diff = train_coords[:, None, :] - test_coords[None, :, :]\n    dists_sq = np.sum(diff ** 2, axis=2)\n    dists = np.sqrt(dists_sq)\n    \n    # For each test point, use all training points with Gaussian-weighted averaging\n    for i in range(n_test):\n        # Get distances from test point i to all training points\n        d_i = dists[i]  # Shape: (n_train,)\n        \n        # Normalize distances to [0, 1] range for stable Gaussian weighting\n        max_dist = np.max(d_i) + 1e-10\n        normalized_dists = d_i / max_dist\n        \n        # Gaussian kernel weights - closer points get much higher weight\n        sigma = 0.1\n        weights = np.exp(-0.5 * (normalized_dists / sigma) ** 2)\n        \n        # Weighted average of elevations\n        pred[i] = np.dot(weights, y) / np.sum(weights)\n    \n    return pred.astype(np.float64)\n\nif __name__ == \"__main__\":\n    # Quick sanity check\n    np.random.seed(42)\n    n_train = 100\n    n_test = 10\n    \n    # Create synthetic terrain grid\n    rows, cols = 100, 100\n    X = np.random.randint(0, rows, size=(n_train, 2)).astype(np.float64)\n    y = np.sin(X[:, 0] / 10) * np.cos(X[:, 1] / 10) * 100\n    \n    X_test = np.random.randint(0, rows, size=(n_test, 2)).astype(np.float64)\n    \n    pred = predict(X, y, X_test)\n    print(f\"Predictions shape: {pred.shape}\")\n    print(f\"MAE: {np.mean(np.abs(pred - y[np.argmin(np.abs(X_test[:, :2].astype(int) - X[:, :2].astype(int)), axis=1)]))}\")",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "97fae6b3825de3d6f2f84722ffec615fd1fb8165d17746999cb6722190a0db7f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2575
+      ],
+      "kind": "dispatch",
+      "net": [
+        11
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "main",
+      "tokens_available": 28000,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4035
+    },
+    {
+      "actor": "mind-1",
+      "instruction": "f066c4a110057941f3f3efaf2a7c7680429b52ab3a1eef481d5574c831714d48",
+      "kind": "variant",
+      "packet": "32ba8a4585a31c1f7199c6f0e2df61e2558783f11e960b426f6c8bd7916b03ef",
+      "prompt_bytes": 4602,
+      "requested": "medium"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4035,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "a1e5bb1ddf79e335b624f18a0fbac0f146400a24c626012298030416166c43b2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1115
+      ],
+      "kind": "dispatch",
+      "net": [
+        14
+      ],
+      "parent": "mind-1",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-1",
+      "tokens_available": 25049,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 2575
+    },
+    {
+      "actor": "mind-2",
+      "instruction": "f066c4a110057941f3f3efaf2a7c7680429b52ab3a1eef481d5574c831714d48",
+      "kind": "variant",
+      "packet": "6bbd3b4e5660d5c35e918e911c7cb52f9297369d21dda1f63f913803261a26ff",
+      "prompt_bytes": 3142,
+      "requested": "medium"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2575,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "6f81265df753bb1ba0aa7a7177315666b9e9c0fab50325b43c0b1cccbb0db521",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        9
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "mind-2",
+      "tokens_available": 23260,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1460
+    },
+    {
+      "actor": "mind-3",
+      "instruction": "54361937dba7eee1133e0ba600d6938bd049256ec644ff44e4c07e2836ddc078",
+      "kind": "variant",
+      "packet": "232072528aaf8daabff2554fdbb7e6daf232a7dab6b045319d537c8ba180d374",
+      "prompt_bytes": 2051,
+      "requested": "medium"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1460,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "daf07232cbe5e3da202a4d88759e9d98e6eb592673bb0c45c1ed797fb3833978",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        7
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "mind-2",
+      "tokens_available": 21923,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1460
+    },
+    {
+      "actor": "mind-4",
+      "instruction": "f47fce475d78edcc5587d442ad87d3b34e9ac582e54e61364e3c3d5d79261fb0",
+      "kind": "variant",
+      "packet": "232072528aaf8daabff2554fdbb7e6daf232a7dab6b045319d537c8ba180d374",
+      "prompt_bytes": 2042,
+      "requested": "low"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [],
+      "context_bytes": 1460,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "191ea23bb1816754bb15ff66fc1d61ff12653270b10e4ab59d66e58062b7c937",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1288
+      ],
+      "kind": "dispatch",
+      "net": [
+        14
+      ],
+      "parent": "mind-4",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-4",
+      "tokens_available": 20952,
+      "workers": 1
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-4",
+      "payload_bytes": 2748
+    },
+    {
+      "actor": "mind-5",
+      "instruction": "f066c4a110057941f3f3efaf2a7c7680429b52ab3a1eef481d5574c831714d48",
+      "kind": "variant",
+      "packet": "548300936223a6e2fa4b7085e9f24a79ddc759ad4d929f1aa1b015afd0e7b004",
+      "prompt_bytes": 3315,
+      "requested": "medium"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2748,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-4"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "skip-draft"
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "budget",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "97fae6b3825de3d6f2f84722ffec615fd1fb8165d17746999cb6722190a0db7f",
+      "unique": 5
+    },
+    {
+      "checks": 7,
+      "contexts": {
+        "main": {
+          "archived_observations_removed": 0,
+          "archived_sources": 1,
+          "over_target_calls": 2,
+          "packet_bytes_after": 45221,
+          "packet_bytes_before": 45492,
+          "peak_packet_bytes": 7656,
+          "policy": "adaptive",
+          "prepared_calls": 7,
+          "routes": {
+            "check": 2,
+            "measure": 5
+          }
+        }
+      },
+      "kind": "replay",
+      "sha": "97fae6b3825de3d6f2f84722ffec615fd1fb8165d17746999cb6722190a0db7f"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00256812,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 28542,
+    "tokens_in": 19303,
+    "tokens_out": 9239,
+    "truncated_outputs": 1
+  }
+}

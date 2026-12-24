@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    if not rows:\n        return (None, None)\n    lower = -float('inf')\n    upper = float('inf')\n    for a, b in rows:\n        if a == 0:\n            if b < 0:\n                return None\n            continue\n        if a > 0:\n            x_max = b // a\n            if x_max < upper:\n                upper = x_max\n        else:\n            # a < 0: a*x <= b  =>  x >= ceil(b/a) = floor((b+1)/a) since a is negative? No.\n            # Let's derive: a*x <= b. Divide by a (negative): x >= b/a. Since we want integer x,\n            # x >= ceil(b/a). In Python, ceil(x/y) for integers can be computed as -(x // -y) or similar.\n            # Actually, let's use the property: ceil(p/q) = -(-p // q) for positive q. Here q is negative.\n            # Alternatively, x >= b/a. The smallest integer >= b/a is math.ceil(b/a).\n            # We can compute this as: if b % a == 0 then b//a else b//a + 1. But careful with negatives.\n            # Simpler: x_min = -((-b) // -a) ? No.\n            # Let's stick to: x_min = ceil(b / a). Since a is negative, let's flip signs to make divisor positive.\n            # a*x <= b  <=>  (-a)*x >= -b. Let A = -a (>0), B = -b. Then A*x >= B => x >= ceil(B/A).\n            # ceil(B/A) = (B + A - 1) // A for integers A>0.\n            A = -a\n            B = -b\n            if B <= 0:\n                # If B <= 0 and A > 0, then A*x >= B is always true for any x >= some very small number? \n                # Wait, if B <= 0, then since A > 0, x can be anything such that A*x >= B. Since B is negative or zero, and A*x grows with x, \n                # the constraint is x >= ceil(B/A). If B is negative, ceil(B/A) might be negative or zero.\n                # Example: A=2, B=-3. 2x >= -3 => x >= -1.5 => x >= -1. ceil(-1.5) = -1. Formula: (-3 + 2 - 1)//2 = -2//2 = -1. Correct.\n                # Example: A=2, B=-4. 2x >= -4 => x >= -2. ceil(-2) = -2. Formula: (-4 + 2 - 1)//2 = -3//2 = -2. Correct.\n                # So formula works for B<=0 too.\n                x_min = (B + A - 1) // A\n            else:\n                # B > 0. Same formula. Example: A=2, B=3. 2x>=3 => x>=1.5 => x>=2. (3+2-1)//2 = 4//2=2. Correct.\n                x_min = (B + A - 1) // A\n            if x_min > lower:\n                lower = x_min\n    if lower == -float('inf'):\n        lower = None\n    if upper == float('inf'):\n        upper = None\n    if lower is not None and upper is not None and (lower > upper):\n        return None\n    return (lower, upper)\n\ndef total(rows):\n    lo, hi = unit(rows)\n    if lo is None and hi is None:\n        return None\n    if lo is None or hi is None:\n        return None\n    if lo > hi:\n        return 0\n    return hi - lo + 1",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00014361,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1435
+  }
+}

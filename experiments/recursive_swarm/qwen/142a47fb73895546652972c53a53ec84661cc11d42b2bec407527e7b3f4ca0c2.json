@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\nimport math\ndef predict(X, y, X_test):\n    # Add constant column (1s) to training data\n    X_train = np.hstack([np.ones((X.shape[0], 1)), X])\n    n_features = X_train.shape[1] - 1  # Exclude constant for feature indexing\n    # Create feature expansion: polynomial degree 2 and interaction terms\n    # Start with original features\n    expanded = [X_train.copy()]\n    # Add squared terms for each feature\n    for i in range(n_features):\n        sq = X_train[:, i:i+1] ** 2\n        expanded.append(sq)\n    # Add interaction terms (pairwise products)\n    for i in range(n_features):\n        for j in range(i + 1, n_features):\n            inter = X_train[:, i:i+1] * X_train[:, j:j+1]\n            expanded.append(inter)\n    # Combine all expanded features\n    X_expanded = np.hstack(expanded)\n    # Fit simple linear regression on expanded features using normal equations\n    # X_expanded @ w = y => w = (X^T X)^-1 X^T y\n    XtX = X_expanded.T @ X_expanded\n    Xty = X_expanded.T @ y\n    try:\n        w = np.linalg.solve(XtX, Xty)\n    except np.linalg.LinAlgError:\n        # If singular, use pseudo-inverse\n        w = np.linalg.lstsq(X_expanded, y, rcond=None)[0]\n    # Predict on test set\n    # Test set also needs constant column\n    X_test_const = np.hstack([np.ones((X_test.shape[0], 1)), X_test])\n    # Apply same expansion logic to test data\n    test_expanded = [X_test_const.copy()]\n    n_test_features = X_test_const.shape[1] - 1  # Exclude constant\n    for i in range(n_test_features):\n        sq = X_test_const[:, i:i+1] ** 2\n        test_expanded.append(sq)\n    for i in range(n_test_features):\n        for j in range(i + 1, n_test_features):\n            inter = X_test_const[:, i:i+1] * X_test_const[:, j:j+1]\n            test_expanded.append(inter)\n    X_test_expanded = np.hstack(test_expanded)\n    predictions = X_test_expanded @ w\n    return predictions",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00014338,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1435
+  }
+}

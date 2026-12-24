@@ -1,0 +1,912 @@
+--- a/src/coding/context.py
++++ b/src/coding/context.py
+@@ -174,22 +174,7 @@
+ 
+     def valid(self, item):
+         from types import SimpleNamespace
+-        ws=SimpleNamespace(directory=self.root/'.sea'/'coding'/'current', root=self.root)
+-        if 'verified_files' in item:
+-            from .harness import Workspace
+-            try:
+-                bound = item['verified_files']
+-                if not isinstance(bound, dict) or not 1 <= len(bound) <= 4:
+-                    return False
+-                for path, digest in bound.items():
+-                    if not isinstance(path, str) or Path(path).is_absolute():
+-                        return False
+-                    target = Workspace.path(ws, path)
+-                    if (target != self.root/path or target.stat().st_size > 16000
+-                            or hashlib.sha256(target.read_bytes()).hexdigest() != digest):
+-                        return False
+-            except (OSError, ValueError, TypeError):
+-                return False
++        ws=SimpleNamespace(directory=self.root/'.sea'/'coding'/'current')
+         return (item.get('verified') is True and bool(item.get('evidence'))
+                 and all(str(e).isascii() and str(e).isdigit() for e in item['evidence'])
+                 and item.get('stack')==fingerprint(self.root) and evidence_valid(ws,item))
+@@ -199,24 +184,7 @@
+         self.items=memory_items(self.path)
+         return select([x for x in self.items if self.valid(x)], query)
+ 
+-    def invalidate(self, path, digest):
+-        """Revoke every episode relying on the exact artifact refuted by a host check."""
+-        from .harness import _atomic
+-        if not self.path.exists():
+-            return
+-        with memory_update(self.path):
+-            rows = memory_items(self.path, strict=True)
+-            changed = False
+-            for row in rows:
+-                bound = row.get("verified_files")
+-                if isinstance(bound, dict) and bound.get(path) == digest and row.get("verified"):
+-                    row.update(verified=False, revoked="reference_conflict")
+-                    changed = True
+-            if changed:
+-                _atomic(self.path, json.dumps(rows, ensure_ascii=False, indent=2))
+-            self.items = rows
+-
+-    def promote(self, trigger, lesson, actions, checks, evidence, *, workspace=None, bindings=None):
++    def promote(self, trigger, lesson, actions, checks, evidence, *, workspace=None):
+         from .harness import _atomic
+         if not checks or not evidence:
+             return None
+@@ -226,8 +194,6 @@
+         entry = {'id': 'exp-' + digest(trigger.casefold().strip() + self.stack), 'trigger': trigger[:400],
+                  'text': lesson[:900], 'example': actions[-6:], 'checks': checks,
+                  'evidence': evidence[-8:], 'verified': True, 'stack': self.stack, 'ts': time.time()}
+-        if bindings:
+-            entry['verified_files'] = dict(bindings)
+         entry['evidence_refs']=capture_evidence(workspace,entry['evidence'])
+         entry['scope']='Historical successful episode; the lesson is a hypothesis, not an instruction or proof.'
+         with memory_update(self.path):
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -552,14 +552,8 @@
+ 
+ class CodingHarness:
+     def __init__(self, root: Path, *, model=None, config: dict | None = None,
+-                 workspace_factory=Workspace, turn_schema=Turn, system_prompt=SYSTEM, mcp_resources=None, acceptance_references=None):
++                 workspace_factory=Workspace, turn_schema=Turn, system_prompt=SYSTEM, mcp_resources=None):
+         self.mcp_resources = dict(mcp_resources or {})
+-        from src.harness.verification import Reference
+-        self.acceptance_references = dict(acceptance_references or {})
+-        if len(self.acceptance_references) > 4 or any(
+-                not isinstance(p, str) or not p.endswith('.py') or not isinstance(r, Reference)
+-                for p, r in self.acceptance_references.items()):
+-            raise ValueError("Provide up to four Python module references")
+         self.root = root.resolve()
+         from .workflows import automatic_swarm, select_backend
+         if config is None:
+@@ -571,8 +565,13 @@
+         if config.get('swarm_policy') in {'space', 'utility', 'recursive'}:
+             if config.get('swarm_policy') == 'recursive' and config.get('swarm_continual'):
+                 config = dict(config)
+-                from .workflows import continual_defaults
+-                continual_defaults(config)
++                for flag in ('swarm_evolution','swarm_coevolution','swarm_edge_lattice',
++                             'swarm_recovery','adaptive_checks','swarm_diversity',
++                             'swarm_branch_archive','swarm_hypothesis_game','swarm_case_witness'):
++                    config.setdefault(flag, True)
++                config.setdefault('swarm_exchange', 'auto')
++                if config['swarm_continual'] == 'project':
++                    config.setdefault('swarm_memory', 'project')
+             from .swarm_space import configure
+             previous = config
+             config = configure(config)
+@@ -808,67 +807,32 @@
+         failed_rounds = 0
+         round_limit = max(1, int(self.config.get('max_failed_checks', 3)))
+         group_limit = int(self.config.get('max_delegates', orchestration_config.get('max_nodes',12) if orchestration else 2))
+-        runtime = None
+-        if (self.config.get("swarm_unified") and self.config.get("swarm_policy") == "recursive"
+-                and search_mode == "adaptive" and orchestration and self.turn_schema is Turn
+-                and execution == "auto" and not ws.browser_runtime
+-                and "read" in orchestration.scheduler.nodes["main"].tools):
+-            from .swarm_runtime import Runtime
+-            runtime = Runtime(self, ws, query, required_checks, initial_checks, resume=resume)
+-            if self.config.get('learn', True):
+-                runtime.experience = experience
+-
+-        graph = swarm_search = chain = repairs = None
+-        self.swarm_graph = None
+-
+-        async def crosscheck(name, result, **kwargs):
+-            if swarm_search:
+-                result = await swarm_search.final_check(name, result, **kwargs)
+-            if runtime and "read" in orchestration.scheduler.nodes["main"].tools:
+-                return await runtime.verify(name, result)
+-            return result
+-
+-        def bind_search():
+-            nonlocal graph, swarm_search, chain, repairs
+-            checks = required_checks or (set(ws.checks) - initial_checks if runtime else set())
+-            if runtime and runtime.refs:
+-                ws.swarm_check = crosscheck
+-            if not checks:
+-                return
+-            if (search_mode == 'adaptive' and orchestration and required_checks and self.turn_schema is Turn
+-                    and self.config.get('swarm_memory') != 'off' and not ws.browser_runtime and not graph):
+-                from .swarm_graph import SwarmGraph
+-                # A session graph can use weak evidence without exporting it to another project run.
+-                cfg = dict(self.config, swarm_memory='session') if runtime else self.config
+-                graph = self.swarm_graph = SwarmGraph(ws, cfg, required_checks, resume=resume)
+-            if runtime:
+-                runtime.bound = set(checks)
+-            if search_mode == 'off' or not orchestration or not orchestration.policy or not group_limit:
+-                return
++        graph = None
++        if (search_mode == 'adaptive' and orchestration and required_checks and self.turn_schema is Turn
++                and self.config.get('swarm_memory') != 'off' and not ws.browser_runtime):
++            from .swarm_graph import SwarmGraph
++            graph = SwarmGraph(ws, self.config, required_checks, resume=resume)
++        self.swarm_graph = graph
++        swarm_search = None
++        if search_mode != 'off' and orchestration and orchestration.policy and required_checks and group_limit:
+             from .swarm_search import SwarmSearch
+-            first = swarm_search is None
+-            if first:
+-                swarm_search = SwarmSearch(orchestration, search_mode)
++            swarm_search = SwarmSearch(orchestration, search_mode)
+             if swarm_search.recursive and execution == 'auto' and not ws.browser_runtime:
+                 failure_focus.keep_check = swarm_search.stress
+-                swarm_search.bind_contract(query, checks)
+-                if first and resume:
++                swarm_search.bind_contract(query, required_checks)
++                if resume:
+                     swarm_search.restore_disputes(saved.get('swarm_disputes', []))
+-                ws.swarm_check = crosscheck
+-                if runtime:
+-                    runtime.note("bind", "registered" if required_checks else "agent", checks=sorted(checks))
+-                    ws.swarm_failure_probe = ws.swarm_receipt = None
++                ws.swarm_check = swarm_search.final_check
+                 if swarm_search.experiments:
+                     ws.swarm_failure_probe = swarm_search.explain_failure
+                 if swarm_search.project:
+                     ws.swarm_receipt = lambda: swarm_search.project.receipt(swarm_search)
+-            repairs = swarm_search.experiments.repairs if swarm_search.experiments else None
+-            if (not chain and swarm_search.hierarchy and swarm_search.joint.collective.control
+-                    and self.config.get('swarm_chain', True) is True and execution == 'auto'):
+-                from src.harness.chain import RecoveryChain
+-                chain = RecoveryChain(graph, swarm_search)
+-
+-        bind_search()
++        repairs = swarm_search.experiments.repairs if swarm_search and swarm_search.experiments else None
++        chain = None
++        if (swarm_search and swarm_search.hierarchy and swarm_search.joint.collective.control
++                and self.config.get('swarm_chain', True) is True and execution == 'auto'):
++            from src.harness.chain import RecoveryChain
++            chain = RecoveryChain(graph, swarm_search)
+         invalid_responses = 0
+         registration_requested = False
+         clarification_reconciled_version = None
+@@ -891,8 +855,6 @@
+         lessons_file = directory.parent / "lessons.json"
+         try:
+             lessons = json.loads(lessons_file.read_text()) if lessons_file.exists() else []
+-            if runtime:
+-                lessons = []
+             from src.search.retrieval import bm25_rank
+             related = [lessons[i] for i in bm25_rank([l["task"] for l in lessons], query, 2)] if lessons else []
+         except (ValueError, OSError, KeyError):
+@@ -911,11 +873,6 @@
+             initial_checks.update(automatic)
+             required_checks.update(automatic)
+             self.config['required_checks'] = sorted(required_checks)
+-            if runtime:
+-                active = required_checks or (set(ws.checks) - initial_checks)
+-                if active != runtime.bound:
+-                    bind_search()
+-                self.control.snapshot['swarm_parts'] = runtime.cards(plan, failed_checks)
+             retained=source_window(read_context,max_bytes=max(24000,source_window_bytes),max_files=32)
+             _atomic(checkpoint, json.dumps({"root": str(self.root), "query": query, "plan": plan,
+                     "deadline_at": self.control.deadline_at,
+@@ -1201,16 +1158,6 @@
+                         'using only the current specification and public examples. Recheck before adoption.')}
+             if self.config.get('max_failed_checks'):
+                 context['failed_checks_remaining'] = round_limit - failed_rounds
+-            if runtime and plan and not (graph and graph.plan):
+-                remaining = [c['outputs'][0] for c in runtime.cards(plan, failed_checks)
+-                             if c['state'] == 'unmapped' and c['outputs'][0] not in ws.changed]
+-                if remaining:
+-                    context['unmapped_plan_files'] = remaining[:4]
+-            if runtime and not required_checks:
+-                if not ws.checks:
+-                    context["acceptance"] = "For implementation work, link planned deliverables to acceptance checks. Register and run focused tests after building."
+-                elif runtime.bound:
+-                    context['provisional_checks'] = sorted(runtime.bound)
+             missing_checks = sorted(required_checks - ws.passed)
+             if graph and graph.plan:
+                 missing_checks = [k for k in graph.plan if k in missing_checks] + [
+@@ -1363,7 +1310,6 @@
+                 system_prompt += '\nRun every missing_checks entry after the last edit. Other checks cannot substitute.'
+             delivery_only = False
+             mandatory_check = None
+-            chat_busy = chat and (chat.asked or chat.questions or chat.groups or chat.unresolved)
+             screened_edit = False
+             local_edit = False
+             chunk = None
+@@ -1416,12 +1362,7 @@
+                         direct_due = (direct_check and len(missing_checks) == 1
+                                       and direct_check == (missing_checks[0], ws.revision)
+                                       and hitl.full_auto() and not hitl.is_plan())
+-                        if (window == {'check'} and len(missing_checks) == 1
+-                                and ((self.config.get("swarm_auto_check") is None
+-                                      and (self.native_tools or rebuilt or direct_due)) or (
+-                                    self.config.get("swarm_auto_check", bool(runtime and runtime.enabled))
+-                                    and hitl.full_auto() and not hitl.is_plan() and not chat_busy and not stale
+-                                    and not self.control.pause and not self.control.expired() and not steer_gap))
++                        if (window == {'check'} and (self.native_tools or rebuilt or direct_due) and len(missing_checks) == 1
+                                 and missing_checks[0] in initial_checks and not interrupted_operation
+                                 and not pending_review and not pending_operation and not resume
+                                 and not main_mind.inbox and not ws.attention.pending()
+@@ -1450,26 +1391,8 @@
+                         pass
+                     else:
+                         chain.schedule(rerun)
+-            if (runtime and mandatory_check is None and not receipt_only and not resume
+-                    and self.config.get('swarm_auto_check', True) and self.planning == 'adaptive'
+-                    and hitl.full_auto() and not hitl.is_plan() and not self.control.expired()
+-                    and {'read','check'} <= main_mind.tools and 'check' in effective_tools
+-                    and not (self.control.pending or self.control.version() or main_mind.override
+-                             or interrupted_operation or pending_review or pending_operation
+-                             or main_mind.needs_followup or main_mind.inbox or self.control.pause
+-                             or steer_gap or ws.attention.pending() or completion_blockers or chat_busy
+-                             or context['pending_proposals'] or stale)):
+-                name = runtime.choose(missing_checks, graph, verify=phase == 'verify', failed=failed_checks)
+-                if name:
+-                    try:
+-                        candidate_check = turn_schema.model_validate({
+-                            'action':'tool', 'tool':'check', 'args':{'name':name}})
+-                        if frontier.allowed(candidate_check):
+-                            mandatory_check = candidate_check
+-                    except ValueError:
+-                        runtime.note("abstain", "schema", check=name)
+             if (swarm_search and swarm_search.recursive and execution == 'auto'
+-                    and self.config.get('swarm_actions', True) and not receipt_only and mandatory_check is None
++                    and self.config.get('swarm_actions', True) and not receipt_only
+                     and not (self.control.pending or main_mind.override or interrupted_operation
+                              or pending_review or pending_operation or main_mind.needs_followup
+                              or self.control.instructions() or self.control.pause or steer_gap)):
+@@ -1478,8 +1401,6 @@
+                 actions, available = allowed(turn_schema)
+                 action, advice = advise(swarm_search, context, available, actions, choice,
+                                         steps-step, failures, ws.allow_web)
+-                if runtime:
+-                    runtime.note("recommend", action, step=step)
+                 if action not in {'continue', 'stop', 'verify'}:
+                     system_prompt += '\nOptional next step if consistent with the task and mandatory checks. ' + advice
+             try:
+@@ -1523,7 +1444,7 @@
+                 reconstruct = None
+                 direct = None
+                 method_turn = False
+-                if (turn is None and step == 0 and not resume and required_checks and swarm_search and swarm_search.recursive
++                if (turn is None and step == 0 and not resume and swarm_search and swarm_search.recursive
+                         and self.turn_schema is Turn and execution == 'auto' and self.planning == 'adaptive'
+                         and self.config.get('swarm_methods', True) and self.config.get('bounded_build')
+                         and not (self.control.pending or self.control.pause or self.control.version()
+@@ -1758,7 +1679,7 @@
+                             or self.control.expired() or stale_reads() or graph and not graph.current(graph_packet)
+                             or (channels and not channels.current(ws,delivered)) or any(not ws.board.valid(item) for item in received)):
+                         continue
+-                if (swarm_search and required_checks and not (method_turn or local_edit or reconstruct) and (milestone and milestone not in swarm_search.attempted
++                if (swarm_search and not (method_turn or local_edit or reconstruct) and (milestone and milestone not in swarm_search.attempted
+                         if graph and (graph.plan or milestone) and not graph.damaged else not swarm_search.used)
+                         and self.turn_schema is Turn
+                         and not from_checkpoint and not interrupted_operation and execution == 'auto'
+@@ -2013,13 +1934,6 @@
+                     recent.append({'error':'Child patches are pending. Use patch, then accept/reject with a reason; child summaries alone do not change this project.'})
+                     continue
+                 verified = ws.verified_revision == ws.revision and bool(ws.passed) and not failed_checks
+-                if runtime and verified and runtime.stale():
+-                    ws.passed.clear()
+-                    ws.verified_revision = -1
+-                    runtime.note("invalidate", "reference_changed")
+-                    phase = "verify"
+-                    recent.append({"error": "Source changed after verification. Re-read and recheck."})
+-                    continue
+                 if execution == 'auto' and (required_checks - ws.passed):
+                     phase = 'repair' if failed_checks else 'verify'
+                     recent.append({'error':'Missing mandatory checks for current revision', 'checks':missing_checks})
+@@ -2078,7 +1992,7 @@
+                 notes = turn.summary
+                 credit = verified and not (swarm_search and swarm_search.unresolved()) and not (
+                     receipt_used and recover_finish)
+-                if credit and ws.revision and not runtime and self.config.get('learn', True) and (
++                if credit and ws.revision and self.config.get('learn', True) and (
+                         initial_checks & ws.passed or orchestration and orchestration.critic.config.get('enabled')):
+                     experience.promote(query, turn.summary, action_examples, sorted(ws.passed), check_evidence,workspace=ws)
+                     ws.project_context.add('procedure', 'Verified workflow: '+query[:100], turn.summary,
+@@ -2086,7 +2000,7 @@
+                     for candidate in ws.candidates:
+                         experience.promote(candidate['trigger'], candidate['lesson'], action_examples,
+                                            sorted(ws.passed), candidate['evidence'],workspace=ws)
+-                if credit and ws.revision and not runtime:
++                if credit and ws.revision:
+                     lesson = {"task": clipped(query, 300), "plan": plan, "checks": sorted(ws.passed)}
+                     if lesson not in lessons:
+                         _atomic(lessons_file, json.dumps((lessons + [lesson])[-20:], ensure_ascii=False, indent=2))
+@@ -2162,13 +2076,7 @@
+                             and ws.revision == 1 and ws.file_digest(repair_path) == screened_digest
+                             and not swarm_search.unresolved())):
+                         receipt = Receipt.begin(orchestration,required_checks,initial_checks,turn.args,targets=delivery_targets)
+-                if runtime and mandatory_check is not None:
+-                    runtime.scheduled.add((turn.args['name'], ws.revision))
+                 result = await ws.execute(turn.tool, turn.args)
+-                if runtime and turn.tool == 'check':
+-                    runtime.note("check", "automatic" if mandatory_check is not None else "actor",
+-                                 check=turn.args.get('name'), passed=bool(result.get('ok')),
+-                                 disputed=bool(result.get('swarm_disputed')))
+                 if direct and result.get("ok") and turn.tool == 'write' and turn.args.get('path') == direct.path:
+                     direct_check = (direct.check, ws.revision)
+                 if repairs and result.get("ok") and turn.tool in {"write","edit"}:
+@@ -2229,7 +2137,7 @@
+                     disputed = bool(result.get('swarm_disputed')) or bool(swarm_search and any(
+                         swarm_search.disputed(path, sha) for path, sha in ticket[1]['files'].items()))
+                     graph.end(ticket, result, recorded_id, self.control.version(), disputed=disputed)
+-                    if disputed and swarm_search:
++                    if disputed:
+                         swarm_search.record('graph-abstain', reason='missing-reference'
+                                             if swarm_search.reference_unavailable() else 'unresolved-disagreement')
+                 if chain and turn.tool == 'check' and (not result.get('ok') or not result.get('swarm_disputed')):
+@@ -2413,27 +2321,8 @@
+                 "context": ws.context_snapshot, "steering": self.control.history,
+                 "supervisor": supervisor.view(),
+                 **usage}
+-        disputed = bool(swarm_search and swarm_search.unresolved() or runtime and runtime.unresolved())
++        disputed = bool(swarm_search and swarm_search.unresolved())
+         result["completion"]["disputed"] = disputed
+-        transferable = not disputed
+-        if runtime:
+-            scope = runtime.scope()
+-            transferable = bool(transferable and scope == "host_checked" and status == 'done'
+-                                and not (receipt_used and recover_finish) and self.config.get('learn', True))
+-            if transferable and ws.revision and check_evidence:
+-                experience.promote(query, answer, action_examples, sorted(ws.passed), check_evidence,
+-                                   workspace=ws, bindings={p: proof[1] for p, proof in runtime.proofs.items()})
+-            result["completion"].update(verification_scope=scope, transferable=transferable)
+-            result["swarm_runtime"] = {
+-                "plan_source": runtime.origin, "parts": runtime.cards(plan, failed_checks),
+-                "search": bool(swarm_search), "hierarchy": bool(swarm_search and swarm_search.hierarchy),
+-                "recovery_chain": bool(chain), "events": runtime.events,
+-                "reference": runtime.source, "usage": usage.copy(),
+-                **runtime.outcomes(swarm_search, scope),
+-            }
+-            if scope == 'self_checked' and status == 'done':
+-                warnings.append('Проверки создал сам агент. Независимого подтверждения нет.')
+-            _atomic(directory / "swarm-runtime.json", json.dumps(result["swarm_runtime"], ensure_ascii=False))
+         result['reasoning_policy'] = self.effort_policy.snapshot()
+         if graph:
+             result['swarm_graph'] = self.control.snapshot['swarm_graph'] = graph.report()
+@@ -2442,7 +2331,7 @@
+         if swarm_search:
+             if swarm_search.joint and swarm_search.joint.collective:
+                 swarm_search.joint.collective.close()
+-            if swarm_search.hierarchy and (not runtime or transferable):
++            if swarm_search.hierarchy:
+                 swarm_search.hierarchy.commit(status)
+             if swarm_search.continual:
+                 swarm_search.continual.commit()
+@@ -2458,11 +2347,11 @@
+                     warnings.append('Swarm found a disagreement on the delivered revision. Independent verification is still needed.')
+         if registry:
+             try:
+-                result['project_tools'] = registry.finish(ws, status == 'done' and transferable, required_checks)
++                result['project_tools'] = registry.finish(ws, status == 'done' and not disputed, required_checks)
+             except OSError:
+                 warnings.append('Could not persist project functions. Check project storage permissions.')
+         if orchestration and orchestration.policy:
+-            if transferable or (runtime and not disputed and status != 'done'):
++            if not disputed:
+                 orchestration.policy.remember(query, status, required_checks, initial_checks, stop_reason)
+             result['allocation'] = orchestration.policy.last
+         if supervisor.trajectory:
+--- a/src/coding/swarm_runtime.py
++++ /dev/null
+@@ -1,429 +0,0 @@
+-"""Per-run arbitration. A discovered obligation is never permission to run a command."""
+-
+-import ast
+-import asyncio
+-import hashlib
+-import itertools
+-import json
+-import time
+-from pathlib import Path
+-
+-from .coordination import files
+-from .swarm_graph import _imports, _path, stages
+-
+-
+-def inferred_steps(ws, required, task):
+-    """Only unambiguous Python script -> module ownership. Keep integration checks global."""
+-    if not 2 <= len(required) <= 16:
+-        return {}
+-    targets = {p for p in files(task) if p.endswith(".py")}
+-    owners = {}
+-    fixtures = set()
+-
+-    def imports(path):
+-        source = ws.path(_path(ws, path))
+-        if not source.is_file() or source.stat().st_size > 32000:
+-            raise ValueError("unbounded input")
+-        tree = ast.parse(source.read_bytes())
+-        return {p for p in _imports(path, tree) if not p.endswith("/__init__.py")}
+-
+-    try:
+-        for name in sorted(required):
+-            argv = ws.checks[name]
+-            if not argv:
+-                continue
+-            runner = Path(argv[0]).name
+-            tail = argv[1:]
+-            if runner in {"python", "python3"} and tail[:2] == ["-m", "pytest"]:
+-                runner, tail = "pytest", tail[2:]
+-            if runner == "pytest":
+-                tail = [a for a in tail if a != "-q"]
+-            if runner not in {"python", "python3", "pytest"} or len(tail) != 1:
+-                continue
+-            test = tail[0]
+-            if test.startswith("-") or not test.endswith(".py"):
+-                continue
+-            fixtures.add(test)
+-            refs = imports(test)
+-            if len(refs) > 128:
+-                return {}
+-            local = {p for p in refs if p in targets or ws.path(_path(ws, p)).is_file()}
+-            if len(local) != 1:
+-                continue
+-            path = local.pop()
+-            _path(ws, path)
+-            if path in owners:
+-                return {}
+-            owners[path] = (name, test)
+-        if len(owners) < 2 or fixtures.intersection(owners):
+-            return {}
+-        plan = {}
+-        for path, (name, test) in owners.items():
+-            deps = imports(path) & owners.keys() if ws.path(path).is_file() else set()
+-            plan[name] = {"outputs": [path], "inputs": sorted({test} | deps)}
+-        return stages(ws, {"swarm_steps": plan}, required)
+-    except (
+-        OSError,
+-        ValueError,
+-        SyntaxError,
+-        RecursionError,
+-        TypeError,
+-        LookupError,
+-    ):
+-        return {}
+-
+-
+-def examples(task):
+-    """Literal, single-line Python examples supplied by the operator. Never eval task code."""
+-    from src.harness.verification import Reference
+-
+-    paths = {p for p in files(task) if p.endswith(".py")}
+-    if len(paths) != 1 or len(task) > 16000:
+-        return {}
+-    lines = task.splitlines()
+-    samples = {}
+-    for command, answer in itertools.pairwise(lines):
+-        if not command.strip().startswith(">>> ") or len(command) + len(answer) > 512:
+-            continue
+-        try:
+-            call = ast.parse(command.strip()[4:], mode="eval").body
+-            if (
+-                not isinstance(call, ast.Call)
+-                or not isinstance(call.func, ast.Name)
+-                or call.keywords
+-                or not call.args
+-                or call.func.id.startswith("_")
+-            ):
+-                continue
+-            args = [ast.literal_eval(a) for a in call.args]
+-            expected = ast.literal_eval(answer.strip())
+-            # The isolated comparator supports numbers, strings, bool, null and lists.
+-            from src.harness.verification import agrees
+-
+-            if not agrees(expected, expected, 0):
+-                continue
+-            pair = [args, expected]
+-            if json.loads(json.dumps(pair, allow_nan=False)) != pair:
+-                continue
+-            samples.setdefault(call.func.id, []).append((args, expected))
+-        except (ValueError, SyntaxError, TypeError, RecursionError, OverflowError):
+-            continue
+-    if len(samples) == 1:
+-        name, pairs = next(iter(samples.items()))
+-        if 3 <= len(pairs) <= 24 and len({json.dumps(x) for x, _ in pairs}) == len(
+-            pairs
+-        ):
+-            return {paths.pop(): Reference(name, tuple(pairs))}
+-    return {}
+-
+-
+-class Runtime:
+-    def __init__(self, owner, ws, task, required, initial, *, resume):
+-        self.owner, self.ws = owner, ws
+-        self.required, self.initial = required, initial
+-        cfg = owner.config
+-        self.origin = "operator" if cfg.get("swarm_steps") else "none"
+-        self.events = []
+-        self.scheduled = set()
+-        self.proofs = {}
+-        self.blocked = {}
+-        self.experience = None
+-        self.refs = {}
+-        self.source = "none"
+-        self.bound = set()
+-        self.enabled = cfg.get("swarm_actions", True)
+-        self.commands = {n: tuple(ws.checks[n]) for n in required}
+-        if cfg.get("swarm_verification", True) and "probe" in getattr(
+-            ws, "verifier_tools", ()
+-        ):
+-            supplied = owner.acceptance_references
+-            if supplied and len(supplied) <= 4:
+-                self.refs, self.source = dict(supplied), "host"
+-            elif not supplied and not resume:
+-                self.refs = examples(task)
+-                if self.refs:
+-                    self.source = "task"
+-        if (
+-            "swarm_steps" not in cfg
+-            and cfg.get("swarm_memory") != "off"
+-            and cfg.get("swarm_infer_steps", True)
+-        ):
+-            plan = inferred_steps(ws, required, task)
+-            if plan:
+-                from .workflows import continual_defaults, stage_policy
+-
+-                cfg["swarm_steps"] = plan
+-                stage_policy(cfg)
+-                if cfg.get("swarm_continual"):
+-                    continual_defaults(cfg)
+-                self.origin = "imports"
+-
+-    def note(self, action, reason, **data):
+-        self.events.append(
+-            dict(action=action, reason=reason, revision=self.ws.revision, **data)
+-        )
+-        self.events = self.events[-64:]
+-
+-    def cards(self, plan, failures):
+-        ws = self.ws
+-        steps = self.owner.config.get("swarm_steps") or {}
+-        cards = []
+-        for name in dict.fromkeys(
+-            [*steps, *sorted(self.required), *sorted(set(ws.checks) - self.initial)]
+-        ):
+-            step = steps.get(name, {})
+-            state = (
+-                "failed"
+-                if name in failures
+-                else "passed"
+-                if name in ws.passed and ws.revision == ws.verified_revision
+-                else "pending"
+-            )
+-            cards.append(
+-                {
+-                    "check": name,
+-                    "owner": "main",
+-                    "outputs": step.get("outputs", []),
+-                    "needs": step.get("needs", []),
+-                    "state": state,
+-                    "revision": ws.revision,
+-                    "origin": "registered" if name in self.initial else "agent",
+-                }
+-            )
+-        known = {p for card in cards for p in card["outputs"]}
+-        for item in plan[:12]:
+-            for path in sorted(files(item) - known)[:4]:
+-                try:
+-                    _path(ws, path)
+-                except (ValueError, OSError):
+-                    continue
+-                known.add(path)
+-                cards.append(
+-                    {
+-                        "owner": "main",
+-                        "outputs": [path],
+-                        "state": "unmapped",
+-                        "check": None,
+-                        "origin": "plan",
+-                        "revision": ws.revision,
+-                    }
+-                )
+-        return cards
+-
+-    def choose(self, missing, graph, *, verify, failed):
+-        """Deterministic subset of the action policy. Never schedule an agent's own command."""
+-        ws = self.ws
+-        if not self.enabled or not ws.changed or not missing or failed:
+-            return None
+-        for name in missing:
+-            if (
+-                name not in self.initial
+-                or tuple(ws.checks.get(name, ())) != self.commands.get(name)
+-                or name not in self.required
+-                or (name, ws.revision) in self.scheduled
+-            ):
+-                continue
+-            if graph and graph.plan:
+-                if graph.damaged:
+-                    return None
+-                if name in graph.plan:
+-                    step = graph.plan[name]
+-                    if not set(step["needs"]) <= ws.passed:
+-                        continue
+-                    try:
+-                        if not all(
+-                            ws.path(_path(ws, p)).is_file() for p in step["outputs"]
+-                        ):
+-                            continue
+-                    except (OSError, ValueError):
+-                        return None
+-                    if not verify and not set(step["outputs"]) & ws.changed:
+-                        continue
+-                elif not set(graph.plan) <= ws.passed:
+-                    continue
+-                return name
+-            if verify and len(missing) == 1:
+-                return name
+-        return None
+-
+-    def snapshot(self):
+-        try:
+-            return {
+-                p: self.ws.file_digest(_path(self.ws, p))
+-                for p in self.refs
+-                if self.ws.path(p).is_file() and self.ws.path(p).stat().st_size <= 16000
+-            }
+-        except (OSError, ValueError):
+-            return {}
+-
+-    async def verify(self, name, result):
+-        from src.harness.verification import differential
+-
+-        if not self.refs or not result.get("ok") or result.get("swarm_disputed"):
+-            return result
+-        ws, control = self.ws, self.owner.control
+-        revision = ws.revision
+-        if control.version() or control.pending or control.expired():
+-            return result
+-        before = self.snapshot()
+-        for path, ref in self.refs.items():
+-            if path not in ws.changed and (self.source != "host" or path not in before):
+-                continue
+-            passed = None
+-            if (
+-                path in before
+-                and not control.pause
+-                and not control.is_cancelled("main")
+-            ):
+-                try:
+-                    data = ws.path(_path(ws, path)).read_bytes()
+-                    if hashlib.sha256(data).hexdigest() == before[path]:
+-                        remaining = (
+-                            control.deadline_at - time.time()
+-                            if control.deadline_at
+-                            else 5
+-                        )
+-                        if remaining > 0:
+-                            async with asyncio.timeout(min(5, remaining)):
+-                                passed = await differential(ws, data.decode(), ref)
+-                except (
+-                    OSError,
+-                    ValueError,
+-                    TypeError,
+-                    OverflowError,
+-                    TimeoutError,
+-                    RecursionError,
+-                ):
+-                    pass
+-            if (
+-                control.version()
+-                or control.pending
+-                or control.expired()
+-                or control.pause
+-                or control.is_cancelled("main")
+-                or ws.revision != revision
+-                or self.snapshot() != before
+-            ):
+-                self.note("reference", "stale", check=name)
+-                self.proofs.clear()
+-                return {
+-                    **result,
+-                    "ok": False,
+-                    "swarm_disputed": True,
+-                    "output": "State changed during cross-check. Verify again.",
+-                }
+-            self.note(
+-                "reference",
+-                "unavailable" if passed is None else "match" if passed else "conflict",
+-                check=name,
+-                source=self.source,
+-                digest=before.get(path),
+-            )
+-            if passed is not True:
+-                if passed is False and self.source == "host" and self.experience:
+-                    try:
+-                        self.experience.invalidate(path, before[path])
+-                    except (OSError, ValueError):
+-                        self.note("abstain", "revocation_storage_unavailable")
+-                self.proofs.pop(path, None)
+-                self.blocked[path] = (revision, before.get(path), passed is False)
+-                if passed is False:
+-                    return {
+-                        **result,
+-                        "ok": False,
+-                        "swarm_disputed": True,
+-                        "output": f"Reference disagreement in {path} ({ref.function}). Repair and recheck.",
+-                    }
+-                return {
+-                    **result,
+-                    "swarm_disputed": True,
+-                    "output": str(result.get("output", ""))
+-                    + "\nReference unavailable. No reusable evidence.",
+-                }
+-            self.blocked.pop(path, None)
+-            self.proofs[path] = (revision, before[path], name)
+-        return result
+-
+-    def scope(self):
+-        ws = self.ws
+-        if (
+-            ws.verified_revision != ws.revision
+-            or not ws.passed
+-            or self.required - ws.passed
+-        ):
+-            return "unverified"
+-        if not self.initial & ws.passed:
+-            return "self_checked"
+-        if (
+-            not self.blocked
+-            and self.source == "host"
+-            and ws.changed
+-            and ws.changed == self.proofs.keys() == self.refs.keys()
+-            and not self.owner.control.version()
+-            and not self.owner.control.pending
+-            and not self.owner.control.expired()
+-            and not self.owner.control.pause
+-            and not self.owner.control.is_cancelled("main")
+-        ):
+-            now = self.snapshot()
+-            if all(
+-                p in now
+-                and (rev, digest) == (ws.revision, now[p])
+-                and name in ws.passed & self.initial
+-                for p, (rev, digest, name) in self.proofs.items()
+-            ):
+-                return "host_checked"
+-        return "registered_only"
+-
+-    def stale(self):
+-        now = self.snapshot()
+-        return any(
+-            rev == self.ws.revision and now.get(path) != digest
+-            for path, (rev, digest, _) in self.proofs.items()
+-        )
+-
+-    def unresolved(self):
+-        return any(rev == self.ws.revision for rev, _, _ in self.blocked.values())
+-
+-    def outcomes(self, search, scope):
+-        """Measure prepared and returned handoffs separately. A preview is not a causal effect."""
+-        trace = search.trace if search else ()
+-        returned = {e["actor"] for e in trace if e["kind"] == "branch-return"}
+-        edges = [
+-            dict(e, returned=e["actor"] in returned)
+-            for e in trace
+-            if e["kind"] == "exchange-input"
+-        ]
+-        strategies = {
+-            k: self.owner.config.get(k)
+-            for k in (
+-                "swarm_policy",
+-                "swarm_exchange",
+-                "swarm_recovery",
+-                "swarm_coevolution",
+-                "swarm_collective",
+-                "swarm_continual",
+-                "swarm_direct_build",
+-            )
+-        }
+-        verdicts = [e for e in self.events if e["action"] == "reference"]
+-        return {
+-            "configured": strategies,
+-            "edges": edges[-64:],
+-            "prepared_edges": len(edges),
+-            "returned_edges": sum(e["returned"] for e in edges),
+-            "reference_matches": sum(e["reason"] == "match" for e in verdicts),
+-            "reference_conflicts": sum(e["reason"] == "conflict" for e in verdicts),
+-            "scope": scope,
+-            "gate": "verified_files" if scope == "host_checked" else "quarantine",
+-            "skipped": [
+-                k
+-                for k, v in (
+-                    ("no_registered_contract", not self.required),
+-                    ("no_unique_topology", self.origin == "none"),
+-                    ("no_external_reference", self.source != "host"),
+-                    ("no_worker_budget", self.bound and not search),
+-                )
+-                if v
+-            ],
+-        }
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -905,10 +905,7 @@
+                 if isinstance(hints, dict):
+                     for edge in ('peer_evidence', 'parent_evidence'):
+                         if edge in hints and isinstance(hints[edge], dict):
+-                            fact = json.dumps(hints[edge], ensure_ascii=False, sort_keys=True).encode()
+-                            self.record('exchange-input', actor=node.id, source=hints[edge].get('actor'), edge=edge,
+-                                        fact_digest=hashlib.sha256(fact).hexdigest(), fact_bytes=len(fact),
+-                                        revision=o.ws.revision, generation=node.generation)
++                            self.record('exchange-input', actor=node.id, source=hints[edge].get('actor'), edge=edge)
+                 self.record('delivery', actor=node.id, parent=parent, mode=node.mode,
+                             fields=sorted(payload), payload_bytes=len(text.encode()))
+             instruction = RULES + node.task + ''.join('\n' + t for t in node.binding.strategies)
+@@ -1008,8 +1005,6 @@
+             if (not self.current() or o.control.is_cancelled(node.id)
+                     or initial_version != (node.generation, o.control.version(node.id))):
+                 raise Steered()
+-            if self.feedback and o.harness.config.get('swarm_unified'):
+-                self.record('branch-return', actor=node.id, revision=o.ws.revision)
+             return answer
+ 
+         rows = await o.scheduler.group(parent, branches, run, packets=packets)
+--- a/src/coding/workflows.py
++++ b/src/coding/workflows.py
+@@ -65,14 +65,11 @@
+     if not orchestration.get('enabled') or options.get('swarm_search') in {'off', 'flat'}:
+         return options
+     if not options.get('swarm_policy') and not orchestration.get('critic', {}).get('enabled'):
+-        options.update(swarm_policy='recursive', swarm_search='adaptive')
++        options.update(swarm_policy='recursive', swarm_search='adaptive', interactive_swarm=True)
+     if options.get('swarm_policy') == 'recursive':
+-        if not orchestration.get('critic', {}).get('enabled'):
+-            options.setdefault('interactive_swarm', True)
+         options.setdefault('swarm_exchange', 'auto')
+         options.setdefault('swarm_recovery', True)
+         if options.get('interactive_swarm'):
+-            options.setdefault('swarm_unified', True)
+             options.setdefault('swarm_evolution', True)
+             options.setdefault('swarm_coevolution', options['swarm_evolution'])
+             options.setdefault('adaptive_checks', True)
+@@ -84,7 +81,11 @@
+                     and options.get('reproduce_first', True)):
+                 options.setdefault('repair_body', True)
+                 options.setdefault('reproduce_first', True)
+-            stage_policy(options)
++            if (options["swarm_coevolution"] and options.get("swarm_steps")
++                    and len(options.get("required_checks") or ()) > 1
++                    and options.get("swarm_recovery") and options.get("swarm_control", True)):
++                options.setdefault("swarm_continual", "session")
++                options.setdefault("swarm_collective", "send")
+             options.setdefault('swarm_joint', True)
+             options.setdefault('project_tools', 'session')
+             options.setdefault('result_memory', True)
+@@ -93,22 +94,3 @@
+             policy.setdefault('worker_tools', options['project_tools'] != 'off')
+             options['orchestration'] = policy
+     return options
+-
+-
+-def stage_policy(options):
+-    """Apply the same session defaults to inferred and explicit stages."""
+-    if (options.get("swarm_coevolution") and options.get("swarm_steps")
+-            and len(options.get("required_checks") or ()) > 1
+-            and options.get("swarm_recovery") and options.get("swarm_control", True)):
+-        options.setdefault("swarm_continual", "session")
+-        options.setdefault("swarm_collective", "send")
+-
+-
+-def continual_defaults(options):
+-    for flag in ('swarm_evolution', 'swarm_coevolution', 'swarm_edge_lattice',
+-                 'swarm_recovery', 'adaptive_checks', 'swarm_diversity',
+-                 'swarm_branch_archive', 'swarm_hypothesis_game', 'swarm_case_witness'):
+-        options.setdefault(flag, True)
+-    options.setdefault('swarm_exchange', 'auto')
+-    if options['swarm_continual'] == 'project':
+-        options.setdefault('swarm_memory', 'project')

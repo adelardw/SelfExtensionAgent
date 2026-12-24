@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    med = np.median(Z, axis=0)\n    q25 = np.percentile(Z, 25, axis=0, interpolation='linear')\n    q75 = np.percentile(Z, 75, axis=0, interpolation='linear')\n    iqr = q75 - q25\n    iqr[iqr == 0] = 1.0\n    return (X - med) / iqr, iqr\n\ndef predict(X, y, X_test):\n    _, _ = transform(np.zeros((1, X.shape[1])), np.zeros((1, X.shape[1])))\n    prototypes = {}\n    for label in np.unique(y):\n        mask = y == label\n        if mask.sum() > 0:\n            med = np.median(X[mask], axis=0)\n            q25 = np.percentile(X[mask], 25, axis=0, interpolation='linear')\n            q75 = np.percentile(X[mask], 75, axis=0, interpolation='linear')\n            iqr = q75 - q25\n            iqr[iqr == 0] = 1.0\n            prot = (med - med) / iqr\n            prototypes[label] = prot\n    dists = np.array([[np.sum((prot - x)**2) for x in X_test.T] for prot in prototypes.values()])\n    labels = np.argmin(dists, axis=1)\n    sort_idx = np.argsort(labels)\n    sorted_labels = labels[sort_idx]\n    unique, counts = np.unique(sorted_labels, return_counts=True)\n    final = []\n    for u, c in zip(unique, counts):\n        if c == len(sorted_labels):\n            final.append(u)\n            break\n        else:\n            final.extend([u]*c)\n    return np.array(final)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011711,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1174
+  }
+}

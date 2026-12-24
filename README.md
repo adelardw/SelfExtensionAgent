@@ -49,15 +49,19 @@ scratch algorithm experiments, isolated recursive subagents, context-preserving 
 live operator steering and project-local notes. The legacy LangGraph assistant remains separate.
 Open **Движок · Авто** in the desktop for reasoning/execution controls; **Оператор** shows
 agents, actual request context, evidence and profile switching.
-Requirements and evidence now form a persisted claim graph. An active critic runs bounded
-independent probes in disposable source snapshots and audits their expected values. Context
-navigation retains alternative groups with backtracking. Ranking uses bounded Jev 1.13
-Decisions API calls (Liquid d1-ultra is selectable), cached results and lexical fallback.
-The cognitive controller also uses typed decisions: existing modes need no generated plan;
-new strategies/decompositions invoke a separately bounded planner. Uncertain choices retain
-the current strategy. Parents retain a compact ledger of child progress, with stale-source markers.
-`--same-model` disables separate scoring/controller/critic models; `navigation.backend: lexical`
-only disables the retrieval scorer.
+The [shared task loop](docs/workflows.md) uses adaptive context and lexical retrieval.
+The [local harness experiment](docs/foundation.md) measures the joint effect of
+result memory and delegation, evolves team limits and tests the selected policy
+against a frozen baseline. Profile transfer requires an explicit CLI option.
+An executor can split independent work into parallel branches in one action. Each branch
+can delegate again within the shared node and request budgets. The parent reviews patches
+and checks the merged result. Lean source changes require offline compiler checks.
+Use `--require-check 'lean:Proof.lean#Bounds.safe'` to audit a named declaration's axiom dependencies.
+
+The semantic critic, additional decision calls and model-based retrieval scoring are off by default.
+Jev 1.14 can optionally route ambiguous assignments or recovery through the Decisions API.
+The external evaluation runner can search for team sizes and depth using measured outcomes.
+It never installs a candidate automatically.
 
 Each step compiles a permitted action set from the current mode, remaining branches and
 observed progress. Repeated unchanged proposals temporarily leave that set. Read-only reviewers
@@ -69,12 +73,14 @@ Cloud native function calls are available with `--action-protocol tools`, but re
 the default JSON protocol and native protocol share the same runtime checks.
 
 The current profile explicitly uses inexpensive `google/gemini-3.1-flash-lite` on OpenRouter:
-worker envelope $0.10/run, decision selector $0.001 plus conditional planner $0.004/run,
-critic $0.02/run and retrieval scorer $0.002/run, price ceilings and no model fallback.
+worker envelope $0.10/run. Optional roles have separate limits of $0.001 for routing,
+$0.004 for planning, $0.02 for critique and $0.002 for retrieval scoring.
 Local inference is stopped. The optional desktop profile uses Unsloth GGUF via llama.cpp;
 local adapters verify ≤10B parameters rather than trusting a model name.
 
 ```sh
+uv run sea workflows
+uv run sea code -i
 uv run sea code --root /path/to/project --auto "Implement the change and verify it"
 uv run sea code --root /path/to/project --plan "Design the change"
 uv run sea code --root /path/to/project --resume

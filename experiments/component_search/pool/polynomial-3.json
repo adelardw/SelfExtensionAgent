@@ -1,0 +1,18 @@
+{
+  "case": "polynomial",
+  "error": "",
+  "problems": [],
+  "role": 3,
+  "sha": "2361a5debea4a1369c4ef564dfe40b19146a67764389802b98dd5670fe0aead3",
+  "source": "def trim(cs, m):\n    if m <= 1:\n        raise ValueError(\"m must be greater than 1\")\n    result = []\n    for coeff in cs:\n        val = 0\n        power_of_m = 1\n        while coeff > 0:\n            digit = coeff % m\n            result.append(digit)\n            coeff //= m\n            power_of_m *= m\n    # Remove trailing zeros (which correspond to higher degree terms with zero coefficients)\n    while result and result[-1] == 0:\n        result.pop()\n    return tuple(result) if result else ()\n\ndef mul(a, b, m):\n    # Convert iterators to lists if needed\n    if hasattr(a, '__iter__') and not isinstance(a, (str, bytes)):\n        a_list = list(a)\n    else:\n        a_list = [a]\n    if hasattr(b, '__iter__') and not isinstance(b, (str, bytes)):\n        b_list = list(b)\n    else:\n        b_list = [b]\n    \n    # Trim both inputs first\n    trimmed_a = trim(a_list, m)\n    trimmed_b = trim(b_list, m)\n    \n    # If either is empty (represents zero polynomial), result is zero\n    if not trimmed_a or not trimmed_b:\n        return ()\n    \n    # Initialize result array with enough size\n    max_degree = len(trimmed_a) + len(trimmed_b) - 2\n    result = [0] * (max_degree + 1)\n    \n    # Perform polynomial multiplication\n    for i, coef_a in enumerate(trimmed_a):\n        for j, coef_b in enumerate(trimmed_b):\n            result[i + j] += coef_a * coef_b\n    \n    # Reduce coefficients modulo m and trim\n    reduced_result = [coef % m for coef in result]\n    return trim(reduced_result, m)\n\ndef power(a, n, m):\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    \n    # Base case: any number to the power of 0 is 1 (represented as (1,))\n    if n == 0:\n        return (1,)\n    \n    # Convert iterator to list if needed\n    if hasattr(a, '__iter__') and not isinstance(a, (str, bytes)):\n        base_list = list(a)\n    else:\n        base_list = [a]\n    \n    # Get initial base\n    base = trim(base_list, m)\n    \n    # Handle identity element case\n    if not base:\n        return ()\n    \n    result = (1,)\n    current = base\n    \n    # Use binary exponentiation (square and multiply)\n    while n > 0:\n        if n % 2 == 1:\n            result = mul(result, current, m)\n        current = mul(current, current, m)\n        n //= 2\n    \n    return result\n",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00010852,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 952,
+    "tokens_in": 262,
+    "tokens_out": 690
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "c524b3d62cabea4ed2795f9b67d5099441b1f5b7c44f00fe1a528196cc9c6514",
+  "source": "def parse(s):\n    import re\n    if not isinstance(s, str):\n        raise ValueError(\"Input must be a string\")\n    s = s.strip()\n    if not s:\n        raise ValueError(\"Empty string\")\n    m = re.match(r'^-?0+\\.?[0-9]*$|^\\d+$', s)\n    if not m:\n        raise ValueError(f\"Invalid format: {s}\")\n    if s.startswith('-'):\n        raise ValueError(\"Negative sign not allowed\")\n    if len(s) > 1 and s[0] == '0':\n        raise ValueError(\"Leading zeros not allowed except for zero itself\")\n    if '.' in s:\n        parts = s.split('.')\n        if len(parts) != 2:\n            raise ValueError(\"Multiple decimals\")\n        int_part, frac_part = parts\n        if int_part == '0' and frac_part == '0':\n            raise ValueError(\"Zero with decimal part not allowed\")\n        if int_part == '0' and (len(frac_part) > 1 or frac_part[0] == '0'):\n            raise ValueError(\"Leading zeros in fractional part not allowed\")\n        try:\n            val = float(s)\n        except ValueError:\n            raise ValueError(f\"Cannot parse float: {s}\")\n        if val != int(val):\n            raise ValueError(\"Fractional part not allowed\")\n        val = int(val)\n    else:\n        try:\n            val = int(s)\n        except ValueError:\n            raise ValueError(f\"Cannot parse int: {s}\")\n    if val < 0:\n        raise ValueError(\"Negative value\")\n    unit = s[-2:].lower()\n    if unit == 'ms':\n        return val\n    elif unit == 's':\n        return val * 1000\n    else:\n        raise ValueError(f\"Unknown unit: {unit}\")\n\ndef retry(attempt, base, cap):\n    if attempt >= 63:\n        return min(cap, base << 63)\n    exp = attempt\n    result = base\n    while exp > 0:\n        if exp & 1:\n            result <<= 1\n        exp >>= 1\n        if result > cap:\n            return cap\n    return min(cap, result)\n\ndef schedule(start, delays, cap):\n    result = []\n    current = start\n    for d_str in delays:\n        delay_ms = parse(d_str)\n        attempt = 0\n        while True:\n            wait = retry(attempt, 7, cap)\n            if wait >= delay_ms:\n                break\n            attempt += 1\n            if attempt > 10**12:\n                raise RuntimeError(\"Too many attempts\")\n        current += delay_ms\n        result.append(current)\n    return result",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011917,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1097
+  }
+}

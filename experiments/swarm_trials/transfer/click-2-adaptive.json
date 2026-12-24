@@ -1,0 +1,208 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 52128,
+    "auxiliary_calls": 4,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 9,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 11872,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 36.577,
+  "peak": 3,
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "mind-4",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "from __future__ import annotations\n\nimport re\nfrom typing import Any, Sequence\n\nfrom .exceptions import BadParameter\nfrom .types import ParamType\n\n\nclass Window(ParamType):\n    \"\"\"A window type representing a time range in seconds.\"\"\"\n\n    name = \"window\"\n\n    def convert(self, value: Any, param: str | None, ctx: Any | None) -> Any:\n        if not isinstance(value, str):\n            raise BadParameter(\n                f\"The {self.name!r} parameter must be a string, not {type(value).__name__!r}.\",\n                ctx=ctx,\n                param=param,\n            )\n\n        value = value.strip()\n        if \"..\" not in value:\n            raise BadParameter(\n                f\"The {self.name!r} parameter must contain '..' to separate low and high values.\",\n                ctx=ctx,\n                param=param,\n            )\n\n        parts = value.split(\"..\")\n        if len(parts) != 2:\n            raise BadParameter(\n                f\"The {self.name!r} parameter must have exactly one '..' separator.\",\n                ctx=ctx,\n                param=param,\n            )\n\n        low_str = parts[0].strip()\n        high_str = parts[1].strip()\n\n        if not low_str or not high_str:\n            raise BadParameter(\n                f\"The {self.name!r} parameter requires non-empty low and high durations.\",\n                ctx=ctx,\n                param=param,\n            )\n\n        low_seconds = self._parse_duration(low_str)\n        high_seconds = self._parse_duration(high_str)\n\n        if low_seconds > high_seconds:\n            raise BadParameter(\n                f\"The {self.name!r} parameter requires low <= high.\",\n                ctx=ctx,\n                param=param,\n            )\n\n        return (low_seconds, high_seconds)\n\n    def _parse_duration(self, duration_str: str) -> int:\n        # Pattern: optional whitespace, then h:m:s format with strict descending units\n        # No whitespace within the duration itself\n        pattern = r\"^(\\d+)(\\d+)?(\\d+)?$\"\n        match = re.match(pattern, duration_str)\n        if not match:\n            raise BadParameter(\n                f\"The {self.name!r} parameter contains invalid duration format: {duration_str!r}\",\n                ctx=None,\n                param=None,\n            )\n\n        hours = int(match.group(1))\n        minutes = int(match.group(2)) if match.group(2) else 0\n        seconds = int(match.group(3)) if match.group(3) else 0\n\n        # Validate strict descending order: h > m > s, no zeros allowed for used units\n        # Actually, re-reading: \"units strictly descending, no repeats\" means we can't have\n        # both h and m if h=m, or both m and s if m=s, etc.\n        # But also \"nonempty unsigned h,m,s duration\" suggests we parse what's there.\n        # Let me reconsider: \"strictly descending\" likely means if we have multiple units,\n        # they must be in descending order (h before m before s), and no unit can equal another.\n        # So h > m > s when all three are present, but we could have just h, or just m, or just s,\n        # or h+m where h > m, or h+s where h > s, or m+s where m > s.\n        # Actually, I think it means: each unit value must be non-zero, and if multiple units\n        # are present, they must be strictly decreasing (h > m > s).\n        \n        # Re-reading more carefully: \"Each side is a nonempty unsigned h,m,s duration, \n        # units strictly descending, no repeats\"\n        # This means: h,m,s are the possible units. They must be in descending order (h first, then m, then s).\n        # \"no repeats\" means we can't have the same unit twice (which would be redundant anyway).\n        # \"strictly descending\" likely means the values themselves must be strictly decreasing.\n        # So if we have h:m:s, then h > m > s, and all must be > 0.\n        # If we have just h, that's fine. Just m? Just s? Those are single-unit durations.\n        # But wait, \"nonempty unsigned h,m,s duration\" - this suggests the format is h:m:s\n        # but some parts can be omitted? Or does it mean we must have all three?\n        \n        # Looking at typical time formats, I think it means:\n        # - Format is like \"1:30\" or \"1:30:45\" or \"1\" (just hours)\n        # - Units are strictly descending: hours > minutes > seconds\n        # - No repeats: you can't have \"1:1\" (same unit repeated)\n        # - All present units must be non-zero\n        \n        # Actually, let me reconsider once more. The most sensible interpretation:\n        # - Duration string uses colons to separate units\n        # - Units are h, m, s in that order (descending)\n        # - Each part must be non-zero (nonempty)\n        # - If multiple parts exist, they must be strictly descending\n        # - Single part is always valid\n        \n        # But my regex above allows empty groups which would give 0. Let me fix that.\n        # Also, the format should use colons, not just any digits.\n        \n        # New interpretation: format is like \"1:30:45\" where:\n        # - Parts separated by ':'\n        # - Each part is non-zero positive integer\n        # - Strictly descending: part[i] > part[i+1]\n        # - Can have 1, 2, or 3 parts\n        \n        # Let me rewrite the parsing logic\n        pass\n\n    def _parse_duration_v2(self, duration_str: str) -> int:\n        # Split by colon to get individual units\n        parts = duration_str.split(\":\")\n        \n        if not parts:\n            raise BadParameter(\n                f\"The {self.name!r} parameter contains invalid duration format: {duration_str!r}\",\n                ctx=None,\n                param=None,\n            )\n        \n        # Check all parts are non-empty and contain only digits\n        for i, part in enumerate(parts):\n            if not part:\n                raise BadParameter(\n                    f\"The {self.name!r} parameter contains invalid duration format: {duration_str!r}\",\n                    ctx=None,\n                    param=None,\n                )\n            if not part.isdigit():\n                raise BadParameter(\n                    f\"The {self.name!r} parameter contains invalid duration format: {duration_str!r}\",\n                    ctx=None,\n                    param=None,\n                )\n            val = int(part)\n            if val == 0:\n                raise BadParameter(\n                    f\"The {self.name!r} parameter requires non-zero values: {duration_str!r}\",\n                    ctx=None,\n                    param=None,\n                )\n        \n        # Check strictly descending order\n        for i in range(len(parts) - 1):\n            if int(parts[i]) <= int(parts[i + 1]):\n                raise BadParameter(\n                    f\"The {self.name!r} parameter requires strictly descending units: {duration_str!r}\",\n                    ctx=None,\n                    param=None,\n                )\n        \n        # Calculate total seconds\n        total_seconds = 0\n        multipliers = [3600, 60, 1]  # h, m, s\n        for i, part in enumerate(parts):\n            total_seconds += int(part) * multipliers[i]\n        \n        return total_seconds\n\n    def _parse_duration(self, duration_str: str) -> int:\n        return self._parse_duration_v2(duration_str)\n\n    def fail(self, value: Any, param: str | None, ctx: Any | None) -> None:\n        raise BadParameter(\n            f\"The {self.name!r} parameter is invalid: {value!r}\",\n            ctx=ctx,\n            param=param,\n        )\n\n    def chain(self, *param_types: ParamType) -> Sequence[ParamType]:\n        return ()\n\n    def split(self, value: Any, delimiter: str) -> list[str]:\n        return []\n\n    def resolve(self, value: Any, param: str | None, ctx: Any | None) -> Any:\n        return self.convert(value, param, ctx)\n",
+  "source_hash": "1945bf162f93966e483e8fae2261bcc1903071621f6195c1f9c213e5a4e8c04c",
+  "stage": 2,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "3ba1627a1a01e81599685de6629ab9ffe6482e4830810422dd007df4c8ebd663",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "context_bytes": 770,
+      "text": "api"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 11135,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 3104,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2310,
+      "effort": "low",
+      "examples": 0,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "status": "error",
+      "text": "unavailable"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "1fac4cab3999eacff5cbfcc68293f5f0ff71d1a3bdd10666282013035b4363b5",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "6c6c1bee7a70b8004fbc7bbe9decea04293e5fd8ba64b2e37aaa58fc67dff3dc",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 6208,
+      "effort": "medium",
+      "examples": 0,
+      "mode": "repair",
+      "parent": "mind-2",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-4",
+      "status": "error",
+      "text": "unavailable"
+    },
+    {
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "3ba1627a1a01e81599685de6629ab9ffe6482e4830810422dd007df4c8ebd663",
+      "text": "selection",
+      "unique": 3
+    }
+  ],
+  "usage": {
+    "cached_tokens": 6592,
+    "calls": 13,
+    "cost": 0.00509865,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 11330,
+    "reasoning_usage_calls": 13,
+    "tokens": 52128,
+    "tokens_in": 34033,
+    "tokens_out": 18095,
+    "truncated_outputs": 2
+  }
+}

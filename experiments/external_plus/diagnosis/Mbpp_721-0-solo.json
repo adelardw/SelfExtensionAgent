@@ -1,0 +1,28 @@
+{
+  "actors": [
+    "main"
+  ],
+  "answer": {
+    "solution.py": "from typing import List, Tuple\n\ndef maxAverageOfPath(matrix: List[List[int]]) -> float:\n    \"\"\"\n    Find the path with maximum average from top-left to bottom-right.\n    Only right and down moves allowed.\n    Average = total cost / number of cells visited.\n    \"\"\"\n    if not matrix or not matrix[0]:\n        return 0.0\n    \n    n = len(matrix)\n    \n    # dp[i][j] = (max_sum, min_length) for reaching cell (i,j)\n    # We need to track both sum and length to compute average\n    # Since we want max average, we can't just use DP on sum alone\n    \n    # For each cell, we'll store all possible (sum, length) pairs that are Pareto optimal\n    # A pair (s1, l1) dominates (s2, l2) if s1 >= s2 and l1 <= l2 (with at least one strict)\n    # But this could be exponential in worst case\n    \n    # Alternative approach: \n    # For a fixed length L, we want max sum. Then average = sum/L\n    # The minimum length is n (straight diagonal), maximum is 2n-2 (all right then all down)\n    # Length ranges from n to 2n-2\n    \n    # Let's use DP where dp[length][cell] = max sum to reach cell with exactly that length\n    # Length ranges from n to 2n-2, so we have at most n-1 different lengths\n    \n    min_len = n\n    max_len = 2 * n - 2\n    \n    # Initialize DP table\n    # dp[length][i][j] = max sum to reach (i,j) with exactly 'length' steps\n    # Actually, let's think differently:\n    # To reach (i,j), we must have taken i+j steps (starting from 0,0)\n    # So length is determined by position!\n    # Wait, no - the problem says \"number of cells visited\", which is i+j+1 for cell (i,j)\n    # And we only move right or down, so to reach (i,j) we always take exactly i+j moves\n    # and visit exactly i+j+1 cells.\n    \n    # So for each cell (i,j), there's only ONE possible length: i+j+1\n    # This means we can use simple DP!\n    \n    # dp[i][j] = max sum to reach (i,j)\n    # Then for each cell, average = dp[i][j] / (i+j+1)\n    # Answer is max over all paths to (n-1, n-1)\n    \n    # Wait, but we need to find the path to (n-1, n-1) with max average, not max sum.\n    # Different paths to (n-1, n-1) have the same length (2n-1 cells).\n    # So max average = max sum / (2n-1) = max sum / constant\n    # Therefore, we just need to find the path with max sum!\n    \n    # Let me verify with the example:\n    # [[1, 2, 3], [6, 5, 4], [7, 3, 9]]\n    # Path 1: 1->2->3->4->9 = 19, length 5, avg = 3.8\n    # Path 2: 1->2->5->4->9 = 21, length 5, avg = 4.2\n    # Path 3: 1->2->5->3->9 = 20, length 5, avg = 4.0\n    # Path 4: 1->6->5->4->9 = 25, length 5, avg = 5.0\n    # Path 5: 1->6->5->3->9 = 24, length 5, avg = 4.8\n    # Path 6: 1->6->7->3->9 = 26, length 5, avg = 5.2\n    # Max is 5.2, which matches!\n    \n    # So the algorithm is: find path with max sum from (0,0) to (n-1,n-1)\n    # using only right and down moves.\n    \n    # Standard DP for max path sum:\n    # dp[i][j] = matrix[i][j] + max(dp[i-1][j], dp[i][j-1])\n    \n    dp = [[0] * n for _ in range(n)]\n    dp[0][0] = matrix[0][0]\n    \n    for i in range(n):\n        for j in range(n):\n            if i == 0 and j == 0:\n                continue\n            elif i == 0:\n                dp[i][j] = dp[i][j-1] + matrix[i][j]\n            elif j == 0:\n                dp[i][j] = dp[i-1][j] + matrix[i][j]\n            else:\n                dp[i][j] = max(dp[i-1][j], dp[i][j-1]) + matrix[i][j]\n    \n    max_sum = dp[n-1][n-1]\n    num_cells = 2 * n - 1\n    return max_sum / num_cells\n"
+  },
+  "arm": "solo",
+  "case": "Mbpp_721",
+  "domain": "MbppPlus",
+  "events": [],
+  "model": "qwen/qwen3.5-9b",
+  "problems": [],
+  "public": true,
+  "seconds": 6.38,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00032699,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 3270,
+    "tokens_in": 2044,
+    "tokens_out": 1226
+  }
+}

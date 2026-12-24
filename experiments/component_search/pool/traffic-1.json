@@ -1,0 +1,18 @@
+{
+  "case": "traffic",
+  "error": "",
+  "problems": [],
+  "role": 1,
+  "sha": "566c2d9006354b3b5766043eb4e03fef5320ffe3d22179cf67d464f9858fcb51",
+  "source": "def parse(s):\n    if not isinstance(s, str):\n        raise ValueError(\"Input must be a string\")\n    s = s.strip()\n    if not s:\n        raise ValueError(\"Empty string\")\n    if len(s) > 1 and s[0] == '0':\n        raise ValueError(\"Leading zeros not allowed\")\n    if '.' in s:\n        parts = s.split('.')\n        if len(parts) != 2:\n            raise ValueError(\"Invalid decimal format\")\n        int_part = parts[0]\n        frac_part = parts[1]\n        if not int_part or (len(int_part) > 1 and int_part[0] == '0'):\n            raise ValueError(\"Invalid integer part of decimal\")\n        if not frac_part or (len(frac_part) > 1 and frac_part[0] == '0'):\n            raise ValueError(\"Invalid fractional part of decimal\")\n        try:\n            value = float(s)\n            if value < 0:\n                raise ValueError(\"Negative value\")\n            if value != int(value):\n                raise ValueError(\"Decimal values not supported\")\n            return int(value)\n        except ValueError:\n            raise ValueError(\"Invalid number format\")\n    else:\n        if not s.isdigit():\n            raise ValueError(\"String must contain only digits\")\n        try:\n            value = int(s)\n            if value < 0:\n                raise ValueError(\"Negative value\")\n            return value\n        except ValueError:\n            raise ValueError(\"Invalid number format\")\n    if s.endswith('ms'):\n        if len(s) < 3:\n            raise ValueError(\"Insufficient length for ms suffix\")\n        num_str = s[:-2]\n        if not num_str:\n            raise ValueError(\"Empty number before ms\")\n        if len(num_str) > 1 and num_str[0] == '0':\n            raise ValueError(\"Leading zeros not allowed\")\n        try:\n            value = int(num_str)\n            if value < 0:\n                raise ValueError(\"Negative value\")\n            return value\n        except ValueError:\n            raise ValueError(\"Invalid number format\")\n    elif s.endswith('s'):\n        if len(s) < 2:\n            raise ValueError(\"Insufficient length for s suffix\")\n        num_str = s[:-1]\n        if not num_str:\n            raise ValueError(\"Empty number before s\")\n        if len(num_str) > 1 and num_str[0] == '0':\n            raise ValueError(\"Leading zeros not allowed\")\n        try:\n            value = int(num_str)\n            if value < 0:\n                raise ValueError(\"Negative value\")\n            return value * 1000\n        except ValueError:\n            raise ValueError(\"Invalid number format\")\n    else:\n        raise ValueError(\"String must end with 'ms' or 's'\")\n\ndef retry(attempt, base, cap):\n    if attempt >= 63:\n        return cap\n    result = base << attempt\n    if result > cap:\n        return cap\n    return result\n\ndef schedule(start, delays, cap):\n    results = []\n    current_time = start\n    for delay_str in delays:\n        delay = parse(delay_str)\n        attempt = 0\n        while True:\n            next_attempt = min(cap, retry(attempt, 1, cap))\n            if next_attempt == cap:\n                break\n            attempt += 1\n        deadline = current_time + delay\n        results.append(deadline)\n        current_time = deadline\n    return results\n",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00012534,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1092,
+    "tokens_in": 279,
+    "tokens_out": 813
+  }
+}

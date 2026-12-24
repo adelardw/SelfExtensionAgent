@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "5041493ef8f94a59df522a9931c8d178a8417db072dbeef8d81d6b2c5cdf054d",
+  "source": "def parts(path):\n    if not path.startswith('/'):\n        raise ValueError('Path must start with /')\n    if '?' in path or '#' in path:\n        raise ValueError('Query and fragment are not allowed')\n    segments = path.split('/')\n    result = []\n    for seg in segments[1:]:  # skip empty string before first /\n        if seg == '.':\n            continue\n        elif seg == '..':\n            if result:\n                result.pop()\n            else:\n                raise ValueError('Cannot escape root')\n        elif seg:\n            result.append(seg)\n    return tuple(result)\n\ndef match(pattern, segments):\n    if len(pattern) != len(segments):\n        return None\n    bindings = {}\n    for p, s in zip(pattern, segments):\n        if p.startswith(':'):\n            name = p[1:]\n            if name in bindings:\n                if bindings[name] != s:\n                    return None\n            else:\n                bindings[name] = s\n        else:\n            if p != s:\n                return None\n    return bindings\n\ndef route(path, patterns):\n    path_parts = parts(path)\n    candidates = []\n    for i, pat in enumerate(patterns):\n        try:\n            pat_parts = parts(pat)\n        except ValueError:\n            continue\n        res = match(pat_parts, path_parts)\n        if res is not None:\n            literal_count = sum(1 for p in pat_parts if not p.startswith(':'))\n            candidates.append((literal_count, i, res))\n    if not candidates:\n        return None\n    candidates.sort(key=lambda x: -x[0])\n    best = candidates[0]\n    return (best[1], best[2])\n",
+  "usage": {
+    "calls": 1,
+    "cost": 8.828e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 849
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "admitted": 15,
+  "arm": "evolved",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 45.526,
+  "sha": "8656be7957fa9e63c6eb2e2adb89da2a1b9fc7f7096269afd45d61c7b9f26fc2",
+  "source": "\"\"\"Group runs filter for Jinja2 templates.\"\"\"\n\nfrom typing import Any, Callable, Iterable, List, Optional, Tuple\n\nfrom .utils import consume, internalcode, pass_environment\n\n\ndef _get_attrgetter(environment: Any, attribute: Optional[str]) -> Callable[[Any], Any]:\n    \"\"\"Create an attribute getter using the environment's make_attrgetter.\"\"\"\n    if attribute is None:\n        return lambda x: x\n    return environment.make_attrgetter(attribute)\n\n\ndef _group_consecutive(items: Iterable[Any], key_func: Callable[[Any], Any]) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys without sorting.\"\"\"\n    result: List[Tuple[Any, List[Any]]] = []\n    current_key: Optional[Any] = None\n    current_group: List[Any] = []\n\n    for item in items:\n        key = key_func(item)\n        if current_key is None:\n            current_key = key\n            current_group.append(item)\n        elif key == current_key:\n            current_group.append(item)\n        else:\n            result.append((current_key, current_group))\n            current_key = key\n            current_group = [item]\n\n    if current_group:\n        result.append((current_key, current_group))\n\n    return result\n\n\n@internalcode\ndef runs(\n    self: Any,\n    attribute: Optional[str] = None,\n    default: Any = None,\n    case_sensitive: bool = False,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys.\n\n    Usage in templates: ``rows|runs('user.name')`` or ``rows|runs``.\n\n    Returns a list of ``(key, list_of_original_items)`` for consecutive\n    equal keys without sorting. Default uses each item itself.\n\n    :param attribute: Attribute path to extract as key (e.g., 'user.name').\n                      If None, uses each item itself.\n    :param default: Value to replace missing attributes with.\n    :param case_sensitive: Whether string comparison should be case-sensitive.\n                           Default is True. When False, uses casefold on strings.\n\n    .. versionadded:: 3.0.0\n    \"\"\"\n    from .environment import Environment\n\n    env: Environment = self.environment if hasattr(self, 'environment') else None\n    if env is None:\n        raise RuntimeError(\"No environment available\")\n\n    attrgetter = _get_attrgetter(env, attribute)\n\n    def get_key(item: Any) -> Any:\n        value = attrgetter(item)\n        if isinstance(value, _MissingType):\n            if default is not None:\n                return default\n            return None\n        if not case_sensitive and isinstance(value, str):\n            return value.casefold()\n        return value\n\n    return _group_consecutive(self, get_key)\n\n\ndef install(env: Any) -> None:\n    \"\"\"Register the runs filter on the given environment.\"\"\"\n    from .runtime import Context\n\n    def run_filter(context: Context, value: Any, *args: Any, **kwargs: Any) -> Any:\n        return runs(context.environment, value, *args, **kwargs)\n\n    run_filter.__name__ = \"runs\"\n    run_filter.__doc__ = runs.__doc__\n    run_filter.jinja_pass_arg = _PassArg.context  # type: ignore\n    env.filters[\"runs\"] = run_filter\n\n\nclass _PassArg:\n    context = \"context\"\n    eval_context = \"eval_context\"\n    environment = \"environment\"\n\n    @classmethod\n    def from_obj(cls, obj: Any) -> Optional[str]:\n        if hasattr(obj, \"jinja_pass_arg\"):\n            return getattr(obj, \"jinja_pass_arg\")\n        return None\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "c76892acd8f8e8caa3db8fea0f90e840271b32ad6e6248741eaa4938e72570d9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5080,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "76abfdb084aa41153fc4684114e661d2307a0f0619054c99cf68f3e68020a5f1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "dd1347bac07ea8139a580a1584dfd30ac23b18d30448dd854a2923191437234f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "00dfa9f4e80b6efad681b32d52e0d343441b993cf6a9ad33b6f9cd4a9a073c4e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-3",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 3003,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "skip-draft"
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "c76892acd8f8e8caa3db8fea0f90e840271b32ad6e6248741eaa4938e72570d9",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 3968,
+    "calls": 14,
+    "cost": 0.00498433,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 51508,
+    "tokens_in": 35511,
+    "tokens_out": 15997,
+    "truncated_outputs": 0
+  }
+}

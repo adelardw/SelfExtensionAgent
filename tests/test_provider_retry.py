@@ -68,6 +68,8 @@ def test_non_transient_or_unbounded_rejection_is_not_retried(monkeypatch,status,
     model,requests,waits=setup(monkeypatch,[rejected(status,wait)])
     with pytest.raises(ProviderUnavailable):asyncio.run(model(PACKET,Turn,'low'))
     assert len(requests)==1 and not waits and model.provider_retries==0
+    if status in {400,401,402,429}:
+        assert model.cost == 0 and not model.estimated_cost
 
 
 def test_wait_budget_and_retry_count_are_global_across_roles(monkeypatch):

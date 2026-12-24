@@ -1,0 +1,68 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Masked probabilities computation module.\"\"\"\n\nimport numpy as np\n\n\ndef probabilities(x: np.ndarray, mask: np.ndarray) -> np.ndarray:\n    \"\"\"\n    Compute masked probabilities from a 2D real NumPy matrix.\n\n    Parameters\n    ----------\n    x : np.ndarray\n        A 2D real NumPy matrix.\n    mask : np.ndarray\n        A boolean mask broadcastable to x.\n\n    Returns\n    -------\n    np.ndarray\n        A floating array of the same shape as x. Only True entries participate.\n        NaNs and negative infinity are ignored. If any participating entries are\n        positive infinity, unit mass is distributed uniformly among those entries.\n        Otherwise, numerically stable row-wise softmax is applied on finite\n        participating entries. All other outputs are zero.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics.masked_probabilities import probabilities\n    >>> x = np.array([[1000, 1000, 0], [1, 1, 9]])\n    >>> mask = np.array([True, True, False])\n    >>> probabilities(x, mask)\n    array([[0.5, 0.5, 0. ],\n           [0.5, 0.5, 0. ]])\n    \"\"\"\n    # Ensure inputs are numpy arrays\n    x = np.asarray(x, dtype=float)\n    mask = np.asarray(mask, dtype=bool)\n\n    # Broadcast mask to match x's shape\n    mask = np.broadcast_to(mask, x.shape)\n\n    result = np.zeros_like(x, dtype=np.float64)\n\n    # Process each row independently\n    n_rows, n_cols = x.shape\n\n    for i in range(n_rows):\n        row_mask = mask[i, :]\n        \n        # Get indices where mask is True\n        true_indices = np.where(row_mask)[0]\n        \n        if len(true_indices) == 0:\n            # No eligible entries in this row, leave zeros\n            continue\n        \n        # Extract participating values\n        participating_values = x[i, true_indices]\n        \n        # Remove NaN and -inf values\n        finite_mask = ~np.isnan(participating_values) & (participating_values > -np.inf)\n        finite_values = participating_values[finite_mask]\n        \n        if len(finite_values) == 0:\n            # All participating values were NaN or -inf, leave zeros\n            continue\n        \n        # Check for +inf values among participating entries\n        has_inf = np.any(participating_values == np.inf)\n        \n        if has_inf:\n            # Distribute unit mass uniformly among +inf entries only\n            inf_indices = np.where(participating_values == np.inf)[0]\n            n_inf = len(inf_indices)\n            prob_value = 1.0 / n_inf if n_inf > 0 else 0.0\n            \n            # Map back to original indices\n            for idx in inf_indices:\n                original_idx = true_indices[idx]\n                result[i, original_idx] = prob_value\n        else:\n            # Apply numerically stable softmax on finite values\n            max_val = np.max(finite_values)\n            exp_shifted = np.exp(finite_values - max_val)\n            sum_exp = np.sum(exp_shifted)\n            \n            if sum_exp > 0:\n                probs = exp_shifted / sum_exp\n                \n                # Map back to original indices\n                for j, idx in enumerate(true_indices):\n                    if finite_mask[j]:\n                        result[i, idx] = probs[j]\n    \n    return result\n",
+  "arm": "recursive",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "8f6e7c0ddb71653f1399431a909f5f3ae46406a6a7e55f2a39112e405047678c",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "8f6e7c0ddb71653f1399431a909f5f3ae46406a6a7e55f2a39112e405047678c",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/masked_probabilities.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 5.887,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 5568,
+    "calls": 2,
+    "cost": 0.00051416,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 390,
+    "tokens": 6945,
+    "tokens_in": 5628,
+    "tokens_out": 1317,
+    "truncated_outputs": 0
+  }
+}

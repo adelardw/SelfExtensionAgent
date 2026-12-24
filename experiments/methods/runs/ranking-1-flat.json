@@ -1,0 +1,138 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 8,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Past rank metrics.\n\nProvides ``past_rank`` which computes sequential mid-percentiles using only\nstrictly earlier observations.\n\nPublic API\n----------\npast_rank\n    Return a float NumPy vector of sequential mid-percentiles.\n\"\"\"\n\nfrom numbers import Real\nimport numpy as np\nfrom sklearn.utils import check_array, column_or_1d\n\n\ndef past_rank(x):\n    \"\"\"Return sequential mid-percentiles using only strictly earlier observations.\n\n    For each index i (starting from 0), compare x[i] against all observations\n    with indices < i. Return (number smaller + half the number equal) / i for\n    i > 0 and 0.5 for i = 0. The result is a float NumPy vector of length\n    equal to the input length.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Nonempty real vector.\n\n    Returns\n    -------\n    r : ndarray of shape (n,)\n        Sequential mid-percentiles. r[0] = 0.5. For i > 0,\n        r[i] = (count_{j < i} (x[j] < x[i]) + 0.5 * count_{j < i} (x[j] == x[i])) / i.\n\n    Notes\n    -----\n    Time complexity O(n log n) and space complexity O(n).\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import past_rank\n    >>> past_rank([1, 2, 2, 3])\n    array([0.5, 0.5, 0.75, 0.875])\n    \"\"\"\n    x = column_or_1d(x)\n    x = np.asarray(x, dtype=float)\n    n = x.shape[0]\n    if n == 0:\n        raise ValueError(\"Input must be nonempty\")\n    r = np.empty(n, dtype=float)\n    r[0] = 0.5\n\n    # Use a sorted list of seen values to count smaller and equal efficiently.\n    # We maintain a sorted array of seen values; for each new x[i] we binary search\n    # to find insertion point and counts.\n    seen = np.empty(0, dtype=float)\n\n    for i in range(1, n):\n        val = x[i]\n        # Find insertion index in seen (sorted)\n        # np.searchsorted returns index where val would be inserted to keep order.\n        # left=True gives first position where val could be inserted without disturbing order.\n        idx = np.searchsorted(seen, val, side='left')\n        # number of seen elements < val\n        smaller = idx\n        # number of seen elements == val (since seen is sorted, equal elements are contiguous)\n        # find rightmost insertion index f\n        f = np.searchsorted(seen, val, side='right')\n        equal = f - idxor val\n        idx_right = np.searchsorted(seen, val, side='right')\n        equal = idx_right - idx\n        # compute rank\n        r[i] = (smaller + 0.5 * equal) / i\n        # insert val into seen while keeping sorted order\n        seen = np.insert(seen, idx, val)\n\n    return r",
+  "arm": "flat",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b03398fce256eda3356623bc23984ec4d608a628e7620eb1a8ce4ba6f2984ebb",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2055,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2055,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2055,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "1fb031ffec6e4505b9542665e2d406109930eb1b9b74a265b0ac02620874544b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "9de8c32db7a3ac1f7da72cd61f6554d5f4726681c3214310c9785e8d06c084d0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "360596d1af2657b93bd9fd4230d810a16f630ccac501e947f407d57df769715a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "b03398fce256eda3356623bc23984ec4d608a628e7620eb1a8ce4ba6f2984ebb",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 92.753,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 12848,
+    "calls": 11,
+    "cost": 0.00202575,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 11
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3478,
+    "tokens": 33923,
+    "tokens_in": 27606,
+    "tokens_out": 6317,
+    "truncated_outputs": 1
+  }
+}

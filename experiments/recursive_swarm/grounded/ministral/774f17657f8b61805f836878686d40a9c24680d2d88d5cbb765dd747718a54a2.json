@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import re\nfrom decimal import Decimal\nfrom datetime import datetime, timedelta\nfrom httpx import Response\n\ndef schedule(responses, now, cap, total):\n    delays = []\n    for resp in responses:\n        if resp.status_code not in (429, 503):\n            break\n        retry_after = resp.headers.get_list('Retry-After', False)\n        if not retry_after:\n            break\n        if len(retry_after) != 1:\n            break\n        retry_after = retry_after[0].strip()\n        try:\n            if re.fullmatch(r'[0-9]+', retry_after):\n                delay = int(retry_after)\n            else:\n                dt = email.utils.parsedate_to_datetime(retry_after)\n                if dt is None:\n                    break\n                delta = dt - now\n                delay = max(0, int(math.ceil(delta.total_seconds())))\n            delay = min(delay, cap)\n            delays.append(delay)\n            if sum(delays) >= total:\n                delays.append(0)\n                break\n        except (ValueError, TypeError):\n            break\n    return delays",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001085,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1085
+  }
+}

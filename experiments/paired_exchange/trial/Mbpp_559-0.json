@@ -1,0 +1,47 @@
+{
+  "arms": {},
+  "exposure": [],
+  "index": 0,
+  "options": {},
+  "order": [
+    "parent",
+    "independent",
+    "auto",
+    "peer"
+  ],
+  "seeds": [
+    {
+      "calls": 1,
+      "cost": 0.00012665,
+      "cost_estimated": false,
+      "endpoints_used": {
+        "DeepInfra": 1
+      },
+      "error": "",
+      "failed": null,
+      "failed_requests": 0,
+      "input": "584b56c3e66114581a67f6e55049ed169ed61dc3b8ee5655a455bd52d85050e4",
+      "seconds": 12.18,
+      "source": "import jsonfrom typing import List, Tuple, Union, Optional, Any, Dict, Set, Tuple as TupleTypefrom collections import OrderedDict, defaultdict, deque, Counter, ChainMap, namedtuplefrom math import inf, nanfrom fractions import Fractionfrom itertools import combinations, permutations, product, accumulate, groupby, repeat, chain, islice, zip_longest, cycle, countfrom random import randint, random, shuffle, choice, sample, gaussfrom hashlib import sha256, md5, shake_256from base64 import b64encode, b64decode, urlsafe_b64encode, urlsafe_b64decodefrom datetime import datetime, timedelta, timezonefrom calendar import monthrange, isleapfrom bisect import bisect_left, bisect_right, bisectfrom heapq import heappush, heappop, heapify, heapreplace, nsmallest, nlargestfrom functools import reduce, lru_cache, wraps, cmp_to_keyfrom contextlib import contextmanager, suppressfrom io import BytesIO, StringIO, iofrom copy import deepcopy, copyfrom struct import pack, unpackfrom zlib import compress, decompress, adler32, crc32from decimal import Decimal, getcontextfrom errno import ENOENT, EACCES, EPERMfrom inspect import getsource, getsourcefiles, getmembers, getmro, getclassfrom dis import disfrom textwrap import dedent, wrapfrom string import ascii_letters, digits, punctuation, whitespacefrom numbers import Number, Integral, Real, Rational, Complex, ComplexNumber, Fraction, Numbersdef max_sub_array_sum(nums: List[int], k: int) -> int:    if k <= 0 or not nums:        return 0    if k > len(nums):        k = len(nums)    if len(nums) == 0:        return 0    elif len(nums) <= k:        return sum(nums)    if k == 1:        return max(nums)    max_sum = float('-inf')    for i in range(len(nums) - k + 1):        sub = nums[i : i + k]        sub_sum = reduced(sub)        max_sum = max(max_sum, sub_sum)    return max_sumdef reduced(nums: List[int]) -> int:    v = 0    for x in nums:        v += x    return vif __name__ == '__main__':    tests = [[[-2, -3, 4, -1, -2, 1, 5, -3], 8], [[-3, -4, 5, -2, -3, 2, 6, -4], 8], [[-4, -5, 6, -3, -4, 3, 7, -5], 8]]    for test in tests:        nums, k = test        assert max_sub_array_sum(nums, k) == max(sum(nums[i:i+k]) for i in range(len(nums) - k + 1)), f'Failed test: {test}'",
+      "tokens": 944,
+      "truncated_outputs": 0
+    },
+    {
+      "calls": 1,
+      "cost": 0.00015988,
+      "cost_estimated": false,
+      "endpoints_used": {
+        "PrimeIntellect": 1
+      },
+      "error": "",
+      "failed": [],
+      "failed_requests": 0,
+      "input": "50a744d7232e57a62ba4937ce6eb13c221398caea3d9480fc4704064c23a8a7f",
+      "seconds": 22.458,
+      "source": "def max_sub_array_sum(nums: list[int], k: int) -> int:\n    \"\"\"\n    Find the maximum sum of a contiguous sublist of length at most k.\n\n    Args:\n        nums: List of integers (can contain negatives).\n        k: Maximum allowed length of the contiguous sublist.\n\n    Returns:\n        Maximum sum achievable by any contiguous sublist with length <= k.\n\n    Raises:\n        ValueError: If k < 0 or k > len(nums).\n    \"\"\"\n    n = len(nums)\n    if k < 0:\n        raise ValueError(\"k must be non-negative\")\n    if k > n:\n        raise ValueError(\"k cannot exceed the length of nums\")\n    if n == 0:\n        return 0\n\n    # Sliding window with deque for efficient max calculation\n    # We maintain a deque of indices such that values are in decreasing order.\n    # This allows O(1) access to the maximum element in the current window.\n    from collections import deque\n\n    dq = deque()\n    max_sum = float('-inf')\n\n    # We will iterate through each possible ending position 'i'\n    # and consider all windows ending at 'i' with length between 1 and k.\n    # However, using a sliding window of fixed size k is not sufficient because\n    # the optimal window might be shorter than k. Instead, we can use a different approach:\n    # For each starting position, expand up to k elements, but that would be O(n*k).\n    # A better approach: Use a segment tree or sparse table for range max queries?\n    # Actually, since we need the sum, not just max, let's reconsider.\n\n    # Alternative approach: Kadane's algorithm variant for constrained length.\n    # But standard Kadane doesn't restrict length.\n    # We can use a sliding window with a monotonic queue for the maximum element,\n    # but we also need the sum of the window.\n\n    # Let's try a different strategy:\n    # Precompute prefix sums to quickly calculate window sums.\n    # Then for each ending position i, we want to find a start position j such that:\n    #   0 <= i - j + 1 <= k  =>  j >= i - k + 1\n    # and maximize sum[j:i+1] = prefix[i+1] - prefix[j]\n    # So we want to minimize prefix[j] for j in [max(0, i-k+1), i]\n\n    # We can maintain a deque of indices for the minimum prefix value in the valid range.\n\n    prefix = [0] * (n + 1)\n    for i in range(n):\n        prefix[i + 1] = prefix[i] + nums[i]\n\n    dq = deque()\n    max_sum = float('-inf')\n\n    for i in range(n):\n        # The window ends at i, so we consider start positions from max(0, i-k+1) to i\n        # We want min(prefix[j]) for j in [max(0, i-k+1), i]\n        # Note: prefix has n+1 elements, indices 0..n\n        # For a window ending at i (0-indexed in nums), the corresponding prefix indices are:\n        # start index j corresponds to prefix[j] ... prefix[i+1]\n        # The length is (i+1) - j, which must be <= k => j >= i+1-k\n        # Also j >= 0\n        \n        left_bound = max(0, i + 1 - k)\n        \n        # Remove indices from the back of dq that have prefix value >= current prefix[i+1]\n        # because they are not useful (current is smaller and newer)\n        while dq and prefix[dq[-1]] >= prefix[i + 1]:\n            dq.pop()\n        \n        dq.append(i + 1)\n        \n        # Remove indices from the front that are out of the valid range [left_bound, i+1]\n        while dq and dq[0] < left_bound:\n            dq.popleft()\n        \n        # The best start index is dq[0]\n        best_start = dq[0]\n        current_sum = prefix[i + 1] - prefix[best_start]\n        if current_sum > max_sum:\n            max_sum = current_sum\n\n    return max_sum\n\n# Example usage:\n# print(max_sub_array_sum([-2, -3, 4, -1, -2, 1, 5, -3], 8))  # Expected: 7\n# print(max_sub_array_sum([-3, -4, 5, -2, -3, 2, 6, -4], 8))   # Expected: 11 (5,-2,-3,2,6)\n# print(max_sub_array_sum([-4, -5, 6, -3, -4, 3, 7, -5], 8))   # Expected: 13 (6,-3,-4,3,7)",
+      "tokens": 1440,
+      "truncated_outputs": 0
+    }
+  ],
+  "task": "Mbpp_559"
+}

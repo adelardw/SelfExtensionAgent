@@ -1,0 +1,189 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 11,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "checks",
+  "budget": {
+    "accounted": 11087,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 2,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 52913,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.001104355
+  },
+  "candidates": {
+    "0ed3f4f2441ceec4c56673e8accf58b908231a203813eca3718caaaa06be51cf": "import networkx as nx\n\ndef schedule(G):\n    \"\"\"Schedule nodes in a DiGraph with unlimited parallelism.\n    \n    Args:\n        G: networkx.DiGraph with optional 'cost' node attribute (positive int, default 1)\n    \n    Returns:\n        Dict mapping each node to (earliest_start, latest_start) tuple.\n        Returns {} for empty input.\n    \n    Raises:\n        ValueError: If graph contains cycles.\n    \"\"\"\n    if not G.nodes():\n        return {}\n    \n    try:\n        topo_order = list(nx.topological_sort(G))\n    except nx.NetworkXUnfeasible:\n        raise ValueError(\"Graph contains cycles\")\n    \n    def get_cost(node):\n        return G.nodes[node].get('cost', 1)\n    \n    # Forward pass: compute earliest start times\n    earliest_start = {}\n    for node in topo_order:\n        preds = list(G.predecessors(node))\n        if preds:\n            earliest_start[node] = max(earliest_start[p] + get_cost(p) for p in preds)\n        else:\n            earliest_start[node] = 0\n    \n    # Deadline = maximum earliest finish time\n    deadline = max(earliest_start[n] + get_cost(n) for n in G.nodes())\n    \n    # Backward pass: compute latest start times\n    latest_start = {}\n    for node in reversed(topo_order):\n        succs = list(G.successors(node))\n        if succs:\n            latest_start[node] = min(latest_start[s] - get_cost(node) for s in succs)\n        else:\n            latest_start[node] = deadline - get_cost(node)\n    \n    return {node: (earliest_start[node], latest_start[node]) for node in G.nodes()}",
+    "7a73a2bc6d390a4265ceddde8f8de549d1a087e3a6b04c3d38f04dd28d601491": "\"\"\"Parallel scheduling algorithms for DAGs.\"\"\"\nfrom collections import deque\n\nimport networkx as nx\n\n\n@nx._dispatchable\ndef schedule(G):\n    \"\"\"Schedule nodes in a DAG with unlimited parallelism.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed acyclic graph with node attribute 'cost' representing\n        the duration of each node (default is 1).\n\n    Returns\n    -------\n    dict\n        Mapping from each node to a tuple (earliest_start, latest_start).\n        Returns {} for empty input.\n\n    Raises\n    ------\n    ValueError\n        If the graph contains a cycle.\n\n    Notes\n    -----\n    The common deadline is set to the earliest finish time of the entire graph.\n    An edge means the predecessor must finish before or at the successor's start.\n    This runs in linear time O(V + E).\n    \"\"\"\n    # Handle empty graph\n    if not G.nodes():\n        return {}\n\n    # Validate graph type\n    if not isinstance(G, nx.DiGraph):\n        raise nx.NetworkXError(\"G must be a DiGraph\")\n\n    # Get node costs (default 1)\n    costs = {n: G.nodes[n].get('cost', 1) for n in G.nodes()}\n\n    # Check for cycles using Kahn's algorithm\n    in_degree = {n: 0 for n in G.nodes()}\n    for u in G.nodes():\n        for v in G.successors(u):\n            in_degree[v] += 1\n\n    queue = deque([n for n in G.nodes() if in_degree[n] == 0])\n    topo_order = []\n    processed = 0\n\n    while queue:\n        u = queue.popleft()\n        topo_order.append(u)\n        processed += 1\n        for v in G.successors(u):\n            in_degree[v] -= 1\n            if in_degree[v] == 0:\n                queue.append(v)\n\n    if processed != len(G.nodes()):\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Forward pass: compute earliest start times\n    earliest_start = {}\n    earliest_finish = {}\n\n    for u in topo_order:\n        c = costs[u]\n        if not G.predecessors(u):\n            earliest_start[u] = 0\n        else:\n            earliest_start[u] = max(earliest_finish[p] for p in G.predecessors(u))\n        earliest_finish[u] = earliest_start[u] + c\n\n    # Deadline is the minimum finish time among all nodes\n    deadline = min(earliest_finish.values())\n\n    # Backward pass: compute latest start times\n    latest_start = {}\n\n    for u in reversed(topo_order):\n        c = costs[u]\n        if not G.successors(u):\n            latest_start[u] = deadline - c\n        else:\n            latest_start[u] = min(latest_start[s] - c for s in G.successors(u))\n\n    # Return (earliest_start, latest_start) for each node\n    return {u: (earliest_start[u], latest_start[u]) for u in G.nodes()}\n",
+    "f134b72c5d99d904055e844ad5f46dd4278f3641ce30d80e7873b582eb7e8cc5": "\"\"\"Parallel scheduling algorithms for DAGs.\"\"\"\n\nimport networkx as nx\n\n\n@nx._dispatchable\ndef schedule(G):\n    \"\"\"Schedule nodes in a DAG with unlimited parallelism.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed acyclic graph with node attribute 'cost' representing\n        the duration of each node (default is 1).\n\n    Returns\n    -------\n    dict\n        Mapping from each node to a tuple (earliest_start, latest_start).\n        Returns {} for empty input.\n\n    Raises\n    ------\n    ValueError\n        If the graph contains a cycle.\n\n    Notes\n    -----\n    The common deadline is set to the earliest finish time of the entire graph.\n    An edge means the predecessor must finish before or at the successor's start.\n    This runs in linear time O(V + E).\n    \"\"\"\n    # Handle empty graph\n    if not G.nodes():\n        return {}\n\n    # Validate graph type\n    if not isinstance(G, nx.DiGraph):\n        raise nx.NetworkXError(\"G must be a DiGraph\")\n\n    # Get node costs (default 1)\n    costs = {n: G.nodes[n].get('cost', 1) for n in G.nodes()}\n\n    # Check for cycles using Kahn's algorithm\n    in_degree = {n: 0 for n in G.nodes()}\n    for u in G.nodes():\n        for v in G.successors(u):\n            in_degree[v] += 1\n\n    queue = deque([n for n in G.nodes() if in_degree[n] == 0])\n    topo_order = []\n    processed = 0\n\n    while queue:\n        u = queue.popleft()\n        topo_order.append(u)\n        processed += 1\n        for v in G.successors(u):\n            in_degree[v] -= 1\n            if in_degree[v] == 0:\n                queue.append(v)\n\n    if processed != len(G.nodes()):\n        raise ValueError(\"Graph contains a cycle\")\n\n    # Forward pass: compute earliest start times\n    earliest_start = {}\n    earliest_finish = {}\n\n    for u in topo_order:\n        c = costs[u]\n        if not G.predecessors(u):\n            earliest_start[u] = 0\n        else:\n            earliest_start[u] = max(earliest_finish[p] for p in G.predecessors(u))\n        earliest_finish[u] = earliest_start[u] + c\n\n    # Deadline is the minimum finish time among all nodes\n    deadline = min(earliest_finish.values())\n\n    # Backward pass: compute latest start times\n    latest_start = {}\n\n    for u in reversed(topo_order):\n        c = costs[u]\n        if not G.successors(u):\n            latest_start[u] = deadline - c\n        else:\n            latest_start[u] = min(latest_start[s] - c for s in G.successors(u))\n\n    # Return (earliest_start, latest_start) for each node\n    return {u: (earliest_start[u], latest_start[u]) for u in G.nodes()}\n",
+    "f2fa4741d68145c00db9b55ffe4a26a9d5e479e5c4d101e21830b9577ef4e9d0": "\"\"\"Parallel scheduling algorithms for DAGs.\"\"\"\n\nimport networkx as nx\nfrom collections import deque\n\n\n@nx._dispatchable\ndef schedule(G):\n    \"\"\"Schedule nodes in a DAG with unlimited parallelism.\n\n    Parameters\n    ----------\n    G : NetworkX DiGraph\n        A directed acyclic graph with node attribute 'cost' representing\n        the duration of each node (default is 1).\n\n    Returns\n    -------\n    dict\n        Mapping from each node to a tuple (earliest_start, latest_start).\n        Returns {} for empty input.\n\n    Raises\n    ------\n    ValueError\n        If the graph contains a cycle.\n\n    Notes\n    -----\n    The common deadline is set to the earliest finish time of the entire graph.\n    An edge means the predecessor must finish before or at the successor's start.\n    This runs in linear time O(V + E).\n    \"\"\"\n    if not G.nodes():\n        return {}\n\n    if not isinstance(G, nx.DiGraph):\n        raise nx.NetworkXError(\"G must be a DiGraph\")\n\n    costs = {n: G.nodes[n].get('cost', 1) for n in G.nodes()}\n\n    in_degree = {n: 0 for n in G.nodes()}\n    for u in G.nodes():\n        for v in G.successors(u):\n            in_degree[v] += 1\n\n    queue = deque([n for n in G.nodes() if in_degree[n] == 0])\n    topo_order = []\n    processed = 0\n\n    while queue:\n        u = queue.popleft()\n        topo_order.append(u)\n        processed += 1\n        for v in G.successors(u):\n            in_degree[v] -= 1\n            if in_degree[v] == 0:\n                queue.append(v)\n\n    if processed != len(G.nodes()):\n        raise ValueError(\"Graph contains a cycle\")\n\n    earliest_start = {}\n    earliest_finish = {}\n\n    for u in topo_order:\n        c = costs[u]\n        if not G.predecessors(u):\n            earliest_start[u] = 0\n        else:\n            earliest_start[u] = max(earliest_finish[p] for p in G.predecessors(u))\n        earliest_finish[u] = earliest_start[u] + c\n\n    deadline = min(earliest_finish.values())\n\n    latest_start = {}\n\n    for u in reversed(topo_order):\n        c = costs[u]\n        if not G.successors(u):\n            latest_start[u] = deadline - c\n        else:\n            latest_start[u] = min(latest_start[s] - c for s in G.successors(u))\n\n    return {u: (earliest_start[u], latest_start[u]) for u in G.nodes()}"
+  },
+  "case": "waves",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 1,
+    "returned_edges": 1
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "contract-final": 1,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "exchange-input": 1,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 4,
+    "marginal": 2,
+    "preview": 4,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-local": 1,
+    "recovery-result": 3,
+    "recovery-stall": 1,
+    "recursive-group": 2,
+    "recursive-handoff": 1,
+    "recursive-lattice": 2,
+    "recursive-lattice-result": 2,
+    "recursive-return": 1,
+    "recursive-topology": 2,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 3,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 3,
+    "verification": 2,
+    "verification-plan": 1,
+    "verification-sensitivity": 1
+  },
+  "final": "0ed3f4f2441ceec4c56673e8accf58b908231a203813eca3718caaaa06be51cf",
+  "initial": "1c33cf3c4cc25baad7b621c39354532fba3550e779efc870c4735cdd1a0c59c9",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "acb5051285958246ac7efd175374abbd479151706a5c7182193dd0a9dc1ca72e",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8145,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "ebbc6eba2320ec7b7281f8130004a489acc58664f102b23f5080e4baddbcfc94",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 10685,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "976ec07cd2cff571e322c5db8b7fbe566d4a86bad6b7791d7bb0f3de6bf696f0",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 6871,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "30e7408a397dbf82e325c24cf35622185528f2d024fd4b10611fc2d314e59b98",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 2148,
+      "peer_evidence": true,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "f134b72c5d99d904055e844ad5f46dd4278f3641ce30d80e7873b582eb7e8cc5",
+      "ok": false
+    },
+    {
+      "actor": "local-syntax-import",
+      "after_request": 2,
+      "candidate": "7a73a2bc6d390a4265ceddde8f8de549d1a087e3a6b04c3d38f04dd28d601491",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "f2fa4741d68145c00db9b55ffe4a26a9d5e479e5c4d101e21830b9577ef4e9d0",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "0ed3f4f2441ceec4c56673e8accf58b908231a203813eca3718caaaa06be51cf",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "0ed3f4f2441ceec4c56673e8accf58b908231a203813eca3718caaaa06be51cf",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 16.3453,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00110436,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2452,
+    "tokens": 11087,
+    "tokens_in": 7038,
+    "tokens_out": 4049,
+    "truncated_outputs": 0
+  }
+}

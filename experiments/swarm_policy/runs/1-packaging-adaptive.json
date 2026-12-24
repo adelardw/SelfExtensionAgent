@@ -1,0 +1,165 @@
+{
+  "admitted": 14,
+  "arm": "adaptive",
+  "case": "packaging",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 46.062,
+  "sha": "af19bba06be70b621f94236b6e848f86beca9f7f70ab7393c5f3db41461f2de4",
+  "source": "\"\"\"Channel selection utilities for packaging.\"\"\"\n\nfrom __future__ import annotations\n\nimport itertools\nfrom typing import Iterable, Iterator, Optional\n\nfrom packaging.specifiers import SpecifierSet\nfrom packaging.version import Version\n\n\ndef choose(\n    tags: Iterable[str],\n    spec: str,\n    *,\n    allow_pre: bool = False,\n) -> Optional[str]:\n    \"\"\"Choose the best version from an iterable of version strings.\n\n    Args:\n        tags: An iterable of version strings to choose from.\n        spec: A packaging specifier string (e.g., \">=1.0,<2.0\").\n        allow_pre: If False (default), exclude prerelease and dev releases\n            even when the spec mentions one. If True, include them.\n\n    Returns:\n        The original spelling of the highest satisfying version, or None\n        if no version satisfies the spec.\n\n    Raises:\n        ValueError: If spec is not a valid specifier string.\n    \"\"\"\n    try:\n        _spec = SpecifierSet(spec)\n    except Exception as e:\n        raise ValueError(f\"Invalid specifier: {spec!r}\") from e\n\n    def _is_valid_version(version_str: str) -> bool:\n        \"\"\"Check if a version string is valid.\"\"\"\n        try:\n            Version(version_str)\n            return True\n        except Exception:\n            return False\n\n    def _should_include(version: Version) -> bool:\n        \"\"\"Determine if a version should be included based on allow_pre.\"\"\"\n        if allow_pre:\n            return True\n        # Exclude prerelease and dev releases\n        if version.pre is not None:\n            return False\n        if version.dev is not None:\n            return False\n        return True\n\n    candidates: list[tuple[Version, int, str]] = []\n\n    for idx, tag in enumerate(tags):\n        if not _is_valid_version(tag):\n            continue\n\n        try:\n            version = Version(tag)\n        except Exception:\n            continue\n\n        if not _should_include(version):\n            continue\n\n        if version not in _spec:\n            continue\n\n        candidates.append((version, idx, tag))\n\n    if not candidates:\n        return None\n\n    # Sort by version descending, then by index ascending to retain first spelling on ties\n    candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)\n\n    return candidates[0][2](key=lambda x: x[0])\n\n    # Get the highest version\n    best_version = candidates[-1][0]\n\n    # Find all versions that match this exact version (for tie-breaking)\n    # We need to find the original spelling from the input\n    best_index = -1\n    for i, (v, _) in enumerate(candidates):\n        if v == best_version:\n            best_index = i\n\n    # Return the original spelling\n    # Since we iterate through tags in order, the last one we saw\n    # with the same version is the one we want (highest index wins for ties)\n    # But we want the FIRST spelling on ties, so we need to track differently\n\n    # Actually, let's redo this more carefully\n    # We want the highest version, and if there are ties, the first spelling\n    # So we should sort descending and take the first\n\n    # Re-sort: highest version first, then by appearance order (lower index first)\n    # But we've already consumed the iterator... let's use a different approach\n\n    # Reset and do it properly\n    pass\n\n    # Better approach: collect all valid candidates, then find the best\n    valid_versions: list[tuple[int, str]] = []  # (sort_key, original_string)\n\n    for idx, tag in enumerate(tags):\n        if not _is_valid_version(tag):\n            continue\n\n        try:\n            version = Version(tag)\n        except Exception:\n            continue\n\n        if not _should_include(version):\n            continue\n\n        if version not in _spec:\n            continue\n\n        # Create a sort key: (-version_key, index) for descending version, ascending index\n        valid_versions.append((-version._key_cache[0] if version._key_cache else 0, idx, tag))\n\n    if not valid_versions:\n        return None\n\n    # Sort by version (descending) then by index (ascending)\n    valid_versions.sort()\n\n    # Return the first one (highest version, first occurrence)\n    _, _, result = valid_versions[0]\n    return result\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "575b501b1eb65841fab833b49350d8eb0d90885a0cb68f522fd0b8db4c2612dd",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "context_bytes": 1126,
+      "kind": "api"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6657,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2112,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 958,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "451ccd46fb4fb0322d713d5664c505128be7fea8571dc0facdbb218ac594dcf9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "51e088a6a1acca9934c40d101a3671ee02374dae3ce0886788fb7b7c726fd760",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "4e0fec4646a2ba383275b776402480d8f0db727bd24fe4903dd2c55b3d83e026",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 3576,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "84b3a5823a290ae91dfb86d16dc3853b585cc557c84586603b602bc8c14e3f15",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 2,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 3624,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "32030e4b17bc3a8aa38bb11bc087a304d79526af039608cdc1a3f90a2cb575b9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "575b501b1eb65841fab833b49350d8eb0d90885a0cb68f522fd0b8db4c2612dd",
+      "unique": 6
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 14,
+    "cost": 0.00404251,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 42991,
+    "tokens_in": 33284,
+    "tokens_out": 9707,
+    "truncated_outputs": 0
+  }
+}

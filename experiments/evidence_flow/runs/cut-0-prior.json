@@ -1,0 +1,105 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "prior",
+  "budget": {
+    "accounted": 7749,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 56251,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.000704329
+  },
+  "candidates": {
+    "be2a8972275b66596c42bb36bfd5eaa6a47d13cbf5fd3ea5f83a791bcfc2e298": "\"\"\"Cut profile algorithms for finding bridge damage.\"\"\"\n\nimport networkx as nx\nfrom networkx.utils import not_implemented_for\n\n\n@not_implemented_for(\"directed\")\n@nx._dispatchable\ndef damage(G):\n    \"\"\"Compute the damage caused by each bridge in a graph.\n\n    A *bridge* in a graph is an edge whose removal causes the number of\n    connected components of the graph to increase.  For each bridge, this\n    function returns the number of unordered pairs of distinct vertices that\n    were connected before deleting that bridge and disconnected after.\n\n    Parameters\n    ----------\n    G : undirected graph\n\n    Returns\n    -------\n    dict\n        A dictionary mapping frozenset of bridge endpoints to the number of\n        vertex pairs separated by that bridge.\n\n    Examples\n    --------\n    >>> G = nx.path_graph(4)\n    >>> damage(G)\n    {frozenset({0, 1}): 6, frozenset({1, 2}): 6, frozenset({2, 3}): 6}\n\n    Notes\n    -----\n    The algorithm runs in O(V + E) time using a single DFS traversal.\n    For each bridge, the number of separated pairs equals the product of\n    the sizes of the two components created by removing the bridge.\n\n    References\n    ----------\n    .. [1] https://en.wikipedia.org/wiki/Bridge_%28graph_theory%29#Bridge-Finding_with_Chain_Decompositions\n    \"\"\"\n    # Handle empty graph\n    if G.number_of_nodes() == 0:\n        return {}\n\n    n = G.number_of_nodes()\n    result = {}\n\n    # Track visited nodes and component information\n    visited = set()\n    disc = {}  # Discovery time\n    low = {}   # Low-link value\n    parent = {}  # Parent in DFS tree\n    timer = [0]  # Mutable counter for discovery times\n\n    def dfs(u):\n        \"\"\"DFS to find bridges and compute damage.\"\"\"\n        visited.add(u)\n        disc[u] = low[u] = timer[0]\n        timer[0] += 1\n\n        for v in G.neighbors(u):\n            if v not in visited:\n                parent[v] = u\n                dfs(v)\n                low[u] = min(low[u], low[v])\n\n                # Check if (u, v) is a bridge\n                if low[v] > disc[u]:\n                    # Bridge found: compute damage\n                    # Size of subtree rooted at v\n                    subtree_size = _count_subtree_size(v, u, G, visited, disc, low, parent)\n                    other_size = n - subtree_size\n                    damage_count = subtree_size * other_size\n                    result[frozenset([u, v])] = damage_count\n            elif v != parent.get(u):\n                low[u] = min(low[u], disc[v])\n\n    def _count_subtree_size(node, parent_node, G, visited, disc, low, parent_map):\n        \"\"\"Count nodes in subtree rooted at node (excluding parent).\"\"\"\n        count = 1\n        for neighbor in G.neighbors(node):\n            if neighbor != parent_node and neighbor in visited and disc[neighbor] < disc[node]:\n                # Back edge or already visited child\n                continue\n            if neighbor not in visited:\n                # Forward edge to unvisited node - shouldn't happen in proper DFS\n                pass\n            elif neighbor in parent_map and parent_map[neighbor] == node:\n                # Child in DFS tree\n                count += _count_subtree_size(neighbor, node, G, visited, disc, low, parent_map)\n        return count\n\n    # Run DFS from each node to handle disconnected graphs\n    for start_node in G.nodes():\n        if start_node not in visited:\n            parent[start_node] = None\n            dfs(start_node)\n\n    return result\n"
+  },
+  "case": "cut",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 3
+  },
+  "final": "be2a8972275b66596c42bb36bfd5eaa6a47d13cbf5fd3ea5f83a791bcfc2e298",
+  "initial": "c4e094552d5ea1cbf4e08ae7925f05dc08053ef1805ceb9c8809fb7ddb4a393f",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "51f7bab42cc6bec882dbdc2f9bdac87d72808ebce25ad63fb7c272c7041a0250",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8139,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "7a74481b10eb251af2a6097c793ba7e0a9bb58e9869a188c5b5d39b25585e364",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 15854,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "be2a8972275b66596c42bb36bfd5eaa6a47d13cbf5fd3ea5f83a791bcfc2e298",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "be2a8972275b66596c42bb36bfd5eaa6a47d13cbf5fd3ea5f83a791bcfc2e298",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 9.5342,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2176,
+    "calls": 2,
+    "cost": 0.00070433,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 812,
+    "tokens": 7749,
+    "tokens_in": 6145,
+    "tokens_out": 1604,
+    "truncated_outputs": 0
+  }
+}

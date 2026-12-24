@@ -1,0 +1,64 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 9, in <module>\n    assert isinstance(v,URL) and str(v)=='https://demo.test/z?b=&a=two&a=3#p', v\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: https://demo.test/z?a=1&b=&a=2&a=two&a=3#p\n"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": false
+    }
+  ],
+  "admissions": 10,
+  "author_tools": {},
+  "case": "starlette",
+  "elapsed": 11.905,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Query parameter patching utilities for Starlette URLs.\"\"\"\n\nfrom collections import OrderedDict\nfrom typing import Any, Dict, List, Optional, Union\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: Optional[Dict[str, List[str]]]) -> URL:\n    \"\"\"\n    Patch the query parameters of a URL.\n    \n    Args:\n        url: A starlette.datastructures.URL object.\n        updates: An insertion ordered dict from str to list[str] or None.\n                 Each key maps to a list of values (for multi-value params).\n                 None or empty list removes the parameter.\n    \n    Returns:\n        A new URL with patched query parameters.\n    \n    The function preserves:\n    - Blanks and escaping semantics\n    - Fragment and the rest of the URL\n    - Original order of untouched query pairs\n    \n    New pairs are appended in mapping and value order.\n    Never mutates inputs.\n    \"\"\"\n    if updates is None:\n        return url\n    \n    # Parse the original query string\n    query_string = url.query\n    if not query_string:\n        # No existing query string\n        new_query_items = []\n        for key, values in updates.items():\n            if values is None or len(values) == 0:\n                continue\n            for value in values:\n                new_query_items.append((key, value))\n        \n        if not new_query_items:\n            return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, \n                      query='', fragment=url.fragment)\n        \n        # Build new query string from scratch\n        new_query = _build_query_string(new_query_items)\n        return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, \n                  query=new_query, fragment=url.fragment)\n    \n    # Parse existing query parameters while preserving order\n    existing_params = _parse_query_string(query_string)\n    \n    # Separate into kept and removed\n    keys_to_remove = set()\n    keys_to_update = {}\n    \n    for key, values in updates.items():\n        if values is None or len(values) == 0:\n            keys_to_remove.add(key)\n        else:\n            keys_to_update[key] = values\n    \n    # Filter existing params to keep only those not being removed\n    kept_params = [(k, v) for k, v in existing_params if k not in keys_to_remove]\n    \n    # Append new/updated params in order\n    new_params = kept_params + [\n        (key, value) for key, values in updates.items()\n        if key not in keys_to_remove\n        for value in values\n    ]\n    \n    if not new_params:\n        return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, \n                  query='', fragment=url.fragment)\n    \n    new_query = _build_query_string(new_params)\n    return URL(scheme=url.scheme, netloc=url.netloc, path=url.path, \n              query=new_query, fragment=url.fragment)\n\n\ndef _parse_query_string(query_string: str) -> List[tuple[str, str]]:\n    \"\"\"\n    Parse a query string into a list of (key, value) tuples.\n    Preserves order and handles special characters.\n    \"\"\"\n    if not query_string:\n        return []\n    \n    params = []\n    # Split by '&' but handle edge cases\n    parts = query_string.split('&')\n    \n    for part in parts:\n        if not part:\n            continue\n        \n        # Split by '=' but only on the first occurrence\n        if '=' in part:\n            key, value = part.split('=', 1)\n        else:\n            key = part\n            value = ''\n        \n        # Decode URL encoding\n        key = _decode_component(key)\n        value = _decode_component(value)\n        \n        params.append((key, value))\n    \n    return params\n\n\ndef _build_query_string(params: List[tuple[str, str]]) -> str:\n    \"\"\"\n    Build a query string from a list of (key, value) tuples.\n    Preserves order and applies proper URL encoding.\n    \"\"\"\n    if not params:\n        return ''\n    \n    parts = []\n    for key, value in params:\n        encoded_key = _encode_component(key)\n        encoded_value = _encode_component(value)\n        parts.append(f\"{encoded_key}={encoded_value}\")\n    \n    return '&'.join(parts)\n\n\ndef _encode_component(component: str) -> str:\n    \"\"\"\n    Encode a component for use in a URL query string.\n    Uses the same encoding as urllib.parse.quote_plus.\n    \"\"\"\n    import urllib.parse\n    return urllib.parse.quote_plus(component, safe='')\n\n\ndef _decode_component(component: str) -> str:\n    \"\"\"\n    Decode a URL-encoded component.\n    Uses the same decoding as urllib.parse.unquote_plus.\n    \"\"\"\n    import urllib.parse\n    return urllib.parse.unquote_plus(component)\n",
+  "source_hash": "381a0f0a40e6dfe07bfbdad3bafbeb8aa71573561baa17c4127824f13a231b0f",
+  "stage": 1,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00323484,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 10,
+    "tokens": 36808,
+    "tokens_in": 34154,
+    "tokens_out": 2654,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 4,
+  "author_tools": {},
+  "case": "click",
+  "elapsed": 9.377,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Window type for Click.\"\"\"\n\nimport re\nfrom typing import Any, Tuple, Union\n\nfrom click.types import ParamType\n\n\nclass Window(ParamType[Tuple[int, int]]):\n    \"\"\"A window type that converts a string 'LOW..HIGH' to an inclusive pair of integer seconds.\n    \n    Each side is a nonempty unsigned h,m,s duration, units strictly descending, no repeats,\n    ASCII digits, no field range limits. Allow whitespace around endpoints, not within a duration.\n    LOW <= HIGH.\n    \n    Examples:\n        \"00:00:00..01:00:00\" -> (0, 3600)\n        \"1h..2h\" -> (3600, 7200)\n        \"0s..1m\" -> (0, 60)\n    \"\"\"\n    \n    name = \"window\"\n    \n    # Pattern for a duration like \"1h\", \"00:00:00\", \"1m30s\"\n    # Units must be strictly descending (h > m > s), no repeats\n    # Format: [digits][unit] where unit is one of h, m, s\n    # Or the full format with colons: HH:MM:SS\n    DURATION_PATTERN = re.compile(r'^(\\d+)\\s*(h|m|s)$')\n    FULL_DURATION_PATTERN = re.compile(r'^(\\d{2}):(\\d{2}):(\\d{2})$')\n    \n    def convert(self, value: Any, param: Any | None, ctx: Any | None) -> Tuple[int, int]:\n        if not isinstance(value, str):\n            self.fail(f\"'{value}' is not a valid window specification.\", param, ctx)\n        \n        # Strip whitespace from the entire string\n        value = value.strip()\n        \n        if '..' not in value:\n            self.fail(f\"'{value}' is not a valid window specification. Expected format: LOW..HIGH\", param, ctx)\n        \n        parts = value.split('..')\n        if len(parts) != 2:\n            self.fail(f\"'{value}' is not a valid window specification. Expected format: LOW..HIGH\", param, ctx)\n        \n        low_str, high_str = parts\n        \n        # Strip whitespace from each endpoint\n        low_str = low_str.strip()\n        high_str = high_str.strip()\n        \n        if not low_str or not high_str:\n            self.fail(f\"'{value}' is not a valid window specification. Both endpoints must be non-empty.\", param, ctx)\n        \n        low_seconds = self._parse_duration(low_str)\n        high_seconds = self._parse_duration(high_str)\n        \n        if low_seconds > high_seconds:\n            self.fail(f\"'{value}' is not a valid window specification. LOW must be <= HIGH.\", param, ctx)\n        \n        return (low_seconds, high_seconds)\n    \n    def _parse_duration(self, duration_str: str) -> int:\n        \"\"\"Parse a duration string and return the total seconds.\n        \n        Supports formats:\n        - Full format: HH:MM:SS (e.g., \"01:00:00\")\n        - Short format: N[h|m|s] (e.g., \"1h\", \"30m\", \"5s\")\n        \n        Units must be strictly descending (h > m > s), no repeats.\n        Whitespace allowed around the number and unit, but not within the duration.\n        \"\"\"\n        duration_str = duration_str.strip()\n        \n        # Check for full format HH:MM:SS\n        match = self.FULL_DURATION_PATTERN.match(duration_str)\n        if match:\n            hours = int(match.group(1))\n            minutes = int(match.group(2))\n            seconds = int(match.group(3))\n            \n            # Validate ranges\n            if hours > 23 or minutes > 59 or seconds > 59:\n                raise ValueError(f\"Invalid duration: {duration_str}\")\n            \n            return hours * 3600 + minutes * 60 + seconds\n        \n        # Check for short format N[h|m|s]\n        # Split by whitespace to handle cases like \"1 h\" or \"1h\"\n        tokens = duration_str.split()\n        \n        if len(tokens) == 1:\n            # Single token like \"1h\" or \"1h30m\"\n            result = self._parse_single_token(tokens[0])\n        else:\n            # Multiple tokens like \"1h 30m\" or \"1h 30m 5s\"\n            result = 0\n            for token in tokens:\n                parsed = self._parse_single_token(token)\n                result += parsed\n        \n        return result\n    \n    def _parse_single_token(self, token: str) -> int:\n        \"\"\"Parse a single token like '1h', '30m', '5s'.\n        \n        The token can have optional whitespace between the number and unit.\n        \"\"\"\n        token = token.strip()\n        \n        # Match pattern: digits followed by optional space and unit\n        match = self.DURATION_PATTERN.match(token)\n        if not match:\n            raise ValueError(f\"Invalid duration format: '{token}'. Expected format like '1h', '30m', or '5s'.\")\n        \n        value = int(match.group(1))\n        unit = match.group(2)\n        \n        if unit == 'h':\n            return value * 3600\n        elif unit == 'm':\n            return value * 60\n        elif unit == 's':\n            return value\n        else:\n            raise ValueError(f\"Unknown unit: '{unit}'. Expected 'h', 'm', or 's'.\")\n    \n    def __repr__(self) -> str:\n        return \"WINDOW\"\n",
+  "source_hash": "4122bb67e5b23db9e3fd73d644cb52eba27f8bf09b815df52fdd5f65cc25ae5e",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3520,
+    "calls": 4,
+    "cost": 0.0011491,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 4,
+    "tokens": 13132,
+    "tokens_in": 11562,
+    "tokens_out": 1570,
+    "truncated_outputs": 0
+  }
+}

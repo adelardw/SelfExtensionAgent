@@ -1,0 +1,18 @@
+{
+  "case": "routing",
+  "error": "",
+  "problems": [],
+  "role": 0,
+  "sha": "2b8a523b89a272bc33ab5f3a95345ae7318eb91dff853b72e8e8f1b2d7948a2f",
+  "source": "def parts(path):\n    if not path.startswith('/'):\n        raise ValueError('Path must start with /')\n    segments = []\n    current = ''\n    for char in path:\n        if char == '/':\n            if current:\n                if current == '.':\n                    continue\n                elif current == '..':\n                    if len(segments) > 0:\n                        segments.pop()\n                    else:\n                        raise ValueError('Escape root')\n                else:\n                    segments.append(current)\n                current = ''\n        else:\n            current += char\n    if current:\n        if current == '.':\n            pass\n        elif current == '..':\n            if len(segments) > 0:\n                segments.pop()\n            else:\n                raise ValueError('Escape root')\n        else:\n            segments.append(current)\n    return tuple(segments)\n\ndef match(pattern, segments):\n    pattern_segments = list(pattern)\n    seg_len = len(segments)\n    pat_len = len(pattern_segments)\n    \n    bindings = {}\n    i = 0\n    j = 0\n    while i < seg_len and j < pat_len:\n        seg = segments[i]\n        pat_seg = pattern_segments[j]\n        if pat_seg.startswith(':'):\n            key = pat_seg[1:]\n            if key in bindings:\n                if bindings[key] != seg:\n                    return None\n            else:\n                bindings[key] = seg\n        else:\n            if seg != pat_seg:\n                return None\n        i += 1\n        j += 1\n    \n    if j < pat_len:\n        return None\n    \n    remaining = seg_len - i\n    if remaining > 0:\n        return None\n    \n    return bindings\n\ndef route(path, patterns):\n    try:\n        path_segments = parts(path)\n    except ValueError:\n        return None\n    \n    best_match = None\n    best_index = None\n    best_literal_count = -1\n    \n    pattern_list = list(patterns)\n    \n    for idx, pattern in enumerate(pattern_list):\n        try:\n            pattern_segments = parts(pattern)\n        except ValueError:\n            continue\n        \n        result = match(pattern_segments, path_segments)\n        if result is not None:\n            literal_count = sum(1 for p in pattern_segments if not p.startswith(':'))\n            if best_match is None or literal_count > best_literal_count or (literal_count == best_literal_count and idx < best_index):\n                best_match = result\n                best_index = idx\n                best_literal_count = literal_count\n    \n    if best_match is not None:\n        return (best_index, best_match)\n    return None",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00010205,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 906,
+    "tokens_in": 280,
+    "tokens_out": 626
+  }
+}

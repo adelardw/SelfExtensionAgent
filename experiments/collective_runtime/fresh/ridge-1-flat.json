@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "\"\"\"\nCompute the length of the longest contiguous run in which adjacent differences\nare nonzero and alternate sign.\n\nA singleton counts as a run.\n\nParameters\n----------\nx : list-like of integers\n    Nonempty integer list.\n\nReturns\n-------\nint\n    Length of the longest contiguous run satisfying the condition.\n\nNotes\n-----\nLinear time O(n). Works for any nonempty integer list.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Iterable, List\n\n\ndef zig_length(x: Iterable[int]) -> int:\n    \"\"\"\n    Return the length of the longest contiguous run in which adjacent\n    differences are nonzero and alternate sign.\n\n    A singleton counts as a run.\n\n    Parameters\n    ----------\n    x : list-like of integers\n        Nonempty integer list.\n\n    Returns\n    -------\n    int\n        Length of the longest contiguous run satisfying the condition.\n\n    Examples\n    --------\n    >>> zig_length([1, 4, 0, 2])\n    4\n    >>> zig_length([1, 2, 3])\n    2  # differences are all positive, no alternation\n    >>> zig_length([1, -1, 1, -1])\n    4\n    >>> zig_length([1, 1, 2, 3])\n    2  # first diff zero, break\n    \"\"\"\n    # Convert to list of ints (if not already) and ensure nonempty\n    # The spec says nonempty integer lists, so we can assume at least one element.\n    arr = list(x)\n    if len(arr) == 0:\n        raise ValueError(\"Input must be nonempty\")\n    if len(arr) == 1:\n        return 1\n\n    # Compute differences\n    diffs = [arr[i + 1] - arr[i] for i in range(len(arr) - 1)]\n\n    # Find longest run where diffs are nonzero and alternate sign.\n    # We'll scan linearly.\n    best = 1  # at least one element\n    cur_len = 1  # start with first element\n\n    # We need to track the sign of the last nonzero diff in the current run.\n    # For the first diff, we just check it's nonzero.\n    i = 0\n    while i < len(diffs):\n        d = diffs[i]\n        if d == 0:\n            # break the run; start new run at i+1 (i.e., cur_len resets to 1 for element i+1)\n            cur_len = 1\n            i += 1\n            continue\n\n        # Determine sign: positive or negative\n        # Use >0 for positive, <0 for negative\n        if i == 0:\n            # first diff in the whole array; always start a run if nonzero\n            cur_len = 2  # we have two elements so far\n            last_sign = 1 if d > 0 else -1\n            i += 1\n            continue\n\n        # For i>0, we need to compare sign with last_sign\n        cur_sign = 1 if d > 0 else -1\n        if cur_sign != last_sign:\n            # alternation holds, extend run\n            cur_len += 1\n            last_sign = cur_sign\n            i += 1\n        else:\n            # same sign as previous diff -> break run\n            # The run ends at element i (i.e., up to arr[i]), so cur_len currently includes arr[i]?\n            # Let's think: cur_len counts number of elements in the current run.\n            # When we are at diff i (between arr[i] and arr[i+1]), if we include this diff in the run,\n            # the run length increases by 1 (adds arr[i+1]).\n            # If the sign does NOT alternate, we cannot include arr[i+1] in the current run.\n            # So we reset cur_len to 2? Actually, the new run starts at arr[i] and arr[i+1] if diff i is nonzero.\n            # But arr[i] might already be part of previous run; we need to start a new run at arr[i] (since diff i-1 and diff i have same sign).\n            # Example: [1,2,3] diffs [1,1] both positive -> longest run is 2 (any two consecutive).\n            # Our algorithm: at i=0, cur_len=2, last_sign=+.\n            # at i=1, d=1 positive, same sign -> break. We should start a new run at arr[1] and arr[2] (i.e., cur_len=2 for elements arr[1], arr[2]).\n            # So set cur_len = 2 and last_sign = cur_sign.\n            cur_len = 2\n            last_sign = cur_sign\n            i += 1\n\n        # Update best\n        if cur_len > best:\n            best = cur_len\n\n    # However, the above loop may miss updating best after the last extension.\n    # Let's do a simpler linear scan that tracks run length directly.\n\n    # Simpler approach: iterate through elements and maintain current run length.\n    # We'll reimplement clearly.\n\n    # Re-implement clearly:\n    # Let run_len = 1 (start with first element)\n    # Let last_diff_sign = None\n    # For each diff in diffs:\n    #   if diff == 0: reset run_len = 1, last_diff_sign = None\n    #   else:\n    #       sign = 1 if diff > 0 else -1\n    #       if last_diff_sign is None:  # first diff\n    #           run_len = 2\n    #           last_diff_sign = sign\n    #       else:\n    #           if sign != last_diff_sign:\n    #               run_len += 1\n    #               last_diff_sign = sign\n    #           else:\n    #               # break: new run starts at current element (i.e., run_len = 2 for current and next)\n    #               run_len = 2\n    #               last_diff_sign = sign\n    #       best = max(best, run_len)\n\n    # Let's implement this simpler logic.\n\n    # We'll redo the computation in a clean way.\n\n    # Actually, to avoid confusion, we'll compute from scratch in the function.\n\n    # Given time, we'll implement the correct logic now.\n\n    # Reset and compute correctly:\n    if len(arr) == 1:\n        return 1\n\n    best = 1\n    run_len = 1\n    last_sign = None\n\n    for i in range(len(diffs)):\n        d = diffs[i]\n        if d == 0:\n            run_len = 1\n            last_sign = None\n            continue\n\n        sign = 1 if d > 0 else -1\n        if last_sign is None:\n            # first nonzero diff\n            run_len = 2\n            last_sign = sign\n        else:\n            if sign != last_sign:\n                run_len += 1\n                last_sign = sign\n            else:\n                # same sign as previous diff -> start new run at current element\n                run_len = 2\n                last_sign = sign\n\n        if run_len > best:\n            best = run_len\n\n    return best",
+  "arm": "flat",
+  "case": "ridge",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "3a60fb03a35cc5e01a77bcbe5977e8f9f6eee93cfa192049b42508a479d22f08",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1947,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1947,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1947,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e5506107b9e01b82a49b5eb83fb1ccd8cc87ad7c8644446b7fcfab06571083f5",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "cf5838fd607ad63bf6104f0912fad7c70ab37ba308d24dc68446e6407812c0ca",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "dc834c11a62f3b56081097c007b6f050ec22667870c742d2d996b62523ed2c43",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 3,
+      "replaced": false,
+      "selected": "3a60fb03a35cc5e01a77bcbe5977e8f9f6eee93cfa192049b42508a479d22f08",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 39.283,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2096,
+    "calls": 5,
+    "cost": 0.00104937,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 17,
+    "tokens": 12649,
+    "tokens_in": 8374,
+    "tokens_out": 4275,
+    "truncated_outputs": 0
+  }
+}

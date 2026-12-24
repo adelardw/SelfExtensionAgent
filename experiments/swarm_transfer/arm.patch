@@ -1,0 +1,28 @@
+--- a/independent.py
++++ b/independent.py
+@@ -86,7 +86,7 @@
+     return row
+ 
+ 
+-async def run(output):
++async def run(output, arm):
+     require_integrity()
+     initial = list(map(json.loads, (BASE/'transfer.jsonl').read_text().splitlines()))[1:]
+     out = Path(output).open('x') if output else None
+@@ -94,7 +94,7 @@
+         for case, previous in zip(selected(), initial, strict=True):
+             if case['id'] != previous['id']:
+                 raise ValueError('Mismatched tasks')
+-            row = await asyncio.wait_for(replay(case, previous['arms']['span'], bool(out)), 150)
++            row = await asyncio.wait_for(replay(case, previous['arms'][arm], bool(out)), 150)
+             print(row['id'], row['public'], row.get('kept'), row.get('grade'), flush=True)
+             if out:
+                 print(json.dumps(row), file=out, flush=True)
+@@ -108,4 +108,6 @@
+ if __name__ == '__main__':
+     parser = argparse.ArgumentParser()
+     parser.add_argument('--cloud-output', help='Opt into up to two isolated continuations per failed public check')
+-    asyncio.run(run(parser.parse_args().cloud_output))
++    parser.add_argument('--arm', choices=['catalog', 'span'], default='span')
++    args = parser.parse_args()
++    asyncio.run(run(args.cloud_output, args.arm))

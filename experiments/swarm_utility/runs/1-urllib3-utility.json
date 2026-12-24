@@ -1,0 +1,153 @@
+{
+  "admitted": 5,
+  "arm": "utility",
+  "case": "urllib3",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 12.892,
+  "sha": "22c77322ac17d6a88a664548dd963188e48ede09ba99ab1e6d46fc5e83277ecc",
+  "source": "\"\"\"Module for extracting Vary header information.\"\"\"\n\nfrom typing import Optional, Tuple\n\n\ndef vary_key(request: \"HTTPHeaderDict\", response: \"HTTPHeaderDict\") -> Optional[Tuple[str, Tuple[str, ...]]]:\n    \"\"\"Extract Vary header information from response and match against request.\n    \n    :param request: HTTPHeaderDict containing request headers\n    :param response: HTTPHeaderDict containing response headers\n    :return: A tuple of (lowercase_name, tuple_of_values) for Vary header fields found in request,\n             or None if Vary contains '*' (not cacheable).\n    \"\"\"\n    # Get the Vary header from response\n    vary_header = response.get(\"Vary\")\n    \n    if vary_header is None:\n        # No Vary header means caching is allowed without restrictions\n        return ()\n    \n    # Parse Vary header values\n    vary_names = []\n    for part in vary_header.split(\",\"):\n        name = part.strip()\n        if name:  # Ignore empty names\n            vary_names.append(name.lower())\n    \n    # Check for '*' - not cacheable\n    if \"*\" in vary_names:\n        return None\n    \n    # Deduplicate while preserving order, then sort\n    seen = set()\n    unique_names = []\n    for name in vary_names:\n        if name not in seen:\n            seen.add(name)\n            unique_names.append(name)\n    \n    unique_names.sort()\n    \n    # Build result tuple with values from request\n    result = []\n    for name in unique_names:\n        values = request.getlist(name)\n        # Strip spaces/tabs from each value but don't split\n        stripped_values = tuple(v.strip(\" \\t\") for v in values)\n        result.append((name, stripped_values))\n    \n    return tuple(result)",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f2d8e6f846b4d711120a953fb33d97d17c0d52bc461910de63dd73ee907be41b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "context_bytes": 965,
+      "kind": "api"
+    },
+    {
+      "action": "repair",
+      "estimates": [
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 328,
+          "prior_tokens": 2219,
+          "role": "repair",
+          "tried": 0
+        },
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 254,
+          "prior_tokens": 1572,
+          "role": "reason",
+          "tried": 0
+        },
+        {
+          "gain": 0,
+          "observed_tokens": 0,
+          "per_k": 210,
+          "prior_tokens": 1566,
+          "role": "implement",
+          "tried": 0
+        }
+      ],
+      "kind": "utility",
+      "stalls": 0,
+      "threshold": 114
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1938
+      ],
+      "kind": "dispatch",
+      "net": [
+        214
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "main",
+      "tokens_available": 19974,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 3965
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3965,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "22c77322ac17d6a88a664548dd963188e48ede09ba99ab1e6d46fc5e83277ecc",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "gain": 1000,
+      "kind": "utility-result",
+      "role": "repair",
+      "stalls": 0,
+      "tokens": 2158
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "preview",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "22c77322ac17d6a88a664548dd963188e48ede09ba99ab1e6d46fc5e83277ecc",
+      "unique": 2
+    },
+    {
+      "checks": 3,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 3264,
+    "calls": 5,
+    "cost": 0.00139296,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 15813,
+    "tokens_in": 13898,
+    "tokens_out": 1915,
+    "truncated_outputs": 0
+  }
+}

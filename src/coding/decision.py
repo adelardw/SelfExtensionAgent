@@ -12,6 +12,9 @@ Rule = Literal['reproduce','minimal-diff','compare-hypotheses','official-sources
 
 class Branch(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    context: Literal['auto','isolated','shared'] = 'auto'
+    harness: str = Field(default='inherit',max_length=32)
+    subswarm: str = Field(default='inherit',max_length=32)
     mode: str = Field(pattern=r'^[a-z][a-z0-9_-]{0,47}$')
     task: str = Field(max_length=3000)
     tools: list[str] = Field(max_length=16)
@@ -21,7 +24,7 @@ class Decision(BaseModel):
     model_config = ConfigDict(extra='forbid')
     operation: Literal['continue','select','fork','switch','create','pause']
     mode: str = Field(pattern=r'^[a-z][a-z0-9_-]{0,47}$')
-    branches: list[Branch] = Field(max_length=4)
+    branches: list[Branch] = Field(max_length=64)
     reason: str = Field(max_length=600)
     rules: list[Rule] = Field(max_length=4)
     profile: ProfileSpec | None = None
@@ -37,6 +40,8 @@ class DecisionRouter:
         self.planner = None
         self.planner_calls = 0
         self.lock = asyncio.Lock()
+        if int(config.get('max_calls',4)) <= 0:
+            return
         if config.get('backend') in {'decisions','jev'}:
             from .decisions_api import DecisionsClient
             from .model import OpenRouterModel

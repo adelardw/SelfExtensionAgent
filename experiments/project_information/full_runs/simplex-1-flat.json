@@ -1,0 +1,111 @@
+{
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "projection.py": "def project(x):\n    \"\"\"\n    Euclidean projection onto the probability simplex:\n    minimize 0.5 * ||y - x||^2\n    subject to y_i >= 0, sum(y_i) = 1.\n    \n    Returns a list of floats.\n    \"\"\"\n    # Handle empty input (should not happen per spec)\n    if not x:\n        return []\n    \n    # Work on a copy to avoid mutation\n    y = list(x)\n    \n    # Sort descending and compute cumulative sums\n    # We'll use the algorithm from \"Projection onto the probability simplex\"\n    # Sort y in descending order\n    y_sorted = sorted(y, reverse=True)\n    n = len(y_sorted)\n    \n    # Find the threshold where we cut off negative values\n    # Compute cumulative sums\n    cumsum = 0.0\n    for i in range(n):\n        cumsum += y_sorted[i]\n    \n    # Find the largest k such that y_sorted[k] > 1 - cumsum/(k+1)\n    # Actually use the standard algorithm:\n    # Let u = sorted(x, descending)\n    # Find the largest index k such that u[k] - (sum_{j=1}^k u[j] - 1)/k > 0\n    # Then set y[i] = max(0, u[i] - theta) where theta = (sum_{j=1}^k u[j] - 1)/k\n    \n    # Compute cumulative sum\n    cumsum = 0.0\n    for val in y_sorted:\n        cumsum += val\n    \n    # Find the threshold\n    # We need to find the largest k where u[k] > (sum_{j=1}^k u[j] - 1)/k\n    # Equivalent: find the largest k such that u[k] > (cumsum_k - 1)/k\n    # where cumsum_k = sum_{j=1}^k u[j]\n    \n    # We'll iterate to find the correct k\n    # Start with k = n-1 down to 0\n    # Actually use the efficient method:\n    # Let u = sorted(x, descending)\n    # Find the largest index k such that u[k] > (sum_{j=1}^k u[j] - 1)/k\n    # Then theta = (sum_{j=1}^k u[j] - 1)/k\n    # Set y[i] = max(0, u[i] - theta) for i <= k, and 0 for i > k\n    \n    # Compute cumulative sums from the start\n    cumsums = []\n    s = 0.0\n    for val in y_sorted:\n        s += val\n        cumsums.append(s)\n    \n    # Find the largest k (0-indexed) such that y_sorted[k] > (cumsums[k] - 1) / (k+1)\n    # where k is 0-indexed, so k+1 elements\n    k = n - 1\n    while k >= 0:\n        # Check condition for k (i.e., first k+1 elements)\n        if y_sorted[k] > (cumsums[k] - 1) / (k + 1):\n            break\n        k -= 1\n    \n    # If k < 0, all values are <=0, then projection is uniform [1/n,...,1/n]\n    if k < 0:\n        return [1.0 / n] * n\n    \n    # Compute theta = (cumsums[k] - 1) / (k+1)\n    theta = (cumsums[k] - 1) / (k + 1)\n    \n    # Project: for i <= k, y[i] = max(0, y_sorted[i] - theta); for i > k, 0\n    # But we need to return in original order\n    # Create result array of zeros\n    res = [0.0] * n\n    \n    # Map back to original indices\n    # We have y_sorted and we need to know original positions\n    # Instead, we can sort with indices\n    # Simpler: sort with indices, compute projected sorted values, then unsort\n    \n    # Sort with indices\n    indexed = [(val, idx) for idx, val in enumerate(y)]\n    indexed.sort(key=lambda pair: pair[0], reverse=True)\n    \n    # Compute projected sorted values\n    for i in range(n):\n        val, idx = indexed[i]\n        if i <= k:\n            proj_val = val - theta\n            if proj_val < 0:\n                proj_val = 0.0\n            res[idx] = proj_val\n        else:\n            res[idx] = 0.0\n    \n    # Due to floating point, ensure sum is exactly 1 (adjust if needed)\n    # The algorithm should give sum exactly 1, but we can normalize slightly if off\n    total = sum(res)\n    # If total is very close to 1, return as is\n    # Otherwise adjust the positive entries proportionally (but this might break nonnegativity)\n    # Actually the algorithm guarantees sum = 1 exactly in theory.\n    # We'll just return res\n    \n    return res"
+  },
+  "arm": "flat",
+  "case": "simplex",
+  "domain": "science",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "482a50d61f2e91a577612a66bc5265ee0f9b1806593c059f716752d761f2f43a",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 740,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 740,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 740,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e3ba5a7f6aa829aa97d8639ae74d22576d884a831f14987a0c8386afd06dd4db",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "7a8ca62740ed3139c0372f03f3e551c82bb9e6c2b9a3e1d76ae657ba4d3d227a",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "dbaeabde6949c93c687777c943bc9c35cb8d3fb88768dbde3ec011630746e404",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 4,
+      "replaced": false,
+      "selected": "482a50d61f2e91a577612a66bc5265ee0f9b1806593c059f716752d761f2f43a",
+      "unique": 4
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 39.135,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 14960,
+    "calls": 12,
+    "cost": 0.00237507,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 42895,
+    "tokens_in": 37622,
+    "tokens_out": 5273
+  }
+}

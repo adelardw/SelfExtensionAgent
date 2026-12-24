@@ -1,0 +1,180 @@
+{
+  "admitted": 13,
+  "arm": "evolved",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "mind-3",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 59.972,
+  "sha": "dcceb1dcf7132f054715d37dc44a37283514cccbd8eef07f5b3926e98bfe4397",
+  "source": "from typing import Any, Callable, List, Optional, Tuple, Union\nfrom jinja2 import Environment\nfrom jinja2.filters import make_attrgetter\n\n_env: Optional[Environment] = None\n\ndef _group_consecutive(items: Any, key_func: Callable[[Any], Any], normalize: Callable[[Any], Any]) -> List[Tuple[Any, List[Any]]]:\n    if not hasattr(items, '__iter__') or isinstance(items, str):\n        return []\n    result = []\n    current_key = None\n    current_group = []\n    first_original_key = None\n    for item in items:\n        try:\n            key = key_func(item)\n        except Exception:\n            key = None\n        if current_key is None:\n            current_key = normalize(key)\n            current_group = [item]\n            first_original_key = item\n        elif key == current_key:\n            current_group.append(item)\n        else:\n            result.append((first_original_key, current_group))\n            current_key = normalize(key)\n            current_group = [item]\n            first_original_key = item\n    if current_group:\n        result.append((first_original_key, current_group))\n    return result\n\ndef runs(value: Any, attribute: Optional[Union[str, int]] = None, \n         default: Optional[Any] = None, case_sensitive: bool = False) -> List[Tuple[Any, List[Any]]]:\n    global _env\n    if attribute is None:\n        key_func = lambda x: x\n    else:\n        attr_getter = make_attrgetter(_env, attribute, postprocess=lambda x: x if x is not None else default, default=default)\n        key_func = lambda x: attr_getter(x)\n    def normalize(k):\n        if k is None:\n            return None\n        if case_sensitive:\n            return k\n        if isinstance(k, str):\n            return k.casefold()\n        return k\n    return _group_consecutive(value, lambda x: normalize(key_func(x)))\n\ndef install(environment: Environment) -> None:\n    global _env\n    _env = environment\n    environment.filters['runs'] = runs",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "d0839fe377d874bd90c629bed16c5530e537bbd54f6c6392f36c422a423225e7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3231,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "22f7973e313685768903798be6e61d4374ec190a1acac08296c6e40807520e40",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-2",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors",
+        "repair_hint"
+      ],
+      "context_bytes": 3205,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "8ebdd7a82b03d14a2d4cdadc528aca07641218abbfdfc1866a65c3566eed3fb9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "d0839fe377d874bd90c629bed16c5530e537bbd54f6c6392f36c422a423225e7",
+      "unique": 3
+    }
+  ],
+  "usage": {
+    "cached_tokens": 2432,
+    "calls": 13,
+    "cost": 0.00475062,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 48114,
+    "tokens_in": 31074,
+    "tokens_out": 17040,
+    "truncated_outputs": 2
+  }
+}

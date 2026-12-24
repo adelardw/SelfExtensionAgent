@@ -1,0 +1,232 @@
+{
+  "job": [
+    "ranking",
+    1,
+    true
+  ],
+  "answer": {
+    "ties": "def blocks(rows):\n    \"\"\"Return list of (score, positives, total) in descending score order,\n    grouping ties.\"\"\"\n    if not rows:\n        return []\n    # rows is an iterable of (score, label) where label is binary (0/1)\n    # We need to sort by score descending, then group equal scores.\n    # Since it's a one-pass iterable, we cannot sort in place without storing.\n    # We'll collect all rows into a list and sort.\n    # The spec says \"one-pass iterable\" but we need to sort; typical interpretation\n    # is that we receive an iterable that we can consume once, so we store it.\n    rows_list = list(rows)\n    # Sort by score descending\n    rows_list.sort(key=lambda x: x[0], reverse=True)\n    # Group ties\n    blocks = []\n    i = 0\n    n = len(rows_list)\n    while i < n:\n        score = rows_list[i][0]\n        # collect all rows with same score\n        j = i\n        while j < n and rows_list[j][0] == score:\n            j += 1\n        # count positives and total in this block\n        positives = sum(1 for _, label in rows_list[i:j] if label == 1)\n        total = j - i\n        blocks.append((score, positives, total))\n        i = j\n    return blocks\n",
+    "ranking": "def average_precision(rows):\n    \"\"\"Return average precision for a list of (score, label) pairs.\n\n    rows: list of (score, label) where label is 0 or 1.\n    Returns a float.\n    \"\"\"\n    # Import blocks from ties\n    from ties import blocks\n    \n    # Get blocks: each block is (score, positives, total) in descending score order\n    blocks_list = blocks(rows)\n    \n    # If no blocks or no positives, return 0\n    if not blocks_list:\n        return 0.0\n    \n    # Compute average precision as sum over distinct score thresholds\n    # of precision * increase in recall\n    total_positives = sum(label for _, label in rows if label == 1)\n    if total_positives == 0:\n        return 0.0\n    \n    accumulated_positives = 0\n    accumulated_total = 0\n    ap = 0.0\n    \n    for score, positives, total in blocks_list:\n        # Update accumulated counts\n        accumulated_total += total\n        accumulated_positives += positives\n        \n        # Recall at this block: accumulated_positives / total_positives\n        recall = accumulated_positives / total_positives\n        \n        # Precision at this block: accumulated_positives / accumulated_total\n        precision = accumulated_positives / accumulated_total if accumulated_total > 0 else 0.0\n        \n        # Increase in recall since last block (start at 0)\n        if accumulated_total == 0:\n            delta_recall = recall\n        else:\n            # For the first block, delta_recall = recall - 0 = recall\n            # For subsequent blocks, delta_recall = recall - previous_recall\n            # We track previous recall implicitly via accumulated_positives\n            # Instead, compute delta directly: (accumulated_positives - prev_positives) / total_positives\n            # But simpler: keep previous accumulated_positives\n            pass\n        \n        # Better approach: iterate and compute delta recall per block\n        # We'll recompute cleanly:\n        # Let prev_pos = 0, prev_tot = 0\n        # For each block, delta_recall = (pos - prev_pos) / total_positives\n        # precision = pos / tot (where pos = accumulated_positives up to this block, tot = accumulated_total)\n        # contribution = precision * delta_recall\n        # Reset using local vars\n    \n    # Clean implementation:\n    prev_pos = 0\n    prev_tot = 0\n    ap = 0.0\n    \n    for score, positives, total in blocks_list:\n        cur_pos = prev_pos + positives\n        cur_tot = prev_tot + total\n        \n        # Recall increase: (cur_pos - prev_pos) / total_positives\n        delta_recall = (cur_pos - prev_pos) / total_positives\n        # Precision at this block (using cur counts)\n        precision = cur_pos / cur_tot if cur_tot > 0 else 0.0\n        \n        # Contribution to AP\n        ap += precision * delta_recall\n        \n        # Update previous\n        prev_pos = cur_pos\n        prev_tot = cur_tot\n    \n    return ap\n"
+  },
+  "error": "",
+  "seconds": 11.721010125009343,
+  "status": "done",
+  "admitted": [
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 3,
+    "tokens_in": 4052,
+    "tokens_out": 1322,
+    "tokens": 5374,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00038238,
+    "cost_estimated": false,
+    "cached_tokens": 1312,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 3,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 136,
+      "reasoning_tokens": 0,
+      "visible_chars": 615,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [],
+  "passed": [
+    "ranking",
+    "ties"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "ranking",
+        "owner": "main",
+        "outputs": [
+          "ranking.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "ties",
+        "owner": "main",
+        "outputs": [
+          "ties.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "ranking",
+          "ties"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "ties"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "ties",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "ranking"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "ranking",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "ties",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "narrow",
+        "reason": "finish",
+        "revision": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "stop",
+        "revision": 2,
+        "step": 5
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 3,
+      "tokens_in": 4052,
+      "tokens_out": 1322,
+      "tokens": 5374,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00038238,
+      "cost_estimated": false,
+      "cached_tokens": 1312,
+      "endpoints_used": {
+        "CoreWeave": 3
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 3,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 136,
+        "reasoning_tokens": 0,
+        "visible_chars": 615,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 5374
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null
+    },
+    "edges": [],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "registered_only",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "lint",
+    "selection",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "selection",
+    "swarm-choice"
+  ]
+}

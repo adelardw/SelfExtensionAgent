@@ -1,0 +1,162 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "check",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 51133,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 10,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 12867,
+    "reserved": 0
+  },
+  "case": "starlette",
+  "domain": "swe",
+  "elapsed": 28.759,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport re\nfrom collections import OrderedDict\nfrom typing import Any, Dict, List, Optional, Sequence\n\nfrom starlette.datastructures import URL\n\n\ndef _parse_query(query: str) -> OrderedDict[str, List[str]]:\n    \"\"\"\n    Parse a query string into an ordered dictionary.\n    Keys are strings, values are lists of strings (to handle multiple values for the same key).\n    Preserves order and handles empty values.\n    \"\"\"\n    result = OrderedDict()\n    if not query:\n        return result\n\n    # Split by '&' but be careful with encoded ampersands (%26)\n    # We'll do a simple split first, then process each part\n    parts = query.split('&')\n    \n    for part in parts:\n        if '=' in part:\n            key, value = part.split('=', 1)\n        else:\n            key = part\n            value = ''\n        \n        # Decode the key and value\n        try:\n            decoded_key = key.encode().decode('utf-8')\n            decoded_value = value.encode().decode('utf-8')\n        except UnicodeDecodeError:\n            # If decoding fails, keep as is (shouldn't happen with valid URLs)\n            decoded_key = key\n            decoded_value = value\n        \n        if decoded_key not in result:\n            result[decoded_key] = []\n        result[decoded_key].append(decoded_value)\n    \n    return result\n\n\ndef _encode_query(params: OrderedDict[str, List[str]]) -> str:\n    \"\"\"\n    Encode an ordered dictionary back to a query string.\n    Preserves order and handles empty values.\n    \"\"\"\n    if not params:\n        return ''\n    \n    parts = []\n    for key, values in params.items():\n        for value in values:\n            # Re-encode the key and value\n            encoded_key = key.encode().decode('utf-8')\n            encoded_value = value.encode().decode('utf-8')\n            parts.append(f\"{encoded_key}={encoded_value}\")\n    \n    return '&'.join(parts)\n\n\ndef patch(url: URL, updates: Optional[Dict[str, Sequence[str]]]) -> URL:\n    \"\"\"\n    Patch the query parameters of a URL.\n    \n    Args:\n        url: The original URL (starlette.datastructures.URL)\n        updates: A dictionary mapping parameter names to lists of new values.\n                 Use None or empty list to remove a parameter.\n    \n    Returns:\n        A new URL with the patched query parameters.\n    \"\"\"\n    # Don't mutate the original URL\n    original_str = str(url)\n    \n    # Extract components\n    scheme = url.scheme\n    netloc = url.netloc\n    path = url.path\n    fragment = url.fragment\n    query = url.query\n    \n    # Parse existing query parameters\n    existing_params = _parse_query(query)\n    \n    # Apply updates\n    # First, filter out parameters that should be removed (None or empty list)\n    params_to_keep = OrderedDict()\n    for key, values in existing_params.items():\n        if key in updates:\n            new_values = updates[key]\n            if new_values is None or len(new_values) == 0:\n                # Remove this parameter\n                continue\n            else:\n                # Keep only the new values\n                params_to_keep[key] = list(new_values)\n        else:\n            # Keep existing values\n            params_to_keep[key] = list(values)\n    \n    # Now add/update with the new values in the correct order\n    # We need to maintain the order of untouched parameters first, then append new ones\n    final_params = OrderedDict()\n    \n    # First, add all untouched parameters in their original order\n    for key in existing_params.keys():\n        if key not in updates or updates[key] is not None and len(updates[key]) > 0:\n            # This parameter was either not updated or updated with non-empty values\n            # But we need to check if it's actually being updated\n            if key in updates:\n                new_values = updates[key]\n                if new_values is not None and len(new_values) > 0:\n                    # Parameter is being updated with new values\n                    final_params[key] = list(new_values)\n                else:\n                    # Parameter is being removed\n                    pass\n            else:\n                # Parameter is not being updated, keep original values\n                final_params[key] = list(existing_params[key])\n    \n    # Wait, let me reconsider the logic based on the test case\n    # Test: u=URL('https://demo.test/z?a=1&b=&a=2#p')\n    # v=patch(u,{'a':['two','3']})\n    # Expected: 'https://demo.test/z?b=&a=two&a=3#p'\n    # So 'b' is kept (untouched), 'a' is replaced with ['two', '3']\n    # Order: untouched first (b), then updated (a)\n    \n    # Let's restart the logic\n    final_params = OrderedDict()\n    \n    # Step 1: Add all untouched parameters in their original order\n    for key in existing_params.keys():\n        if key not in updates:\n            # Parameter is not being updated, keep original values\n            final_params[key] = list(existing_params[key])\n    \n    # Step 2: Add updated parameters in the order they appear in updates dict\n    for key, new_values in updates.items():\n        if new_values is None or len(new_values) == 0:\n            # Parameter is being removed, skip it\n            continue\n        else:\n            # Parameter is being updated with new values\n            final_params[key] = list(new_values)\n    \n    # Build the new query string\n    new_query = _encode_query(final_params)\n    \n    # Create and return the new URL\n    return URL(scheme=scheme, netloc=netloc, path=path, query=new_query, fragment=fragment)\n",
+  "source_hash": "7ff0f28bf9320baf7564810fbac407cb21f9661613507251dbf6ce6d458aaaa4",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "792cd998e03bb1550588bd9c37b230055ca803a0fb7979ba91887a7643b832c7",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 8760,
+      "mode": "repair",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2469,
+      "mode": "reason",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2469,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "f18daea32befbe5e2e7e8f0d70643d90f104528c937cd81a9a7a38a7fa6d261f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "7ff0f28bf9320baf7564810fbac407cb21f9661613507251dbf6ce6d458aaaa4",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "c0a3dd005dd3522d8fb6dd19648ac3cbdf0744bd300c97d195356b4d31f50979",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 1,
+      "replaced": true,
+      "selected": "7ff0f28bf9320baf7564810fbac407cb21f9661613507251dbf6ce6d458aaaa4",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 768,
+    "calls": 13,
+    "cost": 0.00456958,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 13,
+    "tokens": 51133,
+    "tokens_in": 45388,
+    "tokens_out": 5745,
+    "truncated_outputs": 0
+  }
+}

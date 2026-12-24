@@ -1,0 +1,17 @@
+{
+  "delivered": [],
+  "graph": [],
+  "hash": "fb4f6c946fa0bba73f9ae36de5941347080917d3bb369c2f49977a1a1ca2391e",
+  "problems": [],
+  "public": true,
+  "source": "def gaps(busy, start, end):\n    \"\"\"Return the sorted list of maximal free half-open intervals as tuples inside [start, end).\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals.\n        start: Start of the window (inclusive).\n        end: End of the window (exclusive).\n        \n    Returns:\n        Sorted list of disjoint (start, end) tuples representing free time.\n        \n    Raises:\n        ValueError: If start > end.\n    \"\"\"\n    # Validate bounds\n    if start > end:\n        raise ValueError(f\"Invalid window: start ({start}) > end ({end})\")\n    \n    # Fuse busy intervals using existing function from spans.py\n    from spans import fuse\n    fused_busy = fuse(busy)\n    \n    # Clip busy intervals to window\n    clipped_busy = []\n    for b_start, b_end in fused_busy:\n        # Clip to window\n        c_start = max(b_start, start)\n        c_end = min(b_end, end)\n        # Only include if it actually overlaps with the window\n        if c_start < c_end:\n            clipped_busy.append((c_start, c_end))\n    \n    # Find gaps\n    result = []\n    current = start\n    \n    for b_start, b_end in clipped_busy:\n        # Gap before this busy interval\n        if current < b_start:\n            result.append((current, b_start))\n        # Move current past this busy interval\n        current = max(current, b_end)\n    \n    # Gap after last busy interval (if any)\n    if current < end:\n        result.append((current, end))\n    \n    return result\n",
+  "status": "done",
+  "usage": {
+    "calls": 7,
+    "cost": 0.00121493,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 13683
+  },
+  "workers": 3
+}

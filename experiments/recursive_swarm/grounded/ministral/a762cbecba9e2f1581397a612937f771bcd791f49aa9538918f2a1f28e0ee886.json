@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    X = X.astype(np.float32)\n    X_test = X_test.astype(np.float32)\n    \n    # Normalize pixel columns (first 64) with shared scale\n    pixel_mean = np.mean(X[:, :64], axis=0)\n    pixel_std = np.std(X[:, :64], axis=0)\n    X[:, :64] = (X[:, :64] - pixel_mean) / (pixel_std + 1e-8)\n    \n    # Normalize noise columns (next 8) with separate high variance\n    noise_mean = np.mean(X[:, 64:72], axis=0)\n    noise_std = np.std(X[:, 64:72], axis=0)\n    X[:, 64:72] = (X[:, 64:72] - noise_mean) / (noise_std + 1e-8)\n    \n    # Constant columns (last 2) are unscaled\n    \n    # Train nearest neighbor model\n    Z = X[:, :74]  # All features\n    Z2 = Z[:, None, :]\n    X2 = X_test[:, :74]\n    \n    # Vectorized squared distance (Z2 + X2 - 2*Z@X.T)\n    dist = Z2 + X2[:, None, :] - 2 * Z[:, None] @ X2.T\n    \n    # Find nearest neighbor indices\n    nearest_idx = np.argmin(dist, axis=1)\n    \n    # Map back to original labels\n    return y[nearest_idx]",
+  "usage": {
+    "calls": 1,
+    "cost": 8.31e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 831
+  }
+}

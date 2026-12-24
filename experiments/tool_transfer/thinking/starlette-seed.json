@@ -1,0 +1,103 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "parse and reconstruct query params preserving order",
+        "js_body": "const data = JSON.parse(data); // {params: [...], updates: {...}}\nconst result = [];\n// First keep untouched params in order\nfor (const [key, values] of data.params) {\n  if (!(key in data.updates)) {\n    for (const v of values) result.push([key, v]);\n  }\n}\n// Then append updated params in mapping/value order\nfor (const [key, values] of Object.entries(data.updates)) {\n  const vals = Array.isArray(values) ? values : values === null ? [] : [values];\n  for (const v of vals) result.push([key, v]);\n}\nreturn result;",
+        "name": "query_params",
+        "tests": "[{\"input\":\"{\\\"params\\\":[[\\\"a\\\",\\\"1\\\"],[\\\"b\\\",\\\"\\\"]],[\\\"a\\\":[\\\"two\\\",\\\"3\\\"]]}\",\"expected\":\"[[\\\"a\\\",\\\"two\\\"],[\\\"a\\\",\\\"3\\\"],[\\\"b\\\",\\\"\\\"]]\"}, {\"input\":\"{\\\"params\\\":[[\\\"a\\\",\\\"1\\\"],[\\\"b\\\",\\\"\\\"]],[\\\"a\\\":null,\\\"b\\\":[\\\"\\\"]]}\",\"expected\":\"[[\\\"a\\\",\\\"1\\\"],[\\\"a\\\",\\\"2\\\"],[\\\"b\\\",\\\"\\\"]]\"}]"
+      },
+      "ok": false,
+      "output": "Provide 2-5 distinct input/expected pairs as JSON text [[input,expected],...]",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "parse and reconstruct query params preserving order",
+        "js_body": "const data = JSON.parse(data); // {params: [...], updates: {...}}\nconst result = [];\n// First keep untouched params in order\nfor (const [key, values] of data.params) {\n  if (!(key in data.updates)) {\n    for (const v of values) result.push([key, v]);\n  }\n}\n// Then append updated params in mapping/key order\nfor (const key of Object.keys(data.updates)) {\n  const vals = Array.isArray(data.updates[key]) ? data.updates[key] : data.updates[key] === null ? [] : [data.updates[key]];\n  for (const v of vals) result.push([key, v]);\n}\nreturn result;",
+        "name": "query_params",
+        "tests": "[[\"{\\\"params\\\":[[\\\"a\\\",\\\"1\\\"],[\\\"b\\\",\\\"\\\"],[\\\"a\\\",\\\"2\\\"]],[\\\"a\\\":[\\\"two\\\",\\\"3\\\"]]}\",\"[[\\\"b\\\",\\\"\\\"],[\\\"a\\\",\\\"two\\\"],[\\\"a\\\",\\\"3\\\"]]],[\"{\\\"params\\\":[[\\\"a\\\",\\\"1\\\"],[\\\"b\\\",\\\"\\\"],[\\\"a\\\",\\\"2\\\"]],[\\\"a\\\":null,\\\"b\\\":[\\\"\\\"]]}\",\"[[\\\"a\\\",\\\"1\\\"],[\\\"a\\\",\\\"2\\\"],[\\\"b\\\",\\\"\\\"]]\"]]"
+      },
+      "ok": false,
+      "output": "Invalid or excessively nested JSON",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 8, in <module>\n    v=patch(u,{'a':['two','3']})\n  File \"/privatePROJECT/starlette/query_patch.py\", line 25, in patch\n    scheme = parsed.scheme\n             ^^^^^^^^^^^^^\nAttributeError: 'str' object has no attribute 'scheme'\n"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 8, in <module>\n    v=patch(u,{'a':['two','3']})\n  File \"/privatePROJECT/starlette/query_patch.py\", line 34, in patch\n    if parsed.query:\n       ^^^^^^\nNameError: name 'parsed' is not defined\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 10, in <module>\n    assert str(patch(u,{'a':None,'b':[]}))=='https://demo.test/z#p'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 10, in <module>\n    assert str(patch(u,{'a':None,'b':[]}))=='https://demo.test/z#p'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+    }
+  ],
+  "admissions": 11,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "starlette",
+  "elapsed": 25.189,
+  "exported": [],
+  "label": "seed",
+  "mode": "project",
+  "problems": [],
+  "public": false,
+  "source": "from __future__ import annotations\n\nfrom collections import OrderedDict\nfrom typing import Any, Dict, List, Optional, Union\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: Dict[str, Optional[List[str]]]) -> URL:\n    \"\"\"\n    Patch query parameters of a URL.\n    \n    Args:\n        url: A starlette.datastructures.URL instance\n        updates: An ordered dict mapping parameter names to list of values or None.\n                 None or empty list removes the parameter.\n    \n    Returns:\n        A new URL with updated query parameters.\n    \"\"\"\n    # Extract components directly from URL object\n    scheme = url.scheme\n    netloc = url.netloc\n    path = url.path\n    fragment = url.fragment\n    \n    # Parse existing query parameters, preserving order\n    if url.query:\n        params = _parse_query_params(url.query)\n    else:\n        params = []\n    \n    # Build new query parameters\n    new_params = []\n    \n    # First, keep untouched params in their original order\n    for key, values in params:\n        if key not in updates or updates[key] is None:\n            new_params.append((key, values))\n    \n    # Then append new/updated params in mapping/value order\n    for key, values in updates.items():\n        if values is None:\n            continue  # Remove this param\n        if isinstance(values, str):\n            values = [values]\n        elif not values:\n            continue  # Skip empty lists\n        for v in values:\n            new_params.append((key, v))\n    \n    # Reconstruct query string\n    if new_params:\n        query_string = _encode_query_params(new_params)\n    else:\n        query_string = ''\n    \n    # Reconstruct URL - only add ? if there are query params\n    if query_string:\n        url_str = f\"{scheme}://{netloc}{path}?{query_string}\"\n    else:\n        url_str = f\"{scheme}://{netloc}{path}\"\n    \n    if fragment:\n        url_str += \"#\" + fragment\n    \n    return URL(url_str)\n\n\ndef _parse_query_params(query: str) -> List[tuple]:\n    \"\"\"Parse query string into list of (key, value) tuples preserving order.\"\"\"\n    params = []\n    if not query:\n        return params\n    \n    # Use parse_qsl but we need to preserve order and handle duplicates\n    # parse_qsl returns list of tuples\n    for key, value in _parse_qsl_preserve_order(query):\n        params.append((key, value))\n    \n    return params\n\n\ndef _parse_qsl_preserve_order(query: str) -> List[tuple]:\n    \"\"\"Parse query string preserving order and handling multiple values per key.\"\"\"\n    params = []\n    if not query:\n        return params\n    \n    # Split by &\n    pairs = query.split('&')\n    for pair in pairs:\n        if '=' in pair:\n            key, value = pair.split('=', 1)\n            # Decode percent encoding\n            key = _decode_percent(key)\n            value = _decode_percent(value)\n        else:\n            key = _decode_percent(pair)\n            value = ''\n        params.append((key, value))\n    \n    return params\n\n\ndef _decode_percent(s: str) -> str:\n    \"\"\"Decode percent-encoded characters.\"\"\"\n    from urllib.parse import unquote\n    return unquote(s)\n\n\ndef _encode_query_params(params: List[tuple]) -> str:\n    \"\"\"Encode list of (key, value) tuples back to query string.\"\"\"\n    if not params:\n        return ''\n    \n    encoded_pairs = []\n    for key, value in params:\n        encoded_key = _encode_percent(key)\n        if value is not None:\n            encoded_value = _encode_percent(value)\n            encoded_pairs.append(f\"{encoded_key}={encoded_value}\")\n        else:\n            encoded_pairs.append(encoded_key)\n    \n    return '&'.join(encoded_pairs)\n\n\ndef _encode_percent(s: str) -> str:\n    \"\"\"Percent-encode special characters.\"\"\"\n    from urllib.parse import quote\n    # Only encode special query characters, not safe ones like /, :, @\n    return quote(s, safe=':/?&=')\n",
+  "source_hash": "43b4e9c87901a3bbb9c72ed2fae3d6ab921de04815d2b0fb00c6e6c47302a401",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 11,
+    "cost": 0.00384244,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2166,
+    "reasoning_usage_calls": 11,
+    "tokens": 43032,
+    "tokens_in": 38414,
+    "tokens_out": 4618,
+    "truncated_outputs": 0
+  }
+}

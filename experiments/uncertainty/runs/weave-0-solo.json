@@ -1,0 +1,39 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main"
+  ],
+  "answer": "\"\"\"Module for alternate_signs algorithm.\"\"\"\n\nfrom typing import List\n\n\ndef alternate_signs(x: List[int]) -> int:\n    \"\"\"\n    Returns the longest contiguous length whose adjacent values have opposite strict signs,\n    after optionally deleting at most one element from the input before choosing the segment.\n    A singleton always works. Linear time.\n    \n    Args:\n        x: Nonempty list of integers.\n        \n    Returns:\n        The maximum length of a contiguous subsegment where all adjacent pairs have\n        opposite strict signs (one positive, one negative), allowing deletion of at most\n        one element from the original array to form this segment.\n    \"\"\"\n    if not x:\n        return 0\n    \n    n = len(x)\n    if n == 1:\n        return 1\n    \n    # Helper function to check if two values have opposite strict signs\n    def opposite_sign(a: int, b: int) -> bool:\n        return (a > 0 and b < 0) or (a < 0 and b > 0)\n    \n    # dp[i] = max length ending at index i without deletion\n    # We'll compute this in O(n) using a single pass\n    \n    # For each position, we track:\n    # - current_length: length of alternating sign sequence ending here\n    # - can_delete: whether we've used our deletion yet\n    \n    # Actually, let's use a cleaner approach:\n    # We want to find the longest subarray [i:j] such that after removing at most one element,\n    # all adjacent pairs have opposite signs.\n    \n    # Let's define:\n    # - f[i]: max alternating length ending at i WITHOUT deletion\n    # - g[i]: max alternating length ending at i WITH deletion used somewhere before i\n    \n    # Base case:\n    # f[0] = 1 (single element)\n    # g[0] = 1 (deletion doesn't help with single element)\n    \n    f = [1] * n\n    g = [1] * n\n    \n    for i in range(1, n):\n        # Without deletion: extend if opposite sign\n        if opposite_sign(x[i-1], x[i]):\n            f[i] = f[i-1] + 1\n        else:\n            f[i] = 1\n        \n        # With deletion: either delete x[i-1] or delete some earlier element\n        # If we delete x[i-1], then we need to connect x[i] with x[i-2] (if exists)\n        # If we don't delete x[i-1], we extend from g[i-1] if opposite sign\n        \n        # Option 1: Delete x[i-1], so we look at x[i-2] and x[i]\n        if i >= 2:\n            if opposite_sign(x[i-2], x[i]):\n                g[i] = max(g[i], f[i-2] + 1)\n            else:\n                # Can still start fresh from x[i-2]\n                g[i] = max(g[i], 1)\n        \n        # Option 2: Don't delete x[i-1], but we already deleted something before\n        if opposite_sign(x[i-1], x[i]):\n            g[i] = max(g[i], g[i-1] + 1)\n        else:\n            # If signs are same, we can't extend, but we could have deleted x[i-1]\n            # which is covered by Option 1 above\n            pass\n        \n        # Also consider starting fresh with deletion at i-1\n        if i >= 1:\n            g[i] = max(g[i], 1)\n    \n    return max(max(f), max(g))\n",
+  "arm": "solo",
+  "case": "weave",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 3.928,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.0003819,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 4092,
+    "tokens_in": 3240,
+    "tokens_out": 852,
+    "truncated_outputs": 0
+  }
+}

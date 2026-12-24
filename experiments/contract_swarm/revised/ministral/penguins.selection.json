@@ -1,0 +1,143 @@
+{
+  "arms": {
+    "contracts": {
+      "checks": [
+        "d90d7fb0830a136af1e54d55355b26fc6e7a23e951c006357408564fde5c41b2",
+        "cba28a79946049165df0f012feb549e395732a59c6e99cb28018586acb432758",
+        "f6f9d9487115a3d8d843b217baf1ea5c6425223d017a7838f256dce9ec3a0403",
+        "a8245487d57347ce0d3cab6238d6896d0c53a18362bc038916a421a5b5a8a142",
+        "eec1b50dc4f0e9161fcb0949aeb9a00e59fa693c058c950e4e21f582039ccb43"
+      ],
+      "cost": 0.0007761,
+      "events": [
+        {
+          "dependencies": [
+            [],
+            [
+              "transform"
+            ]
+          ],
+          "kind": "partition",
+          "units": [
+            "transform",
+            "predict"
+          ]
+        },
+        {
+          "depth": 1,
+          "kind": "wave",
+          "left": 4,
+          "parent": "main",
+          "roles": [
+            "repair"
+          ],
+          "units": [
+            "transform"
+          ]
+        },
+        {
+          "actors": [
+            "a1"
+          ],
+          "digest": "cba28a79946049165df0f012feb549e395732a59c6e99cb28018586acb432758",
+          "kind": "assemble"
+        },
+        {
+          "actor": "a1",
+          "checks": [],
+          "digest": "cba28a79946049165df0f012feb549e395732a59c6e99cb28018586acb432758",
+          "kind": "retain"
+        },
+        {
+          "depth": 2,
+          "kind": "wave",
+          "left": 3,
+          "parent": "a1",
+          "roles": [
+            "repair"
+          ],
+          "units": [
+            "transform"
+          ]
+        },
+        {
+          "actor": "a2",
+          "kind": "rejected_patch",
+          "unit": "transform"
+        },
+        {
+          "depth": 3,
+          "kind": "wave",
+          "left": 2,
+          "parent": "a2",
+          "roles": [
+            "repair"
+          ],
+          "units": []
+        },
+        {
+          "actor": "a3",
+          "checks": [],
+          "digest": "f6f9d9487115a3d8d843b217baf1ea5c6425223d017a7838f256dce9ec3a0403",
+          "kind": "retain"
+        },
+        {
+          "depth": 1,
+          "kind": "wave",
+          "left": 1,
+          "parent": "main",
+          "roles": [
+            "repair"
+          ],
+          "units": []
+        },
+        {
+          "actor": "a4",
+          "checks": [],
+          "digest": "a8245487d57347ce0d3cab6238d6896d0c53a18362bc038916a421a5b5a8a142",
+          "kind": "retain"
+        },
+        {
+          "depth": 1,
+          "kind": "wave",
+          "left": 0,
+          "parent": "main",
+          "roles": [
+            "repair"
+          ],
+          "units": []
+        },
+        {
+          "actor": "a5",
+          "checks": [],
+          "digest": "eec1b50dc4f0e9161fcb0949aeb9a00e59fa693c058c950e4e21f582039ccb43",
+          "kind": "retain"
+        }
+      ],
+      "pick": null,
+      "tokens": 7968,
+      "used": [
+        "f4374cdb0493acbfa95273a971344fda1325e1183c4bdbef9108280405a0f098",
+        "3258baee0936038811dfdf3313812e65755ce60f723b0c71ce34ea4852a9960e",
+        "d4d0ada41a2835501775c342d3d6bd1148119325ee9daefbd462491be1410e0d",
+        "98f57f3362b07dce33650bc4e18c8c25ab47a54808d308f2e385b389f8f629bf",
+        "5b2cfc0d4d303c2fa01ba408f6c9986e291f6d1ee427b0a3939cd2fc4f5e7c12",
+        "8643ff09b1a93890720b36d086bfef580d3db724d0e6841208d10e2d36a66c53"
+      ]
+    }
+  },
+  "artifacts": {
+    "a8245487d57347ce0d3cab6238d6896d0c53a18362bc038916a421a5b5a8a142": "import numpy as np\n\ndef transform(X, Z):\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), med_X, X)\n    imputed_Z = np.where(np.isnan(Z), med_Z, Z)\n    imputed_X = np.where(np.isnan(imputed_X), 0, imputed_X)\n    imputed_Z = np.where(np.isnan(imputed_Z), 0, imputed_Z)\n    mean_X = np.nanmean(imputed_X, axis=0)\n    std_X = np.nanstd(imputed_X, axis=0) + 1e-6\n    mean_Z = np.nanmean(imputed_Z, axis=0)\n    std_Z = np.nanstd(imputed_Z, axis=0) + 1e-6\n    p = (imputed_X - mean_X) / std_X\n    q = (imputed_Z - mean_Z) / std_Z\n    return p, q\n\n\ndef predict(X, y, X_test):\n    p, q = transform(X, X_test)\n    centroids = np.column_stack([(X[:, i] - np.nanmean(X[:, i])) / (np.nanstd(X[:, i]) + 1e-6) for i in range(X.shape[1])])\n    centroids = transform(centroids, np.zeros((1, centroids.shape[1])))[0]\n    centroids = np.column_stack([np.nanmean(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanstd(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([(X_test - centroids[:, i])**2 for i in range(centroids.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    p_centroids = np.column_stack([(p - np.nanmean(p, axis=0)) / (np.nanstd(p, axis=0) + 1e-6) for _ in range(X_test.shape[1])])\n    p_centroids = transform(p_centroids, np.zeros((1, p_centroids.shape[1])))[0]\n    p_distances = np.sum((p - p_centroids)**2, axis=1)\n    labels = np.argmin(np.column_stack([p_distances, np.sum((q - np.nanmean(q, axis=0))**2, axis=1)]), axis=1)\n    return y[labels].astype(int)",
+    "cba28a79946049165df0f012feb549e395732a59c6e99cb28018586acb432758": "import numpy as np\n\ndef transform(X, Z):\n    import numpy as np\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), med_X, X)\n    imputed_Z = np.where(np.isnan(Z), med_X, Z)\n    imputed_X = np.where(np.isnan(imputed_X), 0, imputed_X)\n    imputed_Z = np.where(np.isnan(imputed_Z), 0, imputed_Z)\n    mean_X = np.nanmean(imputed_X, axis=0)\n    std_X = np.nanstd(imputed_X, axis=0) + 1e-06\n    mean_Z = np.nanmean(imputed_Z, axis=0)\n    std_Z = np.nanstd(imputed_Z, axis=0) + 1e-06\n    p = (imputed_X - mean_X) / std_X\n    q = (imputed_Z - mean_Z) / std_Z\n    return (p, q)\n\n\ndef predict(X, y, X_test):\n    p, q = transform(X, X_test)\n    centroids = np.column_stack([X[:, i] for i in range(X.shape[1])])\n    centroids = transform(centroids, np.zeros((1, centroids.shape[1])))[0]\n    centroids = np.column_stack([(centroids[:, i] - np.nanmean(centroids[:, i])) / (np.nanstd(centroids[:, i]) + 1e-6) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanmean(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanstd(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([(X_test - centroids[:, i])**2 for i in range(centroids.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    centroids = np.column_stack([(p - centroids[:, i])**2 for i in range(p.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    labels = np.argmin(centroids, axis=1)\n    return y[labels].astype(int)",
+    "d90d7fb0830a136af1e54d55355b26fc6e7a23e951c006357408564fde5c41b2": "import numpy as np\n\ndef transform(X, Z):\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), med_X, X)\n    imputed_Z = np.where(np.isnan(Z), med_X, Z)\n    imputed_X = np.where(np.isnan(imputed_X), 0, imputed_X)\n    imputed_Z = np.where(np.isnan(imputed_Z), 0, imputed_Z)\n    mean_X = np.nanmean(imputed_X, axis=0)\n    std_X = np.nanstd(imputed_X, axis=0) + 1e-6\n    mean_Z = np.nanmean(imputed_Z, axis=0)\n    std_Z = np.nanstd(imputed_Z, axis=0) + 1e-6\n    p = (imputed_X - mean_X) / std_X\n    q = (imputed_Z - mean_Z) / std_Z\n    return p, q\n\n\ndef predict(X, y, X_test):\n    p, q = transform(X, X_test)\n    centroids = np.column_stack([X[:, i] for i in range(X.shape[1])])\n    centroids = transform(centroids, np.zeros((1, centroids.shape[1])))[0]\n    centroids = np.column_stack([(centroids[:, i] - np.nanmean(centroids[:, i])) / (np.nanstd(centroids[:, i]) + 1e-6) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanmean(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanstd(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([(X_test - centroids[:, i])**2 for i in range(centroids.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    centroids = np.column_stack([(p - centroids[:, i])**2 for i in range(p.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    labels = np.argmin(centroids, axis=1)\n    return y[labels].astype(int)",
+    "eec1b50dc4f0e9161fcb0949aeb9a00e59fa693c058c950e4e21f582039ccb43": "import numpy as np\n\ndef transform(X, Z):\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), med_X, X)\n    imputed_Z = np.where(np.isnan(Z), med_Z, Z)\n    imputed_X = np.where(np.isnan(imputed_X), 0, imputed_X)\n    imputed_Z = np.where(np.isnan(imputed_Z), 0, imputed_Z)\n    mean_X = np.nanmean(imputed_X, axis=0)\n    std_X = np.nanstd(imputed_X, axis=0) + 1e-6\n    mean_Z = np.nanmean(imputed_Z, axis=0)\n    std_Z = np.nanstd(imputed_Z, axis=0) + 1e-6\n    p = (imputed_X - mean_X) / std_X\n    q = (imputed_Z - mean_Z) / std_Z\n    return p, q\n\n\ndef predict(X, y, X_test):\n    p, q = transform(X, X_test)\n    centroids = np.column_stack([(X[:, i] - np.nanmean(X[:, i])) / (np.nanstd(X[:, i]) + 1e-6) for i in range(X.shape[1])])\n    centroids = transform(centroids, np.zeros((1, centroids.shape[1])))[0]\n    centroid_means = np.nanmean(centroids, axis=0)\n    centroids = np.column_stack([centroid_means])\n    centroid_stds = np.nanstd(centroids, axis=0) + 1e-6\n    centroids = np.column_stack([centroid_stds])\n    centroids = np.column_stack([(X_test - centroid_means) ** 2 for _ in range(X_test.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    p_centroids = np.column_stack([(p - np.nanmean(p, axis=0)) / (np.nanstd(p, axis=0) + 1e-6) for _ in range(X_test.shape[1])])\n    p_centroids = transform(p_centroids, np.zeros((1, p_centroids.shape[1])))[0]\n    p_centroids = np.nanmean(p_centroids, axis=0)\n    p_distances = np.sum((p - p_centroids) ** 2, axis=1)\n    q_distances = np.sum((q - np.nanmean(q, axis=0)) ** 2, axis=1)\n    labels = np.argmin(np.column_stack([p_distances, q_distances]), axis=1)\n    return y[labels].astype(int)",
+    "f6f9d9487115a3d8d843b217baf1ea5c6425223d017a7838f256dce9ec3a0403": "import numpy as np\n\ndef transform(X, Z):\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), med_X, X)\n    imputed_Z = np.where(np.isnan(Z), med_X, Z)\n    imputed_X = np.where(np.isnan(imputed_X), 0, imputed_X)\n    imputed_Z = np.where(np.isnan(imputed_Z), 0, imputed_Z)\n    mean_X = np.nanmean(imputed_X, axis=0)\n    std_X = np.nanstd(imputed_X, axis=0) + 1e-06\n    mean_Z = np.nanmean(imputed_Z, axis=0)\n    std_Z = np.nanstd(imputed_Z, axis=0) + 1e-06\n    p = (imputed_X - mean_X) / std_X\n    q = (imputed_Z - mean_Z) / std_Z\n    return (p, q)\n\n\ndef predict(X, y, X_test):\n    p, q = transform(X, X_test)\n    centroids = np.column_stack([X[:, i] for i in range(X.shape[1])])\n    centroids = transform(centroids, np.zeros((1, centroids.shape[1])))[0]\n    centroids = np.column_stack([(centroids[:, i] - np.nanmean(centroids[:, i])) / (np.nanstd(centroids[:, i]) + 1e-6) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanmean(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanstd(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([(X_test - centroids[:, i])**2 for i in range(centroids.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    p_centroids = np.column_stack([(p - np.nanmean(p, axis=0)) / (np.nanstd(p, axis=0) + 1e-6) for _ in range(X_test.shape[1])])\n    p_centroids = np.column_stack([(p_centroids[:, i] - np.nanmean(p_centroids[:, i])) / (np.nanstd(p_centroids[:, i]) + 1e-6) for i in range(p_centroids.shape[1])])\n    p_centroids = np.column_stack([np.nanmean(p_centroids[:, i]) for i in range(p_centroids.shape[1])])\n    p_centroids = np.column_stack([(p - p_centroids[:, i])**2 for i in range(p.shape[1])])\n    p_distances = np.sum(p_centroids, axis=1)\n    labels = np.argmin(np.column_stack([p_distances, np.sum((q - np.nanmean(q, axis=0))**2, axis=1)]), axis=1)\n    return y[labels].astype(int)"
+  },
+  "public": {
+    "a8245487d57347ce0d3cab6238d6896d0c53a18362bc038916a421a5b5a8a142": false,
+    "cba28a79946049165df0f012feb549e395732a59c6e99cb28018586acb432758": false,
+    "d90d7fb0830a136af1e54d55355b26fc6e7a23e951c006357408564fde5c41b2": false,
+    "eec1b50dc4f0e9161fcb0949aeb9a00e59fa693c058c950e4e21f582039ccb43": false,
+    "f6f9d9487115a3d8d843b217baf1ea5c6425223d017a7838f256dce9ec3a0403": false
+  }
+}

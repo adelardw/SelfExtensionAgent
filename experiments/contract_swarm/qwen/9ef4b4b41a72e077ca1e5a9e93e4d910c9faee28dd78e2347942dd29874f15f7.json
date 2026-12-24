@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    X = X.copy()\n    Z = Z.copy()\n    mask = ~np.isnan(X)\n    medians = np.nanmedian(X, axis=0)\n    X[mask] = 0\n    X[~mask] = medians\n    mean = np.mean(X, axis=0)\n    std = np.std(X, ddof=0, axis=0)\n    std[std == 0] = 1\n    return (X - mean) / std, Z\n\ndef predict(X, y, X_test):\n    X_t, _ = transform(X, np.zeros((len(X), 1)))\n    X_test_t, _ = transform(X_test, np.zeros((len(X_test), 1)))\n    centroids = {}\n    for i in range(len(y)):\n        if y[i] not in centroids:\n            centroids[y[i]] = []\n        centroids[y[i]].append(X_t[i])\n    centroids = {k: np.array(v).mean(axis=0) for k, v in centroids.items()}\n    labels = []\n    for row in X_test_t:\n        dists = {k: np.sum((row - c)**2) for k, c in centroids.items()}\n        min_dist = min(dists.values())\n        candidates = [k for k, d in dists.items() if d == min_dist]\n        labels.append(min(candidates))\n    return np.array(labels)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010731,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1103
+  }
+}

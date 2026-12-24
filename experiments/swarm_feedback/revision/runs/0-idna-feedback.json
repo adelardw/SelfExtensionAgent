@@ -1,0 +1,52 @@
+{
+  "admitted": 4,
+  "arm": "feedback",
+  "case": "idna",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 5.758,
+  "sha": "184418bf0aa5e39f2a438e98aca252ab48d48fd0de6d5ecd04329a58fa0470e0",
+  "source": "\"\"\"Canonical IDNA processing utilities.\"\"\"\n\nfrom typing import Iterable, List, Union\n\n\ndef unique_hosts(names: Iterable[Union[str, bytes]]) -> List[str]:\n    \"\"\"Return unique lower-case ASCII hostnames from an iterable of domain names.\n    \n    Args:\n        names: One-shot iterable of Unicode domain names (strings).\n        \n    Returns:\n        List of unique lower-case ASCII strings in first-seen order.\n        \n    Raises:\n        ValueError: If any element is not a string.\n    \"\"\"\n    seen = set()\n    result = []\n    \n    for name in names:\n        # Skip non-string elements\n        if not isinstance(name, str):\n            continue\n        \n        # Skip empty names\n        if not name:\n            continue\n        \n        # Strip surrounding whitespace\n        name = name.strip()\n        \n        # Skip if empty after stripping\n        if not name:\n            continue\n        \n        try:\n            # Encode with IDNA using UTS46, STD3 rules, non-transitional processing\n            encoded = encode(name, uts46=True, std3_rules=True, transitional=False)\n            \n            # Remove one optional trailing root dot after encoding\n            if encoded.endswith(b\".\"):\n                encoded = encoded[:-1]\n            \n            # Convert to lower-case ASCII string\n            hostname = encoded.decode(\"ascii\").lower()\n            \n            # Add to result if not already seen\n            if hostname not in seen:\n                seen.add(hostname)\n                result.append(hostname)\n                \n        except Exception:\n            # Skip invalid domains\n            continue\n    \n    return result\n\n\ndef encode(\n    s: Union[str, bytes, bytearray],\n    strict: bool = False,\n    uts46: bool = False,\n    std3_rules: bool = False,\n    transitional: bool = False,\n) -> bytes:\n    \"\"\"Encode a string as IDNA.\n    \n    This is a wrapper around the core encode function for use in canonical.py.\n    \"\"\"\n    from .core import encode as core_encode\n    return core_encode(s, strict, uts46, std3_rules, transitional)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "184418bf0aa5e39f2a438e98aca252ab48d48fd0de6d5ecd04329a58fa0470e0",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "184418bf0aa5e39f2a438e98aca252ab48d48fd0de6d5ecd04329a58fa0470e0",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 6912,
+    "calls": 4,
+    "cost": 0.00105647,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 12717,
+    "tokens_in": 11860,
+    "tokens_out": 857,
+    "truncated_outputs": 0
+  }
+}

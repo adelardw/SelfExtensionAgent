@@ -1,0 +1,216 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 4,
+    "failed_check": 2,
+    "failed_edit": 2,
+    "preview": 6,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "prior",
+  "budget": {
+    "accounted": 20174,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 43826,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0014669600000000002
+  },
+  "candidates": {
+    "0f16aa4dee70617e59de2029f749c813a53be2af92e709dcd7fe41518c932825": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"\n    Compute weighted concordance between binary labels and scores.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (1 or 0).\n    score : array-like of shape (n_samples,)\n        Finite scores.\n    group : array-like of shape (n_samples,)\n        Integer group identifiers.\n    weight : array-like of shape (n_samples,)\n        Nonnegative finite weights.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n\n    Notes\n    -----\n    For each group, compare every positive against every negative label.\n    A win scores 1, an equal scores 0.5. Weight each pair by the product of its weights.\n    Divide the weighted sum by the total weight of all pairs.\n    Return 0 if no pairs exist.\n    \"\"\"\n    y = check_array(y, dtype=np.float64, ensure_2d=False)\n    score = check_array(score, dtype=np.float64, ensure_2d=False)\n    group = check_array(group, dtype=np.int64, ensure_2d=False)\n    weight = check_array(weight, dtype=np.float64, ensure_2d=False)\n\n    y = np.asarray(y, dtype=np.float64)\n    score = np.asarray(score, dtype=np.float64)\n    weight = np.asarray(weight, dtype=np.float64)\n\n    groups = np.unique(group)\n    total_weight = 0.0\n    weighted_sum = 0.0\n\n    for g in groups:\n        mask = (group == g)\n        y_g = y[mask]\n        w_g = weight[mask]\n\n        pos_mask = (y_g == 1)\n        neg_mask = (y_g == 0)\n\n        pos_indices = np.where(pos_mask)[0]\n        neg_indices = np.where(neg_mask)[0]\n\n        pos_scores = score[mask][pos_indices]\n        neg_scores = score[mask][neg_indices]\n\n        diff = pos_scores - neg_scores\n        w_prod = w_g[pos_indices] * w_g[neg_indices]\n\n        score_diff = np.where(diff > 0, 1.0, np.where(diff == 0, 0.5, 0.0))\n        weighted_sum += np.sum(score_diff * w_prod)\n        total_weight += np.sum(w_prod)\n\n    return weighted_sum / total_weight if total_weight > 0 else 0.0",
+    "4bd035814781cf40e55abbea618e4477873775dbd8f1d009f7f148f191c4e96e": "import numpy as np\nfrom sklearn.utils.validation import check_array, check_is_finite\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"\n    Compute weighted concordance between binary labels and scores.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (1 or 0).\n    score : array-like of shape (n_samples,)\n        Finite scores.\n    group : array-like of shape (n_samples,)\n        Integer group identifiers.\n    weight : array-like of shape (n_samples,)\n        Nonnegative finite weights.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n\n    Notes\n    -----\n    For each group, compare every positive against every negative label.\n    A win scores 1, an equal scores 0.5. Weight each pair by the product of its weights.\n    Divide the weighted sum by the total weight of all pairs.\n    Return 0 if no pairs exist.\n    \"\"\"\n    y = check_array(y, dtype=np.float64)\n    score = check_array(score, dtype=np.float64)\n    group = check_array(group, dtype=np.int64)\n    weight = check_array(weight, dtype=np.float64)\n\n    check_is_finite(y, score, group, weight)\n\n    groups = np.unique(group)\n    total_weight = 0.0\n    weighted_sum = 0.0\n\n    for g in groups:\n        mask = (group == g)\n        y_g = y[mask]\n        w_g = weight[mask]\n\n        pos_mask = (y_g == 1)\n        neg_mask = (y_g == 0)\n\n        pos_scores = score[y_g[pos_mask]]\n        neg_scores = score[y_g[neg_mask]]\n\n        diff = pos_scores - neg_scores\n        w_prod = w_g[pos_mask] * w_g[neg_mask]\n\n        score_diff = np.where(diff > 0, 1.0, np.where(diff == 0, 0.5, 0.0))\n        weighted_sum += np.sum(score_diff * w_prod)\n        total_weight += np.sum(w_prod)\n\n    return weighted_sum / total_weight if total_weight > 0 else 0.0",
+    "7d72e63eda7e2567eec0a181045d4db3d4b829320341819504e1f4a5846eb3df": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"\n    Compute weighted concordance between binary labels and scores.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (1 or 0).\n    score : array-like of shape (n_samples,)\n        Finite scores.\n    group : array-like of shape (n_samples,)\n        Integer group identifiers.\n    weight : array-like of shape (n_samples,)\n        Nonnegative finite weights.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n\n    Notes\n    -----\n    For each group, compare every positive against every negative label.\n    A win scores 1, an equal scores 0.5. Weight each pair by the product of its weights.\n    Divide the weighted sum by the total weight of all pairs.\n    Return 0 if no pairs exist.\n    \"\"\"\n    y = check_array(y, dtype=np.float64, ensure_2d=False)\n    score = check_array(score, dtype=np.float64, ensure_2d=False)\n    group = check_array(group, dtype=np.int64, ensure_2d=False)\n    weight = check_array(weight, dtype=np.float64, ensure_2d=False)\n\n    groups = np.unique(group)\n    total_weight = 0.0\n    weighted_sum = 0.0\n\n    for g in groups:\n        mask = (group == g)\n        y_g = y[mask]\n        w_g = weight[mask]\n\n        pos_mask = (y_g == 1)\n        neg_mask = (y_g == 0)\n\n        pos_scores = score[y_g[pos_mask]]\n        neg_scores = score[y_g[neg_mask]]\n\n        diff = pos_scores - neg_scores\n        w_prod = w_g[pos_mask] * w_g[neg_mask]\n\n        score_diff = np.where(diff > 0, 1.0, np.where(diff == 0, 0.5, 0.0))\n        weighted_sum += np.sum(score_diff * w_prod)\n        total_weight += np.sum(w_prod)\n\n    return weighted_sum / total_weight if total_weight > 0 else 0.0",
+    "ba6e45828cf715ba3c95d1ddd68a0c3c6005912f3288478f1506997e9b92b686": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"\n    Compute weighted concordance between binary labels and scores.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels (1 or 0).\n    score : array-like of shape (n_samples,)\n        Finite scores.\n    group : array-like of shape (n_samples,)\n        Integer group identifiers.\n    weight : array-like of shape (n_samples,)\n        Nonnegative finite weights.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n\n    Notes\n    -----\n    For each group, compare every positive against every negative label.\n    A win scores 1, an equal scores 0.5. Weight each pair by the product of its weights.\n    Divide the weighted sum by the total weight of all pairs.\n    Return 0 if no pairs exist.\n    \"\"\"\n    y = check_array(y, dtype=np.float64)\n    score = check_array(score, dtype=np.float64)\n    group = check_array(group, dtype=np.int64)\n    weight = check_array(weight, dtype=np.float64)\n\n    # Use sklearn's built-in finite check via check_array's dtype validation\n    # since check_is_finite is not available\n    np.testing.assert_all_finite(y, score, group, weight)\n\n    groups = np.unique(group)\n    total_weight = 0.0\n    weighted_sum = 0.0\n\n    for g in groups:\n        mask = (group == g)\n        y_g = y[mask]\n        w_g = weight[mask]\n\n        pos_mask = (y_g == 1)\n        neg_mask = (y_g == 0)\n\n        pos_scores = score[y_g[pos_mask]]\n        neg_scores = score[y_g[neg_mask]]\n\n        diff = pos_scores - neg_scores\n        w_prod = w_g[pos_mask] * w_g[neg_mask]\n\n        score_diff = np.where(diff > 0, 1.0, np.where(diff == 0, 0.5, 0.0))\n        weighted_sum += np.sum(score_diff * w_prod)\n        total_weight += np.sum(w_prod)\n\n    return weighted_sum / total_weight if total_weight > 0 else 0.0",
+    "dc2e4b02c0ec68c68800c5974139ba845a5b09ba842b3217f3bb3f88076af99e": "# sklearn/metrics/within_auc.py\n\nimport numpy as np\nfrom sklearn.utils.validation import check_array, check_is_finite\n\n\ndef concordance(y, score, group, weight):\n    y, score, group, weight = check_array(y, accept_sparse='all'), check_array(score, accept_sparse='all'), \n                                   check_array(group, accept_sparse='all'), check_array(weight, accept_sparse='all')\n    check_is_finite(y, score, group, weight)\n    \n    # Group positive and negative samples\n    groups = np.unique(group, return_counts=True)[0]\n    results = {g: np.zeros(0) for g in groups}\n    \n    for g in groups:\n        mask_pos = (y[group == g] == 1)\n        mask_neg = (y[group == g] == 0)\n        \n        if mask_pos.any() and mask_neg.any():\n            pos_scores = score[group == g][mask_pos]\n            neg_scores = score[group == g][mask_neg]\n            pos_weights = weight[group == g][mask_pos]\n            neg_weights = weight[group == g][mask_neg]\n            \n            # Compute pairwise scores and weights\n            pairs = np.column_stack((pos_scores, neg_scores))\n            weights = np.column_stack((pos_weights, neg_weights))\n            \n            # Sort by positive score to ensure consistent ordering\n            sorted_pairs = np.sort(pairs, axis=0)\n            \n            # Calculate wins, ties, and weighted sum\n            wins = (sorted_pairs[:, 0] > sorted_pairs[:, 1]).astype(int)\n            ties = ((sorted_pairs[:, 0] == sorted_pairs[:, 1]) * 0.5).astype(float)\n            \n            # Weighted sum and total weight\n            weighted_sum = (wins + ties) * weights[:, 0] * weights[:, 1]\n            total_weight = weights[:, 0] * weights[:, 1]\n            \n            results[g] = np.sum(weighted_sum) / np.sum(total_weight)\n    \n    return np.mean([val for val in results.values() if not np.isnan(val)])\n\n\n# Public tests (to be placed in public.py)\n# Example usage:\n# from sklearn.metrics import concordance\n# print(concordance(y_true, scores, group_ids, weights))"
+  },
+  "case": "rank",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 1,
+    "returned_edges": 1
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "contract-final": 1,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "exchange-input": 1,
+    "joint-cap": 1,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-handoff": 1,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-return": 1,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 5,
+    "verification": 1,
+    "verification-plan": 1
+  },
+  "final": "0f16aa4dee70617e59de2029f749c813a53be2af92e709dcd7fe41518c932825",
+  "initial": "79060e4b3fd608dadab3ae6a325b85a19f012d9b0d90212947d5999b75a90590",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "a53e8c928bf8c0595e53b35a37bbda73c8ce05648ccf587c5a3d0c7f09220b7b",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8285,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "05fa3107557815abf125f230e7ec517eccfb043c697589f850d8ec0da4ba7792",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 6235,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "737d7ca8badb7791b4f8702db785b5e875ba4e01b0e7fa468f4172ea1f24fe3f",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 2189,
+      "peer_evidence": true,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "f9bd4c9efb2e26d25c675cb68d212b2d368a7caee8fdfd0455c037838ca1109b",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 11167,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "f045d8a45afd16cd3a2e13c1b743475ba389a618acabddbc2afc29a2203fc3a6",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 11944,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "c067a7dac01796d20652b3eb97437204170942c5751b78ef332d30cb42dca359",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 12408,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 1,
+      "candidate": "4bd035814781cf40e55abbea618e4477873775dbd8f1d009f7f148f191c4e96e",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 2,
+      "candidate": "ba6e45828cf715ba3c95d1ddd68a0c3c6005912f3288478f1506997e9b92b686",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 3,
+      "candidate": "dc2e4b02c0ec68c68800c5974139ba845a5b09ba842b3217f3bb3f88076af99e",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "4bd035814781cf40e55abbea618e4477873775dbd8f1d009f7f148f191c4e96e",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "7d72e63eda7e2567eec0a181045d4db3d4b829320341819504e1f4a5846eb3df",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 6,
+      "candidate": "0f16aa4dee70617e59de2029f749c813a53be2af92e709dcd7fe41518c932825",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 44.1695,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 6116,
+    "calls": 6,
+    "cost": 0.00146696,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 6
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 20174,
+    "tokens_in": 13112,
+    "tokens_out": 7062,
+    "truncated_outputs": 0
+  }
+}

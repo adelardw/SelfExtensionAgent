@@ -1,0 +1,84 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "adaptive",
+  "budget": {
+    "accounted": 14120,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 8,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 49880,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 6.914,
+  "peak": 1,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n    \n    Args:\n        adj: NumPy adjacency matrix (n x n), unweighted, symmetric\n        labels: NumPy array of length n, integer labels, -1 for unknown\n    \n    Returns:\n        1D integer array of predictions for vertices with label == -1,\n        in ascending row order (by vertex index).\n    \"\"\"\n    n = adj.shape[0]\n    \n    # Make copies to avoid mutating inputs\n    adj = adj.copy().astype(float)\n    labels = labels.copy()\n    \n    # Identify known and unknown vertices\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        # No unknown vertices, return empty array\n        return np.array([], dtype=int)\n    \n    # Get indices of unknown vertices (in ascending order)\n    unknown_indices = np.where(unknown_mask)[0]\n    \n    # Initialize predictions for unknown vertices\n    # Start with uniform distribution over all known labels\n    unique_labels = np.unique(labels[known_mask])\n    num_known_labels = len(unique_labels)\n    \n    # If no known labels exist, return empty (shouldn't happen in valid input)\n    if num_known_labels == 0:\n        return np.array([], dtype=int)\n    \n    # Build label mapping for normalization\n    label_to_idx = {label: i for i, label in enumerate(unique_labels)}\n    \n    # Initialize probability matrix for unknown vertices\n    # P[i][j] = probability that unknown vertex i has label j\n    P = np.zeros((len(unknown_indices), num_known_labels))\n    \n    # For each unknown vertex, compute initial probabilities based on neighbors\n    for idx, v in enumerate(unknown_indices):\n        # Sum weights from neighbors with known labels\n        neighbor_probs = np.zeros(num_known_labels)\n        for u in range(n):\n            if adj[v, u] > 0 and known_mask[u]:\n                neighbor_probs[label_to_idx[labels[u]]] += adj[v, u]\n        \n        total = np.sum(neighbor_probs)\n        if total > 0:\n            P[idx] = neighbor_probs / total\n        else:\n            # No labeled neighbors, uniform initialization\n            P[idx] = np.ones(num_known_labels) / num_known_labels\n    \n    # Label propagation iterations\n    max_iter = 100\n    tol = 1e-6\n    \n    for iteration in range(max_iter):\n        P_new = np.zeros_like(P)\n        \n        for idx, v in enumerate(unknown_indices):\n            neighbor_probs = np.zeros(num_known_labels)\n            \n            for u in range(n):\n                if adj[v, u] > 0 and known_mask[u]:\n                    neighbor_probs[label_to_idx[labels[u]]] += adj[v, u]\n                \n                # Also consider contributions from other unknown vertices\n                if adj[v, u] > 0 and not known_mask[u]:\n                    u_idx = np.where(unknown_indices == u)[0][0]\n                    neighbor_probs += adj[v, u] * P[u_idx]\n            \n            total = np.sum(neighbor_probs)\n            if total > 0:\n                P_new[idx] = neighbor_probs / total\n            else:\n                P_new[idx] = np.ones(num_known_labels) / num_known_labels\n        \n        # Check convergence\n        diff = np.max(np.abs(P_new - P))\n        P = P_new\n        \n        if diff < tol:\n            break\n    \n    # Convert probabilities to discrete labels (argmax)\n    predictions = np.argmax(P, axis=1)\n    \n    # Map back to original label codes\n    result = np.array([unique_labels[p] for p in predictions], dtype=int)\n    \n    return result\n",
+  "source_hash": "5c9fbf1ab6c91c9a2fc406655539fb327b24dfb32e507cb64eed2c73d70c73a5",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "5c9fbf1ab6c91c9a2fc406655539fb327b24dfb32e507cb64eed2c73d70c73a5",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "initial_pass": true,
+      "requested": 0,
+      "text": "allocation"
+    },
+    {
+      "passed": 1,
+      "replaced": false,
+      "selected": "5c9fbf1ab6c91c9a2fc406655539fb327b24dfb32e507cb64eed2c73d70c73a5",
+      "text": "selection",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 5888,
+    "calls": 4,
+    "cost": 0.00121947,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 666,
+    "reasoning_usage_calls": 4,
+    "tokens": 14120,
+    "tokens_in": 12387,
+    "tokens_out": 1733,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "actions": [
+    [
+      "read",
+      false
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 12992,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 8,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 51008,
+    "reserved": 0
+  },
+  "case": "wine",
+  "domain": "ml",
+  "elapsed": 7.54,
+  "peak": 1,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\ndef predict(X_train, y_train, X_test):\n    \"\"\"\n    Train a linear softmax classifier and predict on X_test.\n    \n    Args:\n        X_train: Training features (n_samples, n_features)\n        y_train: Training labels (n_samples,)\n        X_test: Test features (m_samples, n_features)\n    \n    Returns:\n        predictions: 1D integer array of predicted labels\n    \"\"\"\n    # Standardize features\n    mean = np.mean(X_train, axis=0)\n    std = np.std(X_train, axis=0)\n    std[std == 0] = 1  # Avoid division by zero\n    X_train_std = (X_train - mean) / std\n    X_test_std = (X_test - mean) / std\n    \n    # Get unique classes\n    classes = np.unique(y_train)\n    n_classes = len(classes)\n    class_to_idx = {c: i for i, c in enumerate(classes)}\n    \n    # Convert labels to indices\n    y_indices = np.array([class_to_idx[y] for y in y_train])\n    \n    # Add bias term\n    X_train_aug = np.hstack([np.ones((X_train_std.shape[0], 1)), X_train_std])\n    X_test_aug = np.hstack([np.ones((X_test_std.shape[0], 1)), X_test_std])\n    \n    # Initialize weights\n    np.random.seed(42)\n    weights = np.random.randn(X_train_aug.shape[1], n_classes) * 0.01\n    bias = np.zeros(n_classes)\n    \n    # Learning rate schedule\n    lr = 0.5\n    epochs = 2000\n    \n    for epoch in range(epochs):\n        # Forward pass\n        logits = X_train_aug @ weights + bias\n        \n        # Numerically stable softmax\n        logits_shifted = logits - np.max(logits, axis=1, keepdims=True)\n        exp_logits = np.exp(logits_shifted)\n        probs = exp_logits / np.sum(exp_logits, axis=1, keepdims=True)\n        \n        # One-hot encode targets\n        one_hot = np.zeros_like(probs)\n        one_hot[np.arange(len(y_indices)), y_indices] = 1\n        \n        # Compute loss gradient\n        d_logits = probs - one_hot\n        \n        # Gradients\n        dw = (X_train_aug.T @ d_logits) / len(y_indices)\n        db = np.mean(d_logits, axis=0)\n        \n        # L2 regularization\n        lambda_reg = 0.01\n        dw += lambda_reg * weights\n        \n        # Update weights\n        weights -= lr * dw\n        bias -= lr * db\n        \n        # Learning rate decay\n        if epoch % 200 == 0 and epoch > 0:\n            lr *= 0.85\n    \n    # Predict\n    logits_test = X_test_aug @ weights + bias\n    logits_shifted = logits_test - np.max(logits_test, axis=1, keepdims=True)\n    exp_logits = np.exp(logits_shifted)\n    probs_test = exp_logits / np.sum(exp_logits, axis=1, keepdims=True)\n    \n    pred_indices = np.argmax(probs_test, axis=1)\n    predictions = np.array([classes[i] for i in pred_indices])\n    \n    return predictions\n",
+  "source_hash": "78daa87fb8d6a72a1212f46e2930229092979cd26282a4dab7f9a40feb0cdb18",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00118488,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 998,
+    "reasoning_usage_calls": 4,
+    "tokens": 12992,
+    "tokens_in": 10978,
+    "tokens_out": 2014,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nCompute the length of the longest contiguous run in which adjacent differences\nare nonzero and alternate sign.\n\nA singleton counts as a run.\n\nParameters\n----------\nx : list-like of integers\n    Nonempty integer list.\n\nReturns\n-------\nint\n    Length of the longest contiguous run satisfying the condition.\n\nNotes\n-----\nLinear time O(n).\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Iterable, List\n\nfrom pandas._typing import ArrayLike\n\n\ndef zig_length(x: ArrayLike) -> int:\n    \"\"\"\n    Return the length of the longest contiguous run in which adjacent\n    differences are nonzero and alternate sign.\n\n    A singleton counts as a run.\n\n    Parameters\n    ----------\n    x : list-like of integers\n        Nonempty integer list.\n\n    Returns\n    -------\n    int\n        Length of the longest contiguous run satisfying the condition.\n\n    Examples\n    --------\n    >>> zig_length([1, 4, 0, 2])\n    4\n    >>> zig_length([1, 2, 3])\n    2  # differences are all positive, no alternation\n    >>> zig_length([1, -1, 1, -1])\n    4\n    >>> zig_length([1, 1, 2, 3])\n    2  # first diff zero breaks run\n    \"\"\"\n    # Ensure we work with a 1-D array of integers\n    # Convert to list if needed; but avoid mutation\n    # Use Python list for simplicity and speed\n    if hasattr(x, \"__array__\"):\n        # convert to list via .tolist()\n        arr = x.tolist()\n    else:\n        arr = list(x)\n\n    # Validate nonempty\n    if len(arr) == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    # Ensure all elements are integers (as per spec)\n    # No need to convert; just check differences\n    n = len(arr)\n    if n == 1:\n        return 1\n\n    # Compute differences\n    # Use Python ints to avoid floating issues\n    diffs = [arr[i + 1] - arr[i] for i in range(n - 1)]\n\n    # Find longest run where diffs are nonzero and alternate sign\n    # Start with first diff\n    best = 1  # at least one element\n    cur_len = 1  # length of current run including first element\n\n    # Iterate over diffs\n    prev_sign = None\n    for d in diffs:\n        if d == 0:\n            # break run\n            cur_len = 1\n            prev_sign = None\n            continue\n\n        # Determine sign: positive or negative\n        # Zero already filtered\n        sign = 1 if d > 0 else -1\n\n        if prev_sign is None:\n            # first nonzero diff, start run of length 2\n            cur_len = 2\n            prev_sign = sign\n        elif sign != prev_sign:\n            # alternation continues\n            cur_len += 1\n            prev_sign = sign\n        else:\n            # same sign as previous -> break run\n            # start new run at current element (i+1)\n            # The run includes the element at position i+1 as start\n            # So cur_len becomes 2 (current element and next)\n            cur_len = 2\n            prev_sign = sign\n\n        if cur_len > best:\n            best = cur_len\n\n    return best",
+  "arm": "solo",
+  "case": "ridge",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 11.479,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1760,
+    "calls": 2,
+    "cost": 0.00041898,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 18,
+    "tokens": 6944,
+    "tokens_in": 6038,
+    "tokens_out": 906,
+    "truncated_outputs": 0
+  }
+}

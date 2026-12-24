@@ -1,0 +1,45 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 4,
+    "failed_edit": 2,
+    "preview": 4,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\ndef curve(correct, confidence):\n    if len(confidence) == 0:\n        return []\n    \n    # Pair correct and confidence, then sort by confidence descending\n    paired = list(zip(correct, confidence))\n    paired.sort(key=lambda x: -x[1])\n    sorted_correct, sorted_confidence = zip(*paired)\n    sorted_correct = np.array(sorted_correct)\n    sorted_confidence = np.array(sorted_confidence)\n    \n    # Compute cumulative counts\n    cumulative_correct = np.cumsum(sorted_correct)\n    cumulative_confidence = np.cumsum(sorted_confidence)\n    \n    # Identify unique confidence values and their last indices\n    unique_confidences = np.unique(sorted_confidence)\n    curve_points = []\n    \n    for conf in unique_confidences:\n        mask = (sorted_confidence == conf)\n        last_index = np.max(np.where(mask)[0])\n        coverage = cumulative_confidence[last_index] / len(confidence)\n        selected_correct = cumulative_correct[last_index]\n        selected_incorrect = cumulative_confidence[last_index] - selected_correct\n        risk = selected_incorrect / cumulative_confidence[last_index] if cumulative_confidence[last_index] > 0 else 0.0\n        curve_points.append((coverage, risk))\n    \n    return curve_points\n\ndef area(correct, confidence):\n    curve_points = curve(correct, confidence)\n    if not curve_points:\n        return 0.0\n    \n    curve_points = np.array(curve_points)\n    area = np.sum(curve_points[:, 1] * (curve_points[1:, 0] - curve_points[:-1, 0]))\n    return area",
+  "arm": "solo",
+  "case": "abstain",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 28.408,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 3200,
+    "calls": 5,
+    "cost": 0.0015731,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 5
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 18611,
+    "tokens_in": 12829,
+    "tokens_out": 5782,
+    "truncated_outputs": 0
+  }
+}

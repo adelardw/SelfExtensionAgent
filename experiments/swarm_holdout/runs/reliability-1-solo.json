@@ -1,0 +1,64 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 4,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Weighted reliability curves for binary classification calibration.\n\nThis module provides :func:`table` and :func:`gap` for computing\nweighted bin statistics and the gap statistic using equal-width bins.\n\nAdded in version 1.5.\n\"\"\"\nfrom typing import Union\n\nimport numpy as np\nfrom sklearn.utils import check_array\n\n\ndef table(y, p, w, n: int) -> np.ndarray:\n    \"\"\"Return weighted bin table.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary targets, values 0 or 1.\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Non-negative weights.\n    n : int\n        Number of bins (must be a positive integer).\n\n    Returns\n    -------\n    table : ndarray of shape (n, 3)\n        Rows correspond to bins indexed 0..n-1.\n        Columns: total weight in bin, weighted mean probability in bin,\n        weighted mean target in bin.\n        Zero-weight bins have three zeros.\n\n    Raises\n    ------\n    ValueError\n        If n <= 0.\n    \"\"\"\n    from sklearn.utils import check_array\n\n    y = check_array(y, dtype=int, ensure_1d=True)\n    p = check_array(p, dtype=float, ensure_1d=True)\n    w = check_array(w, dtype=float, ensure_1d=True)\n\n    if n <= 0:\n        raise ValueError(\"n must be a positive integer\")\n\n    if len(y) != len(p) or len(p) != len(w):\n        raise ValueError(\"y, p, w must have the same length\")\n\n    n_samples = len(y)\n\n    # Equal width bins: [0, 1/(n-1)), ..., [1-1/(n-1), 1] for n>1.\n    # For n=1, single bin covering [0,1].\n    if n == 1:\n        bins = np.array([0.0, 1.0])\n    else:\n        bin_width = 1.0 / (n - 1)\n        bins = np.linspace(0.0, 1.0, n + 1)  # n+1 bin edges\n\n    # Assign each sample to a bin index using floor(n * p) capped at n-1.\n    # This matches \"equal width bins indexed by min(floor(n*p), n-1)\".\n    bin_indices = np.floor(n * p).astype(int)\n    bin_indices = np.clip(bin_indices, 0, n - 1)\n\n    # Initialize table with zeros\n    table_arr = np.zeros((n, 3), dtype=float)\n\n    # Aggregate per bin\n    for idx in range(n):\n        mask = bin_indices == idx\n        if mask.any():\n            total_weight = w[mask].sum()\n            if total_weight > 0:\n                weighted_prob = (w[mask] * p[mask]).sum() / total_weight\n                weighted_target = (w[mask] * y[mask]).sum() / total_weight\n                table_arr[idx, 0] = total_weight\n                table_arr[idx, 1] = weighted_prob\n                table_arr[idx, 2] = weighted_target\n            # else total_weight == 0 -> already zeros\n        # else remains zeros\n\n    return table_arr\n\n\ndef gap(y, p, w, n: int) -> float:\n    \"\"\"Return the weighted gap statistic.\n\n    The gap is the mean absolute difference of the two means\n    (weighted mean probability and weighted mean target) across bins,\n    weighted by bin mass.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary targets, values 0 or 1.\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Non-negative weights.\n    n : int\n        Number of bins (must be a positive integer).\n\n    Returns\n    -------\n    gap : float\n        The weighted gap statistic.\n\n    Raises\n    ------\n    ValueError\n        If total mass (sum of weights) is zero.\n    \"\"\"\n    table_arr = table(y, p, w, n)\n\n    total_mass = table_arr[:, 0].sum()\n    if total_mass == 0.0:\n        raise ValueError(\"total mass is zero\")\n\n    # For each bin with positive mass, compute |mean_prob - mean_target|\n    # and weight by the bin's mass.\n    abs_diffs = np.abs(table_arr[:, 1] - table_arr[:, 2])\n    weighted_abs_diffs = table_arr[:, 0] * abs_diffs\n    gap_val = weighted_abs_diffs.sum() / total_mass\n\n    return float(gap_val)",
+  "arm": "solo",
+  "case": "reliability",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 53.382,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 13056,
+    "calls": 8,
+    "cost": 0.0016773,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 2935,
+    "tokens": 29671,
+    "tokens_in": 24287,
+    "tokens_out": 5384,
+    "truncated_outputs": 1
+  }
+}

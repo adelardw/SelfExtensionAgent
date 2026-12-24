@@ -1,0 +1,225 @@
+--- a/src/coding/cli.py
++++ b/src/coding/cli.py
+@@ -62,8 +62,6 @@
+                         help='Risk-directed probes and repair for recursive Swarm. Enables cross-checks unless disabled')
+     parser.add_argument('--swarm-crosscheck', action=argparse.BooleanOptionalAction, default=None,
+                         help='Cross-check eligible recursive drafts with isolated same-model implementations')
+-    parser.add_argument('--swarm-collective', choices=['adaptive','audit'],
+-                        help='Price graph changes and randomize optional diagnostic cards. Implies recursive Swarm and session adaptation')
+     parser.add_argument('--swarm-continual', choices=['session', 'project'],
+                         help='Adapt checked Swarm edits and optional communication. Retain only format counters across tasks in project mode')
+     parser.add_argument('--swarm-memory', choices=['off', 'session', 'project'],
+@@ -183,13 +181,6 @@
+         config['swarm_research'] = opts.swarm_research
+     if opts.swarm_memory:
+         config['swarm_memory'] = opts.swarm_memory
+-    if opts.swarm_collective:
+-        if (opts.swarm_routing not in (None,'adaptive') or False in
+-                (opts.swarm_recovery,opts.swarm_repair_ledger,opts.swarm_failure_feedback)):
+-            parser.error('Collective search requires adaptive recovery and checked feedback')
+-        opts.swarm = opts.swarm or 'recursive'
+-        opts.swarm_continual = opts.swarm_continual or 'session'
+-        config['swarm_collective'] = opts.swarm_collective
+     if opts.swarm_continual:
+         if opts.swarm not in (None, 'recursive') or opts.critic or opts.evolve or opts.harness_profile:
+             parser.error('Continual control needs recursive Swarm without a separate critic or profile')
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -2222,8 +2222,6 @@
+             if graph.damaged:
+                 warnings.append('Swarm graph unavailable. The project index was preserved.')
+         if swarm_search:
+-            if swarm_search.joint and swarm_search.joint.collective:
+-                swarm_search.joint.collective.close()
+             if swarm_search.continual:
+                 swarm_search.continual.commit()
+             result['swarm_search'] = swarm_search.trace
+--- a/src/harness/body_edit.py
++++ b/src/harness/body_edit.py
+@@ -210,9 +210,6 @@
+         instruction += " " + SHAPE[representation]
+         if rejection:
+             instruction += " " + HINTS[rejection]
+-    policy = getattr(getattr(getattr(adapter, "search", None), "joint", None), "collective", None)
+-    if policy:
+-        policy.owner(packet)
+     payload = json.dumps(packet, ensure_ascii=False)
+     guard_text(payload)
+     messages = [
+@@ -232,8 +229,6 @@
+     elif adapter:
+         async def generate():
+             answer = await model(messages, output, effort)
+-            if policy:
+-                policy.acknowledged = True
+             return apply_answer(answer, output, chunk, working, representation, schema)
+ 
+         return await adapter.observe(
+--- a/src/harness/coevolution.py
++++ b/src/harness/coevolution.py
+@@ -94,10 +94,6 @@
+         self.witnesses = (
+             option if self.archive and (option is True or option == "fixed") else False
+         )
+-        from .collective_policy import CollectivePolicy
+-
+-        mode = config.get("swarm_collective")
+-        self.collective = CollectivePolicy(search, mode) if mode and self.allocation else None
+         self.local_attempts = 0
+         self.failed_tactics = []
+ 
+@@ -248,8 +244,6 @@
+ 
+     def reset(self, path, revision):
+         if self.epoch != (path, revision):
+-            if self.collective:
+-                self.collective.close()
+             self.__init__(self.s)
+             self.epoch = (path, revision)
+ 
+@@ -259,8 +253,6 @@
+         return self.owner
+ 
+     def owner_result(self, status):
+-        if self.collective:
+-            self.collective.owner_done(status)
+         if self.owner is not None:
+             self.observe("main", "owner", "main", self.owner, status)
+             self.owner = None
+--- a/src/harness/edge_lattice.py
++++ b/src/harness/edge_lattice.py
+@@ -45,9 +45,7 @@
+             # or stall. Compare evidence value and byte cost independently.
+             prior = (0.25 if contrast else 0.10) if choice & 1 else 0.0
+             if choice & 2:
+-                prior += (
+-                    0.12 if gain or hints["parent_evidence"].get("remaining") else 0.04
+-                )
++                prior += 0.12 if gain else 0.04
+             key = offered, choice
+             support = self.counts[key]
+             value = (prior + self.rewards[key]) / (1 + support)
+--- a/src/harness/hypothesis_game.py
++++ b/src/harness/hypothesis_game.py
+@@ -90,7 +90,7 @@
+         self.pending = ()
+         self.feedback = Counter()
+ 
+-    def propose(self, search, anchor, batches, *, bid=None):
++    def propose(self, search, anchor, batches):
+         feedback = search.evidence
+         if (
+             not feedback
+@@ -131,15 +131,7 @@
+                     Plan(
+                         p,
+                         potential(jobs, p, residual)
+-                        + sum(self.feedback[x.kind] for x in p)
+-                        + (
+-                            sum(
+-                                round(3 * (bid(job.role, x.kind) - 0.4))
+-                                for job, x in zip(jobs, p, strict=True)
+-                            )
+-                            if bid
+-                            else 0
+-                        ),
++                        + sum(self.feedback[x.kind] for x in p),
+                     )
+                     for p in feasible
+                 ),
+@@ -238,8 +230,8 @@
+     return value
+ 
+ 
+-def allocate(game, search, anchor, batches, values, *, bid=None):
+-    plans = game.propose(search, anchor, batches, bid=bid)
++def allocate(game, search, anchor, batches, values):
++    plans = game.propose(search, anchor, batches)
+     if not plans or any(
+         len(j.instruction) > 2300 for batch in batches.values() for j in batch
+     ):
+--- a/src/harness/recovery_cost.py
++++ b/src/harness/recovery_cost.py
+@@ -388,8 +388,6 @@
+                     allocation = getattr(self.s.joint, "allocation", None)
+                     if allocation:
+                         allocation.settle(self.feedback, anchor, results, self.s.record)
+-                    if collective := getattr(self.s.joint, "collective", None):
+-                        collective.finish(results, self.feedback, tokens)
+                     self.s.joint.outcome(results, self.feedback)
+             if not progress:
+                 self.stalls += 1
+@@ -660,18 +658,10 @@
+             )
+         allocation = getattr(joint, "allocation", None)
+         plans = {}
+-        collective = getattr(joint, "collective", None)
+         if allocation:
+-            from functools import partial
+-
+             from .hypothesis_game import allocate
+ 
+-            bid = partial(collective.bid, category) if collective else None
+-            plans = allocate(allocation, s, anchor, plausible, values, bid=bid)
+-        if collective:
+-            candidates = collective.plan(
+-                self.router, category, parent, anchor, plausible, values, plans
+-            )
++            plans = allocate(allocation, s, anchor, plausible, values)
+         costs = {k: self.price(category, k, v) for k, v in plausible.items()}
+         selected = self.select("wave", values, costs)
+         if selected == "return":
+@@ -699,9 +689,8 @@
+         if handoff:
+             self.used_handoff = True
+         self.start(selected, category, anchor)
+-        jobs = (
++        return (
+             joint.prepare(parent, anchor, plausible[selected])
+             if joint
+             else plausible[selected]
+         )
+-        return collective.dispatch(candidates[selected], jobs) if collective else jobs
+--- a/src/harness/recursive.py
++++ b/src/harness/recursive.py
+@@ -305,24 +305,6 @@
+                 "checks_passed": anchor.checks,
+             }
+         if self.exchange == "auto":
+-            joint = getattr(getattr(self.feedback, "search", None), "joint", None)
+-            if (
+-                getattr(joint, "collective", None)
+-                and self.lattice
+-                and self.feedback.allowed(anchor.actor)
+-            ):
+-                from .collective_policy import residual
+-
+-                if failed := residual(self.feedback, anchor):
+-                    # The root can transmit an aggregate even before any peer
+-                    # has succeeded. No test names, outputs or private history.
+-                    base = self.feedback.ledger.baseline[self.feedback.search.checks[0]]
+-                    hints["parent_evidence"] = {
+-                        "actor": anchor.actor,
+-                        "remaining": len(failed),
+-                        "fixed": len(base.failed - failed),
+-                        "regressions": len(failed - base.failed),
+-                    }
+             if self.lattice is not None:
+                 self.decision = self.lattice.select(
+                     hints, gain=self._gain(anchor), scarce=self.left == 1
+@@ -506,15 +488,6 @@
+                 jobs = choose(parent, anchor, jobs)
+             if not jobs:
+                 break
+-            if self.decision is not None:
+-                actual = {mask(j.context.get("possible_issues", {})) for j in jobs}
+-                if actual != {self.decision["selected"]}:
+-                    # Post-pricing mutation or randomized withholding changes
+-                    # the intervention. Do not credit the original mask.
+-                    self.events.append(
+-                        {"kind": "lattice-override", "assigned": sorted(actual)}
+-                    )
+-                    self.decision = None
+             self.left -= len(jobs)
+             self.tried[parent] += 1
+             for job in jobs:

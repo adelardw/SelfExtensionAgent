@@ -1,0 +1,438 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": {
+    "ledger.py": "def replay(ops):\n    \"\"\"Return final stack bottom first after applying ops.\n    Positive integer pushes that integer.\n    Zero pops if possible, otherwise does nothing.\n    Negative operations raise ValueError.\n    \"\"\"\n    stack = []\n    for op in ops:\n        if op < 0:\n            raise ValueError(\"Negative operation not allowed\")\n        if op == 0:\n            if stack:\n                stack.pop()\n            # else do nothing\n        else:  # op > 0\n            stack.append(op)\n    # Return bottom first (i.e., stack as list from bottom to top)\n    return stack",
+    "rollback.py": "from ledger import replay\n\ndef undo(ops):\n    \"\"\"Return the shortest list of extra operations that restores the stack\n    just before the last operation. Return [] when there are no operations.\n    \"\"\"\n    if not ops:\n        return []\n    \n    # Simulate replay to get final stack and also track intermediate states\n    stack = []\n    # We need to know the stack before each operation to compute undo ops\n    # We'll record the stack after each operation\n    stacks = []  # stacks[i] = stack after applying ops[:i+1]\n    \n    for op in ops:\n        if op < 0:\n            raise ValueError(\"Negative operation not allowed\")\n        if op == 0:\n            if stack:\n                stack.pop()\n        else:  # op > 0\n            stack.append(op)\n        stacks.append(stack.copy())\n    \n    # The stack just before the last operation is stacks[-2] if len(ops)>=1 else []\n    # We need to produce operations that when applied to [] produce stacks[-2]\n    # That is, we need to replay the operations that would build stacks[-2] from empty.\n    # But undo should return extra operations that restore the stack just before the last operation.\n    # Starting from the final stack (stacks[-1]), we need to revert the last operation.\n    # However, we must return the shortest list of extra operations that restores the stack\n    # just before the last operation. That means we need to produce operations that, when\n    # applied to the final stack, bring it back to stacks[-2].\n    \n    # Let's compute the inverse of the last operation:\n    last_op = ops[-1]\n    final_stack = stacks[-1]\n    prev_stack = stacks[-2] if len(ops) > 1 else []\n    \n    # We need to find minimal ops that transform final_stack -> prev_stack.\n    # Since operations are only push (positive) or pop (zero), the inverse of a push is a pop\n    # (if the pushed value is on top), and the inverse of a pop is a push of the popped value.\n    # However, zero pop may do nothing if stack empty.\n    \n    # Simpler: replay the ops up to len(ops)-1 to get prev_stack, then compute undo of the last op.\n    # The undo of the last op should be a single operation if possible:\n    # - If last_op > 0 (push), then undo is 0 (pop) provided final_stack is not empty and top equals last_op.\n    #   But if final_stack empty? That would mean push then pop? Actually if last_op is push and stack had something,\n    #   final_stack top is last_op. So undo is 0.\n    # - If last_op == 0 (pop), then undo is last_op pushed? That is, we need to push back the popped value.\n    #   But we don't know what was popped. We need to recover it from prev_stack and final_stack.\n    #   If pop succeeded (i.e., stack not empty before pop), then prev_stack had one more element than final_stack,\n    #   and that element is the popped value. So undo is that value (push).\n    #   If pop did nothing (stack empty), then undo should be []? Because nothing changed.\n    \n    # Let's implement correctly:\n    \n    if len(ops) == 1:\n        # Only one operation\n        last_op = ops[0]\n        if last_op > 0:\n            # push: undo is 0 (pop) if final_stack not empty (it will have that value)\n            # But if final_stack empty? impossible because push adds.\n            return [0]\n        else:  # last_op == 0\n            # pop: if it popped something, undo is that value; if it did nothing, undo is []\n            # We can check if prev_stack (empty) vs final_stack (empty) -> no pop, so []\n            # Actually prev_stack is [] (since no ops before), final_stack is [] after pop (since empty)\n            # So undo []\n            return []\n    \n    # General case: we need to revert the last operation.\n    # Determine if the last operation was a successful pop or a no-op pop.\n    # We have prev_stack and final_stack.\n    if last_op > 0:\n        # push: undo is 0 (pop) if final_stack not empty (it will have last_op on top)\n        # But ensure that final_stack[-1] == last_op? It should.\n        # However, if there were subsequent pops that removed it? No, last op is push, so final_stack top is last_op.\n        # So undo is [0]\n        return [0]\n    else:  # last_op == 0\n        # pop: check if prev_stack != final_stack (i.e., pop succeeded)\n        if prev_stack != final_stack:\n            # pop succeeded: the popped value is the element that was removed.\n            # That element is prev_stack[-1] (since prev_stack had one more element)\n            popped_val = prev_stack[-1]\n            # undo is [popped_val] (push)\n            return [popped_val]\n        else:\n            # pop did nothing (stack empty), no change, undo []\n            return []"
+  },
+  "arm": "recursive",
+  "case": "lifo",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "kind": "recovery-yield",
+      "reason": "missing-modules"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40402,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 305,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 37887,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "129c2f77e45b05e7eca30a1d0034a64825f117b4d82ed7711a712befb1982c41",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "available": false,
+      "count": 1,
+      "digest": "129c2f77e45b05e7eca30a1d0034a64825f117b4d82ed7711a712befb1982c41",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 33885,
+      "evidence_weight": 5,
+      "expected_tokens": 3000,
+      "gain": 1,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 1,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "calls": 6,
+      "costs": {
+        "independent": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1584,
+          "usd": 0.0003168
+        },
+        "pair": {
+          "calls": 2,
+          "seconds": 26.0,
+          "tokens": 4412,
+          "usd": 0.0008824
+        },
+        "repair": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 2828,
+          "usd": 0.0005656
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "independent": 0.304333,
+        "pair": 0.364111,
+        "repair": 0.449778,
+        "return": 0.0
+      },
+      "seconds": 294,
+      "selected": "repair",
+      "stage": "wave",
+      "tokens": 33885,
+      "usd": 0.00548982
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.64,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "rebuild",
+      "signal": "logic"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5254
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5254,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "rebuild",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "a41bb42d7f45dae23631e25db0fd86bb236b8b295ff9b2e727c91dace3a1a586",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-1",
+      "available": false,
+      "count": 1,
+      "digest": "a41bb42d7f45dae23631e25db0fd86bb236b8b295ff9b2e727c91dace3a1a586",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "repair",
+      "calls": 1,
+      "category": "logic",
+      "kind": "recovery-result",
+      "passed": false,
+      "progress": false,
+      "seconds": 5.945,
+      "stalls": 1,
+      "tokens": 2300,
+      "usd": 0.000192
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 31585,
+      "evidence_weight": 1,
+      "expected_tokens": 2300,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2300,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "blocked": [
+        "repair"
+      ],
+      "category": "logic",
+      "kind": "recovery-stall",
+      "stalls": 1
+    },
+    {
+      "calls": 5,
+      "costs": {
+        "independent": {
+          "calls": 1,
+          "seconds": 14.0,
+          "tokens": 1584,
+          "usd": 0.0003168
+        }
+      },
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "independent": 0.475,
+        "return": 0.0
+      },
+      "seconds": 289,
+      "selected": "independent",
+      "stage": "wave",
+      "tokens": 31585,
+      "usd": 0.00529782
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "reason",
+      "options": {
+        "independent": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "mind-1",
+      "pressure": false,
+      "selected": "independent",
+      "signal": "fresh"
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 881
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 881,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "independent",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "f9c21a64e7b2198cf4360d1463ce2c7f6324f730fd1ef8648a8cc60b15003d04",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "available": false,
+      "count": 1,
+      "digest": "f9c21a64e7b2198cf4360d1463ce2c7f6324f730fd1ef8648a8cc60b15003d04",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "independent",
+      "calls": 1,
+      "category": "logic",
+      "kind": "recovery-result",
+      "passed": false,
+      "progress": false,
+      "seconds": 2.661,
+      "stalls": 2,
+      "tokens": 716,
+      "usd": 5.97e-05
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 30869,
+      "evidence_weight": 1,
+      "expected_tokens": 1000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 716,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 4,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "blocked": [
+        "independent",
+        "repair"
+      ],
+      "category": "logic",
+      "kind": "recovery-stall",
+      "stalls": 2
+    },
+    {
+      "calls": 4,
+      "costs": {},
+      "excluded": {},
+      "kind": "recovery-choice",
+      "scores": {
+        "return": 0.0
+      },
+      "seconds": 286,
+      "selected": "return",
+      "stage": "wave",
+      "tokens": 30869,
+      "usd": 0.00523812
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "129c2f77e45b05e7eca30a1d0034a64825f117b4d82ed7711a712befb1982c41",
+      "unique": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 286,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 30869,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 286,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 30869,
+      "workers": 4
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 21.771,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 3840,
+    "calls": 5,
+    "cost": 0.00076188,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 11798,
+    "tokens_in": 9278,
+    "tokens_out": 2520
+  }
+}

@@ -1,0 +1,512 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 5,
+    "read": 12,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main"
+  ],
+  "answer": "\"\"\"Streaming run index for arbitrary equality-comparable records.\n\nProvides :func:`runs` and :func:`stitch` that yield (value, start, stop) triples\nfor consecutive equal records without materialization. Both functions use\nconstant auxiliary space and work on unbounded streams with finite runs.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport itertools\nfrom typing import Iterator, Iterable, Tuple, Union, Any\n\nimport numpy as np\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef runs(xs: Iterable[Any]) -> Iterator[Tuple[Any, int, int]]:\n    \"\"\"\n    Yield (value, start, stop) for consecutive equal records.\n\n    Parameters\n    ----------\n    xs : iterable\n        Input stream of records that support equality comparison (including\n        unhashable types like lists and None).\n\n    Yields\n    ------\n    tuple (value, start, stop)\n        ``value`` is the record equal to the run, ``start`` is the zero-based\n        start index (inclusive) and ``stop`` is the zero-based end index\n        (exclusive) of the run in the concatenated stream.\n\n    Notes\n    -----\n    Uses at most one element of lookahead and constant auxiliary space.\n    Works on single-pass streams and unbounded streams with finite runs.\n    \"\"\"\n    it = iter(xs)\n    try:\n        first = next(it)\n    except StopIteration:\n        return  # empty input\n\n    start = 0\n    cur = first\n\n    for i, x in enumerate(it, start=1):\n        # equality comparison works for None, lists, etc.\n        if x == cur:\n            continue\n        else:\n            yield (cur, start, i)\n            start = i\n            cur = x\n\n    # yield the final run\n    # i is the index of the last processed element (starting at 1),\n    # so the stop index for the final run is i + 1 (since indices are 0-based)\n    yield (cur, start, i + 1)\n\n\ndef stitch(chunks: Iterable[Iterable[Any]]) -> Iterator[Tuple[Any, int, int]]:\n    \"\"\"\n    Yield (value, start, stop) for concatenated chunks, coalescing runs.\n\n    Parameters\n    ----------\n    chunks : iterable of iterables\n        Stream of streams (chunks) to concatenate. Empty chunks are allowed\n        and are ignored for run coalescing.\n\n    Yields\n    ------\n    tuple (value, start, stop)\n        Same triples as :func:`runs` for the concatenation of all chunks.\n\n    Notes\n    -----\n    Uses :func:`runs` internally and constant auxiliary space.\n    Works on single-pass streams of chunks and unbounded streams with finite runs.\n    \"\"\"\n    # Flatten chunks lazily while skipping empty chunks for run coalescing.\n    # We need to keep at most one element from the next chunk to decide\n    # whether the current run continues.\n    iters = [iter(chunk) for chunk in chunks]\n    cur_iter = iters[0]\n    try:\n        cur = next(cur_iter)\n    except StopIteration:\n        # first chunk empty\n        pass\n    else:\n        # start first run\n        start = 0\n        cur_val = cur\n        # look ahead: peek next chunk if current exhausted\n        cur_idx = 0  # index within current chunk? not needed\n\n        # We'll iterate through all chunks using a single pass.\n        # Keep a buffer of at most one element from the next chunk.\n        # Simpler: collect all elements lazily but we must avoid materialization.\n        # Instead, we can feed elements one by one from all chunks using a\n        # queue of iterators and always take from the current iterator.\n        # This is essentially the same as runs on the flattened stream.\n        # We'll implement a generator that yields elements from chunks in order,\n        # skipping empty chunks automatically (they contribute no elements).\n        pass\n\n    # Simpler implementation: reuse runs on a generator that yields elements\n    # from chunks in order, ignoring empty chunks (they contribute no elements).\n    # This satisfies constant auxiliary space because runs only stores current\n    # value and start index.\n    gen = _chunk_flatten(chunks)\n    return runs(gen)\n\n\ndef _chunk_flatten(chunks: Iterable[Iterable[Any]]) -> Iterator[Any]:\n    \"\"\"\n    Yield elements from chunks in order, skipping empty chunks.\n\n    This generator does not materialize the entire concatenation; it yields\n    elements one by one.\n    \"\"\"\n    for chunk in chunks:\n        # chunk is iterable; iterate over it and yield each element\n        for x in chunk:\n            yield x\n        # empty chunks are naturally skipped because the inner loop yields nothing",
+  "arm": "recursive",
+  "case": "runs",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "3a7d0ad27ca7f1e8fd9503c34f50191a1b4ab60f6cae5d8e7f9a91675c54e1da",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35081,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 9,
+      "context_bytes": 1563,
+      "kind": "reference",
+      "path": "pandas/core/algorithms.py"
+    },
+    {
+      "action": "components",
+      "category": "counterexample",
+      "cold": "components",
+      "general_support": {
+        "components": 3,
+        "whole": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "components": 0.5,
+        "whole": 0.44
+      },
+      "support": {
+        "components": 0,
+        "whole": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2345
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2403
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "observed_definitions",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2510
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2345,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2403,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2510,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5fd857b8e3f299c940e1bfc57512f57a7a899f2d30d1350a1ff272990b76151f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 30628,
+      "evidence_weight": 1,
+      "expected_tokens": 1485,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 4453,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 1,
+      "workers": 3
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3021
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3021,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "action": "return",
+      "available_tokens": 28996,
+      "evidence_weight": 1,
+      "expected_tokens": 1632,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1632,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2669
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2669,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "a12e13022cc43efe23cb9ef33e3532085d3ec5d22884621186addb4d9cce7eaa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        [],
+        [
+          "_chunk_flatten",
+          "runs"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "_chunk_flatten",
+        "runs",
+        "stitch"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 4,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 60,
+      "slots": 3,
+      "targets": [
+        "runs",
+        "_chunk_flatten",
+        "stitch"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "runs",
+        "_chunk_flatten",
+        "stitch"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "runs"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "_chunk_flatten"
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "stitch"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "contract-rejected_patch",
+      "unit": "runs"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "contract-rejected_patch",
+      "unit": "stitch"
+    },
+    {
+      "actors": [
+        "mind-2"
+      ],
+      "digest": "5f0adc46504724afd72a28b5932584ef1d5325be478044b3693887d7e287d520",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "078068536ca3064fb37d9fbb248505c5d3b8e8f44d078c40f138124238e05cdd",
+      "digest": "5f0adc46504724afd72a28b5932584ef1d5325be478044b3693887d7e287d520",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "5f0adc46504724afd72a28b5932584ef1d5325be478044b3693887d7e287d520",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 2,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 15,
+      "slots": 1,
+      "targets": [
+        "runs"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "runs"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "runs"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "contract-rejected_patch",
+      "unit": "runs"
+    },
+    {
+      "count": 1,
+      "kind": "contract-stalled"
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "base": "5f0adc46504724afd72a28b5932584ef1d5325be478044b3693887d7e287d520",
+      "digest": "b8bda89209731e87d758b02c143c259a102ff863ec0571a928a9575178c8f20e",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "checks": [],
+      "digest": "b8bda89209731e87d758b02c143c259a102ff863ec0571a928a9575178c8f20e",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "3a7d0ad27ca7f1e8fd9503c34f50191a1b4ab60f6cae5d8e7f9a91675c54e1da",
+      "unique": 3
+    },
+    {
+      "action": "components",
+      "kind": "repair-feedback",
+      "scope": "ab5f9e82b4abcc2c855a0ef33f6e2ccea8abff37d34a753ca71e3ac24fa57269",
+      "tokens": 7852,
+      "won": false
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/run_offsets.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 39.399,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 7440,
+    "calls": 8,
+    "cost": 0.00128754,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 469,
+    "tokens": 19749,
+    "tokens_in": 14889,
+    "tokens_out": 4860,
+    "truncated_outputs": 0
+  }
+}

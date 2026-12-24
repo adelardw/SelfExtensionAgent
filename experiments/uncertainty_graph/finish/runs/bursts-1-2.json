@@ -1,0 +1,296 @@
+{
+  "job": [
+    "bursts",
+    1,
+    2
+  ],
+  "answer": {
+    "peaks": "def peak(xs):\n    \"\"\"Return the largest sum over a nonempty contiguous subarray of xs.\n    Zero for empty only.\"\"\"\n    if not xs:\n        return 0\n    max_ending_here = max_so_far = xs[0]\n    for x in xs[1:]:\n        max_ending_here = max(x, max_ending_here + x)\n        max_so_far = max(max_so_far, max_ending_here)\n    return max_so_far\n",
+    "ring": "from peaks import peak\n\ndef circular(xs):\n    \"\"\"Return the largest sum over a nonempty circular contiguous segment.\n    Visits each index at most once. Zero for empty only.\"\"\"\n    if not xs:\n        return 0\n    # Linear maximum subarray sum (peak already handles nonempty)\n    linear_max = peak(xs)\n    # Total sum of xs\n    total = sum(xs)\n    # Minimum subarray sum (most negative)\n    # We need min subarray sum to compute max circular as total - min_subarray\n    # But peak only returns max; we compute min subarray sum directly\n    # Kadane for minimum subarray sum\n    min_ending_here = xs[0]\n    min_so_far = xs[0]\n    for x in xs[1:]:\n        min_ending_here = min(x, min_ending_here + x)\n        min_so_far = min(min_so_far, min_ending_here)\n    # Max circular sum candidate: total - min_subarray (wrap around)\n    # But must ensure nonempty and not take whole array when min_subarray == total (i.e., all negative)\n    # Standard circular max subarray: max(linear_max, total - min_so_far) if min_so_far < total else linear_max\n    # However, if all numbers are negative, total - min_so_far would be 0 (since min_so_far = total),\n    # but we need nonempty, so linear_max (most negative) is correct.\n    # So use: max(linear_max, total - min_so_far) but only if total - min_so_far > 0 or if min_so_far < total\n    # Actually, standard formula: max(linear_max, total - min_so_far) works because:\n    # - If all negative, min_so_far = total, total - min_so_far = 0, but linear_max < 0, so max gives linear_max (correct)\n    # - Otherwise, total - min_so_far gives the best wrap-around sum\n    circular_candidate = total - min_so_far\n    # However, circular_candidate could be 0 if min_so_far == total (all negative), but linear_max is negative,\n    # so max(linear_max, 0) would be 0, which is wrong because empty is not allowed.\n    # Therefore, we must not allow 0 from wrap when all negative.\n    # Correct approach: if min_so_far == total (i.e., all elements <= 0), then circular wrap gives 0 (empty),\n    # so we should take linear_max.\n    # But peak already returns the largest nonempty sum, which for all negative is the least negative.\n    # So we can safely compute candidate = total - min_so_far, and then return max(linear_max, candidate) only if candidate > 0 or if not all negative?\n    # Better: use standard circular max subarray logic:\n    #   max_circular = max(linear_max, total - min_so_far)\n    #   but if max_circular == 0 and linear_max < 0, it would pick 0 (empty), which is invalid.\n    #   However, peak ensures nonempty, and for all negative, linear_max < 0, total - min_so_far = 0,\n    #   so max(linear_max, 0) = 0, which is wrong.\n    #   Thus we must ensure we don't pick 0 when all negative.\n    #   The fix: if min_so_far == total (i.e., no positive subarray), return linear_max.\n    #   Otherwise, return max(linear_max, total - min_so_far).\n    if min_so_far == total:\n        # All elements are non-positive (min_so_far = total), so wrap gives 0 (empty), invalid\n        return linear_max\n    else:\n        return max(linear_max, circular_candidate)\n"
+  },
+  "error": "",
+  "seconds": 12.644367750035599,
+  "status": "done",
+  "admitted": [
+    "main",
+    "mind-1",
+    "main",
+    "mind-2",
+    "main"
+  ],
+  "used": {
+    "calls": 5,
+    "tokens_in": 4392,
+    "tokens_out": 1221,
+    "tokens": 5613,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00031491,
+    "cost_estimated": false,
+    "cached_tokens": 2928,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 5,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 109,
+      "reasoning_tokens": 0,
+      "visible_chars": 467,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [],
+  "passed": [
+    "peaks",
+    "ring"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "peaks",
+        "owner": "main",
+        "outputs": [
+          "peaks.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "ring",
+        "owner": "main",
+        "outputs": [
+          "ring.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "peaks",
+          "ring"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "peaks"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "peaks",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "ring"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "peaks",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "ring",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "narrow",
+        "reason": "finish",
+        "revision": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "stop",
+        "revision": 2,
+        "step": 5
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 5,
+      "tokens_in": 4392,
+      "tokens_out": 1221,
+      "tokens": 5613,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00031491,
+      "cost_estimated": false,
+      "cached_tokens": 2928,
+      "endpoints_used": {
+        "CoreWeave": 5
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 5,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 109,
+        "reasoning_tokens": 0,
+        "visible_chars": 467,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 5613
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": true,
+      "swarm_panel_errors": 1
+    },
+    "edges": [],
+    "claims": [
+      {
+        "kind": "claim",
+        "claim": "1bbfcbb6599d545c75110a6e79550bec762df69162852844909fd05f4d2ca101",
+        "check": "peaks",
+        "state": "open",
+        "revision": 0,
+        "source": "eaeeaf9010bea31da6f7c243af755d141705b32de95055c0a49d759070a4228c",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [],
+        "input_versions": {
+          "test_peaks.py": "2f7f8806e63f7692e126644c6de27782c4172020838a20857de8b961671fea5b"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "1bbfcbb6599d545c75110a6e79550bec762df69162852844909fd05f4d2ca101",
+        "check": "peaks",
+        "state": "no-witness",
+        "revision": 0,
+        "actor": "mind-1"
+      },
+      {
+        "kind": "claim",
+        "claim": "40c165fc17001ab4e05da5a03cb00792467b49aa699fa77ffd4accbfaf6bcd98",
+        "check": "ring",
+        "state": "open",
+        "revision": 1,
+        "source": "75855e0a9c121b8f6cc0cdbe38729969fa4692f6cbd3267cf8e77572990c3a3f",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [
+          "peaks.py"
+        ],
+        "input_versions": {
+          "peaks.py": "eaeeaf9010bea31da6f7c243af755d141705b32de95055c0a49d759070a4228c",
+          "test_ring.py": "49b729206ff57d5966f3c44bf16bf426de35267c07df043c3487f78232735bb6"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "40c165fc17001ab4e05da5a03cb00792467b49aa699fa77ffd4accbfaf6bcd98",
+        "check": "ring",
+        "state": "no-witness",
+        "revision": 1,
+        "actor": "mind-2"
+      }
+    ],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "registered_only",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "recovery-choice",
+    "branch",
+    "claim",
+    "selection",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "recovery-choice",
+    "branch",
+    "claim",
+    "selection",
+    "swarm-choice"
+  ]
+}

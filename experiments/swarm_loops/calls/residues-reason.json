@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "24458b451d63370700adcef43b0ede586a917310412ae7543aff8679a02cd706",
+  "source": "def inverse(a,m):\n    if m <= 0:\n        raise ValueError(\"Modulus must be positive\")\n    if m == 1:\n        return 0\n    a = a % m\n    for x in range(1, m):\n        if (a * x) % m == 1:\n            return x\n    raise ValueError(\"Inverse does not exist\")\n\ndef merge(x,y):\n    r1, m1 = x\n    r2, m2 = y\n    # Normalize residues to be non-negative\n    r1 = r1 % m1\n    r2 = r2 % m2\n    \n    # Check consistency: r1 ≡ r2 (mod gcd(m1, m2))\n    from math import gcd\n    g = gcd(m1, m2)\n    if (r1 - r2) % g != 0:\n        return None\n    \n    # Extended Euclidean Algorithm to find s, t such that s*m1 + t*m2 = g\n    def extended_gcd(a, b):\n        if a == 0:\n            return b, 0, 1\n        d, x1, y1 = extended_gcd(b % a, a)\n        x = y1 - (b // a) * x1\n        y = x1\n        return d, x, y\n    \n    _, s, t = extended_gcd(m1, m2)\n    \n    # Solution is r1 + m1 * ((r2 - r1) / g * s)\n    # But we need to handle the division carefully with integers\n    diff = r2 - r1\n    # diff is divisible by g\n    factor = diff // g\n    # We want x such that x ≡ r1 (mod m1) and x ≡ r2 (mod m2)\n    # x = r1 + m1 * k\n    # r1 + m1 * k ≡ r2 (mod m2)\n    # m1 * k ≡ r2 - r1 (mod m2)\n    # (m1/g) * k ≡ (r2-r1)/g (mod m2/g)\n    # Let M1 = m1/g, M2 = m2/g, D = (r2-r1)/g\n    # M1 * k ≡ D (mod M2)\n    # Since gcd(M1, M2) = 1, inverse of M1 mod M2 exists\n    \n    M1 = m1 // g\n    M2 = m2 // g\n    D = diff // g\n    \n    inv_M1 = inverse(M1, M2)\n    k = (D * inv_M1) % M2\n    \n    result = r1 + m1 * k\n    lcm_val = m1 * m2 // g\n    \n    # Normalize result to be least nonnegative\n    result = result % lcm_val\n    \n    return (result, lcm_val)\n\ndef system(rows):\n    if not rows:\n        return (0, 1)\n    \n    try:\n        result = None\n        for row in rows:\n            r, m = row\n            if result is None:\n                result = (r, m)\n            else:\n                merged = merge(result, (r, m))\n                if merged is None:\n                    return None\n                result = merged\n        return result\n    except Exception:\n        return None",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00013361,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1202
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "admitted": 9,
+  "arm": "solo",
+  "case": "coast",
+  "domain": "ml",
+  "problems": [],
+  "public": false,
+  "rep": 0,
+  "seconds": 29.927,
+  "sha": "db27ca1dc425b8a6ccdaaee2c8e54ae77df973e6b7e4c667d90c9e0a45f90b00",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Classify land vs water using local spatial information.\n    \n    Args:\n        X: float array of shape (n_train, 2) - training (row, column) coordinates\n        y: 1D array of shape (n_train,) - training labels (integer codes)\n        X_test: float array of shape (n_test, 2) - test coordinates\n    \n    Returns:\n        pred: 1D NumPy array of shape (n_test,) - predicted labels in test row order\n    \"\"\"\n    n_test = len(X_test)\n    n_train = len(X)\n    k = min(50, n_train // 2)  # adaptive k based on training size\n    \n    # Compute squared Euclidean distances from each test point to all training points\n    # Using broadcasting: X[:, None, :] has shape (n_train, 1, 2), X_test[None, :, :] has shape (1, n_test, 2)\n    diff = X[:, None, :] - X_test[None, :, :]\n    dist_sq = np.sum(diff ** 2, axis=2)  # shape (n_train, n_test)\n    \n    # For each test point, find k nearest training points\n    # Get indices of k smallest distances for each test point\n    k_nearest_indices = np.argpartition(dist_sq, k, axis=0)[:k]  # shape (k, n_test)\n    \n    # Get actual distances for these k nearest neighbors\n    k_distances = dist_sq[k_nearest_indices, np.arange(n_test)]  # shape (k, n_test)\n    \n    # Sort by distance and take the k-th distance threshold\n    k_distances_sorted = np.sort(k_distances, axis=0)  # shape (k, n_test)\n    k_threshold = k_distances_sorted[-1, :]  # shape (n_test,)\n    \n    # Find all training points within k-th nearest neighbor distance\n    within_k = dist_sq <= k_threshold[None, :]  # shape (n_train, n_test)\n    n_within = np.sum(within_k, axis=0)  # shape (n_test,)\n    \n    # If fewer than k neighbors within threshold, fall back to exact k nearest\n    if np.any(n_within < k):\n        within_k = np.zeros_like(within_k, dtype=bool)\n        within_k[np.arange(n_train), np.argsort(dist_sq, axis=0)[np.arange(n_test), :k]] = True\n    \n    # Count votes for each label among neighbors\n    neighbor_labels = y[:, None][within_k]  # shape (n_neighbors_total, n_test)\n    unique_labels = np.unique(y)\n    \n    # For each test point, count occurrences of each label\n    counts = np.zeros((len(unique_labels), n_test), dtype=np.int32)\n    for i, label in enumerate(unique_labels):\n        mask = neighbor_labels == label\n        counts[i, :] = np.sum(mask, axis=0)\n    \n    # Predict the most common label for each test point\n    pred = np.argmax(counts, axis=0)\n    \n    return pred.astype(np.int64)\n\nif __name__ == \"__main__\":\n    # Quick sanity check\n    np.random.seed(42)\n    X = np.random.rand(100, 2) * 100\n    y = np.array([0 if x[0] + x[1] < 50 else 1 for x in X])\n    X_test = np.random.rand(20, 2) * 100\n    pred = predict(X, y, X_test)\n    print(f\"Predictions shape: {pred.shape}\")\n    print(f\"Sample predictions: {pred[:5]}\")\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00265978,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29612,
+    "tokens_in": 26043,
+    "tokens_out": 3569,
+    "truncated_outputs": 0
+  }
+}

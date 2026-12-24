@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    train = np.vstack([X, Z])\n    mask = ~np.isnan(train)\n    col_medians = np.nanmedian(train, axis=0)\n    imputed = np.where(~mask, col_medians, train)\n    col_means = np.mean(imputed, axis=0)\n    col_stds = np.std(imputed, ddof=0, axis=0)\n    col_stds[col_stds == 0] = 1\n    centered = imputed - col_means\n    scaled = centered / col_stds\n    return scaled[:len(X)], scaled[len(X):]\n\ndef predict(X, y, X_test):\n    X_train, _ = transform(X, y.reshape(-1, 1))\n    X_test_scaled, _ = transform(X_test, np.zeros(len(X_test)).reshape(-1, 1))\n    n_classes = len(np.unique(y))\n    centroids = []\n    for c in range(n_classes):\n        mask = y == c\n        if np.any(mask):\n            centroids.append(np.mean(X_train[mask], axis=0))\n        else:\n            centroids.append(np.zeros(len(X_train[0])))\n    centroids = np.array(centroids)\n    predictions = []\n    for x in X_test_scaled:\n        dists = np.sum((centroids - x)**2, axis=1)\n        pred_idx = np.argmin(dists)\n        predictions.append(int(y[pred_idx]))\n    return np.array(predictions)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00019059,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1653
+  }
+}

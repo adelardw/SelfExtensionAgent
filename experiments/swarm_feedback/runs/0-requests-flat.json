@@ -1,0 +1,102 @@
+{
+  "admitted": 8,
+  "arm": "flat",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 25.7,
+  "sha": "c19df8e152f54e8ff49381cdbe229992488e0334eebe765fa65b726d515db183",
+  "source": "\"\"\"Field diff utilities for CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterable, Iterator, Tuple\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef diff(before: CaseInsensitiveDict[str], after: CaseInsensitiveDict[str]) -> list[Tuple[str, Any]]:\n    \"\"\"Compute the difference between two CaseInsensitiveDicts.\n    \n    Returns a list of (name, value) edits:\n    - First, removed fields in before order with their old spelling and None\n    - Then, new fields or fields whose value or exact key spelling changed\n    \n    Field identity is compared case-insensitively. Reordering alone is not a change.\n    \"\"\"\n    edits: list[Tuple[str, Any]] = []\n    \n    # Build a case-insensitive lookup for 'after'\n    after_lower_to_cased: dict[str, str] = {}\n    for key in after:\n        after_lower_to_cased[key.lower()] = key\n    \n    # Track which keys have been processed\n    processed_after_keys: set[str] = set()\n    \n    # First pass: find removed fields in before order\n    for key in before:\n        lower_key = key.lower()\n        if lower_key not in after_lower_to_cased:\n            edits.append((key, None))\n    \n    # Second pass: find new/changed fields in after order\n    for key in after:\n        lower_key = key.lower()\n        if lower_key not in processed_after_keys:\n            # Check if this key existed in before (case-insensitively)\n            if lower_key in before:\n                # Key existed in before - check if spelling or value changed\n                before_val = before[lower_key]\n                after_val = after[key]\n                \n                # Check if exact key spelling changed\n                before_spelling = [k for k in before if k.lower() == lower_key][0]\n                \n                if before_spelling != key or before_val != after_val:\n                    edits.append((key, after_val))\n            else:\n                # New field\n                edits.append((key, after[key]))\n        \n        processed_after_keys.add(lower_key)\n    \n    return edits\n\n\ndef apply(before: CaseInsensitiveDict[str], edits: Iterable[Tuple[str, Any]]) -> CaseInsensitiveDict[str]:\n    \"\"\"Apply edits to a copy of the dict.\n    \n    Consumes a one-shot iterable of edits once and returns a fresh CaseInsensitiveDict.\n    - Set values including empty strings\n    - Delete with None\n    - Ignore deletion of absent names\n    - An update keeps its old position with the latest spelling\n    - A removal then addition moves the field to the end\n    \n    Neither function mutates its inputs.\n    \"\"\"\n    result = CaseInsensitiveDict(before)\n    \n    # Convert to list to consume the iterator once\n    edit_list = list(edits)\n    \n    # Track positions for reordering logic\n    # We need to process deletions first to determine final positions\n    # But we also need to maintain order: updates keep position, removals+additions move to end\n    \n    # Strategy: \n    # 1. First pass: identify which keys will be deleted\n    # 2. Second pass: apply non-deletion edits in order, skipping already-deleted keys\n    # 3. Third pass: apply deletions (which move remaining items to end)\n    \n    # Actually, let's think about this more carefully:\n    # - Updates keep their old position\n    # - Removals then additions move the field to the end\n    # This means deletions should happen last, pushing everything after them to the end\n    \n    # Simpler approach:\n    # 1. Apply all non-None edits in order (updates overwrite, new keys added)\n    # 2. Apply deletions (None values) - this removes keys\n    # The issue is that \"removal then addition moves to end\" suggests we need to track\n    # whether a key was removed and then added back\n    \n    # Let's track which keys were removed\n    removed_keys: set[str] = set()\n    applied_edits: list[Tuple[str, Any]] = []\n    \n    for name, value in edit_list:\n        if value is None:\n            # Deletion - mark as removed\n            removed_keys.add(name.lower())\n        else:\n            applied_edits.append((name, value))\n    \n    # Now apply edits in order, but handle the reordering\n    # We need to build the result dict carefully\n    \n    # Start with a fresh dict\n    result = CaseInsensitiveDict()\n    \n    # First, collect all edits that will be applied\n    # We need to know the final order\n    \n    # Strategy: \n    # 1. Identify which keys are being updated/added (not deleted)\n    # 2. For each such key, determine if it was previously in 'before'\n    # 3. Build the result maintaining order\n    \n    # Actually, let's use a different approach:\n    # - Copy before into result\n    # - Apply non-deletion edits in order\n    # - Apply deletions at the end\n    \n    # But wait, the requirement says \"A removal then addition moves the field to the end\"\n    # This means if we delete a key and then add it back, it should be at the end\n    \n    # Let's track the state more carefully:\n    # - Keep track of which keys have been \"removed\" (deleted)\n    # - When we encounter an edit for a key that was removed, it moves to the end\n    \n    # Implementation:\n    # 1. Start with a copy of before\n    # 2. Process edits in order\n    # 3. For each edit:\n    #    - If value is None: remove the key (if present)\n    #    - If value is not None: \n    #      - If the key was previously removed, append to end\n    #      - Otherwise, update in place (keeping position)\n    \n    # To track \"previously removed\", we need to know the history\n    # Let's do this in two passes:\n    \n    # Pass 1: Identify all deletions\n    deletions: set[str] = set()\n    for name, value in edit_list:\n        if value is None:\n            deletions.add(name.lower())\n    \n    # Pass 2: Apply edits\n    # We need to maintain order, so let's build a list of (position, name, value)\n    # Position indicates insertion order\n    \n    # Actually, simpler: just apply edits sequentially and handle the reordering\n    # by tracking which keys were deleted\n    \n    # Final implementation:\n    # 1. Create result from before\n    # 2. Track which keys are deleted\n    # 3. Apply non-deletion edits in order\n    # 4. Apply deletions\n    \n    # Wait, I need to reconsider. The requirement says:\n    # \"An update keeps its old position with the latest spelling\"\n    # \"A removal then addition moves the field to the end\"\n    \n    # So if we have:\n    # before = {A: 1, B: 2}\n    # edits = [(B, None), (B, 3)]\n    # Result should be {A: 1, B: 3} but B should be at the end? Or just updated?\n    \n    # Actually, \"removal then addition\" suggests:\n    # - First delete B\n    # - Then add B back\n    # - The net effect is B is at the end\n    \n    # Let me implement this properly:\n    \n    # Step 1: Mark all deletions\n    deleted_keys: set[str] = set()\n    for name, value in edit_list:\n        if value is None:\n            deleted_keys.add(name.lower())\n    \n    # Step 2: Apply non-deletion edits in order\n    # We'll build a new dict, but need to handle the \"moved to end\" case\n    \n    # Actually, let's think about it differently:\n    # - Process edits in order\n    # - Track which keys have been \"touched\" (updated or added)\n    # - At the end, any key that was deleted and then re-added should be moved to end\n    \n    # Even simpler: \n    # 1. Apply all non-deletion edits to a temp dict\n    # 2. Apply deletions\n    # 3. Move any keys that were deleted and re-added to the end\n    \n    # But tracking \"deleted and re-added\" requires knowing the history...\n    \n    # Let me try a different approach:\n    # - Process edits sequentially\n    # - Use OrderedDict-like behavior for ordering\n    # - Track which keys were deleted\n    \n    # Final plan:\n    # 1. Create result from before\n    # 2. Track deleted keys\n    # 3. Apply non-deletion edits in order (updating existing keys keeps position)\n    # 4. Apply deletions (removing keys)\n    # 5. For keys that were deleted and then re-added, they should be at the end\n    \n    # To handle step 5, we need to track which keys were deleted\n    # Then when we re-add them, we append instead of updating\n    \n    # Implementation:\n    result = CaseInsensitiveDict(before)\n    deleted_keys: set[str] = set()\n    \n    for name, value in edit_list:\n        lower_name = name.lower()\n        \n        if value is None:\n            # Deletion\n            if lower_name in result._store:\n                del result._store[lower_name]\n            deleted_keys.add(lower_name)\n        else:\n            # Addition/update\n            if lower_name in deleted_keys:\n                # This key was deleted and now being re-added\n                # Append to end (remove from current position if exists, then add)\n                if lower_name in result._store:\n                    del result._store[lower_name]\n                result._store[lower_name] = (name, value)\n            else:\n                # Normal update/addition\n                result._store[lower_name] = (name, value)\n    \n    return result\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "c19df8e152f54e8ff49381cdbe229992488e0334eebe765fa65b726d515db183",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "a87158e83feafb91097fdcc80e55e09b149d920a39dbdb9e4e1a7eba5b658430",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b2ee2bb0645a9d706368d3d27bf2e4b82466d6b98d171d896ff540b8ce1f180b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "e8b216b7622871f9d98ad869e6d8a20b3fa59afaf502db7b0f4c12fb2174502c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "c19df8e152f54e8ff49381cdbe229992488e0334eebe765fa65b726d515db183",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1792,
+    "calls": 8,
+    "cost": 0.00218555,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 24725,
+    "tokens_in": 18728,
+    "tokens_out": 5997,
+    "truncated_outputs": 0
+  }
+}

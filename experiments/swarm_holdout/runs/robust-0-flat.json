@@ -1,0 +1,121 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "failed_edit": 1,
+    "preview": 8,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Robust projection module for leakage-free scaling.\"\"\"\n\nimport numpy as np\nfrom sklearn.base import BaseEstimator\n\n\ndef fit(X):\n    \"\"\"Fit the robust projection on X.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        The data to fit.\n\n    Returns\n    -------\n    tuple of ndarrays\n        (median, scale) where:\n        - median: 1D array of shape (n_features,) containing the median of each feature\n        - scale: 1D array of shape (n_features,) containing the IQR-based scale\n    \"\"\"\n    X = np.asarray(X, dtype=np.float64)\n    \n    n_samples, n_features = X.shape\n    \n    # Compute median per column, ignoring NaNs\n    median = np.nanmedian(X, axis=0)\n    \n    # Compute 25th and 75th percentiles per column, ignoring NaNs\n    q25 = np.nanpercentile(X, 25, axis=0)\n    q75 = np.nanpercentile(X, 75, axis=0)\n    \n    # Scale = linearly interpolated 75th minus 25th percentile (IQR)\n    scale = q75 - q25\n    \n    # Handle columns where all values are NaN\n    # These should have center 0 and scale 1\n    nan_mask = np.isnan(median)\n    if np.any(nan_mask):\n        median[nan_mask] = 0.0\n        scale[nan_mask] = 1.0\n    \n    # Replace zero or near-zero scale by 1\n    scale[scale <= 0] = 1.0\n    \n    return median, scale\n\n\ndef transform(X, Z):\n    \"\"\"Transform X using fitted parameters from Z.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_query_samples, n_features)\n        The query data to transform.\n    Z : array-like of shape (n_train_samples, n_features)\n        Training data used to compute fit parameters.\n\n    Returns\n    -------\n    ndarray of shape (n_query_samples, n_features)\n        Transformed data clipped to [-3, 3].\n    \"\"\"\n    # Fit on Z to get parameters\n    median, scale = fit(Z)\n    \n    X = np.asarray(X, dtype=np.float64)\n    \n    # Center and scale\n    X = X - median\n    X = X / scale\n    \n    # Clip to [-3, 3]\n    X = np.clip(X, -3.0, 3.0)\n    \n    return X\n\n\nclass RobustProjection(BaseEstimator):\n    \"\"\"Robust projection transformer for leakage-free scaling.\n\n    This transformer performs robust scaling using median and IQR-based scaling,\n    designed to be applied only to training data to prevent data leakage.\n\n    Attributes\n    ----------\n    median_ : ndarray of shape (n_features,)\n        The median of each feature computed during fit.\n    scale_ : ndarray of shape (n_features,)\n        The scale computed during fit.\n    \"\"\"\n\n    @validate_params(\n        {\n            \"X\": [\"array-like\"],\n            \"Z\": [\"array-like\"],\n        },\n        prefer_skip_nested_validation=True,\n    )\n    def transform(self, X, Z=None):\n        \"\"\"Transform X using the fitted parameters.\n\n        Parameters\n        ----------\n        X : array-like of shape (n_samples, n_features)\n            The data to transform.\n        Z : array-like of shape (n_samples, n_features), optional\n            Additional data for batch invariant transformation.\n\n        Returns\n        -------\n        X_transformed : ndarray of shape (n_samples, n_features)\n            The transformed data, clipped to [-3, 3].\n        \"\"\"\n        self._check_is_fitted()\n        \n        X = np.asarray(X, dtype=np.float64)\n        \n        if Z is not None:\n            Z = np.asarray(Z, dtype=np.float64)\n            # Combine X and Z for batch invariant transformation\n            combined = np.vstack([X, Z])\n        else:\n            combined = X\n        \n        n_samples, n_features = combined.shape\n        \n        # Center and scale\n        centered = combined - self.median_\n        scaled = centered / self.scale_\n        \n        # Clip to [-3, 3]\n        scaled = np.clip(scaled, -3.0, 3.0)\n        \n        # If Z was provided, split back\n        if Z is not None:\n            result = scaled[:n_samples]\n        else:\n            result = scaled\n        \n        return result\n\n\ndef robust_scale(X, *, copy=True):\n    \"\"\"Scale features using robust statistics.\n\n    This function applies robust scaling using median and IQR-based scaling.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        The data to scale.\n    copy : bool, default=True\n        Whether to make a copy of the input data.\n\n    Returns\n    -------\n    X_scaled : ndarray of shape (n_samples, n_features)\n        The scaled data, clipped to [-3, 3].\n    \"\"\"\n    X = np.asarray(X, dtype=np.float64)\n    \n    median, scale = fit(X)\n    \n    if copy:\n        X = X.copy()\n    \n    X = X - median\n    X = X / scale\n    X = np.clip(X, -3.0, 3.0)\n    \n    return X\n",
+  "arm": "flat",
+  "case": "robust",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "4bd631e3b8cd86d602f85e11f65c9170b87698502c8a83d57caa7f0442bdd7e9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2469,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2469,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2469,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "cd397b98075c68ddf1de4c8a450eea3cc7db589973f3fcd1d2b512f7b3dfe856",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5b23258f145a9c3f68e06a44bc1f73374849e1f47e0b4c0ed03da29e6cb7cae4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "1c14326b64f9b8da8785479248566366028970d2d2dfb48bfcda62a92efbbc71",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "4bd631e3b8cd86d602f85e11f65c9170b87698502c8a83d57caa7f0442bdd7e9",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 26.038,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 9,
+    "cost": 0.00221169,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2158,
+    "tokens": 27205,
+    "tokens_in": 21035,
+    "tokens_out": 6170,
+    "truncated_outputs": 0
+  }
+}

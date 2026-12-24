@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Incremental rebuild scheduling for DAGs.\n\nProvides `rebuild` that schedules changed nodes and their descendants\naccording to priority order.\n\"\"\"\n\nfrom collections import defaultdict, deque\nfrom itertools import chain\nimport networkx as nx\n\n\ndef rebuild(nodes, edges, changed):\n    \"\"\"Return a list of lists representing the rebuild schedule.\n\n    Parameters\n    ----------\n    nodes : iterable of distinct strings\n        All nodes in the DAG, in priority order (earliest first).\n    edges : iterable of (u, v)\n        Directed edges where u precedes v.\n    changed : iterable of strings\n        Subset of nodes that have changed; schedule these and all their\n        descendants.\n\n    Returns\n    -------\n    list[list[str]]\n        List of lists, each inner list contains nodes that can be rebuilt\n        together in one step, respecting priority order among nodes with\n        no remaining scheduled predecessors.\n\n    Raises\n    ------\n    ValueError\n        If any node (in nodes, edges, or changed) is unknown,\n        or if a cycle exists within the affected subgraph\n        (changed nodes + their descendants).\n\n    Notes\n    -----\n    - Input iterators may be one-shot; we consume them to build the graph.\n    - Repeated edges are allowed and treated as a single edge.\n    - The schedule is built incrementally: at each step take ALL remaining\n      nodes with no remaining scheduled predecessors, in original priority\n      order.\n    \"\"\"\n    # Convert iterables to lists to allow multiple passes; they may be one-shot,\n    # but we consume them once here.\n    nodes = list(nodes)\n    edges = list(edges)\n    changed = list(changed)\n\n    # Validate all nodes appear in the node list\n    node_set = set(nodes)\n    for u, v in edges:\n        if u not in node_set or v not in node_set:\n            raise ValueError(f\"unknown endpoint in edge ({u}, {v})\")\n    for c in changed:\n        if c not in node_set:\n            raise ValueError(f\"unknown changed node {c}\")\n\n    # Build adjacency list and reverse adjacency list for the full graph\n    adj = defaultdict(set)\n    rev_adj = defaultdict(set)\n    for u, v in edges:\n        if v in adj[u]:\n            continue  # ignore duplicate edges\n        adj[u].add(v)\n        rev_adj[v].add(u)\n\n    # Determine affected subgraph: changed nodes + all their descendants\n    # Use BFS/DFS from changed nodes following outgoing edges\n    affected_set = set()\n    stack = list(changed)\n    for start in stack:\n        if start in affected_set:\n            continue\n        # DFS to collect descendants\n        dfs_stack = [start]\n        while dfs_stack:\n            cur = dfs_stack.pop()\n            if cur in affected_set:\n                continue\n            affected_set.add(cur)\n            for nb in adj[cur]:\n                if nb not in affected_set:\n                    dfs_stack.append(nb)\n    # affected_set now contains changed nodes and all their descendants\n\n    # Check for cycles within the affected subgraph\n    # We'll run a simple DFS cycle detection limited to affected nodes\n    WHITE, GRAY, BLACK = 0, 1, 2\n    color = {n: WHITE for n in affected_set}\n    parent = {}\n\n    def dfs_cycle(u):\n        color[u] = GRAY\n        for v in adj[u]:\n            if v not in affected_set:\n                continue\n            if color[v] == WHITE:\n                parent[v] = u\n                if dfs_cycle(v):\n                    return True\n            elif color[v] == GRAY:\n                # cycle found within affected subgraph\n                return True\n        color[u] = BLACK\n        return False\n\n    for node in affected_set:\n        if color[node] == WHITE:\n            if dfs_cycle(node):\n                raise ValueError(\"cycle detected in affected subgraph\")\n\n    # Build subgraph adjacency restricted to affected nodes\n    sub_adj = {n: set() for n in affected_set}\n    for u in affected_set:\n        for v in adj[u]:\n            if v in affected_set:\n                sub_adj[u].add(v)\n\n    # Compute indegree within the affected subgraph\n    indeg = {n: 0 for n in affected_set}\n    for u in affected_set:\n        for v in sub_adj[u]:\n            indeg[v] += 1\n\n    # Priority order is given by the original `nodes` list.\n    # We need to process nodes in that order among those with indegree 0.\n    # Use a list of nodes sorted by their index in `nodes`.\n    node_index = {n: i for i, n in enumerate(nodes)}\n    # Filter affected nodes that are in node_index (they all are)\n    affected_nodes = sorted(affected_set, key=lambda n: node_index[n])\n\n    # We'll simulate the scheduling step by step.\n    # remaining_indeg = copy of indeg\n    remaining_indeg = indeg.copy()\n    # remaining_nodes set of affected nodes not yet scheduled\n    remaining = set(affected_set)\n    schedule = []  # list of lists\n\n    # At each step, collect all remaining nodes with remaining_indeg == 0,\n    # in priority order (i.e., sorted by node_index).\n    while remaining:\n        # Find candidates with indegree 0\n        candidates = [n for n in remaining if remaining_indeg[n] == 0]\n        if not candidates:\n            # No candidates but remaining nodes exist -> cycle (should have been caught)\n            raise ValueError(\"cycle detected in affected subgraph\")\n        # Sort candidates by priority (original node order)\n        candidates.sort(key=lambda n: node_index[n])\n        # Take all candidates at this step\n        step_nodes = []\n        for n in candidates:\n            step_nodes.append(n)\n            remaining.remove(n)\n            # Decrease indegree of successors\n            for succ in sub_adj[n]:\n                remaining_indeg[succ] -= 1\n        schedule.append(step_nodes)\n\n    return schedule",
+  "arm": "solo",
+  "case": "frontier",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 14.247,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1136,
+    "calls": 2,
+    "cost": 0.00057276,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 17,
+    "tokens": 8034,
+    "tokens_in": 6458,
+    "tokens_out": 1576,
+    "truncated_outputs": 0
+  }
+}

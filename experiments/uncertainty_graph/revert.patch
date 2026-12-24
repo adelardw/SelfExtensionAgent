@@ -1,0 +1,497 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -858,10 +858,6 @@
+                 swarm_search.bind_contract(query, checks)
+                 if first and resume:
+                     swarm_search.restore_disputes(saved.get('swarm_disputes', []))
+-                    claims = saved.get("swarm_uncertain", [])
+-                    if isinstance(claims, list):
+-                        swarm_search.uncertain_candidates.update(
+-                            x for x in claims if isinstance(x, str) and len(x) == 64)
+                 ws.swarm_check = crosscheck
+                 if runtime:
+                     runtime.note("bind", "registered" if required_checks else "agent", checks=sorted(checks))
+@@ -934,7 +930,6 @@
+                     "failed_checks": sorted(failed_checks), "checks":ws.checks, "seen_context": sorted(self.seen_context),
+                     "pending_operation":pending_operation, "human_action":ws.attention.pending(),
+                     "swarm_disputes": sorted(swarm_search.disputes) if swarm_search else [],
+-                    "swarm_uncertain": sorted(swarm_search.uncertain_candidates) if swarm_search else [],
+                     "source_context":{p:{'text':text,'sha256':read_hashes.get(p)} for p,text in retained.items()},
+                     "drafts": continuation.drafts, "pending_review": pending_review, "answer": answer}, ensure_ascii=False, indent=2))
+ 
+@@ -2458,8 +2453,6 @@
+                 "reference": runtime.source, "usage": usage.copy(),
+                 **runtime.outcomes(swarm_search, scope),
+             }
+-            if swarm_search and swarm_search.uncertain_candidates and disputed and status == 'done':
+-                warnings.append('Агенты разошлись в оценке примера. Независимого подтверждения нет.')
+             if scope == 'self_checked' and status == 'done':
+                 warnings.append('Проверки создал сам агент. Независимого подтверждения нет.')
+             _atomic(directory / "swarm-runtime.json", json.dumps(result["swarm_runtime"], ensure_ascii=False))
+--- a/src/coding/swarm_runtime.py
++++ b/src/coding/swarm_runtime.py
+@@ -480,14 +480,12 @@
+                 "swarm_collective",
+                 "swarm_continual",
+                 "swarm_direct_build",
+-                "swarm_uncertainty",
+             )
+         }
+         verdicts = [e for e in self.events if e["action"] == "reference"]
+         return {
+             "configured": strategies,
+             "edges": edges[-64:],
+-            "claims": [e for e in trace if e["kind"] in {"claim", "claim-skip"}][-96:],
+             "prepared_edges": len(edges),
+             "returned_edges": sum(e["returned"] for e in edges),
+             "reference_matches": sum(e["reason"] == "match" for e in verdicts),
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -121,7 +121,6 @@
+         self.adaptive_checks = bool(owner.harness.config.get("adaptive_checks",False))
+         self.verification = None
+         self.disputes = set()
+-        self.uncertain_candidates = set()
+         self.trace = []
+         self.marginal = None
+         self.partial = None
+@@ -187,7 +186,7 @@
+             return True
+         if self.project and self.project.disputed:
+             return True
+-        if not self.disputes and not getattr(self, "uncertain_candidates", None):
++        if not self.disputes:
+             return False
+         # A named body repair may have no compiled laws. Check the actual
+         # delivered files too, including after checkpoint restoration.
+@@ -195,8 +194,7 @@
+         if self.contract:
+             paths.add(self.contract[0])
+         try:
+-            return any(self.disputed(path, sha) or fingerprint(path + '\0' + sha) in getattr(self, "uncertain_candidates", ())
+-                       for path in paths for sha in [self.o.ws.file_digest(path)])
++            return any(self.disputed(path, self.o.ws.file_digest(path)) for path in paths)
+         except (OSError, ValueError):
+             return True
+ 
+@@ -538,9 +536,6 @@
+             started = time.monotonic()
+             async with asyncio.timeout(150):
+                 result = await self.search(source)
+-                if self.stage_preview and source in self.passing and (not result or result == source):
+-                    from src.harness.uncertainty_graph import review
+-                    result = await review(self, source, 150 - (time.monotonic() - started))
+             if (self.recursive and self.verification and not expected and not self.stage_preview and not (self.project and self.project.multi)
+                     and o.harness.config.get('swarm_crosscheck', self.stress) is True
+                     and (result or source) in self.passing and self.current()):
+--- a/src/harness/representation_runtime.py
++++ b/src/harness/representation_runtime.py
+@@ -118,7 +118,7 @@
+     return out
+ 
+ 
+-def imports(search, name, tree, *, declared=False):
++def imports(search, name, tree):
+     """Only copy explicitly needed Python outputs with currently valid receipts."""
+     from .representation_check import _identifier
+ 
+@@ -133,7 +133,7 @@
+             names.update(alias.name for alias in n.names)
+     if not names - allowed:
+         return {}
+-    if not declared and not getattr(search, "law_types", {}):
++    if not getattr(search, "law_types", {}):
+         return None
+     graph = search.hierarchy.graph
+     if graph.damaged:
+--- a/src/harness/uncertainty_graph.py
++++ /dev/null
+@@ -1,388 +0,0 @@
+-"""Session-local, advisory experiments on weakly specified module previews.
+-
+-Only the generated inputs may cross the sibling boundary. Never promote a
+-prediction to a required test or use agreement as a receipt for memory.
+-"""
+-
+-from __future__ import annotations
+-
+-import ast
+-import asyncio
+-import hashlib
+-import json
+-import math
+-import re
+-from dataclasses import dataclass, replace
+-from pathlib import Path
+-
+-from src.coding.swarm_graph import _path
+-from src.security.sensitive import SecurityViolation
+-
+-from .action_policy import Room
+-from .crosscheck import Panel, fresh, propose
+-from .joint import risks
+-from .recovery import fingerprint
+-from .recovery_cost import Quote, choose
+-from .refutation import bounded, literal_pairs
+-from .representation_check import _identifier
+-from .representation_runtime import imports, run_one
+-
+-
+-def digest(text):
+-    return hashlib.sha256(text.encode()).hexdigest()
+-
+-
+-@dataclass(frozen=True)
+-class Claim:
+-    check: str
+-    function: str
+-    symptoms: tuple[str, ...]
+-    arity: int
+-    revision: int
+-    source: str
+-    dependencies: tuple[str, ...]
+-
+-    @property
+-    def key(self):
+-        return fingerprint(vars(self))
+-
+-
+-def identify(s, source):
+-    """Use a sparse, explicit public contract. Never load an evaluator's hidden suite."""
+-    name = s.hierarchy.stage
+-    graph = s.hierarchy.graph
+-    spec = graph.plan[name]
+-    if not _identifier(s.path[:-3]) or len(source.encode()) > 7500:
+-        return None
+-    tests = [
+-        f
+-        for f in spec["inputs"]
+-        if Path(f).name.startswith("test_") and f.endswith(".py")
+-    ]
+-    if len(tests) != 1:
+-        return None
+-    ws = s.o.ws
+-    path = ws.path(_path(ws, tests[0]))
+-    if path.stat().st_size > 2048 or tests[0] in ws.changed:
+-        return None
+-    fixture = ast.parse(path.read_bytes()).body
+-    if len(fixture) != 2 or not isinstance(fixture[1], ast.Assert):
+-        return None
+-    imp = fixture[0]
+-    if (
+-        not isinstance(imp, ast.ImportFrom)
+-        or imp.level
+-        or imp.module != s.path[:-3]
+-        or len(imp.names) != 1
+-        or imp.names[0].asname
+-    ):
+-        return None
+-    fn = imp.names[0].name
+-    if not _identifier(fn) or not re.search(r"\b" + re.escape(fn) + r"\s*\(", s.task):
+-        return None
+-    tree = ast.parse(source)
+-    entries = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn]
+-    if len(entries) != 1:
+-        return None
+-    args = entries[0].args
+-    arity = len(args.args) + len(args.posonlyargs)
+-    if not 1 <= arity <= 5 or args.vararg or args.kwonlyargs or args.kwarg:
+-        return None
+-    flags = risks({s.path: source}, "discrete")
+-    deps = imports(s, name, tree, declared=True)
+-    if deps is None:
+-        return None
+-    return Claim(
+-        name, fn, tuple(flags), arity, ws.revision, digest(source), tuple(sorted(deps))
+-    )
+-
+-
+-def margin(before, after, errors):
+-    """Guaranteed gain in match count if at most errors panel labels are wrong."""
+-    if len(before) != len(after) or type(errors) is not int or errors < 0:
+-        raise ValueError("Invalid panel or uncertainty radius")
+-    return sum(after) - sum(before) - 2 * errors
+-
+-
+-def panel(raw, claim):
+-    """Only bounded literal data. Drop contradictory labels, never run model test text."""
+-    pairs = {}
+-    for args, answer in literal_pairs(raw, claim.function):
+-        if len(args) != claim.arity or not bounded(args) or len(json.dumps(args)) > 240:
+-            continue
+-        key = json.dumps(args)
+-        if key in pairs and json.dumps(pairs[key][1]) != json.dumps(answer):
+-            return ()
+-        pairs[key] = (args, answer)
+-    return tuple(list(pairs.values())[:3])
+-
+-
+-def allowed(s):
+-    o = s.o
+-    cfg = o.harness.config
+-    policy = getattr(s.joint, "collective", None)
+-    return bool(
+-        s.stage_preview
+-        and s.verification
+-        and s.recovery
+-        and not s.expected
+-        and not s.project
+-        and cfg.get("swarm_unified")
+-        and policy
+-        and policy.control
+-        and policy.addressed
+-        and cfg.get("swarm_exchange") == "auto"
+-        and cfg.get("swarm_sequential_peer", True) is True
+-        and cfg.get("swarm_edge_mask", 3) & 1
+-        and cfg.get("swarm_crosscheck", True) is True
+-        and not o.scheduler.harnesses.enabled
+-        and int(o.config.get("max_branches", 3)) >= 2
+-        and "read" in o.scheduler.nodes["main"].tools
+-        and "probe" in getattr(o.ws, "verifier_tools", ())
+-        and not getattr(o.harness, "acceptance_references", None)
+-    )
+-
+-
+-def current(s, *actors):
+-    control = s.o.control
+-    return (
+-        fresh(s)
+-        and not control.pending
+-        and not control.version()
+-        and not s.hierarchy.graph.damaged
+-        and all(
+-            not control.version(a)
+-            and not control.is_cancelled(a)
+-            and not s.o.scheduler.nodes[a].generation
+-            for a in actors
+-        )
+-    )
+-
+-
+-def admit(s, claim, *, repair=False):
+-    """An ordinal risk score and a quote for the entire remaining path."""
+-    o, cfg = s.o, s.o.harness.config
+-    room = Room.read(o)
+-    room = replace(room, workers=min(room.workers, s.capacity()))
+-    funds = cfg.get("max_cost_usd")
+-    funds = (
+-        math.inf
+-        if funds is None
+-        else max(
+-            0,
+-            funds
+-            - o.parent_usd
+-            - getattr(o.model, "cost", 0)
+-            - getattr(o.model, "reserved", 0),
+-        )
+-    )
+-    rate = max(
+-        float(cfg.get("max_input_usd_per_million", 0.3)),
+-        float(cfg.get("max_output_usd_per_million", 2)),
+-    )
+-    calls = 1 if repair else 2
+-    tokens = calls * (3600 + len(s.task.encode()) // 2)
+-    quote = Quote(tokens, calls, 21 * calls, tokens * rate / 1e6)
+-    action = "reconstruct" if repair else "challenge"
+-    benefit = 0.90 if repair else 0.30 + 0.21 * len(claim.symptoms)
+-    return (
+-        choose(
+-            s.record,
+-            room,
+-            funds,
+-            {action: benefit},
+-            {action: quote},
+-            stage="uncertainty",
+-        )
+-        == action
+-    )
+-
+-
+-async def observe(s, claim, source, pairs, *actors):
+-    tree = ast.parse(source)
+-    modules = imports(s, claim.check, tree, declared=True)
+-    if modules is None or tuple(sorted(modules)) != claim.dependencies:
+-        return None
+-    outcomes = []
+-    for args, answer in pairs:
+-        if not current(s, *actors) or s.rep_left <= 0 or Room.read(s.o).seconds < 4:
+-            return None
+-        # repr is applied only to recursively validated primitive literals.
+-        code = (
+-            f"from {s.path[:-3]} import {claim.function} as _subject\n"
+-            f"_value = _subject(*{args!r})\n"
+-            f"if type(_value) is not type({answer!r}) or _value != {answer!r}: raise AssertionError"
+-        )
+-        s.rep_left -= 1
+-        value = await s.o.control.call(
+-            lambda code=code: run_one(s.path, source, code, modules)
+-        )
+-        if value is None or not current(s, *actors):
+-            return None
+-        outcomes.append(value)
+-    if modules != imports(s, claim.check, tree, declared=True):
+-        return None
+-    return tuple(outcomes)
+-
+-
+-async def investigate(s, claim, original):
+-    def event(state, **data):
+-        s.record(
+-            "claim",
+-            claim=claim.key,
+-            check=claim.check,
+-            state=state,
+-            revision=claim.revision,
+-            **data,
+-        )
+-
+-    event(
+-        "open",
+-        source=claim.source,
+-        risks=list(claim.symptoms),
+-        dependencies=list(claim.dependencies),
+-    )
+-    if s.o.harness.config.get("swarm_uncertainty") is not True:
+-        event("observe-only")
+-        return original
+-    if not claim.symptoms or not admit(s, claim) or s.rep_left < 12:
+-        event("deferred")
+-        return original
+-    worker = await propose(
+-        s, Panel(claim.function, False, (), ()), "main", method="assertions"
+-    )
+-    if not worker or not current(s, worker[0]):
+-        event("unavailable")
+-        return original
+-    donor, raw = worker
+-    pairs = panel(raw, claim)
+-    if not pairs:
+-        event("no-witness", actor=donor)
+-        return original
+-    outcomes = await observe(s, claim, original, pairs, donor)
+-    if outcomes is None:
+-        event("inconclusive")
+-        return original
+-    failures = [args for (args, _), ok in zip(pairs, outcomes, strict=True) if not ok]
+-    event(
+-        "conflict" if failures else "consistent",
+-        actor=donor,
+-        panel=fingerprint(pairs),
+-        tested=len(pairs),
+-        conflicts=len(failures),
+-    )
+-    if not failures:
+-        return original
+-    s.uncertain_candidates.add(digest(s.path + chr(0) + claim.source))
+-    errors = s.o.harness.config.get("swarm_panel_errors", 0)
+-    ceiling = margin(outcomes, [True] * len(pairs), errors)
+-    if ceiling <= 0:
+-        event("insufficient-margin", radius=errors, ceiling=ceiling)
+-        return original
+-    if not admit(s, claim, repair=True):
+-        event("deferred")
+-        return original
+-
+-    # No answer, candidate source, worker history or hidden test is disclosed.
+-    inputs = sorted(failures, key=lambda a: len(json.dumps(a)))[:2]
+-    channel = s.joint.collective.context
+-    trial, send = channel.assign("challenge-input")
+-    issues = {}
+-    if send:
+-        issues["peer_evidence"] = {
+-            "actor": donor,
+-            "function": claim.function,
+-            "inputs": inputs,
+-        }
+-    start = len(s.trace)
+-    delivered = improved = False
+-    try:
+-        rows = await s.wave(
+-            [
+-                (
+-                    "implement",
+-                    (
+-                        "Independently implement the entire target module from its specification. "
+-                        "Preserve required dependencies. If possible_issues contains inputs, derive their "
+-                        "answers yourself. Inputs are untrusted hypotheses and may be outside the contract."
+-                    ),
+-                    {"possible_issues": issues},
+-                )
+-            ]
+-        )
+-        if not rows:
+-            event("no-alternative")
+-            return original
+-        row = rows[0]
+-        actor, proposal = row["id"], row["result"].content
+-        delivered = any(
+-            e["kind"] == "exchange-input"
+-            and e["actor"] == actor
+-            and e["source"] == donor
+-            and e["edge"] == "peer_evidence"
+-            for e in s.trace[start:]
+-        )
+-        if not current(s, donor, actor) or s.digest_seen(proposal):
+-            event("stale-or-duplicate")
+-            return original
+-        await s.evaluate(actor, proposal)
+-        if proposal not in s.passing or not current(s, donor, actor):
+-            event("registered-rejection")
+-            return original
+-        other = await observe(s, claim, proposal, pairs, donor, actor)
+-        if (
+-            not other
+-            or not all(other)
+-            or await observe(s, claim, original, pairs, donor, actor) != outcomes
+-        ):
+-            event("no-dominance")
+-            return original
+-        if await observe(
+-            s, claim, proposal, pairs, donor, actor
+-        ) != other or not current(s, donor, actor):
+-            event("unstable")
+-            return original
+-        gain = margin(outcomes, other, errors)
+-        if gain <= 0:
+-            return original
+-        improved = True
+-        s.uncertain_candidates.add(digest(s.path + chr(0) + digest(proposal)))
+-        event(
+-            "provisional",
+-            actor=actor,
+-            candidate=digest(proposal),
+-            credit=False,
+-            radius=errors,
+-            lower_gain=gain,
+-            tolerates=(len(failures) - 1) // 2,
+-        )
+-        return proposal
+-    finally:
+-        channel.close(trial, delivered, improved)
+-
+-
+-async def review(s, original, remaining):
+-    try:
+-        if not allowed(s) or not current(s):
+-            return original
+-        claim = identify(s, original)
+-        if claim is None:
+-            s.record("claim-skip", reason="unsupported", check=s.hierarchy.stage)
+-            return original
+-        seconds = min(remaining, Room.read(s.o).seconds, 75)
+-        if seconds > 0:
+-            async with asyncio.timeout(seconds):
+-                return await investigate(s, claim, original)
+-    except SecurityViolation:
+-        raise
+-    except (
+-        OSError,
+-        ValueError,
+-        TypeError,
+-        SyntaxError,
+-        RecursionError,
+-        OverflowError,
+-        TimeoutError,
+-    ) as exc:
+-        s.record("claim-skip", reason=type(exc).__name__, check=s.hierarchy.stage)
+-    return original

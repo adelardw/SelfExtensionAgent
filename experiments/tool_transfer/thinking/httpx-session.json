@@ -1,0 +1,85 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value into seconds (integer or date diff)",
+        "js_body": "const data = JSON.parse(data); // {value, now}\nconst v = data.value.trim();\nif (!/^\\d+$/.test(v)) return null;\nreturn parseInt(v, 10);",
+        "name": "parse_retry_after",
+        "tests": "[[\"{\\\"value\\\":\\\"  42  \\\",\\\"now\\\":null},42],[{\"value\":\"invalid\",\"now\":null},null]]"
+      },
+      "ok": false,
+      "output": "Invalid or excessively nested JSON",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse integer Retry-After value from string",
+        "js_body": "const data = JSON.parse(data); // {value}\nconst v = data.value.trim();\nif (!/^\\d+$/.test(v)) return null;\nreturn parseInt(v, 10);",
+        "name": "parse_retry_int",
+        "tests": "[[\"  42  \", 42], [\"invalid\", null]]"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 10, in <module>\n    assert retry_window(iter([resp('2'),resp('10'),resp('1',200)]),t,6)==(2,6)\n           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/privatePROJECT/httpx/windows.py\", line 66, in retry_window\n    if response.status not in (429, 503):\n       ^^^^^^^^^^^^^^^\nAttributeError: 'Response' object has no attribute 'status'\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 7,
+  "author_tools": {
+    "events": [],
+    "mode": "session",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 13.786,
+  "exported": [],
+  "label": "session",
+  "mode": "session",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Windows-specific utilities for httpx.\"\"\"\n\nfrom __future__ import annotations\n\nimport re\nfrom datetime import datetime, timezone\nfrom typing import Iterable, Optional, Tuple\n\nfrom httpx._models import Response\n\n\ndef _parse_retry_after(value: str, now: datetime) -> Optional[int]:\n    \"\"\"\n    Parse a Retry-After header value into seconds.\n    \n    Args:\n        value: The Retry-After header value (already stripped)\n        now: Current time (timezone-aware datetime)\n    \n    Returns:\n        Number of seconds to wait, or None if invalid\n    \"\"\"\n    # Try parsing as integer seconds first\n    if re.match(r'^\\d+$', value):\n        try:\n            return int(value)\n        except ValueError:\n            return None\n    \n    # Try parsing as HTTP date\n    try:\n        parsed_date = datetime.fromisoformat(value.replace('Z', '+00:00'))\n        if parsed_date.tzinfo is None:\n            return None  # Naive datetime not allowed\n        \n        diff = parsed_date - now\n        total_seconds = diff.total_seconds()\n        \n        if total_seconds <= 0:\n            return None  # Date must be in the future\n        \n        # Round up\n        return int(total_seconds) + (1 if total_seconds % 1 != 0 else 0)\n    except (ValueError, TypeError):\n        return None\n\n\ndef retry_window(responses: Iterable[Response], now: datetime, cap: int) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Compute the earliest and latest valid wait times from Retry-After headers.\n    \n    Args:\n        responses: Finite iterable of httpx.Response objects\n        now: Current time (timezone-aware datetime)\n        cap: Maximum wait time in seconds\n    \n    Returns:\n        (earliest, latest) valid wait seconds or None if no valid waits found\n    \"\"\"\n    seen = set()\n    earliest: Optional[int] = None\n    latest: Optional[int] = None\n    \n    for response in responses:\n        # Only consider 429 and 503 status codes\n        if response.status_code not in (429, 503):\n            continue\n        \n        retry_after = response.headers.get(\"Retry-After\")\n        if retry_after is None:\n            continue\n        \n        # Strip whitespace\n        retry_after = retry_after.strip()\n        \n        # Parse the retry-after value\n        wait_seconds = _parse_retry_after(retry_after, now)\n        \n        if wait_seconds is None:\n            continue\n        \n        # Skip duplicates\n        if wait_seconds in seen:\n            continue\n        \n        seen.add(wait_seconds)\n        \n        # Clamp to [0, cap]\n        wait_seconds = max(0, min(wait_seconds, cap))\n        \n        # Update earliest and latest\n        if earliest is None or wait_seconds < earliest:\n            earliest = wait_seconds\n        if latest is None or wait_seconds > latest:\n            latest = wait_seconds\n    \n    return (earliest, latest) if earliest is not None else None\n",
+  "source_hash": "391cb9877a30e4a7f9fc2e3d5869d3727a52636dea84b5ae366c9534c82f57c2",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00217904,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 2065,
+    "reasoning_usage_calls": 7,
+    "tokens": 24112,
+    "tokens_in": 20874,
+    "tokens_out": 3238,
+    "truncated_outputs": 0
+  }
+}

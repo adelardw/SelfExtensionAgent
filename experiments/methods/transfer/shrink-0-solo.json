@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Isotonic regression fitting module.\"\"\"\n\nimport numpy as np\n\n\ndef isotonic_fit(x):\n    \"\"\"Compute isotonic regression of x using Pool Adjacent Violators Algorithm (PAVA).\n    \n    Minimizes sum((x-y)**2) subject to y[i] <= y[i+1] for all valid i.\n    Uses unit weights for all observations.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input data vector. Must be nonempty.\n    \n    Returns\n    -------\n    y : ndarray of shape (n,)\n        Isotonic regression of x, satisfying y[i] <= y[i+1].\n    \n    Notes\n    -----\n    This implementation runs in O(n) time and space using the PAVA algorithm.\n    It maintains blocks of consecutive indices with constant fitted values,\n    merging adjacent blocks when their means violate the isotonic constraint.\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    \n    if len(x) == 0:\n        return np.array([], dtype=float)\n    \n    n = len(x)\n    if n == 1:\n        return x.copy()\n    \n    # Track block boundaries and their statistics\n    # blocks[i] = (start_index, end_index, sum_of_values, count)\n    starts = np.arange(n)\n    ends = np.arange(n)\n    sums = x.copy()\n    counts = np.ones(n, dtype=np.int64)\n    \n    i = 0\n    while i < n - 1:\n        # Check if current block violates isotonic constraint with next block\n        if sums[i] / counts[i] > sums[i + 1] / counts[i + 1]:\n            # Merge blocks until constraint satisfied\n            j = i\n            while j < n - 1 and sums[j] / counts[j] > sums[j + 1] / counts[j + 1]:\n                j += 1\n            \n            # Merge blocks [i:j+1] into one\n            total_sum = np.sum(sums[i:j+1])\n            total_count = int(np.sum(counts[i:j+1]))\n            merged_mean = total_sum / total_count\n            \n            # Update block statistics\n            sums[i:j+1] = merged_mean\n            counts[i:j+1] = 1\n            \n            # Move past this merged block\n            i = j + 1\n        else:\n            i += 1\n    \n    return sums\n",
+  "arm": "solo",
+  "case": "shrink",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 6.047,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00061755,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 639,
+    "tokens": 6663,
+    "tokens_in": 5383,
+    "tokens_out": 1280,
+    "truncated_outputs": 0
+  }
+}

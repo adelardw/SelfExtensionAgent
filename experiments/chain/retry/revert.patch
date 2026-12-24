@@ -1,0 +1,96 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -2079,3 +2079,3 @@
+                 if chain and turn.tool == 'check' and (not result.get('ok') or not result.get('swarm_disputed')):
+-                    chain.observe(turn.args.get('name'), result, ticket)
++                    chain.observe(turn.args.get('name'), result)
+                 if main_mind:
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -1074,7 +1074,3 @@
+                     proposal = await self.router.local(source)
+-                    selected = proposal or await checked_search(self, source)
+-                    if not selected and self.stage_preview and self.current():
+-                        from src.harness.chain import rescue
+-                        selected = await rescue(self, source)
+-                    return selected
++                    return proposal or await checked_search(self, source)
+                 packet = {'draft': source, 'failure': self.failed[-1][2]}
+--- a/src/harness/chain.py
++++ b/src/harness/chain.py
+@@ -10,3 +10,2 @@
+         self.scheduled = {}
+-        self.failed_inputs = {}
+         self.needs = {k: set(spec["needs"]) for k, spec in graph.plan.items()}
+@@ -59,3 +58,3 @@
+ 
+-    def observe(self, name, result, ticket=None):
++    def observe(self, name, result):
+         g = self.graph
+@@ -68,4 +67,2 @@
+             self.invalidate([name], failed=True)
+-            if ticket and ticket[1]["name"] == name:
+-                self.failed_inputs[name] = ticket[1]["files"]
+             return
+@@ -83,3 +80,2 @@
+             self.blocked.pop(name, None)
+-            self.failed_inputs.pop(name, None)
+             self.search.record("chain-restored", check=name)
+@@ -117,7 +113,3 @@
+                 continue
+-            ticket = g.begin({"name": k}, reads, task, steering)
+-            if ticket and (
+-                k not in self.failed_inputs
+-                or ticket[1]["files"] != self.failed_inputs[k]
+-            ):
++            if g.begin({"name": k}, reads, task, steering):
+                 return k
+@@ -127,48 +119 @@
+         self.search.record("chain-recheck", check=name)
+-
+-
+-async def rescue(search, source):
+-    """One bounded reconstruction only for a failing prerequisite with dependents."""
+-    from .case_witness import observed
+-
+-    cfg = search.o.harness.config
+-    if (
+-        cfg.get("swarm_chain", True) is not True
+-        or not search.joint.collective.control
+-        or cfg.get("swarm_rescue", True) is not True
+-        or search.expected
+-        or not search.current()
+-        or search.o.control.version()
+-        or search.o.control.pending
+-        or search.o.scheduler.harnesses.enabled
+-        or not search.evidence
+-        or not search.evidence.archive
+-        or len(search.checks) != 1
+-        or search.passing
+-        or not search.capacity()
+-    ):
+-        return None
+-    name = search.checks[0]
+-    plan = search.hierarchy.graph.plan
+-    blocked = sum(name in spec["needs"] for spec in plan.values())
+-    if not blocked:
+-        return None
+-    rows = observed(search.evidence, source, "reconstruct")
+-    if not rows or not any(not row["passed"] for row in rows):
+-        return None
+-    search.record("chain-rescue", check=name, blocked=blocked, examples=len(rows))
+-    # No worker implementation or diagnostic output, no new tools or budget.
+-    instruction = (
+-        "Reconstruct the target module from its contract. It blocks dependent checks. "
+-        "Trace the public examples by hand, then implement the simplest general algorithm. "
+-        "Check each boundary and preserve signatures. No special cases keyed to examples."
+-    )
+-    packet = {"possible_issues": {"untrusted_public_examples": rows}}
+-    results = await search.wave([("reason", instruction, packet)], profiles=["medium"])
+-    if not results or not results[0] or not search.current():
+-        return None
+-    row = results[0]
+-    await search.evaluate_child(row)
+-    ok = search.current() and row["result"].content in search.passing
+-    search.record("chain-rescue-result", check=name, passed=ok)
+-    return row["result"].content if ok else None

@@ -1,0 +1,111 @@
+{
+  "actors": [
+    "main"
+  ],
+  "answer": {
+    "gaps.py": "def missing(x):\n    # O(n) time, constant auxiliary space besides a single shallow copy\n    # Return smallest positive integer absent from x\n    # Use a set for seen positive integers; size at most len(x) but constant extra space relative to input? \n    # Requirement: constant auxiliary space besides a single shallow copy. \n    # A shallow copy of the list would be O(n) space, but that's allowed as \"besides a single shallow copy\".\n    # We need to avoid using extra space proportional to the range of values.\n    # Approach: create a set of positive integers in x, then iterate from 1 upward until not in set.\n    # This uses O(k) space where k is number of positive integers in x, which could be O(n). \n    # But the requirement says \"constant auxiliary space besides a single shallow copy\". \n    # A set of size up to n is not constant. However, we can use the input list itself with marking? \n    # But we cannot mutate inputs. We can make a shallow copy (a new list) and use it for marking? \n    # The phrase \"besides a single shallow copy\" suggests we are allowed to make one copy of the input (shallow) and use constant extra space on top of that.\n    # We can use the copy to mark seen values by negating or something? But values can be negative or zero, and we need smallest positive absent.\n    # Better approach: sort the copy (scan does sorting) and then scan for the smallest positive missing.\n    # For missing, we need O(n) time and constant extra space. We can use the copy to sort in-place? But we cannot mutate inputs, but we can mutate the copy.\n    # Steps for missing:\n    # 1. Create a copy of x (shallow copy list).\n    # 2. Sort the copy (O(n log n) time, but scan is allowed to sort; missing must be O(n) time? The task says missing must run in O(n) time.\n    #    So sorting would be O(n log n), not O(n). Therefore we cannot sort for missing.\n    # 3. Alternative O(n) approach: use a boolean array of size n+1? But values can be larger than n, and constant space? Not constant if range large.\n    #    However, the smallest missing positive is at most len(x)+1 (pigeonhole principle). Because among 1..n+1, at least one is missing if x has n elements.\n    #    So we only need to consider numbers 1..n+1 where n = len(x).\n    # 4. We can use the copy list to mark presence of numbers in 1..n+1 by reusing the list indices.\n    #    Standard O(n) time, O(1) extra space (besides the copy) algorithm for first missing positive:\n    #    - Create a copy list y = x[:]\n    #    - For i in range(len(y)):\n    #        while 1 <= y[i] <= len(y) and y[y[i]-1] != y[i]:\n    #            swap y[i] with y[y[i]-1]\n    #    - Then scan y for first index i where y[i] != i+1, return i+1; else return len(y)+1.\n    #    This modifies the copy but not the original input.\n    #    Time O(n) because each element is swapped at most once.\n    #    Space O(1) extra (only a few variables).\n    # 5. However, the copy is a shallow copy (list copy), which is allowed.\n    #    So missing can implement this in-place on the copy.\n    #    But note: the copy may contain duplicates and negative numbers; the algorithm handles that.\n    #    We must ensure we don't use extra space proportional to n.\n    #    We'll implement the standard first missing positive algorithm on the copy.\n    n = len(x)\n    if n == 0:\n        return 1\n    y = x[:]  # shallow copy\n    i = 0\n    while i < n:\n        # value at y[i] should be in [1, n] to be placed at index val-1\n        val = y[i]\n        if 1 <= val <= n and y[val - 1] != val:\n            # swap y[i] and y[val-1]\n            y[i], y[val - 1] = y[val - 1], y[i]\n        else:\n            i += 1\n    # Now scan for first mismatch\n    for i in range(n):\n        if y[i] != i + 1:\n            return i + 1\n    return n + 1\n\ndef scan(x):\n    # Implement independently by sorting.\n    # Return smallest positive integer absent from x.\n    # Sort the list (non-decreasing) and then scan for the smallest positive missing.\n    # Time complexity O(n log n), space O(1) besides the copy (we can sort a copy).\n    # We must not mutate input, so make a copy and sort it.\n    # Edge cases: empty list -> 1.\n    # After sorting, iterate through positive integers starting from 1, checking if present.\n    # Since sorted, we can do a linear scan.\n    if not x:\n        return 1\n    # Make a copy and sort\n    y = sorted(x)  # sorted returns a new list\n    # Scan for smallest positive missing\n    # We need to consider only positive integers (>=1)\n    # Find the first positive number in y\n    # We'll iterate through y and track the smallest missing positive.\n    # Let expected = 1\n    # For each num in y:\n    #   if num < 1: skip\n    #   if num == expected: expected += 1\n    #   elif num > expected: then expected is missing (since sorted and no duplicates? duplicates are fine)\n    #   But duplicates: if num == expected-1? Actually if we have duplicates, e.g., [1,1,2], expected becomes 2 after first 1, then second 1 is less than expected, skip.\n    #   So algorithm: expected = 1\n    #   for num in y:\n    #       if num < 1: continue\n    #       if num == expected:\n    #           expected += 1\n    #       elif num > expected:\n    #           # since sorted, all subsequent numbers are >= num > expected, so expected is missing\n    #           return expected\n    #   After loop, return expected\n    expected = 1\n    for num in y:\n        if num < 1:\n            continue\n        if num == expected:\n            expected += 1\n        elif num > expected:\n            # Because sorted, no smaller positive numbers can appear later\n            return expected\n    return expected"
+  },
+  "arm": "previous",
+  "case": "gaps",
+  "domain": "algorithms",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "313f0c6a3e7a6a506e49cfd988a70465da77cf71e9ef329f878854268aefccdb",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "cases": 26,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 1,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "313f0c6a3e7a6a506e49cfd988a70465da77cf71e9ef329f878854268aefccdb",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 292,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 39103,
+      "workers": 6
+    },
+    {
+      "actor": "live",
+      "cases": 26,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 1,
+      "properties": 1,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 292,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 39103,
+      "workers": 6
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 15.448,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 1152,
+    "calls": 1,
+    "cost": 0.00030753,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 3564,
+    "tokens_in": 1947,
+    "tokens_out": 1617
+  }
+}

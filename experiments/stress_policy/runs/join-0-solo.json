@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nUtilities for merging batches of sorted integer streams.\n\nThis module provides functions for packing sorted streams into runs\nand computing multiset intersections of sorted streams.\n\"\"\"\n\nfrom itertools import chain\n\n\ndef pack(stream):\n    \"\"\"\n    Pack consecutive equal values from a sorted stream into (value, multiplicity) pairs.\n    \n    Yields tuples of (value, count) for each run of identical values.\n    Consumes at most one element beyond a run before emitting it.\n    \n    Parameters\n    ----------\n    stream : iterable\n        A single-pass sorted stream of integers.\n    \n    Yields\n    ------\n    tuple\n        Pairs of (value, multiplicity) for each run.\n    \n    Examples\n    ========\n    \n    >>> list(pack([2, 2, 7]))\n    [(2, 2), (7, 1)]\n    >>> list(pack([1, 1, 1, 2, 3, 3]))\n    [(1, 3), (2, 1), (3, 2)]\n    \"\"\"\n    iterator = iter(stream)\n    try:\n        current_value = next(iterator)\n    except StopIteration:\n        return\n    \n    count = 1\n    \n    for value in iterator:\n        if value == current_value:\n            count += 1\n        else:\n            yield (current_value, count)\n            current_value = value\n            count = 1\n    \n    # Emit the final run\n    yield (current_value, count)\n\n\ndef intersect(left, right):\n    \"\"\"\n    Compute the sorted multiset intersection of two sorted streams.\n    \n    Yields individual integers that appear in both streams, respecting multiplicities.\n    Uses pack on each stream and merges lazily with constant extra storage.\n    \n    Parameters\n    ----------\n    left : iterable\n        First sorted stream of integers.\n    right : iterable\n        Second sorted stream of integers.\n    \n    Yields\n    ------\n    int\n        Individual integers in the intersection, in sorted order.\n    \n    Examples\n    ========\n    \n    >>> list(intersect([1, 2], [2, 4]))\n    [2]\n    >>> list(intersect([1, 1, 2, 2], [1, 2, 2, 3]))\n    [1, 2, 2]\n    \"\"\"\n    left_pack = pack(left)\n    right_pack = pack(right)\n    \n    # Get initial runs from both streams\n    try:\n        left_value, left_count = next(left_pack)\n    except StopIteration:\n        return\n    \n    try:\n        right_value, right_count = next(right_pack)\n    except StopIteration:\n        return\n    \n    while True:\n        if left_value < right_value:\n            # Left stream has smaller value, advance it\n            try:\n                left_value, left_count = next(left_pack)\n            except StopIteration:\n                return\n        elif right_value < left_value:\n            # Right stream has smaller value, advance it\n            try:\n                right_value, right_count = next(right_pack)\n            except StopIteration:\n                return\n        else:\n            # Values match, emit min(counts) copies\n            count = min(left_count, right_count)\n            for _ in range(count):\n                yield left_value\n            \n            # Decrement counts\n            left_count -= count\n            right_count -= count\n            \n            # If either run is exhausted, advance that stream\n            if left_count == 0:\n                try:\n                    left_value, left_count = next(left_pack)\n                except StopIteration:\n                    return\n            if right_count == 0:\n                try:\n                    right_value, right_count = next(right_pack)\n                except StopIteration:\n                    return\n            \n            # Continue loop if both streams still have data\n            if left_count > 0 and right_count > 0:\n                continue\n            else:\n                return\n",
+  "arm": "solo",
+  "case": "join",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 10.114,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00063327,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 925,
+    "tokens": 6583,
+    "tokens_in": 4740,
+    "tokens_out": 1843,
+    "truncated_outputs": 0
+  }
+}

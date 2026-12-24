@@ -1,0 +1,239 @@
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -19,6 +19,7 @@
+ from .coordination import files
+ from .decision import Branch
+ from .swarm_compose import combine_python, witness_plans
++from .swarm_grounding import exports, move_import, proof_plans
+ from .swarm_policy import contract, graft, portfolio
+ from .swarm_context import api_excerpt, excerpt, strategy
+ from .swarm_evidence import (
+@@ -148,6 +149,7 @@
+             self.excerpts = excerpt('\n'.join(excerpt(str(v),1200) for k,v in reads.items()
+                                              if k in files(task) and k != path),2400)
+             self.api = ''
++            self.symbols = {}
+             self.seen = set()
+             self.passing = []
+             self.failed = []
+@@ -244,6 +246,10 @@
+                     payload['swarm_graph'] = self.graph_packet
+                 if self.guidance:
+                     payload['reference'] = self.guidance
++                if self.symbols:
++                    payload['observed_definitions'] = dict(sorted(
++                        ((k,v) for k,v in self.symbols.items() if v and len(v) <= 120),
++                        key=lambda pair: pair[0] not in self.task)[:6])
+                 if self.api and node.mode in {'reason','repair','review'}:
+                     payload['api'] = self.api
+                 if self.mode == 'adaptive' and self.family == 'prediction':
+@@ -342,6 +348,9 @@
+                     break
+             if suffix == '.py':
+                 text = '\n'.join(chunks)
++                if portfolio(self.o.harness.config, self.family):
++                    for key, module in exports(path, text, self.task, draft).items():
++                        self.symbols[key] = module if self.symbols.get(key, module) == module else None
+                 examples = interface_examples(text)
+                 if examples and 'assert ' in examples:
+                     self.excerpts = examples
+@@ -384,11 +393,25 @@
+         if policy and not passed:
+             count = len(policy.next_wave(set(), count))
+         self.record('allocation', requested=count, initial_pass=passed)
+-        if not count and not (policy and not passed and self.proof_block):
++        if not count and not (policy and not passed and (self.proof_block or self.proof_prefix)):
+             return
+         if self.mode == 'adaptive':
+             await self.library(source)
++            if policy and not passed and not self.expected and self.symbols:
++                proposal = move_import(source, self.failed[0][2], self.symbols, self.path)
++                if proposal:
++                    self.record('policy-step', action='relocate-import')
++                    await self.evaluate('local-import', proposal)
++                    if self.passing:
++                        return proposal
+             if not passed and (self.proof_block or self.proof_prefix):
++                if policy:
++                    for n, body in enumerate(proof_plans(self.declarations, self.proof_prefix or self.task)):
++                        self.record('policy-step', action='compose-proof')
++                        await self.evaluate(f'lean-term-{n}', (self.proof_prefix or '') + body)
++                        if self.passing:
++                            self.record('local-proof', attempts=n+1, strategy='term')
++                            return self.passing[0]
+                 plans = witness_plans(self.declarations, self.proof_prefix or self.task)
+                 for n, (uses, body) in enumerate(plans):
+                     self.record('composition', actor=f'lean-join-{n}', rules=list(uses))
+@@ -405,7 +428,8 @@
+         if self.notes.get(source):
+             shared['possible_issues'] = self.notes[source]
+         if not passed:
+-            shared['failure'] = self.failed[0][2]
++            latest = self.failed[-1] if policy and self.failed[-1][0] == 'local-import' else self.failed[0]
++            shared.update(draft=latest[1], failure=latest[2])
+             if self.mode == 'adaptive' and self.path.endswith('.py') and self.family == 'general':
+                 warnings = python_risks(self.materialize(source), self.task)
+                 if warnings:
+--- /dev/null
++++ b/src/coding/swarm_grounding.py
+@@ -0,0 +1,160 @@
++"""Small, deterministic repairs over explicit source references. Always preview before adoption."""
++
++import ast
++import re
++from pathlib import PurePosixPath
++
++from .swarm_evidence import _IDENT, _RULE, lean_binders
++
++
++def exports(path, text, task, draft):
++    """Recognize top-level Python definitions even if a bounded read ended mid-function."""
++    parts = PurePosixPath(path).with_suffix("").parts
++    if not parts or not all(p.isidentifier() for p in parts) or len(text) > 160000:
++        return {}
++    wanted = set(re.findall(r"\b[A-Za-z]\w*\b", task + "\n" + draft))
++    names = re.findall(
++        r"^(?:(?:async )?def|class) ([A-Za-z]\w*)\s*[(\:]", text, re.MULTILINE
++    )
++    return {n: ".".join(parts) for n in names if n in wanted and len(n) <= 80}
++
++
++def move_import(source, message, symbols, target):
++    """Propose moving one explicitly failed binding to a unique sibling module."""
++    missing = re.search(
++        r"ImportError: cannot import name '(\w+)' from '([\w.]+)'", message
++    )
++    if not missing:
++        return
++    name, old = missing.groups()
++    package = ".".join(PurePosixPath(target).parent.parts)
++    module = symbols.get(name)
++    if (
++        not package
++        or not module
++        or old == module
++        or module.rpartition(".")[0] != package
++        or old.rpartition(".")[0] != package
++    ):
++        return
++    try:
++        tree = ast.parse(source)
++        imports = [
++            n
++            for n in tree.body
++            if isinstance(n, ast.ImportFrom)
++            and n.module
++            and n.level < 2
++            and (package + "." if n.level else "") + n.module == old
++            and any(a.name == name for a in n.names)
++        ]
++        if len(imports) != 1:
++            return
++        stmt = imports[0]
++        if stmt.col_offset or stmt.end_lineno != stmt.lineno:
++            return
++        lines = source.splitlines(keepends=True)
++        if lines[stmt.lineno - 1].strip() != ast.get_source_segment(source, stmt):
++            return
++        keep = [a for a in stmt.names if a.name != name]
++        take = [a for a in stmt.names if a.name == name]
++        destination = module.split(".")[-1] if stmt.level else module
++        chunk = [ast.ImportFrom(stmt.module, keep, stmt.level)] if keep else []
++        chunk.append(ast.ImportFrom(destination, take, stmt.level))
++        lines[stmt.lineno - 1] = "\n".join(ast.unparse(n) for n in chunk) + "\n"
++        return "".join(lines)
++    except (ValueError, SyntaxError, RecursionError, UnicodeError):
++        return
++
++
++def proof_plans(declarations, goal, limit=4):
++    """Bounded term search. Interpolate only names, simple literals and fixed tactics."""
++    header = goal.rsplit("theorem ", 1)[-1].split(":= by", 1)[0].strip()
++    match = re.match(_IDENT + r"\s+", header)
++    parsed = lean_binders(header[match.end() :]) if match else None
++    if not parsed or limit <= 0 or len(header) > 4000:
++        return
++    local, conclusion = parsed
++    if not all(re.fullmatch(_IDENT, n) for n in local):
++        return
++    rules = []
++    constructors = []
++    for row in re.split(r"\n(?=\S)", declarations):
++        rule = _RULE.match(row)
++        if rule:
++            decl = lean_binders(row[rule.end() :])
++            if decl and 0 < len(decl[0]) <= 8:
++                rules.append((rule[1], *decl))
++        ind = re.match(r"inductive (" + _IDENT + r")\b", row)
++        if ind:
++            for name, ty in re.findall(
++                r"(?m)^\s*\|\s+(" + _IDENT + r")\b[^:\n]*:\s*([^\n]*)", row
++            ):
++                arity = ty.count("→")
++                if 1 <= arity <= 3:
++                    constructors.append((ind[1] + "." + name, arity))
++
++    def apply_terms():
++        # Forward saturation. Match explicit applications present in the hypotheses,
++        # solve a missing premise locally and let Lean close the resulting goal.
++        for rule, args, result in rules:
++            if "∧" not in result and "∃" not in result:
++                continue
++            terms = []
++            for i, arg in enumerate(args):
++                if arg in local:
++                    terms.append(arg)
++                elif (
++                    i + 1 < len(args)
++                    and args[i + 1] in local
++                    and (
++                        literal := re.search(
++                            r"\b(true|false|[0-9]{1,6})\s+"
++                            + re.escape(args[i + 1])
++                            + r"\b",
++                            header,
++                        )
++                    )
++                ):
++                    terms.append(literal[1])
++                else:
++                    terms.append("(by grind)")
++            if terms.count("(by grind)") <= 1:
++                yield f"  have := {rule} {' '.join(terms)}\n  grind\n"
++
++        # Backward chaining. A transition constructor produces the first premise
++        # of a rule, a previously available bound discharges its last premise.
++        head = re.match(_IDENT + r"\b", conclusion)
++        if not head:
++            return
++        for rule, args, result in rules:
++            if not result.startswith(head[0] + " ") or not 2 <= len(args) <= 4:
++                continue
++            for ctor, arity in constructors:
++                if not ctor.startswith(head[0] + ".") or arity > len(local):
++                    continue
++                operands = " ".join(local[-arity:])
++                for helper, needed, bound in rules:
++                    if (
++                        helper == rule
++                        or len(needed) != 1
++                        or not re.search("[≤≥<>]", bound)
++                        or "↔" in bound
++                    ):
++                        continue
++                    premise = (
++                        needed[0]
++                        if needed[0] in local and needed[0] != args[0]
++                        else local[-1]
++                    )
++                    fragments = [
++                        f"({ctor} {operands})",
++                        *(["_"] * (len(args) - 2)),
++                        f"({helper} {premise})",
++                    ]
++                    yield f"  exact {rule} {' '.join(fragments)}\n"
++
++    for i, plan in enumerate(apply_terms()):
++        if i >= limit:
++            break
++        yield plan

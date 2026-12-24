@@ -1,0 +1,139 @@
+{
+  "activity": {
+    "edit": 3,
+    "failed_check": 4,
+    "preview": 8,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Weighted reliability curves for binary classification calibration.\n\nThis module provides :func:`table` and :func:`gap` for computing weighted\nreliability statistics using equal-width bins.\n\nAdded in version 1.5.\n\"\"\"\nfrom typing import Union\n\nimport numpy as np\nfrom sklearn.utils import check_array\n\n\ndef table(y, p, w, n: int) -> np.ndarray:\n    \"\"\"Return weighted reliability table.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        True binary labels (0 or 1).\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Non-negative weights.\n    n : int\n        Number of bins (equal width). Must be a positive integer.\n\n    Returns\n    -------\n    table : ndarray of shape (n, 3)\n        Rows correspond to bins indexed 0..n-1.\n        Columns:\n        - bin weight sum (sum of weights in the bin),\n        - weighted mean probability (sum(w_i * p_i) / sum(w_i) for bin),\n        - weighted mean target (sum(w_i * y_i) / sum(w_i) for bin).\n        Zero-weight bins have three zeros.\n\n    Raises\n    ------\n    ValueError\n        If `n` is not a positive integer.\n    \"\"\"\n    y = check_array(y, dtype=int, ensure_2d=False)\n    p = check_array(p, dtype=float, ensure_2d=False)\n    w = check_array(w, dtype=float, ensure_2d=False)\n\n    if len(y) != len(p) or len(p) != len(w):\n        raise ValueError(\"y, p, and w must have the same length.\")\n    if not (np.all(np.isclose(p, (p >= 0) & (p <= 1), atol=1e-12)).all()):\n        raise ValueError(\"p must be in [0, 1].\")\n    if not (np.all(w >= 0)).all():\n        raise ValueError(\"weights must be non-negative.\")\n    if not isinstance(n, int) or n <= 0:\n        raise ValueError(\"n must be a positive integer.\")\n\n    # Sort by predicted probability to ensure bins are contiguous in p\n    idx = np.argsort(p)\n    y_sorted = y[idx]\n    p_sorted = p[idx]\n    w_sorted = w[idx]\n\n    # Determine bin edges: equal width bins [0, 1]\n    # Number of bins = n, so bin width = 1/n\n    bin_edges = np.linspace(0.0, 1.0, n + 1)\n\n    # Assign each point to a bin index: floor(n * p) but capped at n-1\n    # Use np.floor(n * p) and ensure within [0, n-1]\n    raw_idx = np.floor(n * p_sorted).astype(int)\n    # Clip to valid bin indices (due to floating errors near 1.0)\n    raw_idx = np.clip(raw_idx, 0, n - 1)\n\n    # Initialize table with zeros\n    table_arr = np.zeros((n, 3), dtype=float)\n\n    # Aggregate per bin\n    for i in range(n):\n        mask = raw_idx == i\n        if mask.any():\n            bin_w = w_sorted[mask].sum()\n            if bin_w > 0:\n                bin_mean_p = (w_sorted[mask] * p_sorted[mask]).sum() / bin_w\n                bin_mean_y = (w_sorted[mask] * y_sorted[mask]).sum() / bin_w\n                table_arr[i, 0] = bin_w\n                table_arr[i, 1] = bin_mean_p\n                table_arr[i, 2] = bin_mean_y\n            # else bin_w == 0 -> already zeros\n        # else all weights zero -> already zeros\n\n    return table_arr\n\n\ndef gap(y, p, w, n: int) -> float:\n    \"\"\"Return the mean absolute difference of the two means weighted by bin mass.\n\n    The gap statistic is defined as the average absolute difference between\n    the weighted mean probability and weighted mean target across bins,\n    weighted by the bin mass (sum of weights in the bin).\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        True binary labels (0 or 1).\n    p : array-like of shape (n,)\n        Predicted probabilities in [0, 1].\n    w : array-like of shape (n,)\n        Non-negative weights.\n    n : int\n        Number of bins (equal width). Must be a positive integer.\n\n    Returns\n    -------\n    gap : float\n        Mean absolute difference of the two means weighted by bin mass.\n\n    Raises\n    ------\n    ValueError\n        If total mass (sum of all weights) is zero.\n    \"\"\"\n    table_arr = table(y, p, w, n)\n\n    total_mass = table_arr[:, 0].sum()\n    if total_mass == 0.0:\n        raise ValueError(\"total mass is zero\")\n\n    # Compute absolute difference between mean probability and mean target per bin\n    diff = np.abs(table_arr[:, 1] - table_arr[:, 2])\n    # Weighted by bin mass\n    weighted_diff = np.sum(table_arr[:, 0] * diff) / total_mass\n\n    return float(weighted_diff)",
+  "arm": "flat",
+  "case": "reliability",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b1ae7b6e37951aa10879134ba315f3a9b34b6219c5e003e3d9ae011d3a68aaf9",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1167,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1167,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1167,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "831bdfc3b2cdcf33e99aa5d1003082586d696903ef6ac64e4364a24f6f951067",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "ed53eb984aa7945d186c436e24d75ccd792753503e03078604ad914332c66cf1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "0c785c1c935c81985f8eadcded3cf6173c11bf0cd223f0ee6507e2646331507a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "b1ae7b6e37951aa10879134ba315f3a9b34b6219c5e003e3d9ae011d3a68aaf9",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 75.609,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 17216,
+    "calls": 11,
+    "cost": 0.00219273,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 11
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3077,
+    "tokens": 35437,
+    "tokens_in": 26090,
+    "tokens_out": 9347,
+    "truncated_outputs": 1
+  }
+}

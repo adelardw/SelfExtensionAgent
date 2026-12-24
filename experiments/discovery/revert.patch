@@ -1,0 +1,490 @@
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -112,4 +112,2 @@
+ class SwarmSearch:
+-    experiments = None
+-
+     def __init__(self, owner, mode):
+@@ -184,4 +182,2 @@
+     def unresolved(self):
+-        if self.experiments and self.experiments.unverified:
+-            return True
+         if self.project and self.project.disputed:
+@@ -208,4 +204,2 @@
+         self.verification = Verification() if self.o.harness.config.get("swarm_verification", True) else None
+-        from src.harness.discovery import Discovery
+-        self.experiments = Discovery.bind(self, task, required)
+         if self.hierarchy:
+@@ -265,6 +259,2 @@
+ 
+-        if self.experiments and name in self.experiments.domains and result.get('ok'):
+-            result = await self.experiments.live(self, name, result)
+-            if not result.get('ok'):
+-                return result
+         pending = self.representations.get(name) or self.dependencies.get(name)
+@@ -623,11 +613,2 @@
+                     result = {'ok': False, 'exit_code': 1, 'output': failure(self, name)}
+-            if (self.experiments and name in self.experiments.domains and result.get('ok')
+-                    and self.experiments.domains[name].path == self.path):
+-                note = await self.experiments.probe(self, name, artifact, actor)
+-                if note:
+-                    result = {'ok': False, 'exit_code': 1, 'output': note}
+-                elif note is None:
+-                    failures.add('inconclusive')
+-                    self.record('experiment-abstain', check=name, actor=actor)
+-                    continue
+             if self.evidence and self.evidence.ledger:
+@@ -868,8 +849,2 @@
+                     payload['untrusted_public_reference'] = self.router.reference
+-            if (self.experiments and not o.control.version() and not o.control.pending
+-                    and node.context != 'isolated' and node.mode in {'repair', 'review', 'reason'}):
+-                for key in self.checks:
+-                    if key in self.experiments.hints and self.experiments.domains[key].path == self.path:
+-                        payload['untrusted_counterexample'] = self.experiments.hints[key]
+-                        break
+             joint_plan = self.joint.plans.get(node.id) if self.joint else None
+@@ -884,3 +859,3 @@
+                 else:
+-                    for key in ('untrusted_examples','excerpts','reference','swarm_graph','api','observed_definitions','untrusted_counterexample'):
++                    for key in ('untrusted_examples','excerpts','reference','swarm_graph','api','observed_definitions'):
+                         if len(json.dumps(payload,ensure_ascii=False).encode())<=node.binding.context_bytes:
+--- a/src/harness/discovery.py
++++ /dev/null
+@@ -1,437 +0,0 @@
+-"""Differential probes. Only the trusted host supplies domains and expected values."""
+-
+-import ast
+-import hashlib
+-import json
+-import re
+-import sys
+-import time
+-from collections import Counter
+-from dataclasses import dataclass
+-from itertools import pairwise
+-from pathlib import Path
+-from tempfile import TemporaryDirectory
+-
+-from src.runtime import hitl
+-from src.security.integrity import require_integrity
+-from src.security.sensitive import guard_text
+-
+-from .representation_check import _example, _identifier
+-
+-
+-@dataclass(frozen=True)
+-class Domain:
+-    """Inputs are public tuples of arguments. Never load a provider from task text.
+-
+-    reference(*args) is a cheap, deterministic, host-owned function. observe
+-    optionally replaces the standalone Python sandbox, e.g. for an installed
+-    package or another language. It must isolate subjects and return JSON values.
+-    """
+-
+-    path: str
+-    function: str
+-    seeds: tuple
+-    reference: object
+-    observe: object = None
+-    generate: object = None
+-
+-
+-def variations(args):
+-    """Single-coordinate edits. Providers with constrained domains override this."""
+-    for i, x in enumerate(args):
+-        if type(x) is int:
+-            choices = (0, 1, -1, x - 1, x + 1)
+-        elif type(x) in (str, list, tuple):
+-            choices = (
+-                x[:0],
+-                x[1:],
+-                x[:-1],
+-                x[::-1],
+-                x + x[:1],
+-                x[:1] + x,
+-                x[1:] + x[:1],
+-            )
+-        else:
+-            continue
+-        for y in choices:
+-            yield (*args[:i], y, *args[i + 1 :])
+-
+-
+-def encode(x):
+-    return json.dumps(
+-        x, ensure_ascii=True, separators=(",", ":"), allow_nan=False, sort_keys=True
+-    )
+-
+-
+-def panel(domain):
+-    from itertools import islice, zip_longest
+-
+-    seeds = domain.seeds[:8]
+-    known = {encode(row) for row in seeds}
+-    for batch in islice(
+-        zip_longest(*((domain.generate or variations)(s) for s in seeds)), 32
+-    ):
+-        for row in batch:
+-            if row is None:
+-                continue
+-            key = encode(row)
+-            if key in known or len(key) > 400:
+-                continue
+-            known.add(key)
+-            yield row
+-
+-
+-def threshold(path, task, rows):
+-    """Infer a two-item boundary from an explicit inclusive/exclusive contract."""
+-    if not path.endswith(".py") or not _identifier(path[:-3]) or len(task) > 8000:
+-        return
+-    matches = re.findall(
+-        rf"(?:^|[.\n]\s*){re.escape(path)}\s+(\w+)\(\w+,\s*(\w+)\)\s+"
+-        r"(?:merges|combines|coalesces) (?:consecutive )?half-open (?:runs|intervals|ranges) "
+-        r"separated by (at most|less than) \2\b([^.\n]*)",
+-        task,
+-    )
+-    if len(matches) != 1 or task.count(path) != 1 or not 2 <= len(rows) <= 16:
+-        return
+-    fn, _, relation, tail = matches[0]
+-    if not _identifier(fn) or not re.fullmatch(
+-        r"(?: (?:False entries|units|positions))?(?:, transitively)?(?:, returning a list of tuples)?",
+-        tail,
+-    ):
+-        return
+-
+-    def reference(xs, bound):
+-        result = []
+-        for a, b in xs:
+-            if result and a - result[-1][1] <= bound - (relation == "less than"):
+-                result[-1] = (result[-1][0], b)
+-            else:
+-                result.append((a, b))
+-        return result
+-
+-    seeds = []
+-    for row in rows:
+-        parsed = _example(row, path[:-3], fn)
+-        if not parsed or len(parsed[0]) != 2 or parsed[2] or parsed[3] != "==":
+-            return
+-        try:
+-            xs, bound = map(ast.literal_eval, parsed[0])
+-            expected = ast.literal_eval(parsed[4])
+-        except (ValueError, SyntaxError, RecursionError):
+-            return
+-        if (
+-            type(bound) is not int
+-            or not 0 <= bound <= 10000
+-            or type(xs) is not list
+-            or any(
+-                type(p) is not tuple
+-                or len(p) != 2
+-                or any(type(i) is not int for i in p)
+-                or not 0 <= p[0] < p[1] <= 100000
+-                for p in xs
+-            )
+-            or any(p[1] > q[0] for p, q in pairwise(xs))
+-            or reference(xs, bound) != expected
+-        ):
+-            return
+-        if len(xs) == 2 and len(expected) == 1 and bound:
+-            seeds.append((xs, bound))
+-
+-    def boundaries(args):
+-        ((a, b), (c, d)), bound = args
+-        for distance in (bound + 1, bound, bound + 2, bound - 1):
+-            if distance > 0:
+-                for offset in (0, 1):
+-                    yield (
+-                        [
+-                            (a + offset, b + offset),
+-                            (b + offset + distance, b + offset + distance + d - c),
+-                        ],
+-                        bound,
+-                    )
+-
+-    if seeds:
+-        return Domain(path, fn, tuple(seeds), reference, generate=boundaries)
+-
+-
+-def invariant(path, task, rows):
+-    """Expand explicit order invariance without inventing any new expected value."""
+-    if not path.endswith(".py") or not _identifier(path[:-3]) or len(task) > 16000:
+-        return
+-    name = path[:-3]
+-    if f"{name} is permutation invariant" not in {
+-        line.strip().removesuffix(".") for line in task.splitlines()
+-    }:
+-        return
+-    seeds, answers = [], {}
+-
+-    def key(seq):
+-        return type(seq), tuple(sorted(map(repr, seq)))
+-
+-    for row in rows:
+-        parsed = _example(row, name, name)
+-        if not parsed or len(parsed[0]) != 1 or parsed[2] or parsed[3] != "==":
+-            return
+-        try:
+-            seq, answer = ast.literal_eval(parsed[0][0]), ast.literal_eval(parsed[4])
+-            if type(seq) not in (list, tuple) or len(seq) > 64:
+-                return
+-            encode(answer)
+-        except (ValueError, TypeError, SyntaxError, RecursionError):
+-            return
+-        if answers.setdefault(key(seq), answer) != answer:
+-            return
+-        seeds.append((seq,))
+-
+-    def swaps(args):
+-        (seq,) = args
+-        for stride in (1, 2, len(seq) // 2):
+-            for i in range(len(seq) - stride):
+-                xs = list(seq)
+-                xs[i], xs[i + stride] = xs[i + stride], xs[i]
+-                yield (type(seq)(xs),)
+-
+-    spec = Domain(
+-        path, name, tuple(seeds), lambda seq: answers[key(seq)], generate=swaps
+-    )
+-    if next(panel(spec), None) is not None:
+-        return spec
+-
+-
+-async def python_observe(domain, source, inputs):
+-    """Standalone, importable subjects only. No expected values inside sandbox."""
+-    from src.coding.harness import Workspace
+-
+-    module = domain.path[:-3]
+-    if (
+-        not domain.path.endswith(".py")
+-        or not _identifier(module)
+-        or module in {"sys", "json", "probe"}
+-    ):
+-        return
+-    script = (
+-        "import sys,json\nsys.path.insert(0,'.')\n"
+-        f"from {module} import {domain.function} as subject\n"
+-        f"print(json.dumps([subject(*args) for args in {inputs!r}],allow_nan=False))\n"
+-    )
+-    with TemporaryDirectory() as td:
+-        root = Path(td).resolve()
+-        (root / domain.path).write_text(source)
+-        (root / "probe.py").write_text(script)
+-        ws = Workspace(root, root / ".sea" / "probe", {})
+-        try:
+-            result = await ws.command(
+-                [sys.executable, "-I", "-B", "probe.py"], timeout=3, clean_room=True
+-            )
+-        finally:
+-            ws._scratch.cleanup()
+-    if result.get("ok") and not any(
+-        result.get(k) for k in ("timed_out", "denied", "truncated")
+-    ):
+-        return json.loads(result["output"])
+-
+-
+-def select(inputs, candidate, expected, peers):
+-    """Among refutations maximize separated pairs, then minimize input size."""
+-
+-    def score(i):
+-        counts = Counter(v[i] for v in (candidate, expected, *peers))
+-        return sum(n * n for n in counts.values()), len(encode(inputs[i])), i
+-
+-    return min(
+-        (i for i in range(len(inputs)) if candidate[i] != expected[i]),
+-        key=score,
+-        default=None,
+-    )
+-
+-
+-def digest(x):
+-    return hashlib.sha256(encode(x).encode()).digest()
+-
+-
+-class Discovery:
+-    def __init__(self, domains):
+-        self.domains = domains
+-        self.history = {}
+-        self.hints = {}
+-        self.unverified = set()
+-
+-    @classmethod
+-    def bind(cls, search, task, checks):
+-        ws = search.o.ws
+-        cfg = search.o.harness.config
+-        if not search.verification or cfg.get("swarm_discovery", True) is not True:
+-            return
+-        domains = {}
+-        providers = getattr(ws, "experiment_domains", {})
+-        public = getattr(ws, "public_case_examples", None) or cfg.get(
+-            "public_case_examples"
+-        )
+-        for name in checks:
+-            spec = providers.get(name) if isinstance(providers, dict) else None
+-            if spec is None and isinstance(public, dict):
+-                paths = (
+-                    search.hierarchy.graph.plan.get(name, {}).get("outputs", [])
+-                    if search.hierarchy
+-                    else cfg.get("swarm_steps", {}).get(name, {}).get("outputs", [])
+-                    if isinstance(cfg.get("swarm_steps"), dict)
+-                    and isinstance(cfg["swarm_steps"].get(name), dict)
+-                    else []
+-                )
+-                rows = public.get(name)
+-                if (
+-                    isinstance(paths, (list, tuple))
+-                    and len(paths) == 1
+-                    and isinstance(paths[0], str)
+-                    and isinstance(rows, dict)
+-                    and 0 < len(rows) <= 16
+-                ):
+-                    examples = list(rows.values())
+-                    spec = threshold(paths[0], task, examples) or invariant(
+-                        paths[0], task, examples
+-                    )
+-            if isinstance(spec, Domain) and _identifier(spec.function):
+-                domains[name] = spec
+-        if domains:
+-            return cls(domains)
+-
+-    async def probe(self, search, name, source, actor):
+-        """Return '' for consistency, None for abstention, or a confirmed public witness."""
+-        from src.coding.budget import BudgetExceeded
+-
+-        domain = self.domains[name]
+-        ctl = search.o.control
+-
+-        def ready():
+-            return (
+-                hitl.full_auto()
+-                and not hitl.is_plan()
+-                and not ctl.pending
+-                and not ctl.version()
+-                and not ctl.pause
+-                and ctl.execution == "auto"
+-                and not ctl.is_cancelled("main")
+-                and (not ctl.deadline_at or ctl.deadline_at - time.time() >= 10)
+-            )
+-
+-        async def sample(inputs):
+-            if not ready() or search.rep_left < 1:
+-                return
+-            require_integrity()
+-            search.rep_left -= 1
+-            observe = domain.observe or python_observe
+-            values = await ctl.call(lambda: observe(domain, source, inputs))
+-            if ready() and type(values) is list and len(values) == len(inputs):
+-                return tuple(map(digest, values))
+-
+-        if not ready() or len(source.encode()) > 16000:
+-            return
+-        try:
+-            from copy import deepcopy
+-            from itertools import islice
+-
+-            inputs = tuple(islice(panel(domain), 24))
+-            if not inputs:
+-                return
+-            expected = tuple(digest(domain.reference(*deepcopy(x))) for x in inputs)
+-            values = await sample(deepcopy(inputs))
+-            if not values:
+-                return
+-            key = (name, digest(inputs), expected)
+-            # Never transfer code or observations. Private drafts don't join the archive.
+-            peers = self.history.get(key, []) if actor == "live" else []
+-            index = select(inputs, values, expected, peers)
+-            search.record(
+-                "experiment-panel",
+-                check=name,
+-                actor=actor,
+-                size=len(inputs),
+-                peers=len(peers),
+-                split=index is not None,
+-            )
+-            if index is None:
+-                return ""
+-            # Keep only replicated, public-green counterexamples for future splits.
+-            args = inputs[index]
+-            answer = domain.reference(*deepcopy(args))
+-            if digest(answer) != expected[index] or await sample((deepcopy(args),)) != (
+-                values[index],
+-            ):
+-                return
+-            note = f"Independent counterexample: {domain.function}{args!r} must return {answer!r}. Repair the general rule."
+-            if len(note.encode()) > 720:
+-                return
+-            guard_text(note)
+-            if actor == "live" and values not in peers:
+-                self.history[key] = [*peers[-3:], values]
+-            search.record("experiment-confirmed", check=name, actor=actor, index=index)
+-            return note
+-        except BudgetExceeded:
+-            raise
+-        except (
+-            ValueError,
+-            TypeError,
+-            ArithmeticError,
+-            LookupError,
+-            RecursionError,
+-            OSError,
+-            TimeoutError,
+-        ):
+-            return
+-
+-    async def live(self, search, name, result):
+-        path = self.domains[name].path
+-        ws = search.o.ws
+-        if (
+-            path not in ws.changed
+-            or "read" not in search.o.scheduler.nodes["main"].tools
+-        ):
+-            return result
+-        self.unverified.add(name)
+-        target = ws.path(path)
+-        if (
+-            target != ws.root / path
+-            or not target.is_file()
+-            or target.stat().st_size > 16000
+-        ):
+-            return {**result, "swarm_disputed": True}
+-        data = target.read_bytes()
+-        revision = ws.revision
+-        note = await self.probe(search, name, data.decode(), "live")
+-        if (
+-            revision != ws.revision
+-            or target != ws.path(path)
+-            or not target.is_file()
+-            or target.stat().st_size > 16000
+-            or data != target.read_bytes()
+-        ):
+-            return {
+-                "ok": False,
+-                "swarm_disputed": True,
+-                "output": "Changed during experiment. Recheck.",
+-            }
+-        file_hash = hashlib.sha256(data).hexdigest()
+-        if search.disputed(path, file_hash) and not note:
+-            return {
+-                "ok": False,
+-                "swarm_disputed": True,
+-                "output": self.hints.get(
+-                    name,
+-                    "Previously disputed module unchanged. Repair before retrying.",
+-                ),
+-            }
+-        if note == "":
+-            self.unverified.discard(name)
+-            self.hints.pop(name, None)
+-            return result
+-        if note is None:
+-            search.record("experiment-abstain", check=name)
+-            return {
+-                **result,
+-                "swarm_disputed": True,
+-                "output": str(result.get("output", ""))
+-                + "\nIndependent experiment inconclusive. Report this limitation.",
+-            }
+-        search.mark_disputed(file_hash, path=path)
+-        self.hints[name] = note
+-        return {"ok": False, "exit_code": 1, "output": note, "swarm_disputed": True}

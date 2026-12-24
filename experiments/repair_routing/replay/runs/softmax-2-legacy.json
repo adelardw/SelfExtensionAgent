@@ -1,0 +1,343 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 9,
+    "preview": 7,
+    "read": 16,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import check_array, check_mask\n\ndef probabilities(x, mask):\n    \"\"\"\n    Compute masked probabilities using numerically stable row-wise softmax.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n_samples, n_features)\n        Input data.\n    mask : array-like of shape (n_samples, n_features)\n        Boolean mask broadcastable to x.\n        Only True entries participate.\n\n    Returns\n    -------\n    probs : ndarray of shape (n_samples, n_features)\n        Floating array of probabilities.\n        - Only True entries participate.\n        - Ignores NaNs and negative infinity.\n        - If any participating entries are positive infinity, distributes unit mass uniformly.\n        - Otherwise, applies row-wise softmax to finite participating entries.\n        - Rows with no eligible entries are zero.\n        - Supports empty dimensions.\n\n    Notes\n    -----\n    - Does not change global NumPy error settings.\n    - Uses stable softmax implementation to avoid overflow.\n    \"\"\"\n    x = check_array(x, accept_sparse='csr', ensure_2d=True)\n    mask = check_mask(mask)\n    \n    # Expand mask to match x shape and compute finite participating entries\n    finite_mask = ~np.isfinite(x) * ~mask\n    finite_mask = finite_mask.astype(bool)\n    \n    # Identify rows with no eligible entries\n    no_eligible_rows = np.all(finite_mask, axis=1)\n    \n    # Initialize output array with zeros\n    probs = np.zeros_like(x, dtype=np.float64)\n    \n    for i in range(x.shape[0]):\n        if no_eligible_rows[i]:\n            continue\n            \n        row = x[i]\n        eligible = mask[i] & ~np.isfinite(row)\n        \n        if np.any(np.isinf(row) & mask[i]):\n            # Distribute unit mass uniformly among finite eligible entries\n            finite_eligible = row[eligible] & ~np.isfinite(row[eligible])\n            if np.any(finite_eligible):\n                probs[i, eligible] = 1.0 / np.sum(~np.isfinite(finite_eligible))\n        else:\n            # Apply stable softmax to finite eligible entries\n            finite_values = row[eligible] & ~np.isfinite(row[eligible])\n            if np.any(finite_values):\n                # Use log-sum-exp for numerical stability\n                log_sum_exp = np.logaddexp.reduce(finite_values)\n                probs[i, eligible] = np.exp(log_sum_exp - log_sum_exp[i])\n    \n    return probs",
+  "arm": "legacy",
+  "case": "softmax",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "404af98c2e5d15a4d7707bcbeb8df853a0472c3fb6bdb4aa11575a144da01b02",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 42667,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 14,
+      "context_bytes": 1547,
+      "kind": "reference",
+      "path": "sklearn/metrics/pairwise.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5893
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2749
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5893,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2749,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "f72aa7dfd6a52276af802d82d71c995bfc1f4edb1b3bc95c3776500097d0b49d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b2d6237e518d9515023de5972e27d8d8819c2e4fc56db554220f72c74f514e50",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 39399,
+      "evidence_weight": 2,
+      "expected_tokens": 1634,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 3268,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 4439
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2749
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4439,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [],
+      "context_bytes": 2749,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "83bd990c8ed0bdfb71974169c01f53a530143828ecbefc2bb38358f5e9fdf71b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "11929f81d85cbb70337683350c33676e57076f928581c0bfa1a1ef631dbb09ff",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 36533,
+      "evidence_weight": 2,
+      "expected_tokens": 1433,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 2866,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 2749
+    },
+    {
+      "actor": "mind-5",
+      "channels": [],
+      "context_bytes": 2749,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "5415ecd3b854e96caf225810e315882a3593e351c493eaf2336301aeaaab2705",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 35159,
+      "evidence_weight": 2,
+      "expected_tokens": 1374,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1374,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 1,
+      "stalls": 3,
+      "workers": 1
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 2,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "mind-2",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 1,
+      "level": 2,
+      "parent": "mind-2",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "reason"
+      ],
+      "source": "mind-2"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-3"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "404af98c2e5d15a4d7707bcbeb8df853a0472c3fb6bdb4aa11575a144da01b02",
+      "unique": 6
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 63.049,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 7574,
+    "calls": 12,
+    "cost": 0.00264614,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 12
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 36997,
+    "tokens_in": 26434,
+    "tokens_out": 10563,
+    "truncated_outputs": 0
+  }
+}

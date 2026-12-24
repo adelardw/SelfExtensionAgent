@@ -1,0 +1,102 @@
+{
+  "admitted": 13,
+  "arm": "flat",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 38.656,
+  "sha": "7d378d09997444bed391eebfe0f71360265c767914a9102acad64c9c41ed5d9f",
+  "source": "\"\"\"Field diff utilities for requests structures.\"\"\"\n\nfrom typing import Any, Iterable, List, Tuple\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef diff(before: CaseInsensitiveDict[str], after: CaseInsensitiveDict[str]) -> List[Tuple[str, Any]]:\n    \"\"\"Compute the difference between two CaseInsensitiveDicts.\n    \n    Returns a list of (name, value) edits where:\n    - Removed fields appear first in before order with value None\n    - New or changed fields appear next in after order\n    \n    Field identity is compared case-insensitively. Reordering alone is not a change.\n    \"\"\"\n    edits: List[Tuple[str, Any]] = []\n    \n    # Build lowercase lookup for both dicts, preserving original order\n    before_lower = {k.lower(): k for k in before}\n    after_lower = {k.lower(): k for k in after}\n    \n    # Track which keys exist in each\n    before_keys = set(before_lower.keys())\n    after_keys = set(after_lower.keys())\n    \n    # Find removed keys (in before but not in after)\n    removed_keys = before_keys - after_keys\n    \n    # Find common keys\n    common_keys = before_keys & after_keys\n    \n    # Check which common keys have different values or different casing\n    changed_keys = set()\n    for lower_key in before_lower:\n        if lower_key in after_lower:\n            before_val = before[lower_key]\n            after_val = after[lower_key]\n            before_casing = before_lower[lower_key]\n            after_casing = after_lower[lower_key]\n            \n            # Value changed or casing changed\n            if before_val != after_val or before_casing != after_casing:\n                changed_keys.add(lower_key)\n    \n    # Collect removed fields in before order\n    for lower_key in before_lower:\n        if lower_key in removed_keys:\n            edits.append((before_lower[lower_key], None))\n    \n    # Collect new or changed fields in after order\n    for lower_key in after_lower:\n        if lower_key in changed_keys:\n            edits.append((after_lower[lower_key], after[lower_key]))\n    \n    return edits\n\n\ndef apply(before: CaseInsensitiveDict[str], edits: Iterable[Tuple[str, Any]]) -> CaseInsensitiveDict[str]:\n    \"\"\"Apply a sequence of edits to a copy of the dict.\n    \n    Edits are (name, value) tuples where:\n    - value is the new value (including empty strings)\n    - value is None to delete the field\n    \n    Deletion of absent names is ignored. Updates keep old position with latest spelling.\n    Removal then addition moves the field to the end.\n    \n    Does not mutate the input dict.\n    \"\"\"\n    result = CaseInsensitiveDict(before)\n    \n    # Convert to list for single pass\n    edit_list = list(edits)\n    \n    # Separate deletions and updates\n    deletions = [(name, val) for name, val in edit_list if val is None]\n    updates = [(name, val) for name, val in edit_list if val is not None]\n    \n    # Apply deletions first (but ignore absent names)\n    for name, _ in deletions:\n        try:\n            del result[name]\n        except KeyError:\n            pass\n    \n    # Apply updates - this will naturally place them at the end\n    # since we're setting new values on an existing dict\n    for name, value in updates:\n        result[name] = value\n    \n    return result",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b708bd04a0d54b93bf2eb66f5899f51b3a21b2392b77c784056b28331ded0ec6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2942,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "8c7e141d52db147fa51e4e0471bdaf48781cafa78ccc8fb30354838d46b7f860",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "038b6959bf50bf19f1ef23caf88ef963571dd7b41c3f606182173e158355eebb",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "0b55af86f2b0e10537db354d6bec9392a00d0691e22c1c3968f79c134c98ba52",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "b708bd04a0d54b93bf2eb66f5899f51b3a21b2392b77c784056b28331ded0ec6",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 8704,
+    "calls": 13,
+    "cost": 0.00402606,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 43840,
+    "tokens_in": 34499,
+    "tokens_out": 9341,
+    "truncated_outputs": 0
+  }
+}

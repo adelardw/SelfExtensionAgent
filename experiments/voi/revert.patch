@@ -1,0 +1,826 @@
+--- a/src/coding/model.py
++++ b/src/coding/model.py
+@@ -631,6 +631,2 @@
+                 self.provider_error=None
+-                from src.harness.draft_channel import receipt as draft_receipt
+-                delivery = draft_receipt.get()
+-                if delivery is not None:
+-                    delivery.update(wire=transport, provider=endpoint[:64] if isinstance(endpoint,str) else '')
+                 if endpoint: self.endpoints_used[endpoint]=self.endpoints_used.get(endpoint,0)+1
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -147,5 +147,2 @@
+         self.stage_preview = False
+-        self.representations = {}
+-        self.rep_left = 32
+-        self.channel = None
+         if self.use_failure_feedback and cfg.get("swarm_coevolution") is True:
+@@ -160,5 +157,2 @@
+                     self.hierarchy = Hierarchy(self, graph, cfg.get("swarm_hierarchy", "shared"))
+-                    if self.continual.transport and cfg.get("swarm_draft_channel", True) is True:
+-                        from src.harness.draft_channel import DraftChannel
+-                        self.channel = DraftChannel()
+         self.feedback = self.recursive or self.utility or self.space or (mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'feedback')
+@@ -203,5 +197,2 @@
+         self.verification = Verification() if self.o.harness.config.get("swarm_verification", True) else None
+-        if self.hierarchy:
+-            from src.harness.representation_runtime import plan
+-            self.representations = plan(self, task)
+         self.contract = None
+@@ -255,17 +246,2 @@
+         from src.harness.inquiry import interfaces
+-
+-        if name in self.representations and not self.o.control.version():
+-            from src.harness.representation_runtime import challenge, DIAGNOSTIC
+-            path = self.representations[name][0]
+-            ws = self.o.ws
+-            target = ws.path(path)
+-            if (path in ws.changed and target == ws.root / path and target.is_file()
+-                    and target.stat().st_size <= 16000 and 'read' in self.o.scheduler.nodes['main'].tools):
+-                source = target.read_text()
+-                outcome = await challenge(self, name, path, source, 'live')
+-                if target != ws.path(path) or not target.is_file() or target.stat().st_size > 16000 or target.read_text() != source:
+-                    return {'ok': False, 'output': 'Changed during additional verification.'}
+-                if outcome is False:
+-                    self.record('representation-dispute', check=name)
+-                    result = {**result, 'swarm_disputed': True, 'output': DIAGNOSTIC}
+ 
+@@ -582,8 +558,2 @@
+                 continue
+-            if self.stage_preview and name in self.representations and result.get('ok') is True:
+-                from src.harness.representation_runtime import challenge, DIAGNOSTIC
+-                outcome = await challenge(self, name, self.path, artifact, actor)
+-                if outcome is False:
+-                    # Do not reward an incompatible candidate on its public panel.
+-                    result = {'ok': False, 'exit_code': 1, 'output': DIAGNOSTIC}
+             if self.evidence and self.evidence.ledger:
+@@ -758,9 +728,3 @@
+                 use_lines = use_lines or adaptive.profile.choose(kind) == 'lines'
+-            channel_mode = None
+-            if (self.channel and self.stage_preview and not selection and not self.expected
+-                    and not adaptive and not o.control.instructions(node.id)
+-                    and not o.scheduler.harnesses.enabled and 'target_function' not in data):
+-                channel_mode = self.channel.choose(node.mode)
+-                use_lines = False
+-            elif (self.stage_preview and not selection and not adaptive and node.mode == 'reason'
++            if (self.stage_preview and not selection and not adaptive and node.mode == 'reason'
+                     and o.scheduler.harnesses.recipes[node.binding.agent].driver == 'native'):
+@@ -880,5 +844,2 @@
+                                 ' The replaced text is the complete body of a Python function. Preserve all unaffected code, names and indentation.')
+-            if channel_mode:
+-                from src.harness.draft_channel import HINT
+-                instruction += HINT
+             if use_lines:
+@@ -928,8 +889,3 @@
+                 try:
+-                    if channel_mode:
+-                        answer = await self.channel.call(
+-                            lambda: o.scheduler.call(node, generate), channel_mode, node.id, self.record,
+-                            lambda: self.current() and not o.control.is_cancelled(node.id)
+-                            and initial_version == (node.generation, o.control.version(node.id)))
+-                    elif adaptive:
++                    if adaptive:
+                         answer = await adaptive.observe(lambda: o.scheduler.call(node, generate),
+--- a/src/harness/collective_policy.py
++++ b/src/harness/collective_policy.py
+@@ -126,8 +126,2 @@
+         self.s = search
+-        cfg = getattr(
+-            getattr(getattr(search, "o", None), "harness", None), "config", {}
+-        )
+-        self.addressed = cfg.get("swarm_addressed", True) is True
+-        self.received = Counter()
+-        self.progress = Counter()
+         previous = getattr(getattr(search, "joint", None), "collective", None)
+@@ -179,13 +173,2 @@
+         )
+-
+-    def recipient(self, jobs, category):
+-        """One peer card per wave. Prefer a repairer until role evidence shifts."""
+-
+-        def rank(i):
+-            job = jobs[i]
+-            key = category, job.role
+-            prior = 1.0 if job.role == "repair" else 0.8
+-            return (prior + self.progress[key]) / (2 + self.received[key])
+-
+-        return max(range(len(jobs)), key=rank)
+ 
+@@ -264,12 +247,4 @@
+             explored += len(feasible)
+-            recipient = (
+-                self.recipient(jobs, category)
+-                if self.addressed and common & 1
+-                else None
+-            )
+-
+-            def targeted(bits, i, recipient=recipient):
+-                return bits if recipient is None or i == recipient else bits & ~1
+-
+-            def score(g, jobs=jobs, targeted=targeted):
++
++            def score(g, jobs=jobs):
+                 key = (niche, g)
+@@ -282,3 +257,3 @@
+                                 for bit, field in CARDS.items()
+-                                if targeted(g.edges, i) & bit
++                                if g.edges & bit
+                             },
+@@ -288,3 +263,3 @@
+                     - 2
+-                    for i, job in enumerate(jobs)
++                    for job in jobs
+                 )
+@@ -314,5 +289,3 @@
+             choices[action] = (niche, winner, category, anchor, plans.get(action))
+-            batches[action] = [
+-                restrict(j, targeted(winner.edges, i)) for i, j in enumerate(jobs)
+-            ]
++            batches[action] = [restrict(j, winner.edges) for j in jobs]
+         self.s.record(
+@@ -339,11 +312,2 @@
+         roles = [j.role for j in jobs]
+-        routed = [restrict(j, selected) for j in jobs]
+-        expected = [
+-            {
+-                field: card["actor"]
+-                for field, card in j.context.get("possible_issues", {}).items()
+-                if field in CARDS.values()
+-            }
+-            for j in routed
+-        ]
+         self.pending = (
+@@ -357,12 +321,5 @@
+             len(self.s.trace),
+-            expected,
+-        )
+-        self.s.record(
+-            "graph-dispatch",
+-            action=g.action,
+-            edges=selected,
+-            roles=roles,
+-            targets=[mask(p) for p in expected],
+-        )
+-        return routed
++        )
++        self.s.record("graph-dispatch", action=g.action, edges=selected, roles=roles)
++        return [restrict(j, selected) for j in jobs]
+ 
+@@ -371,3 +328,3 @@
+             return
+-        niche, g, category, anchor, plan, roles, trial, start, expected = self.pending
++        niche, g, category, anchor, plan, roles, trial, start = self.pending
+         self.pending = None
+@@ -392,5 +349,5 @@
+                 or r.actor not in packets
+-                or packets[r.actor] != expected[i]
++                or mask(packets[r.actor]) != g.edges
+                 or not all(feedback.allowed(a) for a in packets[r.actor].values())
+-                for i, r in enumerate(rows)
++                for r in rows
+             )
+@@ -436,14 +393,6 @@
+         value = max(gains) - min(0.3, tokens / 30000)
+-        if self.addressed:
+-            for role, packet, gain in zip(roles, expected, gains, strict=True):
+-                if "peer_evidence" in packet:
+-                    self.received[category, role] += 1
+-                    self.progress[category, role] += gain
+-                    self.s.record("peer-result", role=role, gain=gain)
+         if value > 0 and getattr(self.s, "hierarchy", None):
+-            for row, gain, packet in zip(rows, gains, expected, strict=True):
++            for row, gain in zip(rows, gains, strict=True):
+                 if gain == 1:
+-                    self.s.hierarchy.nominate(
+-                        row.source, row.actor, Graph(g.action, mask(packet)), category
+-                    )
++                    self.s.hierarchy.nominate(row.source, row.actor, g, category)
+         key = niche, g
+--- a/src/harness/draft_channel.py
++++ /dev/null
+@@ -1,66 +0,0 @@
+-"""Ephemeral routing for complete tool-free Python files on one model.
+-
+-Learn only from syntactic delivery. Keep routing independent of semantic
+-credit and never convert invalid output into executable code.
+-"""
+-
+-import ast
+-from collections import Counter
+-from contextvars import ContextVar
+-
+-from pydantic import ValidationError
+-
+-from src.coding.model import draft_text_transport
+-
+-receipt = ContextVar("draft_delivery", default=None)
+-HINT = r" Return one JSON object with a content string. Use JSON \n escapes for each physical newline. Preserve indentation."
+-
+-
+-class DraftChannel:
+-    def __init__(self):
+-        self.ok = Counter()
+-        self.bad = Counter()
+-
+-    def choose(self, role):
+-        # Diversify the first pair, then switch only on evidence of broken delivery.
+-        first = "text" if role == "reason" else "default"
+-        other = "default" if first == "text" else "text"
+-        if self.bad[first] and self.bad[first] >= self.ok[first]:
+-
+-            def reliability(k):
+-                return (1 + self.ok[k]) / (2 + self.ok[k] + self.bad[k])
+-
+-            if reliability(other) > reliability(first):
+-                return other
+-        return first
+-
+-    async def call(self, operation, mode, actor, record, current):
+-        info = {}
+-        handle = receipt.set(info)
+-        token = draft_text_transport.set(mode == "text")
+-        status = "unavailable"
+-        try:
+-            draft = await operation()
+-            code = draft.content
+-            info["lines"] = len(code.splitlines())
+-            info["literal_breaks"] = code.count(r"\n")
+-            try:
+-                status = "parsed" if ast.parse(code).body else "empty"
+-            except (ValueError, SyntaxError, RecursionError):
+-                status = "syntax"
+-            return draft
+-        except ValidationError as error:
+-            status = "schema"
+-            info["error_type"] = error.errors(
+-                include_input=False, include_context=False, include_url=False
+-            )[0]["type"]
+-            raise
+-        finally:
+-            draft_text_transport.reset(token)
+-            receipt.reset(handle)
+-            if current():
+-                if status == "parsed":
+-                    self.ok[mode] += 1
+-                elif status != "unavailable":
+-                    self.bad[mode] += 1
+-                record("draft-channel", actor=actor, mode=mode, status=status, **info)
+--- a/src/harness/edge_lattice.py
++++ b/src/harness/edge_lattice.py
+@@ -19,14 +19,2 @@
+     return sum(bit for bit, field in CARDS.items() if field in issues)
+-
+-
+-def peer_value(card, remaining, *, scarce=False):
+-    """Conservative coverage proxy. No claim of calibrated success probabilities.
+-
+-    Credit the fraction of unresolved cases covered by this peer, discounted
+-    by conflicts with the recipient. Charge the serialized marginal bytes.
+-    """
+-    size = len(json.dumps({"peer_evidence": card}, ensure_ascii=False).encode()) - 2
+-    return 0.25 * card["peer_fixes"] / (remaining + card["protect"]) - size / (
+-        1024 if scarce else 2048
+-    )
+ 
+--- a/src/harness/peer_examples.py
++++ /dev/null
+@@ -1,40 +0,0 @@
+-"""Small public witnesses for a directed comparison, never candidate output."""
+-
+-from src.security.sensitive import SecurityViolation, guard_text
+-
+-
+-def public_delta(search, name, fixed, protect):
+-    if not getattr(getattr(search, "joint", None), "witnesses", False):
+-        return {}
+-    owner = getattr(search, "o", None)
+-    catalog = getattr(getattr(owner, "ws", None), "public_case_examples", None)
+-    if catalog is None:
+-        catalog = getattr(getattr(owner, "harness", None), "config", {}).get(
+-            "public_case_examples"
+-        )
+-    rows = catalog.get(name) if type(catalog) is dict else None
+-    if type(rows) is not dict:
+-        return {}
+-    # Only operator-published input/output examples. Avoid sending imports and
+-    # diagnostic metadata. Never expose a case ID, traceback or sibling code.
+-    for field, items in (("fix", fixed), ("keep", protect)):
+-        available = []
+-        for key in items:
+-            value = rows.get(key)
+-            if type(value) is not str or len(value) > 240:
+-                continue
+-            line = value.strip().split("\n")[-1]
+-            if (
+-                not line.startswith("assert ")
+-                or not line.isprintable()
+-                or len(line.encode()) > 110
+-            ):
+-                continue
+-            try:
+-                guard_text(line)
+-            except SecurityViolation:
+-                continue
+-            available.append(line[7:])
+-        if available:
+-            return {field: min(available, key=lambda s: (len(s.encode()), s))}
+-    return {}
+--- a/src/harness/recursive.py
++++ b/src/harness/recursive.py
+@@ -182,67 +182,2 @@
+ 
+-    def _addressed(self):
+-        joint = getattr(getattr(self.feedback, "search", None), "joint", None)
+-        return (
+-            self.exchange == "auto"
+-            and self.lattice is not None
+-            and getattr(getattr(joint, "collective", None), "addressed", False)
+-            and len(self.feedback.search.checks) == 1
+-            and self.feedback.search.checks[0] in self.feedback.seeded
+-        )
+-
+-    def _market(self, anchor):
+-        """Only counts and explicitly public witnesses can leave the host."""
+-        from .collective_policy import residual
+-        from .edge_lattice import peer_value
+-        from .peer_examples import public_delta
+-
+-        offers = []
+-        if not self.lattice.ceiling & 1 or not self.shareable(anchor.actor):
+-            return offers
+-        needed = residual(self.feedback, anchor)
+-        if not needed:
+-            return offers
+-        base = self.feedback.ledger.baseline[self.feedback.search.checks[0]].failed
+-        if not needed <= base:
+-            return offers
+-        for donor in self.history:
+-            if (
+-                donor.actor not in self.roles
+-                or donor.actor == anchor.actor
+-                or not self.shareable(donor.actor)
+-            ):
+-                continue
+-            other = residual(self.feedback, donor)
+-            if not other or not other < base or not needed - other:
+-                continue
+-            # Do not relabel an ancestor's work as peer evidence.
+-            if anchor.actor != "main" and (
+-                self._ancestor(anchor.actor, donor.actor)
+-                or self._ancestor(donor.actor, anchor.actor)
+-            ):
+-                continue
+-            card = {
+-                "actor": donor.actor,
+-                "peer_fixes": len(needed - other),
+-                "protect": len(other - needed),
+-            }
+-            search = self.feedback.search
+-            card.update(
+-                public_delta(search, search.checks[0], needed - other, other - needed)
+-            )
+-            value = peer_value(card, len(needed), scarce=self.left == 1)
+-            if value <= 0 and ("fix" in card or "keep" in card):
+-                card.pop("fix", None)
+-                card.pop("keep", None)
+-                value = peer_value(card, len(needed), scarce=self.left == 1)
+-            if value > 0:
+-                offers.append((value, card))
+-        return offers
+-
+-    def _ancestor(self, node, child):
+-        while (child := self.parents.get(child)) is not None:
+-            if child == node:
+-                return True
+-        return False
+-
+     def _parent(self, candidates):
+@@ -255,15 +190,4 @@
+         front = archive.front(
+-            self.feedback.ledger,
+-            check,
+-            lambda a: a in actors and self.shareable(a) and self.feedback.allowed(a),
+-        )
+-        if self._addressed() and front:
+-            # Compare expected reach of admissible pairs. Keep the existing
+-            # scheduler as tie-breaker, including when all donors abstain.
+-            prices = {
+-                b.actor: max((v for v, _ in self._market(actors[b.actor])), default=0)
+-                for b in front
+-            }
+-            best = max(prices.values())
+-            front = [b for b in front if prices[b.actor] == best]
++            self.feedback.ledger, check, lambda a: a in actors and self.shareable(a)
++        )
+         choice = archive.select(front)
+@@ -322,16 +246,2 @@
+             hints["other_failure"] = excerpt(opposing.error, 320)
+-        elif self._addressed():
+-            offers = self._market(anchor)
+-            value, card = max(offers, key=lambda item: item[0], default=(0, None))
+-            if card:
+-                hints["peer_evidence"] = card
+-            self.events.append(
+-                {
+-                    "kind": "peer-market",
+-                    "anchor": anchor.actor,
+-                    "offers": len(offers),
+-                    "source": card["actor"] if card else None,
+-                    "net": round(value, 6),
+-                }
+-            )
+         elif self.exchange in {"auto", "horizontal", "both"}:
+@@ -417,6 +327,4 @@
+                 self.decision = self.lattice.select(
+-                    hints,
+-                    gain=self._gain(anchor),
+-                    scarce=self.left == 1,
+-                    defer=bool(getattr(joint, "collective", None)),
++                    hints, gain=self._gain(anchor), scarce=self.left == 1,
++                    defer=bool(getattr(joint,"collective",None))
+                 )
+--- a/src/harness/representation_check.py
++++ /dev/null
+@@ -1,274 +0,0 @@
+-"""Bounded metamorphic diagnostics from affirmative contracts and public examples.
+-
+-Generate code only for the host's isolated Python grader. Never import a subject
+-here. A match is consistency evidence, not proof: both sides can be wrong.
+-"""
+-
+-import ast
+-import keyword
+-import math
+-import re
+-
+-from src.security.sensitive import guard_text
+-
+-_NAME = r"[A-Za-z][A-Za-z0-9_]{0,62}"
+-_ONE_PASS = r"(?:single[- ]pass|one[- ]pass|one[- ]shot)"
+-_CLAIM = re.compile(
+-    r"^(?:both )?([a-z][a-z0-9_]*(?:(?:,\s*(?:and )?| and )[a-z][a-z0-9_]*){0,6}) "
+-    r"(?:may be|can be|are|is) (?:an? )?"
+-    rf"(?:{_ONE_PASS}(?: (?:iterators?|iterables?|streams?))?|iterators?|iterables?)$",
+-    re.IGNORECASE,
+-)
+-
+-
+-def _identifier(name):
+-    return (
+-        type(name) is str and re.fullmatch(_NAME, name) and not keyword.iskeyword(name)
+-    )
+-
+-
+-def _example(source, module, function):
+-    try:
+-        return _parse(source, module, function)
+-    except (ValueError, TypeError, SyntaxError, RecursionError, OverflowError):
+-        return None
+-
+-
+-def _parse(source, module, function):
+-    """Recognize only literal calls and a single public expected value."""
+-    if type(source) is not str or len(source) > 1600:
+-        return
+-    statements = ast.parse(source.strip()).body
+-    if len(statements) == 2:
+-        imp = statements.pop(0)
+-        if not (
+-            isinstance(imp, ast.ImportFrom)
+-            and not imp.level
+-            and imp.module == module
+-            and len(imp.names) == 1
+-            and imp.names[0].name == function
+-            and not imp.names[0].asname
+-        ):
+-            return
+-    if (
+-        len(statements) != 1
+-        or not isinstance(statements[0], ast.Assert)
+-        or statements[0].msg
+-    ):
+-        return
+-    expr = statements[0].test
+-    if not isinstance(expr, ast.Compare) or len(expr.ops) != 1:
+-        return
+-    expected = expr.comparators[0]
+-    op = "=="
+-    if (
+-        isinstance(expr.ops[0], ast.Is)
+-        and isinstance(expected, ast.Constant)
+-        and (expected.value is None or type(expected.value) is bool)
+-    ):
+-        op = "is"
+-    elif not isinstance(expr.ops[0], ast.Eq):
+-        return
+-    call = expr.left
+-    suffix = ""
+-    if (
+-        isinstance(call, ast.Subscript)
+-        and isinstance(call.slice, ast.Constant)
+-        and type(call.slice.value) is int
+-        and 0 <= call.slice.value < 16
+-    ):
+-        suffix = f"[{call.slice.value}]"
+-        call = call.value
+-    if not (
+-        isinstance(call, ast.Call)
+-        and isinstance(call.func, ast.Name)
+-        and call.func.id == function
+-        and not call.keywords
+-        and 1 <= len(call.args) <= 8
+-    ):
+-        return
+-    args = []
+-    sequences = {}
+-    for i, term in enumerate(call.args):
+-        wrapped = (
+-            isinstance(term, ast.Call)
+-            and isinstance(term.func, ast.Name)
+-            and term.func.id == "iter"
+-            and len(term.args) == 1
+-            and not term.keywords
+-        )
+-        if wrapped:
+-            term = term.args[0]
+-            if not isinstance(term, (ast.Tuple, ast.List)):
+-                return
+-        literal = _literal(term)
+-        if isinstance(term, (ast.List, ast.Tuple)):
+-            sequences[i] = term, wrapped
+-        args.append(f"iter({literal})" if wrapped else literal)
+-    return args, sequences, suffix, op, _literal(expected)
+-
+-
+-def _literal(node):
+-    # Reject calls, names, attributes, comprehensions, unpacking and non-finite numbers.
+-    for index, child in enumerate(ast.walk(node)):
+-        if index >= 128 or not isinstance(
+-            child,
+-            (
+-                ast.List,
+-                ast.Tuple,
+-                ast.Set,
+-                ast.Dict,
+-                ast.Load,
+-                ast.Constant,
+-                ast.UnaryOp,
+-                ast.USub,
+-                ast.UAdd,
+-            ),
+-        ):
+-            raise ValueError
+-        if isinstance(child, ast.Constant):
+-            value = child.value
+-            if type(value) not in (int, float, str, bool, type(None)) or (
+-                type(value) is float and not math.isfinite(value)
+-            ):
+-                raise ValueError
+-    ast.literal_eval(node)
+-    return ast.unparse(node)
+-
+-
+-def _empty(prefix, args, index):
+-    # Observe the whole return value. The public example's expected result
+-    # and result projection need not be valid for an invented empty input.
+-    def invoke(arg):
+-        return ", ".join([*args[:index], arg, *args[index + 1 :]])
+-
+-    return (
+-        prefix
+-        + f"""def _observe(*args):
+-    try:
+-        return (True, _subject(*args))
+-    except Exception as exc:
+-        return (False, type(exc))
+-if _observe({invoke("[]")}) != _observe({invoke("iter([])")}):
+-    raise AssertionError("Empty iterable representations disagree")
+-"""
+-    )
+-
+-
+-def representation_checks(
+-    module, function, examples, *, positions, allow_empty=False, limit=4
+-):
+-    """Return bounded probes for explicitly equivalent sequence positions (zero-based)."""
+-    if not (
+-        _identifier(module)
+-        and _identifier(function)
+-        and type(examples) in (tuple, list)
+-        and type(positions) in (tuple, list)
+-        and 1 <= len(positions) <= 8
+-        and all(type(i) is int and 0 <= i < 8 for i in positions)
+-        and type(limit) is int
+-        and 1 <= limit <= 8
+-        and type(allow_empty) is bool
+-    ):
+-        return ()
+-    prefix = f"from {module} import {function} as _subject\n"
+-    probes = {}
+-    for source in examples[:16]:
+-        example = _example(source, module, function)
+-        if not example:
+-            continue
+-        args, sequences, suffix, op, expected = example
+-        for i in positions:
+-            if i not in sequences:
+-                continue
+-            term, wrapped = sequences[i]
+-            items = ast.unparse(ast.List(elts=term.elts, ctx=ast.Load()))
+-            primary = items if wrapped else f"iter({items})"
+-            alternatives = [primary]
+-            if not isinstance(term, ast.Tuple) or wrapped:
+-                alternatives.append(
+-                    ast.unparse(ast.Tuple(elts=term.elts, ctx=ast.Load()))
+-                )
+-            for rank, alt in enumerate(alternatives):
+-                call = ", ".join([*args[:i], alt, *args[i + 1 :]])
+-                code = (
+-                    prefix
+-                    + f'if not (_subject({call}){suffix} {op} {expected}):\n    raise AssertionError("Public example changed across iterable representations")\n'
+-                )
+-                probes.setdefault(code, (rank * 3 + int(not term.elts), i))
+-            if allow_empty and term.elts:
+-                probes.setdefault(_empty(prefix, args, i), (2, i))
+-    # Prefer one checked non-empty witness, then an empty one per position.
+-    chosen = []
+-    seen = set()
+-    for code, (rank, i) in sorted(probes.items(), key=lambda entry: entry[1]):
+-        bucket = (rank if rank >= 3 else min(rank, 1), i)
+-        if bucket in seen or len(code.encode()) > 4096:
+-            continue
+-        guard_text(code)
+-        seen.add(bucket)
+-        chosen.append(code)
+-        if len(chosen) == limit:
+-            break
+-    return tuple(chosen)
+-
+-
+-def derive_checks(path, task, examples, *, limit=4):
+-    """Infer low-risk diagnostics only for explicit, affirmative one-pass contracts.
+-
+-    Only flat Python modules are eligible. A global input claim can apply to
+-    list-valued public parameters. Named claims require a matching signature.
+-    """
+-    if (
+-        type(path) is not str
+-        or not path.endswith(".py")
+-        or type(task) is not str
+-        or len(task) > 16000
+-    ):
+-        return ()
+-    module = path[:-3]
+-    if not _identifier(module):
+-        return ()
+-    names = set()
+-    for sentence in re.split(r"[.!\n]", task):
+-        match = _CLAIM.fullmatch(sentence.strip())
+-        if match:
+-            names.update(re.split(r",\s*(?:and )?| and ", match[1].casefold()))
+-    negative = r"\b(?:forbid|except|never|not|reject|exclude|unsupported|invalid|disallow)\w*\b"
+-    subject = rf"\b(?:iterators?|iterables?|{_ONE_PASS})\b"
+-    if not names or re.search(
+-        rf"{negative}[^.\n]{{0,60}}{subject}|{subject}[^.\n]{{0,60}}{negative}",
+-        task,
+-        re.IGNORECASE,
+-    ):
+-        return ()
+-    signatures = re.findall(rf"\b{module}\(([^()\n]{{1,160}})\)", task)
+-    positions = []
+-    if names & {"inputs", "input"}:
+-        # A tuple can encode a record with a fixed arity. Avoid probing that
+-        # position unless the contract explicitly identifies it as iterable.
+-        if type(examples) not in (tuple, list):
+-            return ()
+-        lists, records = set(), set()
+-        for source in examples[:16]:
+-            example = _example(source, module, module)
+-            if example:
+-                for i, (term, wrapped) in example[1].items():
+-                    (lists if wrapped or isinstance(term, ast.List) else records).add(i)
+-        positions = sorted(lists - records)
+-    elif len(signatures) == 1:
+-        params = [s.strip().casefold() for s in signatures[0].split(",")]
+-        positions = [
+-            i
+-            for i, p in enumerate(params)
+-            if _identifier(p) and (p in names or p + "s" in names)
+-        ]
+-    empty = not re.search(
+-        r"\b(?:non[- ]?empty (?:lists?|inputs?|iterables?|collections?|sequences?|iterators?|streams?|arrays?|batches?)"
+-        r"|(?:is|are|be) non[- ]?empty|at least (?:one|1)|not empty|positive length|forbid empty|reject empty)\b",
+-        task,
+-        re.IGNORECASE,
+-    )
+-    return representation_checks(
+-        module, module, examples, positions=positions, allow_empty=empty, limit=limit
+-    )
+--- a/src/harness/representation_runtime.py
++++ /dev/null
+@@ -1,105 +0,0 @@
+-"""Host-side supplemental checks. Only explicit public catalogues are eligible."""
+-
+-import ast
+-import sys
+-import time
+-from pathlib import Path
+-from tempfile import TemporaryDirectory
+-
+-from src.runtime import hitl
+-from src.security.integrity import require_integrity
+-
+-from .representation_check import derive_checks
+-
+-
+-def plan(search, task):
+-    cfg = search.o.harness.config
+-    if (
+-        not search.hierarchy
+-        or not search.verification
+-        or cfg.get("swarm_representation_checks", True) is not True
+-    ):
+-        return {}
+-    catalog = getattr(search.o.ws, "public_case_examples", None)
+-    if catalog is None:
+-        catalog = cfg.get("public_case_examples")
+-    if type(catalog) is not dict:
+-        return {}
+-    out = {}
+-    for name, spec in search.hierarchy.graph.plan.items():
+-        rows = catalog.get(name)
+-        if len(spec["outputs"]) != 1 or type(rows) is not dict:
+-            continue
+-        path = spec["outputs"][0]
+-        codes = derive_checks(path, task, list(rows.values())[:16], limit=2)
+-        if codes:
+-            out[name] = (path, codes)
+-    return out
+-
+-
+-async def run_one(path, source, check):
+-    from src.coding.harness import Workspace
+-
+-    # No project files, credentials, or model-supplied test runner.
+-    require_integrity()
+-    if (
+-        not path.endswith(".py")
+-        or not path[:-3].isidentifier()
+-        or len(source.encode()) > 16000
+-    ):
+-        return None
+-    with TemporaryDirectory() as d:
+-        root = Path(d).resolve()
+-        (root / path).write_text(source)
+-        program = "import sys\nsys.path.insert(0,'.')\ntry:\n"
+-        program += "".join("    " + s + "\n" for s in check.splitlines())
+-        program += "except (ImportError, SystemExit):\n    print('UNAVAILABLE')\nexcept Exception:\n    print('CONTRADICTION')\nelse:\n    print('CONSISTENT')\n"
+-        (root / "__probe__.py").write_text(program)
+-        ws = Workspace(root, root / ".sea" / "probe", {})
+-        try:
+-            r = await ws.command(
+-                [sys.executable, "-I", "-B", "__probe__.py"], timeout=3, clean_room=True
+-            )
+-        finally:
+-            ws._scratch.cleanup()
+-    if not r.get("ok") or any(r.get(k) for k in ("timed_out", "denied", "truncated")):
+-        return None
+-    return {"CONSISTENT": True, "CONTRADICTION": False}.get(r["output"].strip())
+-
+-
+-async def challenge(search, name, path, source, actor):
+-    """Probe only self-contained modules and usable snapshots. No new permissions."""
+-    pair = search.representations.get(name)
+-    control = search.o.control
+-    if not pair or path != pair[0] or control.version() or control.pending:
+-        return None
+-    try:
+-        tree = ast.parse(source)
+-    except (ValueError, SyntaxError, RecursionError):
+-        return None
+-    if any(isinstance(n, (ast.Import, ast.ImportFrom)) for n in ast.walk(tree)):
+-        return None
+-    for i, check in enumerate(pair[1]):
+-        if not hitl.full_auto() or hitl.is_plan():
+-            return None
+-        if search.rep_left <= 0 or (
+-            control.deadline_at and control.deadline_at - time.time() < 10
+-        ):
+-            return None
+-        search.rep_left -= 1
+-        result = await control.call(lambda check=check: run_one(path, source, check))
+-        if control.version() or control.pending:
+-            return None
+-        search.record(
+-            "representation-probe", check=name, actor=actor, index=i, consistent=result
+-        )
+-        if result is not True:
+-            return result
+-    return True
+-
+-
+-DIAGNOSTIC = (
+-    "Equivalent iterable inputs disagree. Compare the public example using a list and a "
+-    "single-pass iterator, including empty inputs when allowed. Check repeated traversal, "
+-    "truth tests, indexing and exhaustion."
+-)

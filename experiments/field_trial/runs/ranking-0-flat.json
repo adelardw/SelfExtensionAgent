@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.metrics import average_precision_score, roc_auc_score\n\ndef query_metrics(y, scores, weights):\n    \"\"\"Compute weighted AP and ROC AUC for a single query.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels.\n    scores : array-like of shape (n_samples,)\n        Predicted scores for each sample.\n    weights : array-like of shape (n_samples,)\n        Sample weights.\n        \n    Returns\n    -------\n    tuple or None\n        (weighted_average_precision, weighted_roc_auc) if both classes present,\n        None otherwise.\n    \"\"\"\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    weights = np.asarray(weights)\n    \n    if len(y) == 0:\n        return None\n        \n    unique_labels = np.unique(y)\n    if len(unique_labels) != 2:\n        return None\n        \n    # Check for finite values\n    if not np.all(np.isfinite(scores)) or not np.all(np.isfinite(weights)):\n        return None\n        \n    try:\n        ap = average_precision_score(y, scores, sample_weight=weights)\n        auc = roc_auc_score(y, scores, sample_weight=weights)\n        return (ap, auc)\n    except ValueError:\n        return None\n\ndef macro_metrics(y, scores, weights, groups):\n    \"\"\"Compute macro-averaged metrics across groups.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels.\n    scores : array-like of shape (n_samples,)\n        Predicted scores for each sample.\n    weights : array-like of shape (n_samples,)\n        Sample weights.\n    groups : array-like of shape (n_samples,)\n        Group IDs for each sample.\n        \n    Returns\n    -------\n    tuple\n        (mean_ap, mean_auc, n_valid_groups)\n        Mean AP and AUC over valid groups, and count of valid groups.\n        Raises ValueError if no valid groups exist.\n    \"\"\"\n    y = np.asarray(y)\n    scores = np.asarray(scores)\n    weights = np.asarray(weights)\n    groups = np.asarray(groups)\n    \n    if len(y) == 0:\n        raise ValueError(\"No samples provided\")\n        \n    unique_groups = np.unique(groups)\n    if len(unique_groups) == 0:\n        raise ValueError(\"No valid groups found\")\n        \n    ap_sum = 0.0\n    auc_sum = 0.0\n    n_valid = 0\n    \n    for g in unique_groups:\n        mask = groups == g\n        group_y = y[mask]\n        group_scores = scores[mask]\n        group_weights = weights[mask]\n        \n        result = query_metrics(group_y, group_scores, group_weights)\n        if result is not None:\n            ap_sum += result[0]\n            auc_sum += result[1]\n            n_valid += 1\n    \n    if n_valid == 0:\n        raise ValueError(\"No valid groups with both classes\")\n        \n    return (ap_sum / n_valid, auc_sum / n_valid, n_valid)",
+  "arm": "flat",
+  "case": "ranking",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "6583c9e9d190299c461604ecb3e730ce941772cb58b0728cf6b96414f5878e46",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2543,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2543,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2543,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "e78204055dbce561c9eb81ab57e7d09edda2f367f8a6521459d52577525ce814",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "ca257f69c3abea4f7de1d4a94d40e26dded119b31b79433251aeaae5614e3338",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "cb1d1aae55547b2b1c449509b0818ad12a5b03af42e0352c32f4af033a399df7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "ca257f69c3abea4f7de1d4a94d40e26dded119b31b79433251aeaae5614e3338",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 15.82,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 7,
+    "cost": 0.00138726,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 356,
+    "tokens": 17164,
+    "tokens_in": 13388,
+    "tokens_out": 3776,
+    "truncated_outputs": 0
+  }
+}

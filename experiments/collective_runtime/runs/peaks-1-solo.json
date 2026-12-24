@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Compute record gaps for each position in circular order.\n\nFor each position i in the input list x (nonempty integer list),\nrecord_gaps returns the distance to the next strictly larger element\nto its right in circular order. If no such element exists, returns 0.\nThe result is a Python list of integers.\n\nThe algorithm runs in linear time O(n) using a monotonic stack on a\nduplicated array.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef record_gaps(x: AnyArrayLike) -> List[int]:\n    \"\"\"\n    Return a list of distances to the next strictly larger element\n    to the right in circular order.\n\n    Parameters\n    ----------\n    x : list-like of integers\n        Nonempty integer list.\n\n    Returns\n    -------\n    list[int]\n        For each position i, the distance (number of steps) to the next\n        strictly larger element to the right in circular order, or 0 if\n        no such element exists.\n\n    Examples\n    --------\n    >>> record_gaps([2, 4, 1])\n    [1, 0, 1]\n    \"\"\"\n    # Convert to list of ints (ensure integer values)\n    # The function accepts all nonempty integer lists.\n    # We'll work with Python ints for simplicity.\n    # If input is array-like, extract as list.\n    if hasattr(x, \"__iter__\") and not isinstance(x, (str, bytes)):\n        # Use list comprehension to get ints; assume all elements are integers.\n        # For safety, convert each element to int if it's a numpy scalar.\n        arr = []\n        for v in x:\n            if hasattr(v, \"__int__\"):\n                arr.append(int(v))\n            else:\n                arr.append(v)  # assume already int\n    else:\n        raise TypeError(\"x must be a list-like of integers\")\n\n    n = len(arr)\n    if n == 0:\n        return []\n\n    # Duplicate the array to handle circularity\n    # We only need to consider next greater within the next n-1 positions.\n    arr2 = arr + arr\n    res = [0] * n\n    stack = []  # stores indices of arr2 (0-based)\n\n    for i in range(2 * n):\n        # While stack top value < current value, pop and set result if within window\n        while stack and arr2[stack[-1]] < arr2[i]:\n            idx = stack.pop()\n            # idx refers to position in arr2; if idx < n and the found greater\n            # is within the next n-1 positions (i < idx + n), set result.\n            if idx < n and i < idx + n:\n                res[idx] = i - idx\n        # Push current index\n        stack.append(i)\n\n    # Any remaining in stack have no greater within window; res already 0.\n    return res",
+  "arm": "solo",
+  "case": "peaks",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 20.89,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2112,
+    "calls": 2,
+    "cost": 0.00054966,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 1082,
+    "tokens": 7949,
+    "tokens_in": 6085,
+    "tokens_out": 1864,
+    "truncated_outputs": 0
+  }
+}

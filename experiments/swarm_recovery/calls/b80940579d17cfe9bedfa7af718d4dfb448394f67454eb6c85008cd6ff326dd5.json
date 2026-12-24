@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    from collections import defaultdict\n    grouped = defaultdict(lambda: [0, 0])\n    for score, label in rows:\n        grouped[score][label] += 1\n    result = []\n    for score in sorted(grouped.keys()):\n        pos, neg = grouped[score]\n        result.append((score, pos, neg))\n    return result\n\ndef total(rows):\n    if not rows:\n        return None\n    unit_rows = unit(rows)\n    positives = sum(p for s, p, n in unit_rows)\n    negatives = sum(n for s, p, n in unit_rows)\n    if positives == 0 or negatives == 0:\n        return None\n    \n    # Calculate AUC using trapezoidal rule on unique scores\n    # Sort by score ascending\n    sorted_unit_rows = sorted(unit_rows, key=lambda x: x[0])\n    \n    auc = 0.0\n    prev_tp = 0\n    prev_fp = 0\n    \n    for i, (score, p, n) in enumerate(sorted_unit_rows):\n        tp = p\n        fp = n\n        \n        # Area of trapezoid between previous and current score\n        if i > 0:\n            prev_score = sorted_unit_rows[i-1][0]\n            width = score - prev_score\n            height = (prev_tp + tp) / 2.0\n            auc += width * height\n        \n        prev_tp = tp\n        prev_fp = fp\n    \n    total_pairs = positives * negatives\n    if total_pairs == 0:\n        return None\n    \n    return auc / total_pairs",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00010072,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1124
+  }
+}

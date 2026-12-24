@@ -1,0 +1,41 @@
+{
+  "admitted": 8,
+  "arm": "solo",
+  "case": "ionosphere",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 45.425,
+  "sha": "29a5822de0c8d70f33902fdd122bbc60dff324aef3b18d3af04515e9f6595bde",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Binary classification predictor for radar returns.\n    Fits a simple model on training data (X, y) and predicts labels for X_test.\n    Returns deterministic integer predictions matching original label codes.\n    \"\"\"\n    # Handle edge cases\n    if len(y) == 0:\n        return np.zeros(len(X_test), dtype=int)\n    \n    if len(X_test) == 0:\n        return np.array([], dtype=int)\n    \n    # Get unique labels and their mapping to integers\n    unique_labels = np.unique(y)\n    label_to_int = {label: idx for idx, label in enumerate(unique_labels)}\n    int_y = np.array([label_to_int[label] for label in y])\n    \n    # Normalize features\n    X_mean = X.mean(axis=0)\n    X_std = X.std(axis=0) + 1e-8\n    \n    X_norm = (X - X_mean) / X_std\n    X_test_norm = (X_test - X_mean) / X_std\n    \n    # Use one-hot encoding for labels\n    n_classes = len(unique_labels)\n    y_onehot = np.zeros((len(int_y), n_classes))\n    y_onehot[np.arange(len(int_y)), int_y] = 1\n    \n    # Train/test split ratio from data size\n    n_train = len(int_y)\n    if n_train < 2:\n        # Not enough data, just copy the single label\n        pred_int = np.full(len(X_test), int_y[0] if len(int_y) > 0 else 0, dtype=int)\n        return np.array([unique_labels[pred_int[i]] for i in range(len(X_test))])\n    \n    # Split into train and validation\n    split_idx = max(1, int(n_train * 0.9))\n    X_tr = X_norm[:split_idx]\n    y_tr = int_y[:split_idx]\n    X_val = X_norm[split_idx:]\n    y_val = int_y[split_idx:]\n    \n    # Simple logistic regression with gradient descent\n    lr = 0.1\n    epochs = 500\n    \n    # Initialize weights\n    n_features = X.shape[1]\n    W = np.zeros(n_features)\n    b = 0.0\n    \n    for epoch in range(epochs):\n        # Forward pass\n        z = X_tr @ W + b\n        p = 1 / (1 + np.exp(-z))\n        \n        # Clip probabilities to avoid log(0)\n        p_clipped = np.clip(p, 1e-10, 1 - 1e-10)\n        \n        # Compute loss and gradients\n        error = p_clipped - y_onehot[:, :n_classes].T.T  # Shape: (n_train, n_classes)\n        dW = (X_tr.T @ error) / n_train\n        db = np.sum(error, axis=0) / n_train\n        \n        # Update weights\n        W -= lr * dW\n        b -= lr * db\n    \n    # Predict on test set\n    z_test = X_test_norm @ W + b\n    p_test = 1 / (1 + np.exp(-z_test))\n    \n    # Convert probabilities to class indices\n    pred_int = np.argmax(p_test, axis=1)\n    \n    # Map back to original labels\n    pred = np.array([unique_labels[idx] for idx in pred_int])\n    \n    return pred\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "checks": 1,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00299651,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 30653,
+    "tokens_in": 20878,
+    "tokens_out": 9775,
+    "truncated_outputs": 0
+  }
+}

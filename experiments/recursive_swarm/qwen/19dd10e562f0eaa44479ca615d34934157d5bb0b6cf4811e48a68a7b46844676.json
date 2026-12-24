@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from starlette.datastructures import URL\nfrom urllib.parse import parse_qsl, quote_plus\nimport itertools\n\n\ndef overlay(url: URL, changes):\n    \"\"\"Return a new URL with query parameters updated according to the given changes.\n\"\n    original_pairs = list(parse_qsl(url.query, keep_blank_values=True))\n    if not original_pairs and not any(c[0] is not None for c in changes):\n        return url\n    \n    # Group changes by key\n    change_map = {}\n    for key, values in changes:\n        if key is None:\n            continue\n        if key not in change_map:\n            change_map[key] = []\n        change_map[key].append(values)\n    \n    # Process each key's changes\n    processed_keys = set()\n    final_changes = {}\n    for key, value_lists in change_map.items():\n        first_value_list = value_lists[0]\n        if first_value_list is None or len(first_value_list) == 0:\n            # Remove all occurrences of this key\n            final_changes[key] = 'DELETE'\n        else:\n            # First update wins\n            first_values = list(first_value_list)\n            final_changes[key] = first_values\n            processed_keys.add(key)\n    \n    # Build the new query string\n    new_pairs = []\n    i = 0\n    n = len(original_pairs)\n    while i < n:\n        key, value = original_pairs[i]\n        if key in final_changes:\n            action = final_changes[key]\n            if action == 'DELETE':\n                # Skip all occurrences of this key\n                while i < n and original_pairs[i][0] == key:\n                    i += 1\n                continue\n            else:\n                # Replace with the new values\n                new_pairs.extend([(key, v) for v in action])\n                # Skip all occurrences of this key in original\n                while i < n and original_pairs[i][0] == key:\n                    i += 1\n                continue\n        else:\n            # Keep as is\n            new_pairs.append((key, value))\n            i += 1\n    \n    # Append remaining changes (new keys or re-added keys)\n    for key, value_lists in change_map.items():\n        if key not in processed_keys:\n            first_values = list(value_lists[0])\n            new_pairs.extend([(key, v) for v in first_values])\n    \n    # Reconstruct the URL\n    new_query = '&'.join(f'{quote_plus(k)}={quote_plus(v)}' if v is not None else quote_plus(k) for k, v in new_pairs)\n    if new_query:\n        new_url = URL(str(url).replace(f'?{url.query}', f'?{new_query}'))\n    else:\n        new_url = URL(str(url).replace(f'?{url.query}', ''))\n    return new_url\n",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011661,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1074
+  }
+}

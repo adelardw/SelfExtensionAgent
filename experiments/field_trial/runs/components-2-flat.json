@@ -1,0 +1,134 @@
+{
+  "activity": {
+    "edit": 4,
+    "failed_check": 3,
+    "failed_edit": 1,
+    "preview": 7,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "from collections import deque\nfrom typing import List, Tuple, Iterator\n\n\ndef blocks(vertices: List[str], edges: Iterator[Tuple[str, str]]) -> List[List[str]]:\n    \"\"\"Return strongly connected components (sorted within and by first vertex position).\"\"\"\n    from sympy.utilities.iterables import strongly_connected_components\n    \n    # Build adjacency list from edges\n    adj = {v: [] for v in vertices}\n    for u, v in edges:\n        adj[u].append(v)\n    \n    # Call strongly_connected_components with (vertices, adjacency_list)\n    components = strongly_connected_components(vertices, adj)\n    return sorted(components, key=lambda comp: vertices.index(comp[0]))\n\n\ndef layers(vertices: List[str], edges: Iterator[Tuple[str, str]]) -> List[List[List[str]]]:\n    \"\"\"Return dependency layers (waves) of components, ordered by first vertex position.\"\"\"\n    components = blocks(vertices, edges)\n    if not components:\n        return []\n\n    # Build adjacency list for components\n    comp_adj = {comp: [] for comp in components}\n    for u, v in edges:\n        for cu in components:\n            if vertices.index(cu[0]) == vertices.index(u):\n                for cv in components:\n                    if vertices.index(cv[0]) == vertices.index(v):\n                        comp_adj[cu].append(cv)\n\n    # Initialize queue with components having no predecessors\n    queue = deque()\n    for comp in components:\n        if not comp_adj[comp]:\n            queue.append(comp)\n\n    layers = []\n    while queue:\n        wave = []\n        while queue:\n            wave.append(queue.popleft())\n        layers.append(wave)\n\n        # Update adjacency list for next wave\n        for comp in wave:\n            for neighbor in comp_adj[comp]:\n                comp_adj[neighbor].remove(comp)\n\n    # Sort each wave by first vertex position\n    for i, wave in enumerate(layers):\n        layers[i] = sorted(wave, key=lambda comp: vertices.index(comp[0]))\n\n    return layers",
+  "arm": "flat",
+  "case": "components",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e3fb73e723ad55a242850fd7177545f8aab6ddd7b42b596776e801504b3fd38e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1269,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1269,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1269,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "c5db10d4d9731d269489b9a7895c73d58165ed08ac8bcb070ae2fc873832eb88",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "f3359ce60d4059c772ee59b53d5280934663fabc6974525426cae306f8d0a740",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "dddb5245b17c448d34859895756aa3864c893654faed47b3a0bed590aabecb4a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "e3fb73e723ad55a242850fd7177545f8aab6ddd7b42b596776e801504b3fd38e",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 34.437,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 6166,
+    "calls": 12,
+    "cost": 0.00288926,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 12
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 34442,
+    "tokens_in": 26895,
+    "tokens_out": 7547,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "examples": [
+          {
+            "expected": 42,
+            "input": {
+              "value": "42"
+            }
+          },
+          {
+            "expected": null,
+            "input": {
+              "value": "  abc  "
+            }
+          }
+        ],
+        "js_body": "const data = JSON.parse(data); // {value: string}\nlet v = data.value.trim();\nif (!/^\\d+$/.test(v)) return null;\nreturn parseInt(v, 10);",
+        "name": "parse_retry_after"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "examples": [
+          {
+            "expected": 42,
+            "input": {
+              "value": "42"
+            }
+          },
+          {
+            "expected": null,
+            "input": {
+              "value": "  abc  "
+            }
+          }
+        ],
+        "js_body": "const data = JSON.parse(data); // {value: string}\nlet v = data.value.trim();\nif (!/^\\d+$/.test(v)) return null;\nreturn parseInt(v, 10);",
+        "name": "parse_retry_after"
+      },
+      "ok": false,
+      "output": "JSException SyntaxError: invalid redefinition of parameter name\n    at <input>:3:12",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 5,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 7.322,
+  "exported": [],
+  "label": "project",
+  "mode": "project",
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport re\nfrom datetime import datetime, timezone\nfrom typing import Iterable, Optional, Tuple\n\nfrom httpx._models import Response\n\n\ndef retry_window(responses: Iterable[Response], now: datetime, cap: int) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Compute the earliest and latest valid wait seconds from a finite one-pass iterable of responses.\n    \n    Only statuses 429 and 503 qualify. A single Retry-After header (case insensitive) is valid if:\n    - ASCII unsigned whole seconds, or\n    - A timezone-aware HTTP date.\n    \n    Strip outer whitespace. Round positive date differences from aware datetime now up and clamp each wait to [0, cap].\n    Skip duplicates, malformed and naive values. Do not mutate inputs.\n    \n    Returns (earliest, latest) valid wait seconds or None if none.\n    \"\"\"\n    seen: set[int] = set()\n    earliest: Optional[int] = None\n    latest: Optional[int] = None\n    \n    # Ensure now is timezone-aware for comparison\n    if now.tzinfo is None:\n        now = now.replace(tzinfo=timezone.utc)\n    \n    # Regex for HTTP date format (RFC 1123/850/822 variants)\n    http_date_pattern = re.compile(\n        r'^([A-Z][a-z]{2},?\\s*\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s+\\d{2,4})\\s+(\\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(?:\\s+[+-]\\d{4}|UTC|\\s+GMT)$',\n        re.IGNORECASE\n    )\n    \n    def parse_retry_after(value: str) -> Optional[int]:\n        \"\"\"Parse Retry-After header value to seconds or return None for invalid.\"\"\"\n        v = value.strip()\n        if not v:\n            return None\n        \n        # Try parsing as integer seconds first\n        if re.match(r'^\\d+$', v):\n            try:\n                seconds = int(v)\n                if seconds >= 0:\n                    return seconds\n            except ValueError:\n                pass\n            return None\n        \n        # Try parsing as HTTP date\n        match = http_date_pattern.match(v)\n        if match:\n            date_str = match.group(1).strip()\n            time_str = match.group(2).strip()\n            \n            # Parse the date part\n            months = {'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,\n                      'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12}\n            month_name = date_str.split()[1].lower()\n            if month_name not in months:\n                return None\n            \n            year_match = re.match(r'(\\d{4})', date_str)\n            if not year_match:\n                return None\n            year = int(year_match.group(1))\n            \n            day = int(date_str.split()[0])\n            hour, minute, second = map(int, time_str.split(':'))\n            \n            parsed_dt = datetime(year, months[month_name], day, hour, minute, second, tzinfo=timezone.utc)\n            \n            # Calculate difference from now\n            diff = parsed_dt - now\n            \n            # If positive difference, round up to next second\n            if diff.total_seconds() > 0:\n                total_seconds = diff.total_seconds()\n                rounded_seconds = int(total_seconds) + 1\n                if rounded_seconds < 0:\n                    rounded_seconds = 0\n                return rounded_seconds\n            \n            # For past dates, treat as 0\n            return max(0, int(diff.total_seconds()))\n        \n        return None\n    \n    for response in responses:\n        status = response.status_code\n        if status not in (429, 503):\n            continue\n        \n        headers = response.headers\n        retry_after = None\n        \n        # Check for Retry-After header (case insensitive)\n        if 'Retry-After' in headers:\n            retry_after = headers['Retry-After']\n        elif 'retry-after' in headers:\n            retry_after = headers['retry-after']\n        \n        if retry_after is None:\n            continue\n        \n        wait_seconds = parse_retry_after(retry_after)\n        if wait_seconds is None:\n            continue\n        \n        # Clamp to [0, cap]\n        wait_seconds = max(0, min(wait_seconds, cap))\n        \n        # Skip duplicates\n        if wait_seconds in seen:\n            continue\n        \n        seen.add(wait_seconds)\n        \n        if earliest is None or wait_seconds < earliest:\n            earliest = wait_seconds\n        if latest is None or wait_seconds > latest:\n            latest = wait_seconds\n    \n    if earliest is None:\n        return None\n    \n    return (earliest, latest)\n",
+  "source_hash": "554eba59fd4830f1b9d4b9fecd6520416e016d45dfea5f10c20c5b22024d15a7",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00148104,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 5,
+    "tokens": 16648,
+    "tokens_in": 14999,
+    "tokens_out": 1649,
+    "truncated_outputs": 0
+  }
+}

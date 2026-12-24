@@ -25,7 +25,7 @@ from textual.suggester import SuggestFromList
 from textual.widgets import Input, Label, RichLog, Static
 
 # Слэш-команды — для ghost-подсказок (автодополнение при вводе «/») в поле ввода.
-_COMMANDS = ["/help", "/clear", "/new", "/init", "/auto", "/model", "/chats", "/fav", "/facts",
+_COMMANDS = ["/help", "/workflows", "/clear", "/new", "/init", "/auto", "/model", "/chats", "/fav", "/facts",
              "/goal", "/usage", "/traces", "/diagnose", "/improve", "/attach", "/voice", "/kb",
              "/compact", "/sync", "/token", "/key", "/provider", "/config", "exit"]
 
@@ -757,7 +757,7 @@ class SeaTUI(App):
         if cmd in ("/help", "/?"):
             self._log(
                 "\n[bold #38c6ff]commands[/]\n"
-                "[bold]/help[/] · /clear · /new · /init · exit\n"
+                "[bold]/help[/] · /workflows · /clear · /new · /init · exit\n"
                 "[bold]/auto[/] [accept|off|plan|full] — work mode\n"
                 "[bold]/model[/] [api|ollama <name>] — provider/model\n"
                 "[bold]/chats[/] [N] — open · /chats del N — delete · /chats clear — all · "
@@ -770,6 +770,9 @@ class SeaTUI(App):
                 "[bold]/token[/] — show browser-extension bridge token\n"
                 "[dim]↑/↓ — input history · Tab — accept suggestion · Esc — close opened chat · "
                 "drag the mouse — select & copy[/]")
+        elif cmd == "/workflows":
+            from src.coding.workflows import catalog
+            self._log(catalog())
         elif cmd == "/clear":
             self.query_one("#log", RichLog).clear()
         elif cmd == "/new":

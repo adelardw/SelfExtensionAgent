@@ -1,0 +1,332 @@
+{
+  "admitted": 11,
+  "arm": "space",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 63.296,
+  "sha": "7eae0dcaf85d5aef8cd660f15cfd919544c9c45db1206875752861933358d93c",
+  "source": "\"\"\"Jinja2 filter for grouping consecutive items by key.\"\"\"\n\nfrom typing import Any, Callable, Dict, List, Optional, Tuple, Union\n\nfrom jinja2.utils import pass_context\nfrom jinja2.compiler import generate\nimport ast\n\n\ndef _group_consecutive(\n    iterable: Any,\n    key_func: Callable[[Any], Any],\n    default: Optional[Any] = None,\n    case_sensitive: bool = True,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items with equal keys.\n    \n    Args:\n        iterable: An iterable of items to group.\n        key_func: A function to extract the key from each item.\n        default: Value to use when key extraction fails or returns missing.\n        case_sensitive: Whether to treat keys as case-sensitive.\n    \n    Returns:\n        List of (key, list_of_original_items) tuples.\n    \"\"\"\n    result: List[Tuple[Any, List[Any]]] = []\n    current_key: Optional[Any] = None\n    current_group: List[Any] = []\n    \n    for item in iterable:\n        try:\n            key = key_func(item)\n        except Exception:\n            if default is not None:\n                key = default\n            else:\n                continue\n        \n        # Handle case-insensitive comparison for strings\n        if isinstance(key, str) and not case_sensitive:\n            key_for_comparison = key.casefold()\n        else:\n            key_for_comparison = key\n        \n        if current_key is None:\n            current_key = key\n            current_group = [item]\n        elif key_for_comparison == current_key:\n            current_group.append(item)\n        else:\n            result.append((current_key, current_group))\n            current_key = key\n            current_group = [item]\n    \n    if current_group:\n        result.append((current_key, current_group))\n    \n    return result\n\n\ndef runs(\n    self: Any,\n    attribute: Optional[str] = None,\n    default: Optional[Any] = None,\n    case_sensitive: bool = False,\n) -> List[Tuple[Any, List[Any]]]:\n    \"\"\"Group consecutive items by a key attribute.\n    \n    Usage in templates: rows|runs('user.name') or rows|runs\n    \n    Args:\n        attribute: Attribute path to use as key (e.g., 'name', 'user.name').\n                   If None, each item is used as its own key.\n        default: Value to use when attribute access fails or returns missing.\n        case_sensitive: Whether to treat string keys as case-sensitive.\n                       When False, uses casefold for comparison but retains\n                       the first original key.\n    \n    Returns:\n        List of (key, list_of_original_items) tuples for consecutive equal keys.\n    \"\"\"\n    if attribute is None:\n        key_func = lambda x: x\n    else:\n        key_func = make_attrgetter(self.environment, attribute)\n    \n    return _group_consecutive(\n        self,\n        key_func,\n        default=default,\n        case_sensitive=case_sensitive,\n    )\n\n\ndef install(env: Any) -> None:\n    \"\"\"Register the runs filter on the given environment.\n    \n    Args:\n        env: The Jinja2 Environment to register the filter on.\n    \"\"\"\n    env.filters['runs'] = runs",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "2d1b3f5734a696176e384b1fb8a7bf842104896d8d7bf604704acf7fcddae526",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "relocate-import",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "local-import",
+      "check": "public",
+      "digest": "f9f387c2586f2d7d2b248cdf402edd3a3b4409406e6bad8bf9d58f1b8bba5704",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        3480
+      ],
+      "kind": "dispatch",
+      "net": [
+        10
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "local-import",
+      "tokens_available": 28000,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4707
+    },
+    {
+      "actor": "mind-1",
+      "instruction": "3c1993673de13dc1c2d627e9dffd8f84fea1df5dddcdb8e57529ca8c23d93fbd",
+      "kind": "variant",
+      "packet": "74fa8f3058701e22db53394daf0cd4d71d5838697f5d946975f70b7cf9d427f2",
+      "prompt_bytes": 5353,
+      "requested": "medium"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 4707,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        9
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "local-import",
+      "tokens_available": 22558,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1227
+    },
+    {
+      "actor": "mind-2",
+      "instruction": "80457fa6508b3419731046b16b0a39afcd2e0d899d62890f5c99f6d250b68be9",
+      "kind": "variant",
+      "packet": "9c792481aaa2568afef661cdf74b2fef9cec6f60f3cb2266f871eb8fe7fa6cd7",
+      "prompt_bytes": 1946,
+      "requested": "low"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "a8219b022ccdb5028d715df3994c2970d0c4ef6ac7f75eae74629fb16632b7bc",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        7
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "local-import",
+      "tokens_available": 21736,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1227
+    },
+    {
+      "actor": "mind-3",
+      "instruction": "fefa59db875d3cf7cd3abf509b018a96405aa19c761624574e77719ae5d5781f",
+      "kind": "variant",
+      "packet": "9c792481aaa2568afef661cdf74b2fef9cec6f60f3cb2266f871eb8fe7fa6cd7",
+      "prompt_bytes": 1946,
+      "requested": "low"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "9dc9994a8a27d4b193f425b9da7241a860b6a5748faeb0035f8272f4f084b092",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1109
+      ],
+      "kind": "dispatch",
+      "net": [
+        14
+      ],
+      "parent": "mind-3",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-3",
+      "tokens_available": 20972,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-3",
+      "payload_bytes": 2336
+    },
+    {
+      "actor": "mind-4",
+      "instruction": "3c1993673de13dc1c2d627e9dffd8f84fea1df5dddcdb8e57529ca8c23d93fbd",
+      "kind": "variant",
+      "packet": "d71b9fedeed194d120778b0bced59403540c902d3ec08db4410b104bdf9628db",
+      "prompt_bytes": 2982,
+      "requested": "low"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2336,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "eebdfc1848e5e2fc92b41a9f1beb5d356bcd14c49c24842d637a7ebd03d2a371",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "saturated",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "2d1b3f5734a696176e384b1fb8a7bf842104896d8d7bf604704acf7fcddae526",
+      "unique": 5
+    },
+    {
+      "checks": 8,
+      "contexts": {
+        "main": {
+          "archived_observations_removed": 0,
+          "archived_sources": 9,
+          "over_target_calls": 5,
+          "packet_bytes_after": 62455,
+          "packet_bytes_before": 69124,
+          "peak_packet_bytes": 9074,
+          "policy": "adaptive",
+          "prepared_calls": 8,
+          "routes": {
+            "bind": 3,
+            "check": 3,
+            "explore": 2
+          }
+        }
+      },
+      "kind": "replay",
+      "sha": "2d1b3f5734a696176e384b1fb8a7bf842104896d8d7bf604704acf7fcddae526"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00227225,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 27028,
+    "tokens_in": 21762,
+    "tokens_out": 5266,
+    "truncated_outputs": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "error": "",
+  "input": "e08d89589fef92e1338ae38f7ab22044cff0afd9beab71c2c7a6111cbd8e4539",
+  "reply": "def aggregate(pairs, beta):\n    counts_result = counts(pairs)\n    if not counts_result:\n        return (0.0, 0.0)\n    micro_tp = 0\n    micro_fp = 0\n    micro_fn = 0\n    unweighted_scores = []\n    for label in counts_result:\n        tp, fp, fn = counts_result[label]\n        micro_tp += tp\n        micro_fp += fp\n        micro_fn += fn\n        score = fbeta(tp, fp, fn, beta)\n        unweighted_scores.append(score)\n    micro_fbeta = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    macro_fbeta = sum(unweighted_scores) / len(unweighted_scores)\n    return (micro_fbeta, macro_fbeta)\n\ndef counts(pairs):\n    result = {}\n    for true, predicted in pairs:\n        if true not in result:\n            result[true] = (0, 0, 0)\n        if predicted not in result:\n            result[predicted] = (0, 0, 0)\n        if true == predicted:\n            result[true] = (result[true][0] + 1, result[true][1], result[true][2])\n        else:\n            if true in result:\n                result[true] = (result[true][0], result[true][1] + 1, result[true][2] + 1)\n            if predicted in result:\n                result[predicted] = (result[predicted][0], result[predicted][1] + 1, result[predicted][2])\n    return result\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"Beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    return (1 + beta**2) * precision * recall / (beta**2 * precision + recall)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00013368,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1392
+  }
+}

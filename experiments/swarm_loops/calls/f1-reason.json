@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "1eea30d23f348b85f50910ef0beb86bb4642cecbe080a7ed93982cf8fad34bee",
+  "source": "def counts(pairs):\n    from collections import defaultdict\n    result = defaultdict(lambda: (0, 0, 0))\n    for actual, predicted in pairs:\n        if actual == predicted:\n            result[actual] = (result[actual][0] + 1, result[actual][1], result[actual][2])\n        else:\n            result[predicted] = (result[predicted][0], result[predicted][1] + 1, result[predicted][2])\n            result[actual] = (result[actual][0] + 1, result[actual][1], result[actual][2])\n    return dict(result)\n\ndef fbeta(tp, fp, fn, beta):\n    if beta <= 0:\n        raise ValueError(\"beta must be positive\")\n    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0\n    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0\n    if precision + recall == 0:\n        return 0.0\n    f_beta = (1 + beta**2) * precision * recall / (beta**2 * precision + recall)\n    return f_beta\n\ndef aggregate(pairs, beta):\n    from collections import defaultdict\n    label_stats = defaultdict(lambda: (0, 0, 0))\n    for actual, predicted in pairs:\n        if actual == predicted:\n            label_stats[actual] = (label_stats[actual][0] + 1, label_stats[actual][1], label_stats[actual][2])\n        else:\n            label_stats[predicted] = (label_stats[predicted][0], label_stats[predicted][1] + 1, label_stats[predicted][2])\n            label_stats[actual] = (label_stats[actual][0] + 1, label_stats[actual][1], label_stats[actual][2])\n    \n    micro_tp = sum(s[0] for s in label_stats.values())\n    micro_fp = sum(s[1] for s in label_stats.values())\n    micro_fn = sum(s[2] for s in label_stats.values())\n    micro_f = fbeta(micro_tp, micro_fp, micro_fn, beta)\n    \n    macro_scores = []\n    for stats in label_stats.values():\n        macro_scores.append(fbeta(stats[0], stats[1], stats[2], beta))\n    macro_f = sum(macro_scores) / len(macro_scores) if macro_scores else 0.0\n    \n    return (micro_f, macro_f)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00011328,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1049
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "import urllib.parse\nfrom ._types import QueryParamTypes\nfrom ._urlparse import urlparse\nfrom ._utils import primitive_value_to_str\n\n\ndef merge_query(query: urllib.parse.parse_qsl.__code__, params: QueryParamTypes) -> urllib.parse.parse_qsl.__code__:\n    # query is a QueryParams instance\n    # params can be dict, list, raw string or None\n    # Return new QueryParams\n    # First parse existing query string from query\n    qs = query.query\n    # Parse existing pairs preserving order and duplicates\n    existing_pairs = urllib.parse.parse_qsl(qs, keep_blank_values=True)\n    # Normalize params to dict of lists\n    if params is None:\n        # only existing\n        return query.__class__(existing_pairs)\n    # Helper to convert param value to list of primitives\n    def normalize(p):\n        if isinstance(p, dict):\n            return {k: [primitive_value_to_str(v) if not isinstance(v, list) else [primitive_value_to_str(v2) for v2 in v]] for k, v in p.items()}\n        elif isinstance(p, list):\n            # list of primitives or dicts? assume primitives\n            return {p[0]: [primitive_value_to_str(p[1])] if len(p) == 2 else []}\n        else:\n            # raw string\n            return urllib.parse.parse_qsl(p, keep_blank_values=True)\n    # Too complex; simple approach:\n    # Build dict of lists from params\n    merged = {}\n    if isinstance(params, dict):\n        for k, v in params.items():\n            if isinstance(v, list):\n                merged[k] = [primitive_value_to_str(x) for x in v]\n            else:\n                merged[k] = [primitive_value_to_str(v)]\n    elif isinstance(params, str):\n        pairs = urllib.parse.parse_qsl(params, keep_blank_values=True)\n        for k, v in pairs:\n            merged[k] = [primitive_value_to_str(v)]\n    else:\n        # assume list of key=value strings\n        for item in params:\n            if '=' in item:\n                k, v = item.split('=', 1)\n                merged[k] = [primitive_value_to_str(v)]\n            else:\n                merged[item] = ['']\n    # Override existing with merged, preserving order: merged first then existing not overridden\n    # For each key in merged, take merged list; for others keep existing\n    # Build list of pairs\n    result_pairs = []\n    # Add merged keys in order they appear in merged dict? Use insertion order of merged dict (Python 3.7+)\n    for k in merged:\n        result_pairs.extend([(k, val) for val in merged[k]])\n    # Add existing pairs for keys not in merged\n    for k, v in existing_pairs:\n        if k not in merged:\n            result_pairs.append((k, v))\n    # Create new QueryParams\n    return query.__class__(result_pairs)\n",
+  "cost": 0.00013101,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 396,
+    "caller": true,
+    "kind": "experiment-read"
+  },
+  "seconds": 6.69,
+  "sent": false,
+  "tokens": 1516,
+  "trace": [
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "cdd599d31ce3c9824f5648bd34fe534ca78dc254d1acd6021e95d4be4f230426",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1455,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "026157506cc3c0537f059ed2a7f53e5c83f4564c6c9952aaacb517c07e801470",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

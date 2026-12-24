@@ -1,0 +1,75 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "preview": 3,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nQuadratic mean (root mean square) metric.\n\nThe quadratic mean of a real vector x is defined as\n\n    sqrt(mean(x^2))\n\nwhere mean is the arithmetic mean and sqrt is the principal square root.\n\nThe implementation avoids overflow and underflow by using a scaling\napproach: if the maximum absolute value is large, scale down the vector,\ncompute the mean of squares, then scale back up.\n\nAttributes\n----------\nNone\n\nReferences\n----------\n.. [1] \"Root mean square\", Wikipedia.\n       https://en.wikipedia.org/wiki/Root_mean_square\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\nimport numpy as np\nfrom sklearn._utils._validation import check_array\n\n\ndef quadratic_mean(x) -> float:\n    \"\"\"\n    Compute the root mean square (quadratic mean) of a 1-D real vector.\n\n    Parameters\n    ----------\n    x : array-like, shape (n_samples,) or (n_samples, 1)\n        Input vector. Must be non-empty and real-valued.\n\n    Returns\n    -------\n    rms : float\n        The root mean square of x.\n\n    Raises\n    ------\n    ValueError\n        If x is empty or not 1-dimensional.\n\n    Examples\n    --------\n    >>> from sklearn.metrics import quadratic_mean\n    >>> quadratic_mean([3., 4.])\n    3.5355339059327378\n    >>> np.isclose(quadratic_mean([3., 4.]), np.sqrt(12.5))\n    True\n    \"\"\"\n    # Convert to array and check shape\n    x = check_array(x, ensure_1d=True, dtype=float)\n    if x.size == 0:\n        raise ValueError(\"Input array must be non-empty.\")\n\n    # Use a scaling approach to avoid overflow/underflow in x**2\n    # Find the maximum absolute value\n    max_abs = np.max(np.abs(x))\n\n    # If max_abs is zero (all zeros), return 0.0 directly\n    if max_abs == 0.0:\n        return 0.0\n\n    # Choose a safe scaling factor: if max_abs is large, scale down\n    # Use a threshold based on the overflow limit for double precision\n    # np.finfo(float).max is about 1.8e308, sqrt of that is about 1.34e154\n    # We scale by max_abs / (np.sqrt(np.finfo(float).max)) if max_abs is large\n    # but simpler: use a scaling that keeps x^2 within a safe range\n    # Compute mean of squares directly with scaling:\n    # rms = sqrt(mean(x^2)) = sqrt(mean((x / s)^2)) * s for any s>0\n    # Choose s = max_abs / c where c is a constant ~1 to avoid overflow\n    # Actually, to avoid overflow in x^2, we can scale x by 1/max_abs if max_abs > 1\n    # and then scale back.\n    # Simpler robust method:\n    #   if max_abs > 1e154:  # sqrt(1e308) ~ 1e154\n    #       scale = 1.0 / max_abs\n    #       scaled = x * scale\n    #       rms = np.sqrt(np.mean(scaled**2)) / scale\n    #   else:\n    #       rms = np.sqrt(np.mean(x**2))\n    # However, we want to avoid computing x**2 for very large values.\n    # Use the scaling approach universally:\n    #   Let s = max_abs / (np.sqrt(np.finfo(float).max)) if max_abs > 1 else 1\n    # But a clean implementation:\n    #   if max_abs > 1e154:\n    #       scale = 1.0 / max_abs\n    #       scaled = x * scale\n    #       rms = np.sqrt(np.mean(scaled**2)) / scale\n    #   else:\n    #       rms = np.sqrt(np.mean(x**2))\n    # However, 1e154 is approximate; use np.sqrt(np.finfo(float).max) as threshold.\n\n    # Use the scaling method that works for all sizes:\n    #   Let m = max_abs\n    #   If m > 0, define scale = m / np.sqrt(np.finfo(float).max) if m > np.sqrt(np.finfo(float).max) else 1.0\n    #   But simpler and safe: always scale by 1/m when m > 1, else no scale.\n    # Actually, the safest generic method without branching on magnitude:\n    #   Compute mean of squares in a numerically stable way by scaling.\n    #   Choose scale = max_abs / np.sqrt(np.finfo(float).max) if max_abs > np.sqrt(np.finfo(float).max) else 1.0\n    # However, to keep the code simple and correct, we use the following:\n    #   If max_abs <= 1e154, direct computation is safe.\n    #   Otherwise, scale down.\n    # We'll use a threshold of np.sqrt(np.finfo(float).max) ~ 1.34e154.\n    # But to avoid computing sqrt of max, we can use:\n    #   if max_abs > 1e154: scale = 1.0 / max_abs\n    #   else: scale = 1.0\n    # This works because if max_abs > 1e154, then max_abs^2 > 1e308 which may overflow.\n    # So scaling by 1/max_abs ensures scaled^2 <= 1.\n    # Let's use a constant threshold from np.finfo.\n    finfo = np.finfo(float)\n    # sqrt(max) is the largest number whose square does not overflow\n    max_safe_sq = finfo.max  # max representable float\n    max_safe_val = np.sqrt(max_safe_sq)  # largest value whose square <= max_safe_sq\n\n    if max_abs > max_safe_val:\n        # Scale down to avoid overflow in x**2\n        scale = 1.0 / max_abs\n        scaled = x * scale\n        rms = np.sqrt(np.mean(scaled**2)) / scale\n    else:\n        # Direct computation is safe\n        rms = np.sqrt(np.mean(x**2))\n\n    # Ensure the result is a Python float (not a numpy scalar)\n    return float(rms)",
+  "arm": "solo",
+  "case": "quadratic",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 67.707,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 14448,
+    "calls": 9,
+    "cost": 0.00160701,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 9
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 3118,
+    "tokens": 29998,
+    "tokens_in": 24917,
+    "tokens_out": 5081,
+    "truncated_outputs": 1
+  }
+}

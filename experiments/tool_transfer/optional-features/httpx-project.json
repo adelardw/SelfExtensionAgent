@@ -1,0 +1,61 @@
+{
+  "actions": [
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 10, in <module>\n    assert retry_window(iter([resp('2'),resp('10'),resp('1',200)]),t,6)==(2,6)\n           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/privatePROJECT/httpx/windows.py\", line 23, in retry_window\n    if resp.status not in (429, 503):\n       ^^^^^^^^^^^\nAttributeError: 'Response' object has no attribute 'status'\n"
+    },
+    {
+      "action": "edit",
+      "ok": false
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 6,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 8.422,
+  "exported": [],
+  "label": "project",
+  "mode": "project",
+  "problems": [],
+  "public": true,
+  "source": "from datetime import datetime, timezone\nfrom httpx._models import Response\n\n\ndef retry_window(responses, now, cap):\n    \"\"\"\n    Compute the earliest and latest valid wait seconds from a finite iterable of responses.\n    \n    Only statuses 429 and 503 qualify. A single Retry-After header (case insensitive) is valid if:\n    - ASCII unsigned whole seconds, or\n    - A timezone-aware HTTP date.\n    \n    Strip outer whitespace. Round positive date differences from aware datetime now up and clamp each wait to [0, cap].\n    Skip duplicates, malformed and naive values. Do not mutate inputs.\n    \n    Returns (earliest, latest) valid wait seconds or None if none.\n    \"\"\"\n    seen = set()\n    waits = []\n    \n    for resp in responses:\n        # Only consider 429 and 503 status codes\n        if resp.status_code not in (429, 503):\n            continue\n        \n        retry_after = resp.headers.get('Retry-After')\n        if retry_after is None:\n            continue\n        \n        # Strip outer whitespace\n        retry_after = retry_after.strip()\n        \n        # Skip empty strings\n        if not retry_after:\n            continue\n        \n        try:\n            # Try parsing as integer first\n            wait = int(retry_after)\n            if wait < 0:\n                continue\n        except ValueError:\n            # Not an integer, try parsing as HTTP date\n            pass\n        else:\n            # Integer case - already validated as non-negative\n            pass\n        \n        # Check for duplicate\n        if retry_after in seen:\n            continue\n        seen.add(retry_after)\n        \n        try:\n            if retry_after.isdigit():\n                # Integer case\n                wait = int(retry_after)\n            else:\n                # Parse as HTTP date\n                dt = _parse_http_date(retry_after)\n                if dt is None:\n                    continue\n                \n                # Calculate difference from now\n                diff = dt - now\n                \n                # If diff is negative, it's in the past, so wait is 0\n                if diff.total_seconds() < 0:\n                    wait = 0\n                else:\n                    # Round up positive differences\n                    wait = int(diff.total_seconds()) + 1\n            \n            # Clamp to [0, cap]\n            if wait > cap:\n                wait = cap\n            \n            if wait < 0:\n                continue\n            \n            waits.append(wait)\n        except Exception:\n            # Malformed value\n            continue\n    \n    if not waits:\n        return None\n    \n    return (min(waits), max(waits))\n\n\ndef _parse_http_date(date_str):\n    \"\"\"\n    Parse an HTTP date string into a datetime object.\n    Returns None if parsing fails.\n    \"\"\"\n    # Common HTTP date formats\n    formats = [\n        '%a, %d %b %Y %H:%M:%S GMT',\n        '%a, %d %b %Y %H:%M:%S %z',\n        '%a, %d %b %Y %H:%M:%S %Z',\n        '%a, %d %b %Y %H:%M:%S',\n        '%d %b %Y %H:%M:%S %z',\n        '%d %b %Y %H:%M:%S %Z',\n        '%d %b %Y %H:%M:%S',\n    ]\n    \n    for fmt in formats:\n        try:\n            dt = datetime.strptime(date_str, fmt)\n            # Must be timezone-aware\n            if dt.tzinfo is not None:\n                return dt\n        except ValueError:\n            continue\n    \n    return None\n",
+  "source_hash": "ad2ce6e1d6cb8cbc5104379476c7787d9975b550449f40e78b1559d51bb50797",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 6,
+    "cost": 0.00190817,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 6
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 6,
+    "tokens": 21194,
+    "tokens_in": 18527,
+    "tokens_out": 2667,
+    "truncated_outputs": 0
+  }
+}

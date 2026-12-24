@@ -1,0 +1,288 @@
+{
+  "job": [
+    "packing",
+    1,
+    0
+  ],
+  "answer": {
+    "bundles": "def pairs(xs, t):\n    \"\"\"Return the largest count of disjoint pairs of distinct indices whose values sum to at most t.\n\nArgs:\n    xs: list of integers (possibly negative)\n    t: integer threshold\n\nReturns:\n    int: maximum number of disjoint pairs (i, j) with i != j, each index used at most once,\n         and xs[i] + xs[j] <= t.\n    \"\"\"\n    # Work on a copy of values to avoid mutation\n    vals = list(xs)\n    n = len(vals)\n    if n < 2:\n        return 0\n    # Sort values to enable greedy matching\n    sorted_vals = sorted(vals)\n    used = [False] * n\n    count = 0\n    # Try to match smallest possible with largest possible that satisfies sum <= t\n    # Standard greedy for maximum disjoint pairs with sum <= t: sort, use two pointers\n    # from both ends, but careful: we need to pick pairs that don't reuse indices\n    # After sorting, we can use a greedy approach: iterate from smallest, find the smallest\n    # j > i such that sorted_vals[i] + sorted_vals[j] <= t, but to maximize count,\n    # better: sort and use two pointers from left and right\n    # Actually, classic maximum disjoint pairs with sum <= t: sort, then for each smallest,\n    # find the largest that fits, pair them, mark used, continue\n    # Simpler: sort, then use a greedy matching: iterate from smallest, find the smallest\n    # unused j > i with sum <= t; but to maximize count, pair smallest with smallest possible\n    # that fits, because using larger values for small ones leaves room for more pairs\n    # Correct greedy: sort, then use two pointers: left = 0, right = n-1, try to pair\n    # if sorted_vals[left] + sorted_vals[right] <= t, pair them, left++, right--, count++\n    # else right-- (since sum too big, need smaller right)\n    # This works for distinct indices and disjoint pairs\n    left = 0\n    right = n - 1\n    while left < right:\n        if not used[left] and not used[right] and sorted_vals[left] + sorted_vals[right] <= t:\n            used[left] = True\n            used[right] = True\n            count += 1\n            left += 1\n            right -= 1\n        else:\n            # If sum > t, move right inward to try smaller value\n            right -= 1\n    return count\n\n\ndef minimum(xs, k):\n    \"\"\"Return the smallest integer t allowing at least k disjoint pairs from xs,\n    using pairs from bundles. Return None if k <= 0 or infeasible.\n\nArgs:\n    xs: list of integers\n    k: int, number of pairs needed\n\nReturns:\n    int or None: smallest t such that pairs(xs, t) >= k, or None if k <= 0 or no t works\n    \"\"\"\n    if k <= 0:\n        return None\n    if len(xs) < 2 * k:\n        # Not enough elements for k disjoint pairs\n        return None\n    # Binary search on t\n    # Lower bound: min possible sum (two smallest)\n    # Upper bound: max possible sum (two largest), but t could be less than min sum if k=0, but k>0\n    vals = sorted(xs)\n    lo = vals[0] + vals[1]  # smallest possible pair sum\n    hi = vals[-1] + vals[-2]  # largest possible pair sum\n    # But t could be less than lo if k=0, but k>0 so need at least one pair, so t >= min pair sum\n    # However, t could be very small; binary search range should include all possible t\n    # Actually, t can be any integer; the minimal t that works is at least the k-th smallest pair sum\n    # Better: collect all pair sums, sort, find smallest t such that pairs(xs, t) >= k\n    # But pairs uses greedy matching, not just count of pairs with sum <= t\n    # So we cannot just use pair sums; need to evaluate pairs(xs, t) for candidate t\n    # Binary search on t: find smallest t where pairs(xs, t) >= k\n    # t must be integer; search in range [lo, hi] might miss if t < lo but pairs(xs, t)=0 < k, so minimal t >= lo\n    # However, if all numbers are negative, lo could be very negative, but t could be less than lo? No: if t < min pair sum, pairs=0\n    # So minimal feasible t is at least the smallest pair sum that allows k pairs via greedy\n    # Binary search: while lo < hi:\n    #   mid = (lo + hi) // 2\n    #   if pairs(xs, mid) >= k: hi = mid\n    #   else: lo = mid + 1\n    # But need to ensure hi is large enough: if pairs(xs, hi) < k, need to increase hi\n    # First check if even with max possible t (hi) we get < k, then infeasible\n    if pairs(xs, hi) < k:\n        return None\n    # Binary search\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if pairs(xs, mid) >= k:\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo\n",
+    "quota": "def minimum(xs, k):\n    \"\"\"Return smallest integer t such that at least k disjoint pairs of distinct indices\n    in xs have values summing to at most t. Return None if k <= 0 or no such t exists.\n    \"\"\"\n    if k <= 0:\n        return None\n    # Use pairs from bundles to evaluate feasibility\n    from bundles import pairs\n    # Binary search on t; lower bound can be min possible sum, upper bound max possible sum\n    # Since values are integers, we can search over sorted unique pair sums\n    # First collect all possible pair sums from distinct indices\n    # But pairs returns count of maximum disjoint pairs for a given t, not all sums\n    # We need smallest t with pairs(xs, t) >= k\n    # Efficient approach: collect all pair sums, sort, then binary search\n    n = len(xs)\n    if n < 2:\n        return None  # cannot form any pair\n    # Generate all pair sums (i < j) for binary search candidate values\n    pair_sums = []\n    for i in range(n):\n        for j in range(i + 1, n):\n            pair_sums.append(xs[i] + xs[j])\n    if not pair_sums:\n        return None\n    pair_sums.sort()\n    # Binary search on t in pair_sums (smallest t that gives >= k pairs)\n    # Note: pairs(xs, t) is monotonic non-decreasing in t\n    lo = pair_sums[0]\n    hi = pair_sums[-1]\n    # Edge: if even maximum t gives < k pairs, return None\n    if pairs(xs, hi) < k:\n        return None\n    # Binary search for minimal t\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if pairs(xs, mid) >= k:\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo\n"
+  },
+  "error": "",
+  "seconds": 15.988563959021121,
+  "status": "done",
+  "admitted": [
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 3,
+    "tokens_in": 4193,
+    "tokens_out": 1891,
+    "tokens": 6084,
+    "model": "ibm-granite/granite-4.2-8b",
+    "provider": "openrouter",
+    "cost": 0.00041499,
+    "cost_estimated": false,
+    "cached_tokens": 2672,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 3,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 2200,
+      "completion_tokens": 72,
+      "reasoning_tokens": 0,
+      "visible_chars": 289,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 2
+  },
+  "problems": [],
+  "passed": [
+    "bundles",
+    "quota"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "bundles",
+        "owner": "main",
+        "outputs": [
+          "bundles.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "quota",
+        "owner": "main",
+        "outputs": [
+          "quota.py"
+        ],
+        "needs": [],
+        "state": "passed",
+        "revision": 2,
+        "origin": "registered"
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "bundles",
+          "quota"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "bundles"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "bundles",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "quota"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "bundles",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "quota",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "narrow",
+        "reason": "finish",
+        "revision": 2
+      },
+      {
+        "action": "recommend",
+        "reason": "stop",
+        "revision": 2,
+        "step": 5
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 3,
+      "tokens_in": 4193,
+      "tokens_out": 1891,
+      "tokens": 6084,
+      "model": "ibm-granite/granite-4.2-8b",
+      "provider": "openrouter",
+      "cost": 0.00041499,
+      "cost_estimated": false,
+      "cached_tokens": 2672,
+      "endpoints_used": {
+        "CoreWeave": 3
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 3,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 2200,
+        "completion_tokens": 72,
+        "reasoning_tokens": 0,
+        "visible_chars": 289,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 2,
+      "worker_tokens": 6084
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": false,
+      "swarm_panel_errors": 1
+    },
+    "edges": [],
+    "claims": [
+      {
+        "kind": "claim",
+        "claim": "01902bcdbdaf86629283912b5957a30c6281bde5bc317526a6a21cf7c37aba2a",
+        "check": "bundles",
+        "state": "open",
+        "revision": 0,
+        "source": "800b57c1f56180436e5cf56e47f417088717176f3979713f0cb12039fbf0578f",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [],
+        "input_versions": {
+          "test_bundles.py": "5ab892472add3878aa2c6b187d825cf6767c8e5d3c6a48fb36a2d982a8b2e61e"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "01902bcdbdaf86629283912b5957a30c6281bde5bc317526a6a21cf7c37aba2a",
+        "check": "bundles",
+        "state": "observe-only",
+        "revision": 0
+      },
+      {
+        "kind": "claim",
+        "claim": "ad276487ab04e22d16431f530e76e11a856be6bdcc6563d9ee75008f76390b21",
+        "check": "quota",
+        "state": "open",
+        "revision": 1,
+        "source": "bba10b1c885061a6a1bca4ee78f5eb0e12c06ddece82145ce01d5fa8792209bf",
+        "risks": [
+          "boundary",
+          "order"
+        ],
+        "dependencies": [
+          "bundles.py"
+        ],
+        "input_versions": {
+          "bundles.py": "800b57c1f56180436e5cf56e47f417088717176f3979713f0cb12039fbf0578f",
+          "test_quota.py": "440bc932fdd632a588d76cd1cefaa0c1266cdc0b98587c0c84cc38379c17d801"
+        }
+      },
+      {
+        "kind": "claim",
+        "claim": "ad276487ab04e22d16431f530e76e11a856be6bdcc6563d9ee75008f76390b21",
+        "check": "quota",
+        "state": "observe-only",
+        "revision": 1
+      }
+    ],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "registered_only",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "claim",
+    "claim",
+    "selection",
+    "swarm-choice"
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 1,
+    "preview": 5,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "error"
+    }
+  ],
+  "arm": "flow",
+  "budget": {
+    "accounted": 28322,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 6,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 35678,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0027371300000000004
+  },
+  "candidates": {
+    "020d116ef179699f5a63d1c040e39d22d41b3c505fd74940ccb30358b9612ecb": "\"\"\"Within-group concordance metric.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\n\nimport numpy as np\nfrom scipy.stats import rankdata\n\nfrom ..utils._param_validation import validate_params\nfrom ..utils.validation import _check_pos_label_consistency\n\n\n@validate_params(\n    {\n        \"y\": [\"array-like\"],\n        \"score\": [\"array-like\"],\n        \"group\": [\"array-like\"],\n        \"weight\": [\"array-like\", None],\n    },\n    prefer_skip_nested_validation=True,\n)\ndef concordance(y, score, group, weight=None):\n    \"\"\"Compute weighted concordance statistic within groups.\n\n    This function computes a weighted version of the Mann-Whitney U statistic\n    (also known as the Wilcoxon rank-sum statistic), comparing positive and\n    negative samples within each group separately.\n\n    For each group, every positive sample is compared against every negative\n    sample. A positive sample with a higher score than a negative sample is\n    considered a \"win\" (scored 1). Equal scores are scored 0.5. Each pair\n    is weighted by the product of their respective weights.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels. Values should be 0 or 1.\n    score : array-like of shape (n_samples,)\n        Prediction scores for each sample. Must be finite.\n    group : array-like of shape (n_samples,)\n        Group identifiers for each sample. Integer values identifying groups.\n    weight : array-like of shape (n_samples,), default=None\n        Sample weights. If None, uniform weights are used. Must be non-negative\n        and finite.\n\n    Returns\n    -------\n    c : float\n        Weighted concordance statistic. The value ranges from 0 to 1, where\n        1 indicates perfect agreement between scores and labels within groups,\n        and 0.5 indicates no relationship. Returns 0 if there are no weighted\n        pairs to compare.\n\n    See Also\n    --------\n    roc_auc_score : Compute the area under the ROC curve.\n    average_precision_score : Compute average precision from prediction scores.\n\n    Notes\n    -----\n    The computation is performed separately for each group. Within each group,\n    all positive samples are compared against all negative samples. The final\n    result is the ratio of weighted wins to total possible weighted comparisons.\n\n    References\n    ----------\n    .. [1] `Mann-Whitney U test <https://en.wikipedia.org/wiki/Mann%E2%80%93Whitney_U_test>`_\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import concordance\n    >>> y = np.array([0, 1, 0, 1])\n    >>> score = np.array([0.1, 0.9, 0.2, 0.8])\n    >>> group = np.array([0, 0, 1, 1])\n    >>> weight = np.ones(4)\n    >>> concordance(y, score, group, weight)\n    np.float64(1.0)\n    \"\"\"\n    # Convert inputs to numpy arrays\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    \n    if weight is None:\n        weight = np.ones_like(y)\n    else:\n        weight = np.asarray(weight)\n    \n    # Validate inputs\n    assert_all_finite(score)\n    assert_all_finite(weight)\n    assert_all_finite(y)\n    assert_all_finite(group)\n    \n    # Check consistent lengths\n    check_consistent_length(y, score, group, weight)\n    \n    # Ensure 1D arrays\n    y = column_or_1d(y)\n    score = column_or_1d(score)\n    group = column_or_1d(group)\n    weight = column_or_1d(weight)\n    \n    # Get unique groups\n    unique_groups = np.unique(group)\n    \n    if len(unique_groups) == 0:\n        return 0.0\n    \n    # Initialize accumulators\n    weighted_wins = 0.0\n    total_weight = 0.0\n    \n    # Process each group\n    for g in unique_groups:\n        mask = group == g\n        \n        # Get indices for this group\n        group_indices = np.where(mask)[0]\n        \n        # Separate positives and negatives within this group\n        pos_mask = y[group_indices] == 1\n        neg_mask = y[group_indices] == 0\n        \n        pos_indices = group_indices[pos_mask]\n        neg_indices = group_indices[neg_mask]\n        \n        # Skip if no positives or no negatives in this group\n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n        \n        # Get scores and weights for positives and negatives\n        pos_scores = score[pos_indices]\n        neg_scores = score[neg_indices]\n        pos_weights = weight[pos_indices]\n        neg_weights = weight[neg_indices]\n        \n        # Compute pairwise comparisons efficiently using broadcasting\n        # This creates a matrix of all positive-negative pairs\n        # Shape: (n_pos, n_neg)\n        score_diff = pos_scores[:, np.newaxis] - neg_scores[np.newaxis, :]\n        \n        # Count wins: score_diff > 0 means positive has higher score\n        # score_diff == 0 means equal scores\n        wins = np.sum(score_diff > 0)\n        ties = np.sum(np.abs(score_diff) < 1e-12)  # Handle floating point equality\n        \n        # Calculate weighted contribution\n        # For each pair, weight is product of individual weights\n        # We need to compute sum of (pos_weight * neg_weight) for winning/tied pairs\n        \n        # Efficient computation using outer products\n        pos_weight_outer = pos_weights[:, np.newaxis]\n        neg_weight_outer = neg_weights[np.newaxis, :]\n        pair_weights = pos_weight_outer * neg_weight_outer\n        \n        # Weighted wins\n        weighted_wins += np.sum(pair_weights[score_diff > 0])\n        weighted_wins += 0.5 * np.sum(pair_weights[np.abs(score_diff) < 1e-12])\n        \n        # Total weight for this group\n        total_weight += np.sum(pair_weights)\n    \n    # Return result\n    if total_weight == 0:\n        return 0.0\n    \n    return weighted_wins / total_weight\n\n\ndef assert_all_finite(X):\n    \"\"\"Check that an array contains only finite values.\"\"\"\n    if hasattr(X, \"__iter__\") and not isinstance(X, str):\n        try:\n            np.all(np.isfinite(X))\n        except TypeError:\n            pass\n    else:\n        np.isfinite(X)\n\n\ndef check_consistent_length(*arrays):\n    \"\"\"Check that all arrays have the same length.\"\"\"\n    lengths = [len(arr) for arr in arrays]\n    if len(set(lengths)) != 1:\n        raise ValueError(\n            \"All input arrays must have the same length, but got lengths: %s\"\n            % \", \".join(str(l) for l in lengths)\n        )\n\n\ndef column_or_1d(X, dtype=None, order=\"C\"):\n    \"\"\"Ensure X is 1D. If it isn't, make it a 1D array.\"\"\"\n    if np.ndim(X) > 1:\n        raise ValueError(\"Expected 1D array, got %d-dimensional array\" % np.ndim(X))\n    elif np.ndim(X) == 0:\n        return np.atleast_1d(X)\n    else:\n        return np.asarray(X)\n",
+    "063b11a722ca6c3ebfc36abfe2a61ac71847ab06db391ddd2b200177ab78442f": "\"\"\"Within-group concordance metric.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\n\nimport numpy as np\n\n\n\n\n@validate_params(\n    {\n        \"y\": [\"array-like\"],\n        \"score\": [\"array-like\"],\n        \"group\": [\"array-like\"],\n        \"weight\": [\"array-like\", None],\n    },\n    prefer_skip_nested_validation=True,\n)\ndef concordance(y, score, group, weight=None):\n    \"\"\"Compute weighted concordance statistic within groups.\n\n    This function computes a weighted version of the Mann-Whitney U statistic\n    (also known as the Wilcoxon rank-sum statistic), comparing positive and\n    negative samples within each group separately.\n\n    For each group, every positive sample is compared against every negative\n    sample. A positive sample with a higher score than a negative sample is\n    considered a \"win\" (scored 1). Equal scores are scored 0.5. Each pair\n    is weighted by the product of their respective weights.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels. Values should be 0 or 1.\n    score : array-like of shape (n_samples,)\n        Prediction scores for each sample. Must be finite.\n    group : array-like of shape (n_samples,)\n        Group identifiers for each sample. Integer values identifying groups.\n    weight : array-like of shape (n_samples,), default=None\n        Sample weights. If None, uniform weights are used. Must be non-negative\n        and finite.\n\n    Returns\n    -------\n    c : float\n        Weighted concordance statistic. The value ranges from 0 to 1, where\n        1 indicates perfect agreement between scores and labels within groups,\n        and 0.5 indicates no relationship. Returns 0 if there are no weighted\n        pairs to compare.\n\n    See Also\n    --------\n    roc_auc_score : Compute the area under the ROC curve.\n    average_precision_score : Compute average precision from prediction scores.\n\n    Notes\n    -----\n    The computation is performed separately for each group. Within each group,\n    all positive samples are compared against all negative samples. The final\n    result is the ratio of weighted wins to total possible weighted comparisons.\n\n    References\n    ----------\n    .. [1] `Mann-Whitney U test <https://en.wikipedia.org/wiki/Mann%E2%80%93Whitney_U_test>`_\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import concordance\n    >>> y = np.array([0, 1, 0, 1])\n    >>> score = np.array([0.1, 0.9, 0.2, 0.8])\n    >>> group = np.array([0, 0, 1, 1])\n    >>> weight = np.ones(4)\n    >>> concordance(y, score, group, weight)\n    np.float64(1.0)\n    \"\"\"\n    # Convert inputs to numpy arrays\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    \n    if weight is None:\n        weight = np.ones_like(y)\n    else:\n        weight = np.asarray(weight)\n    \n    # Validate inputs\n    assert_all_finite(score)\n    assert_all_finite(weight)\n    assert_all_finite(y)\n    assert_all_finite(group)\n    \n    # Check consistent lengths\n    check_consistent_length(y, score, group, weight)\n    \n    # Ensure 1D arrays\n    y = column_or_1d(y)\n    score = column_or_1d(score)\n    group = column_or_1d(group)\n    weight = column_or_1d(weight)\n    \n    # Get unique groups\n    unique_groups = np.unique(group)\n    \n    if len(unique_groups) == 0:\n        return 0.0\n    \n    # Initialize accumulators\n    weighted_wins = 0.0\n    total_weight = 0.0\n    \n    # Process each group\n    for g in unique_groups:\n        mask = group == g\n        \n        # Get indices for this group\n        group_indices = np.where(mask)[0]\n        \n        # Separate positives and negatives within this group\n        pos_mask = y[group_indices] == 1\n        neg_mask = y[group_indices] == 0\n        \n        pos_indices = group_indices[pos_mask]\n        neg_indices = group_indices[neg_mask]\n        \n        # Skip if no positives or no negatives in this group\n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n        \n        # Get scores and weights for positives and negatives\n        pos_scores = score[pos_indices]\n        neg_scores = score[neg_indices]\n        pos_weights = weight[pos_indices]\n        neg_weights = weight[neg_indices]\n        \n        # Compute pairwise comparisons efficiently using broadcasting\n        # This creates a matrix of all positive-negative pairs\n        # Shape: (n_pos, n_neg)\n        score_diff = pos_scores[:, np.newaxis] - neg_scores[np.newaxis, :]\n        \n        # Count wins: score_diff > 0 means positive has higher score\n        # score_diff == 0 means equal scores\n        wins = np.sum(score_diff > 0)\n        ties = np.sum(np.abs(score_diff) < 1e-12)  # Handle floating point equality\n        \n        # Calculate weighted contribution\n        # For each pair, weight is product of individual weights\n        # We need to compute sum of (pos_weight * neg_weight) for winning/tied pairs\n        \n        # Efficient computation using outer products\n        pos_weight_outer = pos_weights[:, np.newaxis]\n        neg_weight_outer = neg_weights[np.newaxis, :]\n        pair_weights = pos_weight_outer * neg_weight_outer\n        \n        # Weighted wins\n        weighted_wins += np.sum(pair_weights[score_diff > 0])\n        weighted_wins += 0.5 * np.sum(pair_weights[np.abs(score_diff) < 1e-12])\n        \n        # Total weight for this group\n        total_weight += np.sum(pair_weights)\n    \n    # Return result\n    if total_weight == 0:\n        return 0.0\n    \n    return weighted_wins / total_weight\n\n\ndef assert_all_finite(X):\n    \"\"\"Check that an array contains only finite values.\"\"\"\n    if hasattr(X, \"__iter__\") and not isinstance(X, str):\n        try:\n            np.all(np.isfinite(X))\n        except TypeError:\n            pass\n    else:\n        np.isfinite(X)\n\n\ndef check_consistent_length(*arrays):\n    \"\"\"Check that all arrays have the same length.\"\"\"\n    lengths = [len(arr) for arr in arrays]\n    if len(set(lengths)) != 1:\n        raise ValueError(\n            \"All input arrays must have the same length, but got lengths: %s\"\n            % \", \".join(str(l) for l in lengths)\n        )\n\n\ndef column_or_1d(X, dtype=None, order=\"C\"):\n    \"\"\"Ensure X is 1D. If it isn't, make it a 1D array.\"\"\"\n    if np.ndim(X) > 1:\n        raise ValueError(\"Expected 1D array, got %d-dimensional array\" % np.ndim(X))\n    elif np.ndim(X) == 0:\n        return np.atleast_1d(X)\n    else:\n        return np.asarray(X)\n",
+    "97c3d3df253fd7bc3d534b880b3737d0a6c19b496c0a6940afbfa8605172ac02": "\"\"\"Within-group concordance metric.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\n\nimport numpy as np\n\nfrom ..utils._param_validation import validate_params\nfrom ..utils.validation import _check_pos_label_consistency\n\n\n@validate_params(\n    {\n        \"y\": [\"array-like\"],\n        \"score\": [\"array-like\"],\n        \"group\": [\"array-like\"],\n        \"weight\": [\"array-like\", None],\n    },\n    prefer_skip_nested_validation=True,\n)\ndef concordance(y, score, group, weight=None):\n    \"\"\"Compute weighted concordance statistic within groups.\n\n    This function computes a weighted version of the Mann-Whitney U statistic\n    (also known as the Wilcoxon rank-sum statistic), comparing positive and\n    negative samples within each group separately.\n\n    For each group, every positive sample is compared against every negative\n    sample. A positive sample with a higher score than a negative sample is\n    considered a \"win\" (scored 1). Equal scores are scored 0.5. Each pair\n    is weighted by the product of their respective weights.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels. Values should be 0 or 1.\n    score : array-like of shape (n_samples,)\n        Prediction scores for each sample. Must be finite.\n    group : array-like of shape (n_samples,)\n        Group identifiers for each sample. Integer values identifying groups.\n    weight : array-like of shape (n_samples,), default=None\n        Sample weights. If None, uniform weights are used. Must be non-negative\n        and finite.\n\n    Returns\n    -------\n    c : float\n        Weighted concordance statistic. The value ranges from 0 to 1, where\n        1 indicates perfect agreement between scores and labels within groups,\n        and 0.5 indicates no relationship. Returns 0 if there are no weighted\n        pairs to compare.\n\n    See Also\n    --------\n    roc_auc_score : Compute the area under the ROC curve.\n    average_precision_score : Compute average precision from prediction scores.\n\n    Notes\n    -----\n    The computation is performed separately for each group. Within each group,\n    all positive samples are compared against all negative samples. The final\n    result is the ratio of weighted wins to total possible weighted comparisons.\n\n    References\n    ----------\n    .. [1] `Mann-Whitney U test <https://en.wikipedia.org/wiki/Mann%E2%80%93Whitney_U_test>`_\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import concordance\n    >>> y = np.array([0, 1, 0, 1])\n    >>> score = np.array([0.1, 0.9, 0.2, 0.8])\n    >>> group = np.array([0, 0, 1, 1])\n    >>> weight = np.ones(4)\n    >>> concordance(y, score, group, weight)\n    np.float64(1.0)\n    \"\"\"\n    # Convert inputs to numpy arrays\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    \n    if weight is None:\n        weight = np.ones_like(y)\n    else:\n        weight = np.asarray(weight)\n    \n    # Validate inputs\n    assert_all_finite(score)\n    assert_all_finite(weight)\n    assert_all_finite(y)\n    assert_all_finite(group)\n    \n    # Check consistent lengths\n    check_consistent_length(y, score, group, weight)\n    \n    # Ensure 1D arrays\n    y = column_or_1d(y)\n    score = column_or_1d(score)\n    group = column_or_1d(group)\n    weight = column_or_1d(weight)\n    \n    # Get unique groups\n    unique_groups = np.unique(group)\n    \n    if len(unique_groups) == 0:\n        return 0.0\n    \n    # Initialize accumulators\n    weighted_wins = 0.0\n    total_weight = 0.0\n    \n    # Process each group\n    for g in unique_groups:\n        mask = group == g\n        \n        # Get indices for this group\n        group_indices = np.where(mask)[0]\n        \n        # Separate positives and negatives within this group\n        pos_mask = y[group_indices] == 1\n        neg_mask = y[group_indices] == 0\n        \n        pos_indices = group_indices[pos_mask]\n        neg_indices = group_indices[neg_mask]\n        \n        # Skip if no positives or no negatives in this group\n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n        \n        # Get scores and weights for positives and negatives\n        pos_scores = score[pos_indices]\n        neg_scores = score[neg_indices]\n        pos_weights = weight[pos_indices]\n        neg_weights = weight[neg_indices]\n        \n        # Compute pairwise comparisons efficiently using broadcasting\n        # This creates a matrix of all positive-negative pairs\n        # Shape: (n_pos, n_neg)\n        score_diff = pos_scores[:, np.newaxis] - neg_scores[np.newaxis, :]\n        \n        # Count wins: score_diff > 0 means positive has higher score\n        # score_diff == 0 means equal scores\n        wins = np.sum(score_diff > 0)\n        ties = np.sum(np.abs(score_diff) < 1e-12)  # Handle floating point equality\n        \n        # Calculate weighted contribution\n        # For each pair, weight is product of individual weights\n        # We need to compute sum of (pos_weight * neg_weight) for winning/tied pairs\n        \n        # Efficient computation using outer products\n        pos_weight_outer = pos_weights[:, np.newaxis]\n        neg_weight_outer = neg_weights[np.newaxis, :]\n        pair_weights = pos_weight_outer * neg_weight_outer\n        \n        # Weighted wins\n        weighted_wins += np.sum(pair_weights[score_diff > 0])\n        weighted_wins += 0.5 * np.sum(pair_weights[np.abs(score_diff) < 1e-12])\n        \n        # Total weight for this group\n        total_weight += np.sum(pair_weights)\n    \n    # Return result\n    if total_weight == 0:\n        return 0.0\n    \n    return weighted_wins / total_weight\n\n\ndef assert_all_finite(X):\n    \"\"\"Check that an array contains only finite values.\"\"\"\n    if hasattr(X, \"__iter__\") and not isinstance(X, str):\n        try:\n            np.all(np.isfinite(X))\n        except TypeError:\n            pass\n    else:\n        np.isfinite(X)\n\n\ndef check_consistent_length(*arrays):\n    \"\"\"Check that all arrays have the same length.\"\"\"\n    lengths = [len(arr) for arr in arrays]\n    if len(set(lengths)) != 1:\n        raise ValueError(\n            \"All input arrays must have the same length, but got lengths: %s\"\n            % \", \".join(str(l) for l in lengths)\n        )\n\n\ndef column_or_1d(X, dtype=None, order=\"C\"):\n    \"\"\"Ensure X is 1D. If it isn't, make it a 1D array.\"\"\"\n    if np.ndim(X) > 1:\n        raise ValueError(\"Expected 1D array, got %d-dimensional array\" % np.ndim(X))\n    elif np.ndim(X) == 0:\n        return np.atleast_1d(X)\n    else:\n        return np.asarray(X)\n",
+    "bf958c3cd8dc9a0450d1b7be98890c5f25bd548669c866f0d3885586dda5a8b6": "\"\"\"Within-group concordance metric.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\nfrom scipy.sparse import csr_matrix\nfrom sklearn.utils._param_validation import validate_params\nfrom sklearn.utils.validation import (\n    _check_pos_label_consistency,\n    check_consistent_length,\n    column_or_1d,\n    assert_all_finite,\n)\n\n\n@validate_params(\n    {\n        \"y\": [\"array-like\"],\n        \"score\": [\"array-like\"],\n        \"group\": [\"array-like\"],\n        \"weight\": [\"array-like\", None],\n    },\n    prefer_skip_nested_validation=True,\n)\ndef concordance(y, score, group, weight=None):\n    \"\"\"Compute weighted concordance statistic within groups.\n\n    This function computes a weighted version of the Mann-Whitney U statistic\n    (also known as the Wilcoxon rank-sum statistic), comparing positive and\n    negative samples within each group separately.\n\n    For each group, every positive sample is compared against every negative\n    sample. A positive sample with a higher score than a negative sample is\n    considered a \"win\" (scored 1). Equal scores are scored 0.5. Each pair\n    is weighted by the product of their respective weights.\n\n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        Binary labels. Values should be 0 or 1.\n    score : array-like of shape (n_samples,)\n        Prediction scores for each sample. Must be finite.\n    group : array-like of shape (n_samples,)\n        Group identifiers for each sample. Integer values identifying groups.\n    weight : array-like of shape (n_samples,), default=None\n        Sample weights. If None, uniform weights are used. Must be non-negative\n        and finite.\n\n    Returns\n    -------\n    c : float\n        Weighted concordance statistic. The value ranges from 0 to 1, where\n        1 indicates perfect agreement between scores and labels within groups,\n        and 0.5 indicates no relationship. Returns 0 if there are no weighted\n        pairs to compare.\n\n    See Also\n    --------\n    roc_auc_score : Compute the area under the ROC curve.\n    average_precision_score : Compute average precision from prediction scores.\n\n    Notes\n    -----\n    The computation is performed separately for each group. Within each group,\n    all positive samples are compared against all negative samples. The final\n    result is the ratio of weighted wins to total possible weighted comparisons.\n\n    References\n    ----------\n    .. [1] `Mann-Whitney U test <https://en.wikipedia.org/wiki/Mann%E2%80%93Whitney_U_test>`_\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import concordance\n    >>> y = np.array([0, 1, 0, 1])\n    >>> score = np.array([0.1, 0.9, 0.2, 0.8])\n    >>> group = np.array([0, 0, 1, 1])\n    >>> weight = np.ones(4)\n    >>> concordance(y, score, group, weight)\n    np.float64(1.0)\n    \"\"\"\n    # Convert inputs to numpy arrays\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    \n    if weight is None:\n        weight = np.ones_like(y)\n    else:\n        weight = np.asarray(weight)\n    \n    # Validate inputs\n    assert_all_finite(score)\n    assert_all_finite(weight)\n    assert_all_finite(y)\n    assert_all_finite(group)\n    \n    # Check consistent lengths\n    check_consistent_length(y, score, group, weight)\n    \n    # Ensure 1D arrays\n    y = column_or_1d(y)\n    score = column_or_1d(score)\n    group = column_or_1d(group)\n    weight = column_or_1d(weight)\n    \n    # Get unique groups\n    unique_groups = np.unique(group)\n    \n    if len(unique_groups) == 0:\n        return 0.0\n    \n    # Initialize accumulators\n    weighted_wins = 0.0\n    total_weight = 0.0\n    \n    # Process each group\n    for g in unique_groups:\n        mask = group == g\n        y_g = y[mask]\n        score_g = score[mask]\n        w_g = weight[mask]\n        \n        pos_mask = y_g == 1\n        neg_mask = y_g == 0\n        \n        if not np.any(pos_mask) or not np.any(neg_mask):\n            continue\n        \n        y_pos = y_g[pos_mask]\n        y_neg = y_g[neg_mask]\n        s_pos = score_g[pos_mask]\n        s_neg = score_g[neg_mask]\n        w_pos = w_g[pos_mask]\n        w_neg = w_g[neg_mask]\n        \n        n_pos = len(s_pos)\n        n_neg = len(s_neg)\n        \n        # Create indices for all pairs\n        i_pos, i_neg = np.meshgrid(np.arange(n_pos), np.arange(n_neg), indexing='ij')\n        \n        # Calculate differences\n        diff = s_pos[i_pos, i_neg] - s_neg[i_neg]\n        \n        # Count wins and ties\n        wins = np.sum(diff > 0) * w_pos[i_pos] * w_neg[i_neg]\n        ties = np.sum(diff == 0) * 0.5 * w_pos[i_pos] * w_neg[i_neg]\n        \n        weighted_wins += wins + ties\n        total_weight += np.sum(w_pos[i_pos] * w_neg[i_neg])\n    \n    if total_weight == 0:\n        return 0.0\n    \n    return weighted_wins / total_weight"
+  },
+  "case": "rank",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 1,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 2,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-narrow": 3,
+    "recursive-return": 2,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 1,
+    "repair-symptom": 2,
+    "selection": 1,
+    "swarm-choice": 6,
+    "unavailable": 1
+  },
+  "final": "063b11a722ca6c3ebfc36abfe2a61ac71847ab06db391ddd2b200177ab78442f",
+  "initial": "79060e4b3fd608dadab3ae6a325b85a19f012d9b0d90212947d5999b75a90590",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "a53e8c928bf8c0595e53b35a37bbda73c8ce05648ccf587c5a3d0c7f09220b7b",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8285,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "6020776847617f5db205b04dfaae1a7c27dff1822f1cc27a3ff7fec93a5e8cbd",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 15961,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "70f323a8434622b0dad8a6a59c46c3fbc19d0d04990860077ff591e66d67665b",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 8104,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "7ff02864bc63ddf43d6625388486ecf2640ec56ef8b542d8177f7e89013daf69",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 2011,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "25ef32d33ea646f7a0371bb14d81f856023f1cbfabc4ea8b3c6f80ad53636c8e",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 11596,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "48fc467c69cd106a6fcd278ed864dc679a296cc5e860060aa0798205364acfc3",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 11596,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "5ff5edc436c66cc3130a61bd20551d58f3ada12bab3e6908ae599903b230686c",
+      "index": 7,
+      "parent_evidence": false,
+      "payload_bytes": 11826,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "c25e83fa62357e5585013e3de37a9a635dcde4562c276c501fd97378477cf6da",
+      "index": 8,
+      "parent_evidence": false,
+      "payload_bytes": 11996,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "020d116ef179699f5a63d1c040e39d22d41b3c505fd74940ccb30358b9612ecb",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "bf958c3cd8dc9a0450d1b7be98890c5f25bd548669c866f0d3885586dda5a8b6",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "020d116ef179699f5a63d1c040e39d22d41b3c505fd74940ccb30358b9612ecb",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 6,
+      "candidate": "97c3d3df253fd7bc3d534b880b3737d0a6c19b496c0a6940afbfa8605172ac02",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 7,
+      "candidate": "063b11a722ca6c3ebfc36abfe2a61ac71847ab06db391ddd2b200177ab78442f",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "mind-2",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 26.6678,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00273713,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 4574,
+    "tokens": 28322,
+    "tokens_in": 20078,
+    "tokens_out": 8244,
+    "truncated_outputs": 2
+  }
+}

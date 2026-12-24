@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nUtility functions for ring rotations.\n\nProvides ring_start(x) which returns the largest zero-based starting index\nof a lexicographically least cyclic rotation of the nonempty integer list x.\nHandles repeated periods in linear time and linear space.\n\"\"\"\n\nfrom sympy.utilities.misc import as_int\n\n\ndef ring_start(x):\n    \"\"\"\n    Return the largest zero-based starting index of a lexicographically\n    least cyclic rotation of the nonempty integer list ``x``.\n\n    The function works for any nonempty list of integers (or any comparable\n    elements). It runs in O(n) time and O(n) space.\n\n    Parameters\n    ==========\n    x : list\n        A nonempty list of integers (or any comparable elements).\n\n    Returns\n    =======\n    int\n        The largest zero-based starting index i such that the rotation\n        x[i:] + x[:i] is lexicographically minimal among all rotations of x.\n\n    Examples\n    ========\n    >>> from sympy.utilities.ring_start import ring_start\n    >>> ring_start([3, 1, 2])\n    1\n    >>> ring_start([1, 1, 1])\n    2\n    >>> ring_start([2, 2, 1, 2, 2])\n    2\n    >>> ring_start([1, 2, 1, 2])\n    2\n    \"\"\"\n    n = len(x)\n    if n == 0:\n        raise ValueError(\"ring_start requires a nonempty list\")\n\n    # Booth's algorithm to find the smallest index of a minimal rotation.\n    # We work on the doubled list x + x and maintain two candidates i and j.\n    # The algorithm runs in O(n) time and O(1) extra space besides the doubled list.\n    # We use the doubled list for easy indexing of rotations.\n    s = x\n    # We do not need to physically duplicate; we can use modulo indexing.\n    # However, for simplicity and clarity we create the doubled list.\n    s2 = s + s\n\n    i = 0\n    j = 1\n    k = 0\n    while i < n and j < n and k < n:\n        a = s2[i + k]\n        b = s2[j + k]\n        if a == b:\n            k += 1\n            continue\n        if a > b:\n            i = i + k + 1\n        else:  # a < b\n            j = j + k + 1\n        if i == j:\n            j += 1\n        k = 0\n\n    # The minimal rotation start index (smallest among minimal rotations)\n    start_min = min(i, j)\n\n    # Build the minimal rotation value once\n    rot_min = s[start_min:] + s[:start_min]\n\n    # Find all indices where the rotation equals rot_min and take the largest.\n    best = start_min\n    for idx in range(n):\n        # Compare rotation without building a new list each time (optional optimization)\n        # We compare element by element up to n.\n        equal = True\n        for t in range(n):\n            if s[idx + t] if idx + t < n else s[idx + t - n] != rot_min[t]:\n                equal = False\n                break\n        if equal:\n            best = idx  # keep the latest (largest) index\n\n    return best",
+  "arm": "solo",
+  "case": "rotation",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 27.25,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1120,
+    "calls": 2,
+    "cost": 0.00062625,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 907,
+    "tokens": 8558,
+    "tokens_in": 6745,
+    "tokens_out": 1813,
+    "truncated_outputs": 0
+  }
+}

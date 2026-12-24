@@ -1,0 +1,461 @@
+{
+  "job": [
+    "bursts",
+    0,
+    1
+  ],
+  "answer": {
+    "peaks": "def peak(xs):\n    if not xs:\n        return 0\n    max_so_far = current_max = xs[0]\n    for x in xs[1:]:\n        current_max += x\n        if current_max > max_so_far:\n            max_so_far = current_max\n        if current_max < 0:\n            current_max = 0\n    return max_so_far",
+    "ring": "import sys\nfrom peaks import peak\n\ndef circular(xs):\n    if not xs:\n        return 0\n    n = len(xs)\n    # Calculate prefix sums to handle wrap-around efficiently\n    # We want max sum of a subarray that wraps around the end\n    # This is equivalent to total_sum - min_subarray_sum (non-empty)\n    # But we must ensure the non-wrapping part is valid.\n    # Actually, the standard trick for maximum circular subarray:\n    # max_circular = max(max_linear, total_sum + max_wrap_around)\n    # max_wrap_around is found by finding the minimum subarray in the linear array\n    # and subtracting it from total. However, we need to be careful about empty segments.\n    \n    # Let's use the standard algorithm:\n    # 1. Find max subarray sum without wrapping (Kadane's)\n    # 2. Find max subarray sum with wrapping. A wrapping subarray consists of a suffix + a prefix.\n    #    This is equivalent to Total Sum - Minimum Subarray Sum (in the middle).\n    #    Note: The minimum subarray must be non-empty for the wrapping part to be valid? \n    #    Actually, if the min subarray is the whole array, then the wrapping part is empty, which is not allowed.\n    #    So we need max(0, total - min_non_empty_subarray) but only if the min subarray is not the whole array?\n    #    Wait, the problem says \"nonempty contiguous segment\". \n    #    If we take total - min_subarray, we are left with the complement. If min_subarray is the whole array, complement is empty.\n    #    So we need to ensure the complement is non-empty. This happens if min_subarray is not the entire array.\n    #    Alternatively, we can just compute max_kadane on the doubled array with length constraint, but that's O(N^2) or complex.\n    #    Standard approach: \n    #    max_circular = max(max_kadane(arr), total_sum - min_kadane(arr))\n    #    BUT: if all numbers are negative, max_kadane returns the max single element (if implemented correctly for non-empty). \n    #    And total_sum - min_kadane might result in an empty set if min_kadane takes the whole array.\n    #    Let's refine: \n    #    Case 1: Max subarray does not wrap. -> max_kadane(arr)\n    #    Case 2: Max subarray wraps. -> It includes the last element and first element. \n    #             This means it excludes some middle part. To maximize the sum, we minimize the excluded middle part.\n    #             So we find the minimum contiguous subarray sum (min_kadane). \n    #             Result = total_sum - min_kadane.\n    #             Constraint: The excluded part cannot be the entire array (because then the selected part is empty). \n    #             Also, the selected part must be non-empty. \n    #             If min_kadane corresponds to the entire array, then total - min_kadane = 0, which implies empty selection. \n    #             However, our function requires non-empty. \n    #             So if total - min_kadane == 0 and min_kadane == total, we should ignore this case unless there's a positive number elsewhere? \n    #             Actually, if all numbers are negative, max_kadane will pick the largest (least negative) single element. \n    #             In that case, total - min_kadane would be total - total = 0, which is less than max_kadane. So max_kadane wins.\n    #             What if mixed? e.g., [-2, 1, -3, 4, -1, 2, 1, -5, 4]\n    #             Linear max: 6 (4, -1, 2, 1)\n    #             Total: 1\n    #             Min subarray: -6 (-2, 1, -3, 4, -1, 2, 1, -5) ?? No. \n    #             Min subarray logic: Kadane for min. \n    #             If min subarray is the whole array, then the complement is empty. We shouldn't consider it.\n    #             So we calculate min_kadane. If min_kadane equals total_sum, it means the whole array is the minimum subarray. \n    #             In that case, the wrapping option yields an empty set, so we discard it (or treat as -infinity). \n    #             But wait, what if the optimal circular subarray is just a single element at the boundary? \n    #             That is covered by the linear max if the single element is the max. \n    #             The only risk is if the optimal circular subarray is formed by removing a small negative chunk from the middle, leaving a large positive wrap-around. \n    #             Example: [5, -2, 5]. Total=8. Min subarray = -2. Wrap sum = 8 - (-2) = 10. Correct. \n    #             Example: [-5, -2, -5]. Total=-12. Min subarray = -12 (whole). Wrap sum = 0. Invalid. Max linear = -2. Result -2. Correct.\n    #             So the rule: ans = max(linear_max, total - min_linear) IF min_linear != total OR (total - min_linear > linear_max). \n    #             Actually, simpler: if min_linear == total, then the only way to get a non-empty wrap-around is impossible because removing the whole array leaves nothing. \n    #             So if min_linear == total, we just return linear_max. \n    #             Is it possible that min_linear == total but there exists a valid wrap-around? \n    #             Only if the wrap-around is not the complement of the min subarray? No, any wrap-around is complement of a linear subarray. \n    #             So yes, if min_linear == total, no non-empty wrap-around exists that maximizes the sum via subtraction. \n    #             Wait, what if the min subarray is NOT unique? Doesn't matter, value is same.\n    #             One edge case: if the array has all negatives, linear_max is the max single element. min_linear is total. total - min_linear = 0. 0 > linear_max? No, since linear_max is negative. So max(linear_max, 0) would be wrong if we allow 0. But problem says non-empty. \n    #             Our linear_max implementation should handle all negatives correctly (return max element). \n    #             So: \n    #             res = linear_max\n    #             if min_linear != total: \n    #                 res = max(res, total - min_linear)\n    #             return res\n    \n    # Implementation details:\n    # linear_max: standard Kadane, must return at least one element.\n    # min_linear: standard Kadane for min, must return at least one element.\n    \n    def kadane_max(arr):\n        current_max = arr[0]\n        global_max = arr[0]\n        for x in arr[1:]:\n            current_max = max(x, current_max + x)\n            global_max = max(global_max, current_max)\n        return global_max\n    \n    def kadane_min(arr):\n        current_min = arr[0]\n        global_min = arr[0]\n        for x in arr[1:]:\n            current_min = min(x, current_min + x)\n            global_min = min(global_min, current_min)\n        return global_min\n    \n    linear_max = kadane_max(xs)\n    min_linear = kadane_min(xs)\n    total = sum(xs)\n    \n    # If the minimum subarray is the entire array, then the complement is empty.\n    # We cannot choose an empty subarray. So we ignore the wrap-around case.\n    # Exception: if total - min_linear > linear_max, but min_linear == total, then total - min_linear = 0. \n    # If linear_max < 0, then 0 > linear_max. But 0 corresponds to empty set. Not allowed.\n    # So we strictly check if min_linear != total.\n    \n    if min_linear != total:\n        circular_max = total - min_linear\n        if circular_max > linear_max:\n            return circular_max\n    \n    return linear_max\n"
+  },
+  "error": "",
+  "seconds": 27.882501458050683,
+  "status": "paused",
+  "admitted": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "used": {
+    "calls": 14,
+    "tokens_in": 31121,
+    "tokens_out": 3179,
+    "tokens": 34300,
+    "model": "qwen/qwen3.5-9b",
+    "provider": "openrouter",
+    "cost": 0.00295274,
+    "cost_estimated": false,
+    "cached_tokens": 1344,
+    "endpoints_used": {
+      "PrimeIntellect": 10,
+      "Darkbloom": 3,
+      "SiliconFlow": 1
+    },
+    "failed_requests": 0,
+    "provider_retries": 0,
+    "provider_retry_wait_seconds": 0.0,
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 14,
+    "truncated_outputs": 0,
+    "last_output": {
+      "finish_reason": "stop",
+      "max_output_tokens": 888,
+      "completion_tokens": 49,
+      "reasoning_tokens": 0,
+      "visible_chars": 185,
+      "reasoning_config": {
+        "enabled": false
+      }
+    },
+    "output_recovery_attempts": 0,
+    "recovered_structured_outputs": 0,
+    "json_envelope_repairs": 0
+  },
+  "problems": [
+    [
+      "mind-4",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "ValidationError",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "passed": [
+    "peaks"
+  ],
+  "runtime": {
+    "plan_source": "imports",
+    "parts": [
+      {
+        "check": "peaks",
+        "owner": "main",
+        "outputs": [
+          "peaks.py"
+        ],
+        "needs": [],
+        "state": "pending",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "check": "ring",
+        "owner": "main",
+        "outputs": [
+          "ring.py"
+        ],
+        "needs": [],
+        "state": "failed",
+        "revision": 2,
+        "origin": "registered"
+      },
+      {
+        "owner": "main",
+        "outputs": [
+          "test_ring.py"
+        ],
+        "state": "unmapped",
+        "check": null,
+        "origin": "plan",
+        "revision": 2
+      }
+    ],
+    "search": true,
+    "hierarchy": true,
+    "recovery_chain": true,
+    "events": [
+      {
+        "action": "bind",
+        "reason": "registered",
+        "revision": 0,
+        "checks": [
+          "peaks",
+          "ring"
+        ]
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 0,
+        "step": 0
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 0,
+        "check": "peaks"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 1,
+        "check": "peaks",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "continue",
+        "revision": 1,
+        "step": 2
+      },
+      {
+        "action": "draft",
+        "reason": "stage",
+        "revision": 1,
+        "check": "ring"
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "peaks",
+        "passed": true,
+        "disputed": false
+      },
+      {
+        "action": "check",
+        "reason": "automatic",
+        "revision": 2,
+        "check": "ring",
+        "passed": false,
+        "disputed": false
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 2,
+        "step": 5
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 2,
+        "step": 6
+      },
+      {
+        "action": "recommend",
+        "reason": "recover",
+        "revision": 2,
+        "step": 7
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 8
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 9
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 10
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 11
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 12
+      },
+      {
+        "action": "recommend",
+        "reason": "experiment",
+        "revision": 2,
+        "step": 13
+      }
+    ],
+    "reference": "none",
+    "usage": {
+      "calls": 14,
+      "tokens_in": 31121,
+      "tokens_out": 3179,
+      "tokens": 34300,
+      "model": "qwen/qwen3.5-9b",
+      "provider": "openrouter",
+      "cost": 0.00295274,
+      "cost_estimated": false,
+      "cached_tokens": 1344,
+      "endpoints_used": {
+        "PrimeIntellect": 10,
+        "Darkbloom": 3,
+        "SiliconFlow": 1
+      },
+      "failed_requests": 0,
+      "provider_retries": 0,
+      "provider_retry_wait_seconds": 0.0,
+      "reasoning_tokens": 0,
+      "reasoning_usage_calls": 14,
+      "truncated_outputs": 0,
+      "last_output": {
+        "finish_reason": "stop",
+        "max_output_tokens": 888,
+        "completion_tokens": 49,
+        "reasoning_tokens": 0,
+        "visible_chars": 185,
+        "reasoning_config": {
+          "enabled": false
+        }
+      },
+      "output_recovery_attempts": 0,
+      "recovered_structured_outputs": 0,
+      "json_envelope_repairs": 0,
+      "worker_tokens": 34300
+    },
+    "configured": {
+      "swarm_policy": "recursive",
+      "swarm_exchange": "auto",
+      "swarm_recovery": true,
+      "swarm_coevolution": true,
+      "swarm_collective": "send",
+      "swarm_continual": "session",
+      "swarm_direct_build": null,
+      "swarm_uncertainty": true,
+      "swarm_panel_errors": 1
+    },
+    "edges": [],
+    "claims": [],
+    "prepared_edges": 0,
+    "returned_edges": 0,
+    "reference_matches": 0,
+    "reference_conflicts": 0,
+    "scope": "unverified",
+    "gate": "quarantine",
+    "skipped": [
+      "no_external_reference"
+    ]
+  },
+  "events": [
+    "profile-start",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "repair-symptom",
+    "marginal",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "marginal-worker",
+    "graph-menu",
+    "recovery-choice",
+    "hypothesis-assigned",
+    "joint-plan",
+    "diverse-plan",
+    "graph-dispatch",
+    "delivery",
+    "branch",
+    "joint-cap",
+    "draft-channel",
+    "branch-return",
+    "stage-source",
+    "preview",
+    "repair-symptom",
+    "repair-delta",
+    "hypothesis-result",
+    "graph-credit",
+    "joint-outcome",
+    "joint-outcome",
+    "recovery-result",
+    "marginal",
+    "recovery-stall",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "graph-menu",
+    "recovery-choice",
+    "hypothesis-assigned",
+    "joint-plan",
+    "diverse-plan",
+    "graph-dispatch",
+    "delivery",
+    "branch",
+    "draft-channel",
+    "branch-return",
+    "stage-source",
+    "diverse-checks",
+    "preview",
+    "recovery-choice",
+    "diverse-checks",
+    "joint-stability",
+    "repair-delta",
+    "hypothesis-result",
+    "graph-credit",
+    "joint-outcome",
+    "joint-outcome",
+    "recovery-result",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-group",
+    "recursive-lattice-result",
+    "recursive-return",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-group",
+    "recursive-lattice-result",
+    "hierarchy-nominee",
+    "selection",
+    "repair-feedback",
+    "repair-feedback",
+    "swarm-choice",
+    "draft-channel",
+    "direct-draft",
+    "hierarchy-budget",
+    "hierarchy-stage",
+    "stage-preview",
+    "preview",
+    "repair-symptom",
+    "marginal",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "marginal-worker",
+    "graph-menu",
+    "recovery-choice",
+    "joint-plan",
+    "diverse-plan",
+    "graph-dispatch",
+    "delivery",
+    "branch",
+    "draft-channel",
+    "branch-return",
+    "stage-source",
+    "preview",
+    "repair-symptom",
+    "repair-delta",
+    "graph-censored",
+    "recovery-unmeasured",
+    "recovery-result",
+    "marginal",
+    "evolution-choice",
+    "joint-plan",
+    "proposal-prior",
+    "competence",
+    "graph-menu",
+    "recovery-choice",
+    "recovery-reprobe",
+    "joint-plan",
+    "diverse-plan",
+    "graph-dispatch",
+    "delivery",
+    "branch",
+    "draft-channel",
+    "unavailable",
+    "repair-delta",
+    "graph-censored",
+    "recovery-unmeasured",
+    "recovery-result",
+    "marginal",
+    "recovery-stall",
+    "recovery-choice",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-group",
+    "recursive-lattice-result",
+    "recursive-return",
+    "recursive-lattice",
+    "recursive-topology",
+    "recursive-lattice-override",
+    "recursive-group",
+    "recursive-return",
+    "recursive-lattice",
+    "recursive-topology",
+    "selection",
+    "chain-invalidate",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice",
+    "swarm-choice"
+  ]
+}

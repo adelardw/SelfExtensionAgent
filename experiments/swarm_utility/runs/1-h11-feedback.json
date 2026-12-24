@@ -1,0 +1,110 @@
+{
+  "admitted": 5,
+  "arm": "feedback",
+  "case": "h11",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 1,
+  "seconds": 12.109,
+  "sha": "06f24ed363a9dcb761110e4bbe16918eeec1de15122bcc70f07184fa2a466985",
+  "source": "from typing import Iterator, List, Tuple\n\nfrom ._events import (\n    ConnectionClosed,\n    Data,\n    EndOfMessage,\n    Event,\n    InformationalResponse,\n    Request,\n    Response,\n)\n\n\ndef collect(\n    events: Iterator[Event], limit: int\n) -> Tuple[int, bytes, List[Tuple[bytes, bytes]]]:\n    \"\"\"Collect a complete HTTP response from an iterator of h11 events.\n    \n    Args:\n        events: An iterator of already parsed h11 events for one response.\n        limit: Maximum total number of bytes in the body.\n    \n    Returns:\n        A tuple of (status_code, bytes_body, list_of_raw_trailer_pairs).\n    \n    Raises:\n        ValueError: On unexpected order, premature exhaustion, negative limit,\n            or if the sum of data byte lengths exceeds limit.\n    \"\"\"\n    if limit < 0:\n        raise ValueError(\"limit must be non-negative\")\n    \n    status_code = None\n    bytes_body = bytearray()\n    last_event_type = None\n    \n    # Skip leading InformationalResponse events\n    while True:\n        try:\n            event = next(events)\n        except StopIteration:\n            raise ValueError(\"premature exhaustion before Response\")\n        \n        if isinstance(event, InformationalResponse):\n            continue\n        elif isinstance(event, Response):\n            status_code = event.status_code\n            break\n        else:\n            raise ValueError(f\"unexpected event {type(event)} before Response\")\n    \n    # Collect Data events\n    while True:\n        try:\n            event = next(events)\n        except StopIteration:\n            if status_code is None:\n                raise ValueError(\"premature exhaustion before Response\")\n            elif last_event_type != EndOfMessage:\n                raise ValueError(\"premature exhaustion before EndOfMessage\")\n            else:\n                break\n        \n        if isinstance(event, Response):\n            raise ValueError(\"unexpected Response after initial Response\")\n        elif isinstance(event, Data):\n            if len(bytes_body) + len(event.data) > limit:\n                raise ValueError(\"body length exceeds limit\")\n            bytes_body.extend(event.data)\n            last_event_type = Data\n        elif isinstance(event, EndOfMessage):\n            trailers = list(event.headers.raw_items())\n            last_event_type = EndOfMessage\n            break\n        elif isinstance(event, ConnectionClosed):\n            raise ValueError(\"unexpected ConnectionClosed during response collection\")\n        else:\n            raise ValueError(f\"unexpected event {type(event)}\")\n    \n    return (status_code, bytes(bytes_body), trailers)\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "72316348177a31b1df7ae0ff4ea9dc4a69ab2b194b708fc92ddc1d1c2a089d9b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2824
+      ],
+      "kind": "dispatch",
+      "net": [
+        4
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "main",
+      "tokens_available": 20159,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "excerpts",
+        "failure",
+        "reference",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 3909
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 3909,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "06f24ed363a9dcb761110e4bbe16918eeec1de15122bcc70f07184fa2a466985",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "preview",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "06f24ed363a9dcb761110e4bbe16918eeec1de15122bcc70f07184fa2a466985",
+      "unique": 2
+    },
+    {
+      "checks": 3,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 6912,
+    "calls": 5,
+    "cost": 0.00142073,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 16096,
+    "tokens_in": 13313,
+    "tokens_out": 2783,
+    "truncated_outputs": 0
+  }
+}

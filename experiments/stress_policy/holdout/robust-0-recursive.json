@@ -1,0 +1,303 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 3,
+    "read": 15,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "main"
+  ],
+  "answer": "\"\"\"Robust loss functions for metrics.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\n\nimport numpy as np\n\n\ndef robust_loss(x):\n    \"\"\"Compute robust loss using sqrt(1 + t^2) - 1 for each element.\n\n    This function computes the robust loss which is numerically stable for\n    both very small and very large input values.\n\n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input values. Must be nonempty real vectors.\n\n    Returns\n    -------\n    out : ndarray of shape (n,)\n        Robust loss values computed as sqrt(1 + t^2) - 1 for each t in x.\n\n    See Also\n    --------\n    sklearn.metrics.log_loss : Compute log-loss for classification tasks.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics import robust_loss\n    >>> robust_loss(np.array([0., -3.]))\n    array([0.        , 2.16227766])\n    \"\"\"\n    x = np.asarray(x, dtype=np.float64)\n\n    # Handle empty arrays\n    if x.size == 0:\n        return np.empty_like(x)\n\n    # Numerically stable computation of sqrt(1 + t^2) - 1\n    # For small |t|, use Taylor expansion: sqrt(1 + t^2) - 1 \u2248 t^2 / 2\n    # For large |t|, use: sqrt(1 + t^2) - 1 = |t| * (sqrt(1 + 1/t^2) - 1)\n    # or equivalently: sqrt(1 + t^2) - 1 = t^2 / (sqrt(1 + t^2) + 1)\n\n    result = np.zeros_like(x)\n\n    # Threshold for switching between formulas\n    # Using 1e-8 as threshold where t^2 < 1e-16 means t < 1e-8\n    # Below this, t^2/2 gives better relative accuracy\n    small_mask = np.abs(x) < 1e-8\n    result[small_mask] = x[small_mask] ** 2 / 2.0\n\n    # For larger values, use the rational form to avoid cancellation\n    # sqrt(1 + t^2) - 1 = t^2 / (sqrt(1 + t^2) + 1)\n    large_mask = ~small_mask\n    t_large = x[large_mask]\n    result[large_mask] = t_large ** 2 / (np.sqrt(1 + t_large ** 2) + 1)\n\n    return result",
+  "arm": "recursive",
+  "case": "robust",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 165,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 165,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40440,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b381655bac564d7e161588483d609f4cc0a8222bcddb2597708ef9c872dfddfd",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35847,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1626,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.69667,
+        "return": 0.0
+      },
+      "seconds": 300,
+      "selected": "repair",
+      "stage": "repair",
+      "tokens": 35847,
+      "workers": 6
+    },
+    {
+      "action": "repair",
+      "category": "api",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "local",
+      "signal": "api"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5068
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5068,
+      "effort": "low",
+      "examples": 0,
+      "harness": "local",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "b381655bac564d7e161588483d609f4cc0a8222bcddb2597708ef9c872dfddfd",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 298,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35847,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 298,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 35847,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 294,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 32240,
+      "workers": 5
+    },
+    {
+      "cases": 33,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/robust_loss.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 293,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 32240,
+      "workers": 5
+    }
+  ],
+  "problems": [
+    [
+      "mind-1",
+      "ProviderUnavailable",
+      429
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.383,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00095749,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 1,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 959,
+    "tokens": 10427,
+    "tokens_in": 8647,
+    "tokens_out": 1780,
+    "truncated_outputs": 0
+  }
+}

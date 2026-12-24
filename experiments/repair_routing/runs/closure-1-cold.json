@@ -1,0 +1,69 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency order planner.\n\nProvides :func:`order` which returns a list of exactly the targets and their\ntransitive prerequisites given nodes, edges and targets.\n\nEdge (u, v) means u is needed by v.\n\"\"\"\n\nfrom collections import defaultdict, deque\nfrom typing import List, Set, Tuple\n\n\ndef order(nodes, edges, targets) -> List:\n    \"\"\"Return a list of exactly the targets and their transitive prerequisites.\n\n    Parameters\n    ----------\n    nodes : iterable of hashable\n        All keys appear at least once.\n    edges : iterable of (u, v)\n        Edge (u, v) means u is needed by v.\n    targets : iterable of hashable\n        The desired targets.\n\n    Returns\n    -------\n    list\n        A list of nodes that includes all targets and all their transitive\n        prerequisites, in an order such that every node appears after all\n        its prerequisites.  The order among nodes that are not related is\n        determined by the order in which they appear in ``nodes`` (the earliest\n        currently available needed key is chosen at each step).\n\n    Raises\n    ------\n    ValueError\n        If a cycle exists within the closure of the targets.\n\n    Notes\n    -----\n    The algorithm works in O((V + E) log V) or better using a priority queue\n    keyed by the index of the node in ``nodes``.  No recursion is used.\n    \"\"\"\n    # Map node -> index in nodes order for tie-breaking\n    node_index = {node: i for i, node in enumerate(nodes)}\n\n    # Build adjacency list: v -> set of its prerequisites (incoming edges)\n    prereq = defaultdict(set)\n    # Build reverse adjacency: u -> set of dependents (outgoing edges)\n    dependents = defaultdict(set)\n\n    for u, v in edges:\n        # Edge (u, v) means u is needed by v, i.e., u -> v dependency\n        prereq[v].add(u)\n        dependents[u].add(v)\n\n    # Collect all nodes that are in the closure of targets (targets + their\n    # prerequisites).  We start from targets and walk backwards.\n    from collections import deque\n\n    # Set of nodes in the closure\n    closure_set = set(targets)\n    # Queue for BFS backwards from targets\n    q = deque(targets)\n    while q:\n        v = q.popleft()\n        for u in prereq.get(v, []):\n            if u not in closure_set:\n                closure_set.add(u)\n                q.append(u)\n\n    # Restrict to nodes that actually appear in the graph (some nodes in nodes\n    # may be isolated and not in closure; they are irrelevant)\n    # But we must still respect the nodes order for tie-breaking among closure nodes.\n    # We'll only consider nodes that are in closure_set.\n    # However, the tie-breaking uses the global nodes order; if a node in closure\n    # does not appear in nodes? The problem says \"Nodes lists all keys once\", so\n    # every node in closure must be in nodes.\n    # Filter node_index to only closure nodes (should already contain all)\n    # but ensure we have index for all closure nodes.\n    for node in closure_set:\n        if node not in node_index:\n            # According to spec, nodes lists all keys once, so this should not happen.\n            # But if it does, we can assign a large index; however spec guarantees validity.\n            pass\n\n    # Compute indegree within the closure subgraph\n    indegree = defaultdict(int)\n    for v in closure_set:\n        indegree[v] = 0\n    for v in closure_set:\n        for u in prereq.get(v, []):\n            if u in closure_set:\n                indegree[v] += 1\n\n    # Priority queue (min-heap) keyed by node_index[node] to pick earliest\n    # available node according to nodes order.\n    import heapq\n\n    heap = []\n    for v in closure_set:\n        if indegree[v] == 0:\n            heapq.heappush(heap, (node_index[v], v))\n\n    result = []\n    # Track visited to detect cycles (if heap empties before all closure nodes are output)\n    remaining = set(closure_set)\n\n    while heap:\n        _, u = heapq.heappop(heap)\n        if u not in remaining:\n            continue\n        result.append(u)\n        remaining.remove(u)\n\n        for v in dependents.get(u, []):\n            if v in closure_set and v in remaining:\n                indegree[v] -= 1\n                if indegree[v] == 0:\n                    heapq.heappush(heap, (node_index[v], v))\n\n    # If any nodes remain, there is a cycle within the closure\n    if remaining:\n        # Find a cycle for better error message? Just raise ValueError.\n        raise ValueError(\"Cycle detected in dependency closure\")\n\n    return result",
+  "arm": "cold",
+  "case": "closure",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e4a33820722becd940e212d32fe90389eaae965fb9bfc0b811fea1552c9a84fd",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "e4a33820722becd940e212d32fe90389eaae965fb9bfc0b811fea1552c9a84fd",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/dependency_order.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 12.889,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 5136,
+    "calls": 2,
+    "cost": 0.00027174,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 47,
+    "tokens": 6443,
+    "tokens_in": 5151,
+    "tokens_out": 1292,
+    "truncated_outputs": 0
+  }
+}

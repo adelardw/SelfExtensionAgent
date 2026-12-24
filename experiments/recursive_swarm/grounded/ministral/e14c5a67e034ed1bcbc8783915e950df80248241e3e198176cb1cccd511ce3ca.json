@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\nclass Predictor:\n    def __init__(self):\n        self.mean = None\n        self.scale = None\n        self.noise_scale = None\n\n    def fit(self, X, y):\n        X = X.copy()\n        X[:, :64] = (X[:, :64] - np.mean(X[:, :64], axis=0)) / np.std(X[:, :64], axis=0)\n        self.mean = np.mean(X[:, 64:], axis=0)\n        self.scale = np.std(X[:, 64:], axis=0)\n        self.noise_scale = np.std(X[:, -8:], axis=0)\n\n    def predict(self, X_test, y):\n        X_test[:, :64] = (X_test[:, :64] - self.mean[:, None]) / self.scale[:, None]\n        X_test[:, 64:-8] = (X_test[:, 64:-8] - self.mean[:, None]) / self.scale[:, None]\n        X_test[:, -8:] = (X_test[:, -8:] - self.mean[:, None]) / self.noise_scale[:, None]\n        return np.argmax(X_test, axis=1)\n\ndef predict(X, y, X_test):\n    predictor = Predictor()\n    predictor.fit(X, y)\n    return predictor.predict(X_test, y)",
+  "usage": {
+    "calls": 1,
+    "cost": 7.161e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 762
+  }
+}

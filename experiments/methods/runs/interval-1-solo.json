@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Balanced window utilities.\n\nProvides :func:`balanced_window` which returns the longest contiguous subarray\nwith equal numbers of strictly positive and strictly negative elements.\nZeros are ignored (count as neither). If multiple longest subarrays exist,\nthe one with the largest starting index is returned. Returns [-1, -1] if no\nsuch subarray exists.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef balanced_window(x: AnyArrayLike) -> List[int]:\n    \"\"\"\n    Return [i, j] for a longest nonempty contiguous x[i:j] with equal numbers\n    of strictly positive and strictly negative elements. Zeros count as neither.\n    Prefer largest i among ties. Return [-1, -1] if absent.\n\n    Parameters\n    ----------\n    x : array-like of integers\n        Input sequence.\n\n    Returns\n    -------\n    list[int]\n        [i, j] where i is the start index (inclusive) and j is the end index\n        (exclusive) of the longest balanced contiguous subarray. If no such\n        subarray exists, returns [-1, -1].\n\n    Examples\n    --------\n    >>> balanced_window([2, 0, -1, -1])\n    [0, 3]\n    >>> balanced_window([1, -1, 1, -1])\n    [0, 4]\n    >>> balanced_window([0, 0, 0])\n    [-1, -1]\n    >>> balanced_window([1, 2, 3])\n    [-1, -1]\n    >>> balanced_window([-1, -2, -3])\n    [-1, -1]\n    \"\"\"\n    # Convert to list of ints for simple iteration; works for any array-like.\n    # Using Python list for O(n) scan.\n    arr = []\n    for v in x:\n        # Ensure integer; if not, convert? spec says integer lists.\n        arr.append(int(v))\n\n    n = len(arr)\n    if n == 0:\n        return [-1, -1]\n\n    # diff maps cumulative diff value to earliest index where it occurs.\n    # diff starts at 0 before index 0.\n    diff_map = {0: -1}  # diff at position -1 (before start) is 0\n    cur_diff = 0\n    best_len = 0\n    best_start = -1\n    best_end = -1  # exclusive\n\n    for i, val in enumerate(arr):\n        if val > 0:\n            cur_diff += 1\n        elif val < 0:\n            cur_diff -= 1\n        # val == 0 leaves cur_diff unchanged\n\n        if cur_diff in diff_map:\n            start = diff_map[cur_diff]  # inclusive start index (may be -1)\n            length = i - start  # number of elements in subarray arr[start+1:i+1]\n            # start+1 is actual start index in arr\n            actual_start = start + 1\n            # end exclusive is i+1\n            actual_end = i + 1\n            if length > best_len:\n                best_len = length\n                best_start = actual_start\n                best_end = actual_end\n            elif length == best_len:\n                # prefer larger i (i.e., larger start index)\n                if actual_start > best_start:\n                    best_start = actual_start\n                    best_end = actual_end\n        else:\n            diff_map[cur_diff] = i\n\n    if best_len == 0:\n        return [-1, -1]\n\n    return [best_start, best_end]",
+  "arm": "solo",
+  "case": "interval",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 23.502,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1152,
+    "calls": 2,
+    "cost": 0.00054654,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 586,
+    "tokens": 7651,
+    "tokens_in": 6103,
+    "tokens_out": 1548,
+    "truncated_outputs": 0
+  }
+}

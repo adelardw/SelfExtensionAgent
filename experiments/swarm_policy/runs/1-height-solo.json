@@ -1,0 +1,30 @@
+{
+  "admitted": 9,
+  "arm": "solo",
+  "case": "height",
+  "domain": "ml",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 26.191,
+  "sha": "97fae6b3825de3d6f2f84722ffec615fd1fb8165d17746999cb6722190a0db7f",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Predict elevation values using local spatial interpolation.\n    \n    Args:\n        X: Training coordinates (n_train, 2) - [row, col]\n        y: Training elevations (n_train,)\n        X_test: Test coordinates (n_test, 2) - [row, col]\n    \n    Returns:\n        pred: Predicted elevations (n_test,)\n    \"\"\"\n    n_train = len(X)\n    n_test = len(X_test)\n    pred = np.zeros(n_test, dtype=np.float64)\n    \n    # Extract coordinates directly - assume X is already [row, col]\n    train_coords = X\n    test_coords = X_test\n    \n    # Vectorized distance computation\n    # Shape: (n_test, n_train, 2)\n    diff = train_coords[:, None, :] - test_coords[None, :, :]\n    dists_sq = np.sum(diff ** 2, axis=2)\n    dists = np.sqrt(dists_sq)\n    \n    # For each test point, use all training points with Gaussian-weighted averaging\n    for i in range(n_test):\n        # Get distances from test point i to all training points\n        d_i = dists[i]  # Shape: (n_train,)\n        \n        # Normalize distances to [0, 1] range for stable Gaussian weighting\n        max_dist = np.max(d_i) + 1e-10\n        normalized_dists = d_i / max_dist\n        \n        # Gaussian kernel weights - closer points get much higher weight\n        sigma = 0.1\n        weights = np.exp(-0.5 * (normalized_dists / sigma) ** 2)\n        \n        # Weighted average of elevations\n        pred[i] = np.sum(weights * y) / np.sum(weights)\n    \n    return pred.astype(np.float64)\n\nif __name__ == \"__main__\":\n    # Quick sanity check\n    np.random.seed(42)\n    n_train = 100\n    n_test = 10\n    \n    # Create synthetic terrain grid\n    rows, cols = 100, 100\n    X = np.random.randint(0, rows, size=(n_train, 2)).astype(np.float64)\n    y = np.sin(X[:, 0] / 10) * np.cos(X[:, 1] / 10) * 100\n    \n    X_test = np.random.randint(0, rows, size=(n_test, 2)).astype(np.float64)\n    \n    pred = predict(X, y, X_test)\n    print(f\"Predictions shape: {pred.shape}\")\n    print(f\"MAE: {np.mean(np.abs(pred - y[np.argmin(np.abs(X_test[:, :2].astype(int) - X[:, :2].astype(int)), axis=1)]))}\")",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00279098,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 30373,
+    "tokens_in": 25141,
+    "tokens_out": 5232,
+    "truncated_outputs": 0
+  }
+}

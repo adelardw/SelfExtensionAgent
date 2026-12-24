@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "cacd2f16f1b0ed9a4e6654746619d990dcd0d8cdcb861c889aceb629f66271fb",
+  "source": "def bin_id(p, k):\n    import math\n    if not isinstance(k, int) or k <= 0:\n        raise ValueError(\"k must be a positive integer\")\n    if not isinstance(p, float) or p != p: # Check for NaN\n        raise ValueError(\"p must be finite\")\n    if p < 0.0 or p > 1.0:\n        raise ValueError(\"p must be in [0, 1]\")\n    return int(p * k)\n\ndef stats(rows):\n    total_weight = 0.0\n    weighted_prob_sum = 0.0\n    weighted_label_sum = 0.0\n    \n    for prob, label, weight in rows:\n        total_weight += weight\n        weighted_prob_sum += prob * weight\n        weighted_label_sum += label * weight\n    \n    if total_weight == 0:\n        return (0, 0.0, 0.0)\n    \n    mean_prob = weighted_prob_sum / total_weight\n    mean_label = weighted_label_sum / total_weight\n    \n    return (total_weight, mean_prob, mean_label)\n\ndef ece(rows, k):\n    import collections\n    bins = [collections.defaultdict(float) for _ in range(k)]\n    bin_weights = [0.0] * k\n    \n    for prob, label, weight in rows:\n        try:\n            b = bin_id(prob, k)\n            bins[b][label] += weight\n            bin_weights[b] += weight\n        except ValueError:\n            continue\n    \n    total_weight = sum(bin_weights)\n    if total_weight == 0:\n        return 0.0\n    \n    error = 0.0\n    for b in range(k):\n        bw = bin_weights[b]\n        if bw == 0:\n            continue\n        \n        pos_weight = bins[b].get(1, 0.0)\n        neg_weight = bins[b].get(0, 0.0)\n        \n        if pos_weight + neg_weight == 0:\n            continue\n        \n        avg_prob = pos_weight * bins[b].get(1, 0.0) / (pos_weight + neg_weight) if (pos_weight + neg_weight) > 0 else 0.0\n        # Actually need to recalculate average probability within the bin based on weights\n        # Wait, bins[b] stores sums of weights for each label. We need average probability.\n        # The problem says \"weighted by bin mass\". Usually ECE is sum over bins of |avg_pred - avg_actual| * bin_weight.\n        # But here we have individual probabilities. Let's re-read.\n        # \"calls both functions... weighted by bin mass\"\n        # Function `stats` returns weighted mean probability and weighted mean label.\n        # So for each bin, we should calculate the stats of the items falling into that bin.\n        pass\n    \n    # Re-implementation using stats logic per bin\n    # We need to group rows by bin first\n    bin_data = [[] for _ in range(k)]\n    for prob, label, weight in rows:\n        try:\n            b = bin_id(prob, k)\n            bin_data[b].append((prob, label, weight))\n        except ValueError:\n            continue\n    \n    total_error = 0.0\n    total_samples = 0.0\n    \n    for b in range(k):\n        data = bin_data[b]\n        if not data:\n            continue\n        \n        w, mp, ml = stats(data)\n        if w == 0:\n            continue\n        \n        # Weighted difference between mean predicted probability and mean actual label\n        diff = abs(mp - ml)\n        total_error += diff * w\n        total_samples += w\n    \n    if total_samples == 0:\n        return 0.0\n    \n    return total_error / total_samples",
+  "usage": {
+    "calls": 1,
+    "cost": 0.00015002,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1347
+  }
+}

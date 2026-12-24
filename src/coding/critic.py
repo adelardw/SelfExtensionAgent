@@ -35,6 +35,14 @@ class Assessment(BaseModel):
     probe_resolutions: list[ProbeResolution] = Field(default_factory=list,max_length=6)
     next_steps: list[NextStep] = Field(default_factory=list, max_length=6)
     _profile_error: str = PrivateAttr(default='')
+    # Host signal only. Never let a model classify rejection as an outage.
+    _budget_stop: bool = PrivateAttr(default=False)
+
+    @classmethod
+    def budget_stop(cls, issue):
+        result = cls(aligned=False, ready=False, criteria=[], issues=[issue], next_mode='review')
+        result._budget_stop = True
+        return result
 
     @model_validator(mode='wrap')
     @classmethod
@@ -132,7 +140,7 @@ class ContextCritic:
         self.contract_scopes = {}
         self.probe_cache = {}
         self.remote = None
-        if config.get('backend') == 'openrouter':
+        if config.get('enabled') and config.get('backend') == 'openrouter':
             from .model import OpenRouterModel
             self.remote = OpenRouterModel({**config,'model':config.get('model','google/gemini-3.1-flash-lite'),
                                           'cloud_context_tokens':32768,
@@ -431,7 +439,7 @@ Return the compact contract, with no solution or implementation plan."""},
         # avoids anchoring a new review to a stale negative/positive assessment.
         data['agent_claims'] = [c for c in graph.packet()['claims'] if c['support_kind']=='agent_claim']
         if self.calls >= int(self.config.get('max_calls',8)):
-            return Assessment(aligned=False,ready=False,criteria=[],issues=['Semantic review budget exhausted'],next_mode='review')
+            return Assessment.budget_stop('Semantic review budget exhausted')
         observer = 'critic-'+node.id
         if observer not in self.supervisor.agents:
             self.supervisor.register(observer,'context critic',node.task)
@@ -467,8 +475,8 @@ Return the compact contract, with no solution or implementation plan."""},
                     node.memory.evidence.extend(p['id'] for p in data['active_verification'] if p['id'] not in node.memory.evidence)
                 # Reserve a final review call; never spend the last call planning probes.
                 if self.calls + (1 if previous else 2) > int(self.config.get('max_calls',8)):
-                    return Assessment(aligned=False,ready=False,criteria=[],
-                        issues=['Active verification budget exhausted'],next_mode='review')
+                    self.supervisor.finish(observer, 'paused')
+                    return Assessment.budget_stop('Active verification budget exhausted')
                 if not previous:
                     await self.probe(node,ws,data,engine,observer,candidate_id,probe_key)
                 conflicts=[p for p in data.get('active_verification',[]) if p['tool']=='answer'

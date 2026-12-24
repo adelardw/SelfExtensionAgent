@@ -1,0 +1,30 @@
+{
+  "admitted": 9,
+  "arm": "solo",
+  "case": "markupsafe",
+  "domain": "swe",
+  "problems": [],
+  "public": false,
+  "rep": 1,
+  "seconds": 30.209,
+  "sha": "965b12e540cb27f2ed1195bba2018ae4535343fcb6e30e716c1a17bfef6975c0",
+  "source": "\"\"\"Join lines function for MarkupSafe.\"\"\"\n\nfrom typing import Any, Iterable, Union\n\nfrom ._native import escape as _escape\nfrom . import Markup\n\n\ndef join_lines(items: Iterable[Any], separator: Any = \" \") -> Markup:\n    \"\"\"Join lines from an iterable into a single Markup instance.\n    \n    Args:\n        items: An iterable of items to join. Consumed exactly once.\n        separator: String or other value to separate items. Defaults to space.\n    \n    Returns:\n        A Markup instance containing the joined result.\n    \n    Behavior:\n        - Skips only None values; treats empty strings, 0, and False as valid items.\n        - Escapes untrusted items and separator using MarkupSafe's escape mechanism.\n        - Trusts Markup instances and objects implementing __html__ protocol.\n        - Never escapes already trusted HTML again.\n        - Emits separator between retained items only.\n        - Empty result returns an empty Markup instance.\n    \"\"\"\n    # Collect all non-None items, escaping appropriately\n    parts: list[str] = []\n    \n    for item in items:\n        if item is None:\n            continue\n        \n        # Check if item is already trusted\n        if isinstance(item, Markup):\n            # Already trusted, use as-is\n            parts.append(str(item))\n        elif hasattr(item, \"__html__\"):\n            # Has __html__ protocol, trust the result\n            html = item.__html__()\n            parts.append(str(html))\n        else:\n            # Untrusted, escape it\n            parts.append(_escape(item))\n    \n    # Handle separator - escape if not trusted\n    sep_str = \"\"\n    if separator is not None:\n        if isinstance(separator, Markup):\n            sep_str = str(separator)\n        elif hasattr(separator, \"__html__\"):\n            sep_str = str(separator.__html__())\n        else:\n            sep_str = _escape(separator)\n    \n    # Join with separator\n    if len(parts) == 0:\n        return Markup(\"\")\n    elif len(parts) == 1:\n        return Markup(parts[0])\n    else:\n        return Markup(sep_str.join(parts))\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 9,
+    "cost": 0.00253935,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 9
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 29934,
+    "tokens_in": 25216,
+    "tokens_out": 4718,
+    "truncated_outputs": 0
+  }
+}

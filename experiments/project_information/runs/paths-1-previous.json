@@ -1,0 +1,192 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "columns.py": "from escaping import escape, unescape\n\ndef pack(xs):\n    \"\"\"Pack a list of strings into a slash-separated string with each field escaped.\"\"\"\n    if not xs:\n        return \"\"\n    # Each field should be escaped, then joined with '/'\n    # The first field does not need a leading slash? The example: pack([\"a/b\", \"~\"]) == \"/a~1b/~0\"\n    # So we escape each field and join with '/' starting with the first escaped field prefixed by '/'\n    # Actually the result starts with '/', so we join with '/' and prepend '/'? Let's see:\n    # fields = [\"a/b\", \"~\"] -> escape(\"a/b\") = \"a~1b\", escape(\"~\") = \"~0\"\n    # Join with '/' -> \"a~1b/~0\", but expected is \"/a~1b/~0\". So we need a leading slash.\n    # The spec says: \"concatenate slash-prefixed escaped fields\". That means each field is prefixed with '/'?\n    # But that would give \"/a~1b\" and \"/~0\" concatenated -> \"/a~1b//~0\" which is wrong.\n    # Better interpretation: The packed string is a path-like string where each field is escaped and separated by '/'.\n    # The first field should have a leading '/'? The example shows a leading '/'.\n    # Let's read carefully: \"concatenate slash-prefixed escaped fields\". That could mean each field is prefixed with '/' before escaping? No.\n    # Actually \"slash-prefixed escaped fields\" might mean we take each escaped field and prefix it with '/' when concatenating.\n    # But then empty list maps to empty string.\n    # Let's derive from example:\n    # xs = [\"a/b\", \"~\"]\n    # escape(\"a/b\") = \"a~1b\", escape(\"~\") = \"~0\"\n    # If we do \"/\" + \"a~1b\" + \"/\" + \"~0\" = \"/a~1b/~0\" matches.\n    # So algorithm: if xs is empty -> \"\"; else -> \"/\" + escape(xs[0]) + \"/\" + escape(xs[1]) + \"/\" + ...? That would add an extra slash at end for single field?\n    # For single field [\"field\"] -> \"/\" + escape(\"field\") = \"/field\". But single(\"field\") should equal \"field\". Let's check single implementation.\n    # single(s) returns unpack(pack([s]))[0]. So pack([\"field\"]) should be something that unpack returns \"field\".\n    # Let's test mentally: pack([\"field\"]) -> \"/\" + \"field\" = \"/field\". Then unpack(\"/field\") should return [\"field\"].\n    # So unpack should handle leading slash correctly.\n    # Thus pack: if xs empty -> \"\"; else -> \"/\" + escape(xs[0]) + \"/\" + escape(xs[1]) + ...? Actually join with '/' after prefixing first with '/'.\n    # Equivalent: \"/\" + \"/\".join(escape(f) for f in xs)\n    # Because \"/\" + \"/\".join(...) gives leading slash and separators between fields.\n    # For xs = [\"a/b\", \"~\"] -> \"/\" + \"a~1b\" + \"/\" + \"~0\" = \"/a~1b/~0\" correct.\n    # For xs = [\"field\"] -> \"/\" + \"field\" = \"/field\" correct.\n    # For xs = [] -> \"\" correct.\n    escaped = [escape(f) for f in xs]\n    if not escaped:\n        return \"\"\n    return \"/\" + \"/\".join(escaped)\n\ndef unpack(s):\n    \"\"\"Unpack a slash-separated string with escaped fields back to list of strings.\"\"\"\n    if s == \"\":\n        return []\n    # Split by '/' but careful: escaped slashes are represented as ~1, not actual slashes inside fields.\n    # So we can split by '/' safely because escaped slashes become ~1 which does not contain '/'.\n    parts = s.split('/')\n    # The first part may be empty if s starts with '/'? Actually s always starts with '/' per pack, so parts[0] will be empty string.\n    # Example: \"/a~1b/~0\" -> split('/') -> [\"\", \"a~1b\", \"~0\"]\n    # We need to skip the leading empty part.\n    # Then unescape each part.\n    fields = []\n    for part in parts:\n        if part == \"\":\n            continue\n        fields.append(unescape(part))\n    return fields\n\ndef single(s):\n    \"\"\"Return unpack(pack([s]))[0].\"\"\"\n    # According to spec: single(s) returning unpack(pack([s]))[0].\n    # So we can just compute unpack(pack([s]))[0] and return it.\n    # But we must ensure it equals s.\n    # We'll implement directly:\n    return unpack(pack([s]))[0]",
+    "escaping.py": "def escape(s: str) -> str:\n    \"\"\"Escape a single field: replace ~ with ~0 and / with ~1.\"\"\"\n    # Replace ~ with ~0 first, then / with ~1 to avoid double escaping\n    # Since ~0 does not contain ~ or /, order matters: replace ~ first\n    return s.replace('~', '~0').replace('/', '~1')\n\ndef unescape(s: str) -> str:\n    \"\"\"Inverse of escape: replace ~0 with ~ and ~1 with /.\"\"\"\n    # Replace ~1 with / first, then ~0 with ~ to avoid interfering\n    # ~1 does not contain ~0 or ~1 substrings that would be misinterpreted\n    # Actually ~0 and ~1 are distinct; we need to replace ~1 before ~0 because ~0 could appear in ~1? No.\n    # ~1 contains '1', not '0', so safe. But ~0 could be part of ~1? No.\n    # Standard approach: replace ~1 with /, then ~0 with ~\n    return s.replace('~1', '/').replace('~0', '~')"
+  },
+  "arm": "previous",
+  "case": "paths",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "kind": "skip",
+      "reason": "ValueError"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 304,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 39536,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 291,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 34948,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 290,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 30648,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 289,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 25974,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 288,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 20625,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 283,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 15768,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 275,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 10909,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 273,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 5776,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.79,
+        "recover": 0.61,
+        "switch": 0.72
+      },
+      "seconds": 272,
+      "selected": "experiment",
+      "stage": "turn",
+      "tokens": 20,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 267,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 0,
+      "workers": 0
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 40.13,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 18848,
+    "calls": 10,
+    "cost": 0.00230463,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 47751,
+    "tokens_in": 44554,
+    "tokens_out": 3197
+  }
+}

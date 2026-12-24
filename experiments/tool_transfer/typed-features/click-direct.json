@@ -1,0 +1,48 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 4,
+  "author_tools": {},
+  "case": "click",
+  "elapsed": 5.009,
+  "exported": [],
+  "label": "direct",
+  "mode": "off",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Duration parameter type for Click.\"\"\"\n\nfrom __future__ import annotations\n\nimport re\nfrom typing import Any, Union\n\nimport click\n\n\nclass Duration(click.ParamType):\n    \"\"\"Convert an unsigned duration string to integer seconds.\n    \n    Accepts formats like \"2h3m4s\", \"1h\", \"30s\", etc.\n    Components must be in strictly decreasing order (h, m, s) with no repeats.\n    ASCII digits only, no internal whitespace, no field size limits.\n    Strips outer whitespace.\n    \n    Accepts nonnegative int input unchanged. Rejects bool.\n    Invalid values raise click.BadParameter with \"duration\" in the message.\n    \"\"\"\n    \n    name = \"duration\"\n    \n    # Regex pattern for valid duration strings\n    # Matches: optional h, optional m, optional s in that order, at least one component\n    # Each component is ASCII digits only, no leading zeros except for single 0\n    DURATION_PATTERN = re.compile(\n        r'^\\s*'\n        r'(?:'\n        r'(?:([0-9]+)h)?'  # hours (optional)\n        r'(?:([0-9]+)m)?'  # minutes (optional)\n        r'(?:([0-9]+)s)?'  # seconds (optional)\n        r')'\n        r'\\s*$'\n    )\n    \n    # Pattern to check if a value is already an integer\n    INT_PATTERN = re.compile(r'^-?[0-9]+$')\n    \n    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> int:\n        \"\"\"Convert a duration string or integer to seconds.\"\"\"\n        # Reject bool first (bool is subclass of int in Python)\n        if isinstance(value, bool):\n            self.fail(\"Invalid duration.\", param, ctx)\n        \n        # Accept nonnegative int input unchanged\n        if isinstance(value, int):\n            if value < 0:\n                self.fail(\"Duration must be non-negative.\", param, ctx)\n            return value\n        \n        # Handle string input\n        if not isinstance(value, str):\n            self.fail(f\"Invalid duration: {value!r}.\", param, ctx)\n        \n        # Strip outer whitespace\n        duration_str = value.strip()\n        \n        if not duration_str:\n            self.fail(\"Invalid duration: empty string.\", param, ctx)\n        \n        # Check if it's a plain integer string\n        if self.INT_PATTERN.match(duration_str):\n            try:\n                num = int(duration_str)\n                if num < 0:\n                    self.fail(\"Duration must be non-negative.\", param, ctx)\n                return num\n            except ValueError:\n                self.fail(f\"Invalid duration: {duration_str!r}.\", param, ctx)\n        \n        # Parse duration string with units\n        match = self.DURATION_PATTERN.match(duration_str)\n        if not match:\n            self.fail(f\"Invalid duration format: {duration_str!r}. Expected format like '2h3m4s'.\", param, ctx)\n        \n        hours = match.group(1)\n        minutes = match.group(2)\n        seconds = match.group(3)\n        \n        # At least one component must be present\n        if hours is None and minutes is None and seconds is None:\n            self.fail(\"Invalid duration: no components specified.\", param, ctx)\n        \n        # Calculate total seconds\n        total_seconds = 0\n        \n        if hours is not None:\n            try:\n                total_seconds += int(hours) * 3600\n            except ValueError:\n                self.fail(f\"Invalid hours value: {hours!r}.\", param, ctx)\n        \n        if minutes is not None:\n            try:\n                total_seconds += int(minutes) * 60\n            except ValueError:\n                self.fail(f\"Invalid minutes value: {minutes!r}.\", param, ctx)\n        \n        if seconds is not None:\n            try:\n                total_seconds += int(seconds)\n            except ValueError:\n                self.fail(f\"Invalid seconds value: {seconds!r}.\", param, ctx)\n        \n        return total_seconds\n    \n    def fail(self, message: str, param: click.Parameter | None, ctx: click.Context | None) -> None:\n        \"\"\"Override fail to ensure 'duration' is in the error message.\"\"\"\n        if \"duration\" not in message.lower():\n            message = f\"Invalid duration: {message}\"\n        super().fail(message, param, ctx)\n",
+  "source_hash": "0555ec15fcc36200c4e42c1b94118cc2d80b8ed9e9010e34901e5c384565e62d",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00112469,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 4,
+    "tokens": 12657,
+    "tokens_in": 11436,
+    "tokens_out": 1221,
+    "truncated_outputs": 0
+  }
+}

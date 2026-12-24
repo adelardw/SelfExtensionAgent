@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\nclass Predictor:\n    def __init__(self):\n        self.mean_pixels = None\n        self.std_pixels = None\n        self.mean_noise = None\n        self.std_noise = None\n        self.mean_constant = None\n        self.std_constant = None\n        self.label_to_idx = {}\n        self.idx_to_label = {}\n\n    def fit(self, X, y):\n        X = X.copy()\n        n_samples, n_features = X.shape\n        \n        # Extract features\n        pixel_cols = X[:, :64]\n        noise_cols = X[:, 64:72]\n        constant_cols = X[:, 72:]\n        \n        # Normalize pixel columns\n        self.mean_pixels = np.mean(pixel_cols, axis=0)\n        self.std_pixels = np.std(pixel_cols, axis=0)\n        self.std_pixels[np.isnan(self.std_pixels)] = 1.0\n        \n        # Normalize noise columns\n        self.mean_noise = np.mean(noise_cols, axis=0)\n        self.std_noise = np.std(noise_cols, axis=0)\n        self.std_noise[np.isnan(self.std_noise)] = 1.0\n        \n        # Normalize constant columns\n        self.mean_constant = np.mean(constant_cols, axis=0)\n        self.std_constant = np.std(constant_cols, axis=0)\n        self.std_constant[np.isnan(self.std_constant)] = 1.0\n        \n        # Map labels to indices\n        unique_labels = np.unique(y)\n        self.label_to_idx = {label: idx for idx, label in enumerate(unique_labels)}\n        self.idx_to_label = {idx: label for label, idx in self.label_to_idx.items()}\n\n    def predict(self, X_test):\n        X_test = X_test.copy()\n        n_samples, n_features = X_test.shape\n        \n        # Normalize pixel columns\n        pixel_cols = (X_test[:, :64] - self.mean_pixels) / self.std_pixels\n        \n        # Normalize noise columns\n        noise_cols = (X_test[:, 64:72] - self.mean_noise) / self.std_noise\n        \n        # Normalize constant columns\n        constant_cols = (X_test[:, 72:] - self.mean_constant) / self.std_constant\n        \n        # Combine features\n        X_test_norm = np.concatenate([pixel_cols, noise_cols, constant_cols], axis=1)\n        \n        # Compute distances to nearest neighbors\n        distances = np.sum((X_test_norm[:, None, :] - X_test_norm[None, :, :])**2, axis=2)\n        \n        # Find nearest neighbors\n        nearest_idx = np.argmin(distances, axis=1)\n        \n        # Map indices back to labels\n        return np.array([self.idx_to_label[idx] for idx in nearest_idx])\n\ndef predict(X, y, X_test):\n    predictor = Predictor()\n    predictor.fit(X, y)\n    return predictor.predict(X_test)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001137,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1137
+  }
+}

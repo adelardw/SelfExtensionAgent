@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\nimport math\ndef predict(X, y, X_test):\n    # Add constant column (1s) to training data\n    X_const = np.column_stack([np.ones(len(X)), X])\n    # Create redundant copy of first feature column\n    X_redundant = np.hstack([X_const, X_const[:, 0:1]])\n    # Apply same transformation to test data\n    X_test_const = np.column_stack([np.ones(len(X_test)), X_test])\n    X_test_redundant = np.hstack([X_test_const, X_test_const[:, 0:1]])\n    # Feature expansion: polynomial features up to degree 2\n    def expand_features(X_mat):\n        n_samples, n_features = X_mat.shape\n        expanded = []\n        for i in range(n_features):\n            expanded.append(X_mat[:, i])\n            expanded.append(X_mat[:, i] ** 2)\n            for j in range(i + 1, n_features):\n                expanded.append(X_mat[:, i] * X_mat[:, j])\n        return np.column_stack(expanded)\n    X_train_exp = expand_features(X_redundant)\n    X_test_exp = expand_features(X_test_redundant)\n    # Fit linear regression on expanded features using normal equations\n    # X^T X w = X^T y\n    XtX = X_train_exp.T @ X_train_exp\n    Xty = X_train_exp.T @ y\n    # Add small regularization for numerical stability if needed\n    XtX += 1e-8 * np.eye(XtX.shape[0])\n    weights = np.linalg.solve(XtX, Xty)\n    # Predict on test set\n    predictions = X_test_exp @ weights\n    return predictions",
+  "usage": {
+    "calls": 1,
+    "cost": 7.36e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 687
+  }
+}

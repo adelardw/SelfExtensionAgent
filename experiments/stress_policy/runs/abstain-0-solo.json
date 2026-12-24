@@ -1,0 +1,55 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 12,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Selective score metrics for classification tasks.\n\nThis module provides functions to compute selective scores based on confidence\nscores and correctness labels, following the sklearn coding style.\n\"\"\"\n\nimport numpy as np\n\n\ndef curve(correct: np.ndarray, confidence: np.ndarray) -> list[tuple[float, float]]:\n    \"\"\"Compute coverage-risk pairs at tie group boundaries.\n\n    Parameters\n    ----------\n    correct : array-like of shape (n,)\n        Boolean array indicating whether each sample is correct.\n    confidence : array-like of shape (n,)\n        Array of finite real scores representing confidence.\n\n    Returns\n    -------\n    curve : list of (coverage, risk) tuples\n        List of (coverage, risk) pairs for each nonempty prefix ending at a\n        tie group boundary, sorted by decreasing confidence. Coverage is the\n        fraction selected and risk is the fraction incorrect among the selected.\n        Empty input gives [].\n\n    Notes\n    -----\n    - Inputs are not mutated.\n    - Time complexity is O(n log n) due to sorting.\n    - Ties in confidence are handled as whole groups.\n    \"\"\"\n    if len(correct) == 0 or len(confidence) == 0:\n        return []\n\n    # Convert to numpy arrays if needed\n    correct = np.asarray(correct, dtype=bool)\n    confidence = np.asarray(confidence, dtype=float)\n\n    # Verify inputs are equal length\n    if correct.shape[0] != confidence.shape[0]:\n        raise ValueError(\"correct and confidence must have the same length\")\n\n    # Verify confidence contains finite values\n    if not np.all(np.isfinite(confidence)):\n        raise ValueError(\"confidence must contain only finite values\")\n\n    # Create indices and sort by decreasing confidence\n    indices = np.arange(len(confidence))\n    sorted_indices = indices[np.argsort(-confidence)]\n\n    # Group indices by ties in confidence\n    # We need to identify where confidence values change\n    sorted_confidence = confidence[sorted_indices]\n    \n    # Find boundaries between tie groups\n    # A new group starts when confidence value changes\n    group_boundaries = [0]  # Start at index 0\n    for i in range(1, len(sorted_confidence)):\n        if sorted_confidence[i] != sorted_confidence[i - 1]:\n            group_boundaries.append(i)\n    \n    # Add the final boundary\n    group_boundaries.append(len(sorted_confidence))\n\n    result = []\n    cumulative_correct = 0\n    cumulative_total = 0\n\n    for start_idx, end_idx in zip(group_boundaries[:-1], group_boundaries[1:]):\n        # Process this tie group\n        group_size = end_idx - start_idx\n        \n        # Count correct in this group\n        group_correct = sum(correct[sorted_indices[start_idx:end_idx]])\n        \n        # Update cumulative counts\n        cumulative_correct += group_correct\n        cumulative_total += group_size\n        \n        # Calculate coverage and risk\n        coverage = cumulative_total / len(correct)\n        risk = cumulative_correct / cumulative_total if cumulative_total > 0 else 0.0\n        \n        result.append((coverage, risk))\n\n    return result\n\n\ndef area(correct: np.ndarray, confidence: np.ndarray) -> float:\n    \"\"\"Compute the area under the selective score curve.\n\n    Parameters\n    ----------\n    correct : array-like of shape (n,)\n        Boolean array indicating whether each sample is correct.\n    confidence : array-like of shape (n,)\n        Array of finite real scores representing confidence.\n\n    Returns\n    -------\n    area : float\n        Sum over curve points of risk times the increase in coverage.\n        Initial coverage is zero. Empty input gives 0.0.\n\n    Notes\n    -----\n    - Calls curve() internally.\n    - Uses the trapezoidal rule implicitly by summing risk * delta_coverage.\n    \"\"\"\n    if len(correct) == 0 or len(confidence) == 0:\n        return 0.0\n\n    curve_points = curve(correct, confidence)\n    \n    if not curve_points:\n        return 0.0\n\n    total_area = 0.0\n    previous_coverage = 0.0\n    \n    for coverage, risk in curve_points:\n        delta_coverage = coverage - previous_coverage\n        total_area += risk * delta_coverage\n        previous_coverage = coverage\n    \n    return total_area\n",
+  "arm": "solo",
+  "case": "abstain",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 30.713,
+  "status": "paused",
+  "stop": "no_progress",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00363503,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3961,
+    "tokens": 38757,
+    "tokens_in": 30240,
+    "tokens_out": 8517,
+    "truncated_outputs": 1
+  }
+}

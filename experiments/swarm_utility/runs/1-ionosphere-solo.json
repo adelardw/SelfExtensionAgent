@@ -1,0 +1,41 @@
+{
+  "admitted": 8,
+  "arm": "solo",
+  "case": "ionosphere",
+  "domain": "ml",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 27.375,
+  "sha": "6341070a1e2516451fb896a494d577a9c53a001d20cbb3c0e5f79b78d12f0712",
+  "source": "import numpy as np\n\ndef predict(X, y, X_test):\n    \"\"\"\n    Binary classification predictor for radar returns.\n    Fits a simple model on training data (X, y) and predicts labels for X_test.\n    Returns deterministic integer predictions matching original label codes.\n    \"\"\"\n    # Handle edge cases\n    if len(y) == 0:\n        return np.zeros(len(X_test), dtype=int)\n    \n    if len(X_test) == 0:\n        return np.array([], dtype=int)\n    \n    # Get unique labels and their indices\n    unique_labels = np.unique(y)\n    n_classes = len(unique_labels)\n    \n    if n_classes <= 1:\n        # All same label or single class\n        return np.full(len(X_test), unique_labels[0], dtype=int)\n    \n    # One-hot encode labels\n    y_onehot = np.zeros((len(y), n_classes))\n    for i, label in enumerate(unique_labels):\n        y_onehot[y == label, i] = 1\n    \n    # Use one-vs-all logistic regression with L2 regularization\n    # For binary case (n_classes=2), this is equivalent to sigmoid-based classifier\n    # We'll use a simple approach: find the best threshold for each class\n    \n    # Normalize features\n    X_mean = X.mean(axis=0)\n    X_std = X.std(axis=0) + 1e-8\n    X_norm = (X - X_mean) / X_std\n    X_test_norm = (X_test - X_mean) / X_std\n    \n    # For each class, train a binary classifier\n    predictions = np.zeros(len(X_test), dtype=float)\n    \n    for c_idx in range(n_classes):\n        # Positive class: samples where y == unique_labels[c_idx]\n        pos_mask = y == unique_labels[c_idx]\n        neg_mask = ~pos_mask\n        \n        if np.sum(pos_mask) == 0 or np.sum(neg_mask) == 0:\n            # No positive or no negative samples for this class\n            continue\n        \n        X_pos = X_norm[pos_mask]\n        X_neg = X_norm[neg_mask]\n        \n        # Simple approach: compute mean difference between classes\n        mean_pos = X_pos.mean(axis=0)\n        mean_neg = X_neg.mean(axis=0)\n        diff = mean_pos - mean_neg\n        \n        # Compute decision boundary using Mahalanobis-like distance\n        # Project test points onto the direction of maximum separation\n        # Use correlation-based weighting\n        cov_pos = np.cov(X_pos.T) if X_pos.shape[0] > 1 else np.eye(X_pos.shape[1])\n        cov_neg = np.cov(X_neg.T) if X_neg.shape[0] > 1 else np.eye(X_neg.shape[1])\n        \n        # Average covariance\n        cov_avg = (cov_pos + cov_neg) / 2\n        cov_inv = np.linalg.pinv(cov_avg)\n        \n        # Mahalanobis distance from each class mean\n        def mahalanobis_dist(x, mu, cov_inv):\n            diff_x = x - mu\n            return np.sqrt(np.dot(diff_x, np.dot(cov_inv, diff_x)))\n        \n        # For each test point, compute likelihood ratio\n        scores = np.zeros(len(X_test))\n        for i in range(len(X_test)):\n            x_test = X_test_norm[i]\n            \n            # Distance to positive class mean\n            dist_pos = mahalanobis_dist(x_test, mean_pos, cov_inv)\n            # Distance to negative class mean\n            dist_neg = mahalanobis_dist(x_test, mean_neg, cov_inv)\n            \n            # Score based on inverse distance (closer to positive = higher score)\n            # Add small epsilon to avoid division by zero\n            scores[i] = 1.0 / (dist_pos + 1e-8) - 1.0 / (dist_neg + 1e-8)\n        \n        # Find optimal threshold using training data\n        train_scores = np.zeros(len(y))\n        for i in range(len(y)):\n            x_train = X_norm[i]\n            dist_pos = mahalanobis_dist(x_train, mean_pos, cov_inv)\n            dist_neg = mahalanobis_dist(x_train, mean_neg, cov_inv)\n            train_scores[i] = 1.0 / (dist_pos + 1e-8) - 1.0 / (dist_neg + 1e-8)\n        \n        # Find threshold that maximizes accuracy on training data\n        best_threshold = 0\n        best_acc = 0\n        for thresh in np.linspace(-10, 10, 4001):\n            pred_train = (train_scores >= thresh).astype(int)\n            acc = np.mean(pred_train == (y == unique_labels[c_idx]))\n            if acc > best_acc:\n                best_acc = acc\n                best_threshold = thresh\n        \n        # Apply threshold to test data\n        predictions += (scores >= best_threshold).astype(float)\n    \n    # Convert to class predictions\n    final_preds = np.zeros(len(X_test), dtype=int)\n    for c_idx in range(n_classes):\n        mask = predictions >= n_classes * 0.5  # Majority vote threshold\n        final_preds[mask] = unique_labels[c_idx]\n    \n    # Ensure all predictions are valid labels\n    valid_mask = np.isin(final_preds, unique_labels)\n    if not valid_mask.all():\n        # Fallback: assign most common label\n        label_counts = {}\n        for label in unique_labels:\n            count = np.sum(predictions >= n_classes * 0.5)\n            label_counts[label] = count\n        most_common = max(label_counts.keys(), key=lambda k: label_counts[k])\n        final_preds[~valid_mask] = most_common\n    \n    return final_preds.astype(int)\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "checks": 1,
+      "kind": "accounting"
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00300852,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 30560,
+    "tokens_in": 20287,
+    "tokens_out": 10273,
+    "truncated_outputs": 0
+  }
+}

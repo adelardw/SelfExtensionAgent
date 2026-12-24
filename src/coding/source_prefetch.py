@@ -15,7 +15,7 @@ TEXT_SUFFIXES={'.py','.pyi','.c','.cc','.cpp','.h','.hpp','.rs','.go','.js','.js
 TEXT_NAMES={'Makefile','Dockerfile','CMakeLists.txt'}
 
 
-async def prefetch_sources(ws,task,max_bytes,*,permitted,existing=(),record=None,cancelled=lambda:False):
+async def prefetch_sources(ws,task,max_bytes,*,permitted,existing=(),record=None,named_only=False,focus_api=False,complete_path=None,cancelled=lambda:False):
     """Read task-named files, or a small complete inventory, within one byte cap.
 
     A tree result is only a sample in large projects. No relevance/completeness
@@ -35,7 +35,8 @@ async def prefetch_sources(ws,task,max_bytes,*,permitted,existing=(),record=None
     mentioned=lambda p:p in mentions or PurePosixPath(p).name in basenames
     candidates=[p for p in inventory if p not in existing and
         (PurePosixPath(p).suffix.lower() in TEXT_SUFFIXES or PurePosixPath(p).name in TEXT_NAMES)
-        and (len(inventory)<=8 or mentioned(p))]
+        and ((p in mentions or PurePosixPath(p).name in mentions) if named_only
+             else len(inventory)<=8 or mentioned(p))]
     candidates.sort(key=lambda p:not mentioned(p))
     for path in candidates[:8]:
         if cancelled() or time.monotonic()>=deadline:break
@@ -49,7 +50,13 @@ async def prefetch_sources(ws,task,max_bytes,*,permitted,existing=(),record=None
             after=ws.file_digest(path)
             if not after or before is not None and before!=after:continue
         except (ValueError,OSError,UnicodeError,TimeoutError):continue
-        excerpt=source_window({path:str(observation.get('output',''))},max_bytes=min(2200,remaining)).get(path)
+        text=str(observation.get('output',''))
+        complete = (path == complete_path and '(EOF)' in text.partition('\n')[0]
+                    and len(json.dumps({path:text},ensure_ascii=False).encode())<=remaining)
+        if not complete and focus_api and path.endswith('.py') and mentioned(path):
+            from .swarm_grounding import focused_reference
+            text=focused_reference(path,text,task)
+        excerpt=text if complete else source_window({path:text},max_bytes=min(2200,remaining)).get(path)
         if not excerpt:continue
         candidate={**result['reads'],path:excerpt}
         if len(json.dumps(candidate,ensure_ascii=False).encode())>budget:continue

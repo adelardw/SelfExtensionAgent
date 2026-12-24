@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), med_X, X)\n    imputed_Z = np.where(np.isnan(Z), med_Z, Z)\n    imputed_X = np.where(np.isnan(imputed_X), 0, imputed_X)\n    imputed_Z = np.where(np.isnan(imputed_Z), 0, imputed_Z)\n    mean_X = np.nanmean(imputed_X, axis=0)\n    std_X = np.nanstd(imputed_X, axis=0) + 1e-6\n    mean_Z = np.nanmean(imputed_Z, axis=0)\n    std_Z = np.nanstd(imputed_Z, axis=0) + 1e-6\n    p = (imputed_X - mean_X) / std_X\n    q = (imputed_Z - mean_Z) / std_Z\n    return p, q\n\n\ndef predict(X, y, X_test):\n    p, q = transform(X, X_test)\n    centroids = np.column_stack([(X[:, i] - np.nanmean(X[:, i])) / (np.nanstd(X[:, i]) + 1e-6) for i in range(X.shape[1])])\n    centroids = transform(centroids, np.zeros((1, centroids.shape[1])))[0]\n    centroids = np.column_stack([np.nanmean(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([np.nanstd(centroids[:, i]) for i in range(centroids.shape[1])])\n    centroids = np.column_stack([(X_test - centroids[:, i])**2 for i in range(centroids.shape[1])])\n    centroids = np.sum(centroids, axis=1)\n    test_p = (X_test - np.nanmean(X, axis=0)) / (np.nanstd(X, axis=0) + 1e-6)\n    test_q = (X_test - np.nanmean(X_test, axis=0)) / (np.nanstd(X_test, axis=0) + 1e-6)\n    squared_distances = np.sum((test_p - centroids[:, i])**2, axis=1) for i in range(centroids.shape[1])\n    labels = np.argmin(squared_distances, axis=1)\n    return y[labels].astype(int)",
+  "usage": {
+    "calls": 1,
+    "cost": 0.0001542,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 1542
+  }
+}

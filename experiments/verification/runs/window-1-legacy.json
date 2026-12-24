@@ -1,0 +1,287 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 12,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from __future__ import annotations\n\nimport collections\nfrom typing import Iterator\n\nimport numpy as np\n\nfrom pandas._typing import AnyArrayLike\n\n\ndef peaks(xs: Iterator[int], k: int) -> Iterator[int]:\n    \"\"\"\n    Yield the absolute zero-based position of the most recent maximum\n    of the last k values at each input step, including the initial shorter windows.\n\n    Parameters\n    ----------\n    xs : Iterator[int]\n        Single-pass iterator of integers.\n    k : int\n        Positive integer window size.\n\n    Yields\n    ------\n    int\n        Absolute zero-based index of the most recent maximum within the\n        trailing window of up to k values seen so far.\n\n    Notes\n    -----\n    - Works in linear time and O(k) space.\n    - No lookahead; processes elements as they are produced by `xs`.\n    - For windows shorter than k (at the start), the maximum is taken over\n      the available elements.\n    - If multiple positions tie for maximum within the window, the most\n      recent (i.e., highest index) maximum is returned.\n    \"\"\"\n    if k <= 0:\n        raise ValueError(\"k must be a positive integer\")\n\n    # Maintain the maximum value and its most recent index within the window\n    max_val = None\n    max_idx = None\n    window = collections.deque()  # stores (index, value) for current window\n    idx = 0\n\n    for x in xs:\n        # Add current element\n        window.append((idx, x))\n\n        # Remove elements outside the window (older than idx - k + 1)\n        while window and window[0][0] <= idx - k:\n            window.popleft()\n\n        # Find the most recent maximum in the current window\n        # Scan backwards from most recent to find the highest value,\n        # and in case of ties pick the most recent (highest index)\n        cur_max_val = None\n        cur_max_idx = None\n        for i in range(len(window) - 1, -1, -1):\n            val = window[i][1]\n            if cur_max_val is None or val > cur_max_val or (val == cur_max_val and window[i][0] > cur_max_idx):\n                cur_max_val = val\n                cur_max_idx = window[i][0]\n        yield cur_max_idx\n        idx += 1\n",
+  "arm": "legacy",
+  "case": "window",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "dfde381a094aea5bedd3e19213a0e115bf050022b21f5a929ad077b01efcf655",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35376,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 9,
+      "context_bytes": 1595,
+      "kind": "reference",
+      "path": "pandas/core/algorithms.py"
+    },
+    {
+      "action": "repair",
+      "category": "types",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.74
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6307
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6307,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "447ba8401d2693ed9521dde774af015f0f5690dda3451c31bc931cf84850b15a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 32972,
+      "evidence_weight": 2,
+      "expected_tokens": 2404,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2404,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 5,
+      "stalls": 1,
+      "workers": 1
+    },
+    {
+      "action": "pair",
+      "category": "counterexample",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 4781
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2355
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4781,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2355,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "dca5595bd094fd8878eea22bd02343997ab22727d0e8f79ddde15188269c1fe4",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "a3254986446a825ac8d859c7172aa9551ae44b08d02b811359cc810b890d7be4",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 3,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "main",
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 2,
+      "replaced": true,
+      "selected": "dca5595bd094fd8878eea22bd02343997ab22727d0e8f79ddde15188269c1fe4",
+      "unique": 4
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/trailing_peaks.py"
+    },
+    {
+      "action": "repair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "a5f361be5e9ca042525f61dfeb10d4d43f9e81115e2a1af9fa57c20382b424c1",
+      "tokens": 2404,
+      "won": false
+    },
+    {
+      "action": "pair",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "ab5f9e82b4abcc2c855a0ef33f6e2ccea8abff37d34a753ca71e3ac24fa57269",
+      "tokens": 3709,
+      "won": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 36.71,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 720,
+    "calls": 5,
+    "cost": 0.00102753,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 367,
+    "tokens": 13404,
+    "tokens_in": 10563,
+    "tokens_out": 2841,
+    "truncated_outputs": 0
+  }
+}

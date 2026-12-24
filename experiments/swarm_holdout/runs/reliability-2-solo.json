@@ -1,0 +1,50 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 4,
+    "failed_check": 2,
+    "preview": 3,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\ndef table(y, p, w, n):\n    \"\"\"Compute weighted reliability table for binary classification.\"\"\"\n    y = np.asarray(y)\n    p = np.asarray(p)\n    w = np.asarray(w)\n    n_bins = n\n\n    bin_indices = np.floor(n_bins * p).astype(int)\n    bin_indices = np.clip(bin_indices, 0, n_bins - 1)\n\n    table = np.zeros((n_bins, 3))\n    for bin_idx in range(n_bins):\n        mask = (bin_indices == bin_idx)\n        if np.any(mask):\n            bin_weights = w[mask]\n            bin_probs = p[mask]\n            bin_targets = y[mask]\n            table[bin_idx, 0] = np.sum(bin_weights)\n            table[bin_idx, 1] = np.sum(bin_weights * bin_probs) / np.sum(bin_weights)\n            table[bin_idx, 2] = np.sum(bin_weights * bin_targets) / np.sum(bin_weights)\n        else:\n            table[bin_idx] = [0, 0, 0]\n    return table\n\ndef gap(y, p, w, n):\n    \"\"\"Compute the gap between weighted mean probabilities and targets.\"\"\"\n    w = np.asarray(w)  # Ensure w is a NumPy array\n    table_result = table(y, p, w, n)\n    total_weight = np.sum(w)\n    if total_weight == 0:\n        raise ValueError(\"Total weight mass is zero.\")\n\n    weighted_mean_p = np.sum(w * p) / total_weight\n    weighted_mean_y = np.sum(w * y) / total_weight\n    return np.mean(np.abs(weighted_mean_p - weighted_mean_y))",
+  "arm": "solo",
+  "case": "reliability",
+  "domain": "ml",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 24.824,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3712,
+    "calls": 4,
+    "cost": 0.00123172,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 4
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 15658,
+    "tokens_in": 11195,
+    "tokens_out": 4463,
+    "truncated_outputs": 0
+  }
+}

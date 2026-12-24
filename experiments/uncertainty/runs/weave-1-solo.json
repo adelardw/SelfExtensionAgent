@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nAlternate signs utility.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import List\n\n\ndef alternate_signs(x: List[int]) -> int:\n    \"\"\"\n    Return the longest contiguous length whose adjacent values have opposite strict signs,\n    after optionally deleting at most one element from the input before choosing the segment.\n    A singleton always works. Linear time.\n\n    Parameters\n    ----------\n    x : list of int\n        Nonempty integer list.\n\n    Returns\n    -------\n    int\n        Maximum length of a contiguous subsequence where adjacent elements have opposite\n        strict signs (i.e., one positive and the next negative, or vice versa),\n        allowing deletion of at most one element from the original list before picking\n        the segment.\n    \"\"\"\n    if len(x) == 0:\n        raise ValueError(\"Input must be nonempty\")\n    if len(x) == 1:\n        return 1\n\n    # Helper to get sign: 1 for positive, -1 for negative, 0 for zero\n    def sign(v):\n        if v > 0:\n            return 1\n        if v < 0:\n            return -1\n        return 0\n\n    # First, find the longest alternating segment without deletion.\n    # We'll scan and keep current length.\n    best = 1\n    cur = 1\n    for i in range(1, len(x)):\n        si = sign(x[i - 1])\n        sj = sign(x[i])\n        if si != 0 and sj != 0 and si != sj:\n            cur += 1\n        else:\n            best = max(best, cur)\n            cur = 1\n    best = max(best, cur)\n\n    # Now consider deleting at most one element.\n    # We can try deleting each position and compute best without that element,\n    # but do it in O(n) overall.\n    # Approach: for each possible deletion index k (0..n-1), compute longest alternating\n    # segment in the list without x[k]. We can do two passes: left and right alternating runs,\n    # then combine across the deletion.\n    n = len(x)\n    # left[i] = length of alternating segment ending exactly at i (including i)\n    # without deletion, but we need ability to skip one.\n    # Simpler: iterate over possible deletion and compute in O(n) each would be O(n^2).\n    # Instead, compute forward alternating runs and backward alternating runs,\n    # then for each deletion combine left run ending at i-1 and right run starting at i+1\n    # if they can connect across the deletion.\n\n    # Compute forward alternating run lengths (including current)\n    fwd = [1] * n\n    for i in range(1, n):\n        si = sign(x[i - 1])\n        sj = sign(x[i])\n        if si != 0 and sj != 0 and si != sj:\n            fwd[i] = fwd[i - 1] + 1\n        else:\n            fwd[i] = 1\n\n    # Compute backward alternating run lengths (including current)\n    bwd = [1] * n\n    for i in range(n - 2, -1, -1):\n        si = sign(x[i])\n        sj = sign(x[i + 1])\n        if si != 0 and sj != 0 and si != sj:\n            bwd[i] = bwd[i + 1] + 1\n        else:\n            bwd[i] = 1\n\n    # Consider no deletion (already have best)\n    # Consider deleting one element at position k\n    for k in range(n):\n        # segment entirely left of k\n        if k > 0:\n            best = max(best, fwd[k - 1])\n        # segment entirely right of k\n        if k < n - 1:\n            best = max(best, bwd[k + 1])\n        # segment that spans across deletion: combine left run ending at k-1\n        # and right run starting at k+1, if they can connect (i.e., sign(x[k-1]) != sign(x[k+1]))\n        if k > 0 and k < n - 1:\n            skm1 = sign(x[k - 1])\n            skp1 = sign(x[k + 1])\n            if skm1 != 0 and skp1 != 0 and skm1 != skp1:\n                # can connect across deletion\n                cand = fwd[k - 1] + bwd[k + 1]\n                best = max(best, cand)\n\n    return best",
+  "arm": "solo",
+  "case": "weave",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 15.402,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 944,
+    "calls": 2,
+    "cost": 0.00050007,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 13,
+    "tokens": 7259,
+    "tokens_in": 6070,
+    "tokens_out": 1189,
+    "truncated_outputs": 0
+  }
+}

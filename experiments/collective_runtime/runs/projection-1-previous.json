@@ -1,0 +1,224 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": "\"\"\"Euclidean projection onto the probability simplex.\n\nThe function clip_mass computes the Euclidean projection of a real vector\nonto the probability simplex (nonnegative entries summing to 1).\n\nThe algorithm is O(n log n) or better and stable for large common offsets.\n\nReferences\n----------\nDuchi, J., Shalev-Shwartz, S., Singer, Y., & Chandra, S. (2011).\nThe complexity of constrained learning of classification concepts.\nJournal of Machine Learning Research, 12(7), 2353-2380.\n\nSee also\n--------\n`sklearn.utils.validation` for input checks.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\n\ndef clip_mass(x: np.ndarray) -> np.ndarray:\n    \"\"\"Euclidean projection of x onto the probability simplex.\n\n    Parameters\n    ----------\n    x : array-like, shape (n_,)\n        Nonempty real vector to be projected.\n\n    Returns\n    -------\n    y : ndarray, shape (n_,)\n        The Euclidean projection of x onto the probability simplex:\n        y >= 0, sum(y) = 1, and y is the unique point minimizing\n        ||y - x||^2 over all such points.\n\n    Notes\n    -----\n    The algorithm works in O(n log n) time due to sorting and is\n    numerically stable for large common offsets.\n\n    Examples\n    --------\n    >>> clip_mass(np.array([2., 0.]))\n    array([1., 0.])\n    >>> clip_mass(np.array([-1., 2.]))\n    array([0., 1.])\n    >>> clip_mass(np.array([1., 1., 1.]))\n    array([0.333..., 0.333..., 0.333...])\n    \"\"\"\n    x = np.asarray(x, dtype=float)\n    if x.ndim == 0:\n        x = x.reshape(1,)\n    if x.size == 0:\n        raise ValueError(\"Input vector must be nonempty\")\n\n    # Sort descending and compute cumulative sums\n    x_sorted = np.sort(x)[::-1]  # descending order\n    cumsum = np.cumsum(x_sorted)\n\n    # Find the largest k such that x_sorted[k] > cumsum[k] - 1\n    # where cumsum[k] = sum_{i=0..k} x_sorted[i]\n    # Using the standard simplex projection formula:\n    #   theta = max{ t | x_sorted[i] - t > 0 for all i <= k }\n    # where k is the largest index satisfying x_sorted[k] > cumsum[k] - 1\n    # We solve for theta = (cumsum[k] - 1) / (k + 1)\n    # and take the largest k where x_sorted[k] > theta.\n\n    # Compute candidate theta for each possible k\n    # Using the formula: theta_k = (cumsum[k] - 1) / (k + 1)\n    # where k ranges from 0 to n-1\n    n = x_sorted.size\n    # Avoid division by zero; k+1 >= 1 always\n    theta_candidates = (cumsum - 1) / (np.arange(1, n + 1))\n\n    # Find the largest k where x_sorted[k] > theta_candidates[k]\n    # (strict inequality ensures positivity after subtraction)\n    # Use a small epsilon for numerical stability\n    eps = np.finfo(float).eps\n    valid = x_sorted > theta_candidates - eps\n    # Find the last True in valid\n    if np.all(valid):\n        # All entries satisfy the condition; take k = n-1\n        k = n - 1\n    else:\n        # Find the last index where valid is True\n        # np.where returns indices where condition is True; take max\n        true_indices = np.where(valid)[0]\n        if len(true_indices) == 0:\n            # All entries would be zero; project to uniform\n            return np.ones_like(x) / n\n        k = true_indices[-1]\n\n    # Compute theta for this k\n    theta = (cumsum[k] - 1) / (k + 1)\n\n    # Project: y_i = max(x_i - theta, 0)\n    y_sorted = np.maximum(x_sorted - theta, 0.0)\n\n    # Map back to original order\n    # Create an index array for sorting\n    sort_idx = np.argsort(x)[::-1]  # indices that sort x descending\n    # Inverse sort to restore original order\n    y = np.empty_like(x)\n    y[sort_idx] = y_sorted\n    return y",
+  "arm": "previous",
+  "case": "projection",
+  "domain": "ml",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 306,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40454,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "4e1bbf62760cbc8325345cdf249607d6a0f773626c7ffa9856470d6c51b76b5d",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "clip_mass",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.63333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 292,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 37352,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 460,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "unavailable",
+      "role": "verify"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.468,
+        "expression": 0.616,
+        "retain": 0.18
+      },
+      "seconds": 279,
+      "selected": "expression",
+      "stage": "verify",
+      "tokens": 35772,
+      "workers": 5
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 460,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "control",
+      "role": "verify"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "4e1bbf62760cbc8325345cdf249607d6a0f773626c7ffa9856470d6c51b76b5d",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 277,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 35455,
+      "workers": 4
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/clip_mass.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 277,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 35455,
+      "workers": 4
+    }
+  ],
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "receipt": true,
+  "seconds": 31.347,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3296,
+    "calls": 4,
+    "cost": 0.00051966,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 4
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 26,
+    "tokens": 7212,
+    "tokens_in": 4598,
+    "tokens_out": 2614,
+    "truncated_outputs": 1
+  }
+}

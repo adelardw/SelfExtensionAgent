@@ -1,0 +1,40 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Module containing distinct_subtotals utility.\"\"\"\n\nfrom collections import defaultdict\n\n\ndef distinct_subtotals(x):\n    \"\"\"\n    Return the number of contiguous nonempty subarrays having pairwise\n    distinct entries and even sum. Count by positions.\n\n    Parameters\n    ----------\n    x : list of int\n        Nonempty list of integers.\n\n    Returns\n    -------\n    int\n        Number of valid subarrays.\n\n    Examples\n    ========\n\n    >>> from sympy.utilities.distinct_subtotals import distinct_subtotals\n    >>> distinct_subtotals([1, 2, 3])\n    2\n    >>> distinct_subtotals([2, 2, 2])\n    0\n    >>> distinct_subtotals([2])\n    1\n    >>> distinct_subtotals([1, 3, 5])\n    1\n    \"\"\"\n    n = len(x)\n    if n == 0:\n        return 0\n\n    # Use sliding window with two pointers\n    # left: start of current window\n    # right: end of current window (inclusive)\n    # seen: dictionary mapping value -> last index where it was seen\n    # running_sum: sum of elements in current window\n    # count: total valid subarrays found\n\n    count = 0\n    left = 0\n    seen = {}\n    running_sum = 0\n\n    for right in range(n):\n        val = x[right]\n\n        # If val is already in the window, shrink from left\n        while val in seen and seen[val] >= left:\n            removed = x[left]\n            running_sum -= removed\n            del seen[removed]\n            left += 1\n\n        # Add current value to window\n        seen[val] = right\n        running_sum += val\n\n        # Now count all valid subarrays ending at 'right'\n        # A subarray x[left:right+1], x[left+1:right+1], ..., x[right:right+1]\n        # is valid if its sum is even\n        # We need to check each possible left boundary from current left to right\n\n        # Optimization: instead of checking each one individually,\n        # we can track prefix sums and use them to determine validity\n        # But since we need distinct elements, we must respect the window constraint\n\n        # Actually, let's reconsider: for each right position, we want to count\n        # all left positions such that:\n        # 1. x[left:right+1] has all distinct elements\n        # 2. sum(x[left:right+1]) is even\n\n        # Since we've maintained the invariant that x[left:right+1] has distinct elements,\n        # we just need to check which left positions give even sums.\n\n        # To do this efficiently, we can track prefix sums:\n        # sum(x[left:right+1]) = prefix_sum[right+1] - prefix_sum[left]\n        # This is even when prefix_sum[right+1] and prefix_sum[left] have the same parity\n\n        # But we need to be careful: we can only consider left positions where\n        # the window x[left:right+1] has distinct elements.\n\n        # Let's use a different approach: maintain prefix sums and for each right,\n        # count valid left positions within the distinct-window constraint.\n\n        pass\n\n    # Let me rewrite with a cleaner approach\n    return _distinct_subtotals_impl(x)\n\n\ndef _distinct_subtotals_impl(x):\n    \"\"\"Internal implementation of distinct_subtotals.\"\"\"\n    n = len(x)\n    if n == 0:\n        return 0\n\n    # Compute prefix sums\n    # prefix[i] = sum(x[0:i])\n    # sum(x[l:r]) = prefix[r] - prefix[l]\n    prefix = [0] * (n + 1)\n    for i in range(n):\n        prefix[i + 1] = prefix[i] + x[i]\n\n    def is_even(s):\n        return s % 2 == 0\n\n    count = 0\n\n    # For each ending position r, find all valid starting positions l\n    # such that x[l:r+1] has distinct elements and even sum\n    # \n    # Key insight: for fixed r, as l decreases from r to 0,\n    # the window x[l:r+1] grows. It remains distinct until we hit a duplicate.\n    # Once we hit a duplicate, we can't extend further left.\n    #\n    # So for each r, we need to find the smallest l_min such that\n    # x[l_min:r+1] has all distinct elements. Then all l in [l_min, r]\n    # give windows with distinct elements.\n    #\n    # Among these, we count those where sum(x[l:r+1]) is even.\n    # sum(x[l:r+1]) = prefix[r+1] - prefix[l]\n    # This is even when prefix[r+1] and prefix[l] have the same parity.\n\n    # Use a sliding window to track the leftmost valid position for distinctness\n    left = 0\n    seen = {}  # value -> last index seen\n\n    for right in range(n):\n        val = x[right]\n\n        # Shrink window from left if we see a duplicate\n        while val in seen and seen[val] >= left:\n            left = seen[val] + 1\n            del seen[x[left - 1]]\n\n        # Add current value\n        seen[val] = right\n\n        # Now all windows x[l:right+1] for l in [left, right] have distinct elements\n        # Count those with even sum\n        # sum = prefix[right+1] - prefix[l]\n        # Even when prefix[right+1] % 2 == prefix[l] % 2\n\n        target_parity = prefix[right + 1] % 2\n        for l in range(left, right + 1):\n            if prefix[l] % 2 == target_parity:\n                count += 1\n\n    return count\n\n\n# Test the implementation\nif __name__ == \"__main__\":\n    print(distinct_subtotals([1, 2, 3]))  # Should be 2\n    print(distinct_subtotals([2, 2, 2]))  # Should be 0\n    print(distinct_subtotals([2]))        # Should be 1\n    print(distinct_subtotals([1, 3, 5]))  # Should be 1",
+  "arm": "solo",
+  "case": "intervals",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 10.449,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00065312,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 652,
+    "tokens": 6695,
+    "tokens_in": 4594,
+    "tokens_out": 2101,
+    "truncated_outputs": 0
+  }
+}

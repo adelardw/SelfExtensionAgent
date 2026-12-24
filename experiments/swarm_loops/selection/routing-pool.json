@@ -1,0 +1,110 @@
+{
+  "arm": "pool",
+  "case": "routing",
+  "checks": 1,
+  "events": [
+    {
+      "actor": "node-1",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "implement",
+      "targets": [
+        "parts",
+        "match",
+        "route"
+      ],
+      "units": {
+        "match": "6ccde33da149696cfa7588e49fbdc0ed511edd6e2964b624529140ce4f3ce337",
+        "parts": "51989ba0ed51beb8511bf4d47ff2e3565d4088d0fc079337761cdbe48b4f7b5b",
+        "route": "d40423358676290fc6fcf5de571388d5252d30610f4bba42023e16d7198206f6"
+      }
+    },
+    {
+      "actor": "node-2",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "reason",
+      "targets": [
+        "parts",
+        "match",
+        "route"
+      ],
+      "units": {
+        "match": "225505aeaaa4a97d3833ba25d2f21ffd24c875962d7620b7eccc4e948bc25f9d",
+        "parts": "6f375b6f85937e544f16412455a359954bbe0cdbb73c3af772edf9934c11c775",
+        "route": "f3e272dc3101cbdd9779056dd7639474a4dfd60b76c4afba4eff5603053e81a7"
+      }
+    },
+    {
+      "actor": "node-3",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "boundary",
+      "targets": [
+        "parts",
+        "match",
+        "route"
+      ],
+      "units": {
+        "match": "3212257f5d90ddbf4fa521a8d9cde0abe97e134534579bd3eec9284708c487db",
+        "parts": "b1f36f2fb7716f22310cf799a2f42469f10092992e21ae2bd2ea6265df6b3d59",
+        "route": "4140dd72693321116d03d998092baa2ff075c6da8ca11e9df989e06127390c1e"
+      }
+    },
+    {
+      "actor": "node-4",
+      "bytes": 0,
+      "kind": "ask",
+      "packet": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "parent": "root",
+      "role": "independent",
+      "targets": [
+        "parts",
+        "match",
+        "route"
+      ],
+      "units": {
+        "match": "133989c847fa0d81e6e528f983358b9be581978bbd98cab8d1b634045b2b1c46",
+        "parts": "12462c45b901e736130636bd87b35a98bf972b6b9ee1777b82bc1423160885c9",
+        "route": "0d74cc69a2846bb7f5e83c523a71d235934b87d96afa4951b22475b8579f765a"
+      }
+    },
+    {
+      "bindings": {
+        "match": "6ccde33da149696cfa7588e49fbdc0ed511edd6e2964b624529140ce4f3ce337",
+        "parts": "51989ba0ed51beb8511bf4d47ff2e3565d4088d0fc079337761cdbe48b4f7b5b",
+        "route": "d40423358676290fc6fcf5de571388d5252d30610f4bba42023e16d7198206f6"
+      },
+      "check": "*",
+      "kind": "verify",
+      "ok": true
+    },
+    {
+      "actors": {
+        "match": "node-1",
+        "parts": "node-1",
+        "route": "node-1"
+      },
+      "bindings": {
+        "match": "6ccde33da149696cfa7588e49fbdc0ed511edd6e2964b624529140ce4f3ce337",
+        "parts": "51989ba0ed51beb8511bf4d47ff2e3565d4088d0fc079337761cdbe48b4f7b5b",
+        "route": "d40423358676290fc6fcf5de571388d5252d30610f4bba42023e16d7198206f6"
+      },
+      "kind": "return"
+    }
+  ],
+  "invalid": false,
+  "source": "def parts(path):\n    if not path.startswith('/'):\n        raise ValueError('Path must start with /')\n    if '?' in path or '#' in path:\n        raise ValueError('Query and fragment are not allowed')\n    segments = path.split('/')\n    result = []\n    for seg in segments[1:]:\n        if seg == '.':\n            continue\n        elif seg == '..':\n            if result:\n                result.pop()\n            else:\n                raise ValueError('Cannot escape root')\n        elif seg:\n            result.append(seg)\n    return tuple(result)\n\ndef match(pattern, segments):\n    if len(pattern) != len(segments):\n        return None\n    bindings = {}\n    for p, s in zip(pattern, segments):\n        if p.startswith(':'):\n            name = p[1:]\n            if name in bindings:\n                if bindings[name] != s:\n                    return None\n            else:\n                bindings[name] = s\n        elif p != s:\n            return None\n    return bindings\n\ndef route(path, patterns):\n    path_parts = parts(path)\n    candidates = []\n    for i, pat in enumerate(patterns):\n        try:\n            pat_parts = parts(pat)\n        except ValueError:\n            continue\n        res = match(pat_parts, path_parts)\n        if res is not None:\n            literal_count = sum((1 for p in pat_parts if not p.startswith(':')))\n            candidates.append((literal_count, i, res))\n    if not candidates:\n        return None\n    candidates.sort(key=lambda x: -x[0])\n    best = candidates[0]\n    return (best[1], best[2])\n",
+  "used": [
+    "routing-implement",
+    "routing-reason",
+    "routing-boundary",
+    "routing-independent"
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "delivered": [
+    {
+      "agent": "main",
+      "ids": [
+        "c769436c61e9fdb3"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "c769436c61e9fdb3"
+      ]
+    },
+    {
+      "agent": "mind-1",
+      "ids": [
+        "c769436c61e9fdb3"
+      ]
+    },
+    {
+      "agent": "mind-2",
+      "ids": [
+        "c769436c61e9fdb3"
+      ]
+    },
+    {
+      "agent": "main",
+      "ids": [
+        "c769436c61e9fdb3"
+      ]
+    }
+  ],
+  "graph": [
+    {
+      "files": [
+        "spans.py"
+      ],
+      "id": "c769436c61e9fdb3",
+      "needs": []
+    },
+    {
+      "files": [
+        "availability.py"
+      ],
+      "id": "1e1efc8d29d14cbe",
+      "needs": [
+        "c769436c61e9fdb3"
+      ]
+    }
+  ],
+  "hash": "4ebb75ae7ecda362cdaa6494996ab0f95954f460b6195daec946f080d1e376ae",
+  "problems": [],
+  "public": true,
+  "source": "from spans import fuse\n\n\ndef gaps(busy, start, end):\n    \"\"\"Return the sorted list of maximal free half-open intervals as tuples inside [start, end),\n    subtracting busy intervals which can extend outside the window.\n    \n    Args:\n        busy: Iterable of (start, end) tuples representing busy half-open intervals\n        start: Start of the time window (inclusive)\n        end: End of the time window (exclusive)\n        \n    Returns:\n        Sorted list of disjoint (start, end) tuples representing free intervals\n        \n    Raises:\n        ValueError: If start > end\n    \"\"\"\n    # Validate bounds - only reject reversed bounds\n    if start > end:\n        raise ValueError(\"start must be less than or equal to end\")\n    \n    # Handle empty window\n    if start == end:\n        return []\n    \n    # Fuse busy intervals using existing function\n    fused_busy = fuse(busy)\n    \n    # Filter and clip busy intervals to [start, end)\n    clipped_busy = []\n    for b_start, b_end in fused_busy:\n        # Clip to window\n        c_start = max(b_start, start)\n        c_end = min(b_end, end)\n        # Only keep non-empty clipped intervals\n        if c_start < c_end:\n            clipped_busy.append((c_start, c_end))\n    \n    # Find gaps\n    result = []\n    current_pos = start\n    \n    for b_start, b_end in clipped_busy:\n        # Add gap before this busy interval\n        if b_start > current_pos:\n            result.append((current_pos, b_start))\n        # Move past this busy interval\n        current_pos = max(current_pos, b_end)\n    \n    # Add gap after last busy interval\n    if current_pos < end:\n        result.append((current_pos, end))\n    \n    return result",
+  "status": "done",
+  "usage": {
+    "calls": 7,
+    "cost": 0.00136836,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 14772
+  },
+  "workers": 3
+}

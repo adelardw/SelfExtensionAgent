@@ -1,0 +1,206 @@
+--- /dev/null
++++ b/src/harness/finite_repair.py
+@@ -0,0 +1,123 @@
++"""Finite-domain repair for explicit, cheap host oracles. No model-supplied code."""
++
++from __future__ import annotations
++
++import json
++from collections.abc import Callable
++from itertools import combinations
++from random import Random
++
++
++class FiniteRepair:
++    """One bounded search across drafts. Conflicts rank trials, never certify them.
++
++    The host owns the domains, conflicts, independent acceptance and cancellation.
++    Both callbacks must be pure, total, cheap and time-bounded by the adapter.
++    """
++
++    def __init__(
++        self,
++        domains: tuple[range, ...],
++        conflicts: Callable[[tuple[int, ...]], int],
++        validate: Callable[[tuple[int, ...]], bool],
++        *,
++        limit: int,
++        seed: int = 0,
++    ):
++        if (
++            type(limit) is not int
++            or not 1 <= limit <= 4096
++            or type(domains) is not tuple
++            or not 1 <= len(domains) <= 64
++            or any(
++                type(d) is not range
++                or not 0 < len(d) <= 64
++                or max(abs(d.start), abs(d.stop), abs(d.step)) > 10**6
++                for d in domains
++            )
++            or conflicts is validate
++        ):
++            raise ValueError("bounded finite domains and independent verifier required")
++        self.domains = domains
++        self.conflicts = conflicts
++        self.validate = validate
++        self.limit = limit
++        self.rng = Random(seed)
++        self.attempts = self.validations = 0
++        self.seen = set()
++
++    def _normalize(self, source):
++        if type(source) is not str or len(source) > 1024:
++            return None
++        try:
++            values = json.loads(source)
++        except (ValueError, RecursionError):
++            return None
++        if (
++            type(values) is not list
++            or len(values) != len(self.domains)
++            or any(type(x) is not int for x in values)
++        ):
++            return None
++        # Invalid coordinates have no evidential value. Keep the others as a search seed.
++        return tuple(
++            v if v in d else self.rng.choice(d)
++            for v, d in zip(values, self.domains, strict=True)
++        )
++
++    def _moves(self, x):
++        for i, j in combinations(range(len(x)), 2):
++            if x[i] != x[j] and x[i] in self.domains[j] and x[j] in self.domains[i]:
++                y = list(x)
++                y[i], y[j] = y[j], y[i]
++                yield tuple(y)
++        for i, d in enumerate(self.domains):
++            for v in d:
++                if x[i] != v:
++                    yield x[:i] + (v,) + x[i + 1 :]
++
++    def search(self, sources, *, current, quota=None):
++        """Return a serialized, independently rechecked solution or abstain."""
++        if quota is not None and (type(quota) is not int or quota < 0):
++            raise ValueError("invalid quota")
++        stop = self.limit if quota is None else min(self.limit, self.attempts + quota)
++        if self.attempts >= stop or not current():
++            return None
++        queue = []
++        for source in sources[:16]:
++            x = self._normalize(source)
++            if x is not None and x not in queue:
++                queue.append(x)
++        if not queue:
++            queue = [tuple(self.rng.choice(d) for d in self.domains)]
++        while queue and self.attempts < stop and current():
++            ranked = []
++            for x in queue:
++                if self.attempts >= stop or not current():
++                    break
++                if x in self.seen:
++                    continue
++                self.seen.add(x)
++                self.attempts += 1
++                score = self.conflicts(x)
++                if type(score) is not int or score < 0:
++                    raise ValueError("invalid conflict count")
++                if not score and current():
++                    self.validations += 1
++                    if self.validate(x) is True and current():
++                        return json.dumps(x)
++                ranked.append((score, self.rng.random(), x))
++            if not ranked or self.attempts >= stop or not current():
++                break
++            # Interleave two basins. No assumption of independence or smoothness.
++            lanes = []
++            for _, _, x in sorted(ranked)[:2]:
++                moves = [v for v in self._moves(x) if v not in self.seen]
++                self.rng.shuffle(moves)
++                lanes.append(moves)
++            queue = []
++            while any(lanes):
++                for lane in lanes:
++                    if lane:
++                        queue.append(lane.pop())
++        return None
+--- a/src/harness/recursive.py
++++ b/src/harness/recursive.py
+@@ -75,6 +75,7 @@
+         self.lattice = lattice
+         self.flow = bool(evidence_flow and lattice is not None and exchange == "auto")
+         self.delivered = set()
++        self.packet_focus = False
+         self.decision = None
+         self.left = budget
+         self.depth = depth
+@@ -497,7 +498,10 @@
+             failed = public_mask(self, anchor)
+             peer = hints.get("peer_evidence", {})
+             focus = peer.get("peer_passes") or sorted(failed or ())[:8]
+-            if focus:
++            if focus and self.packet_focus:
++                # The host may strip optional context after binding a private recipe.
++                packet["possible_issues"] = {**hints, "failed_public_indices": focus}
++            elif focus:
+                 fix = replace(
+                     fix,
+                     instruction=fix.instruction
+@@ -595,6 +599,7 @@
+         current=lambda: True,
+         compose=None,
+         choose=None,
++        finite=None,
+     ):
+         """dispatch(parent, jobs) -> checked Candidate list in job order.
+ 
+@@ -605,6 +610,25 @@
+             raise ValueError("one fresh root required")
+         self.remember(initial)
+         frontier = [initial]
++        if finite is not None and current() and not initial.passed:
++            from .finite_repair import FiniteRepair
++
++            if not isinstance(finite, FiniteRepair):
++                raise TypeError("explicit finite-domain adapter required")
++            old = finite.attempts
++            repaired = finite.search([initial.source], current=current)
++            self.events.append(
++                {
++                    "kind": "finite-repair",
++                    "checks": finite.attempts - old,
++                    "accepted": repaired is not None,
++                }
++            )
++            if not current():
++                return None
++            if repaired is not None:
++                # The adapter owns this result. Never credit a language-model worker.
++                return Candidate("local-repair", repaired, True)
+         while self.left and current():
+             passed = next((c for c in self.history if c.passed), None)
+             if passed:
+@@ -895,19 +919,18 @@
+         width=int(config.get("max_branches", 3)),
+         python=search.path.endswith(".py") and not search.expected,
+         exchange=cfg.get("swarm_exchange", "legacy"),
+-        evidence_flow=cfg.get(
+-            "swarm_evidence_flow", cfg.get("interactive_swarm", False)
+-        )
+-        is True,
++        evidence_flow=cfg.get("swarm_evidence_flow") is True,
+         lattice=EdgeLattice(cfg.get("swarm_edge_mask", 3))
+         if cfg.get(
+             "swarm_edge_lattice",
+-            cfg.get("interactive_swarm", False) and cfg.get("swarm_exchange") == "auto",
++            cfg.get("swarm_evidence_flow") is True
++            and cfg.get("swarm_exchange") == "auto",
+         )
+         is True
+         else None,
+     )
+ 
++    controller.packet_focus = True
+     controller.feedback = getattr(search, "evidence", None)
+     control = getattr(search.o, "control", None)
+     if control and hasattr(control, "version"):

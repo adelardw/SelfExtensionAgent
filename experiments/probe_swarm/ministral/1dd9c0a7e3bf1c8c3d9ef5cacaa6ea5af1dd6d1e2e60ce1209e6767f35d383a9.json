@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from typing import Iterable, List, Any\ndef pack(items: Iterable[str]) -> bytes:\n    frame = b'\n    for item in items:\n        frame += len(item).to_bytes(1, 'ascii') + b':' + item.encode('utf-8')\n    return frame\ndef unpack(data: bytes) -> List[str]:\n    frame = b'\n    i = 0\n    while i < len(data):\n        if i + 1 >= len(data) or not data[i:i+1].isdigit():\n            raise ValueError('Invalid frame length')\n        length = int(data[i:i+1])\n        if i + 1 + length > len(data):\n            raise ValueError('Truncated frame')\n        if not data[i+1:i+1+length].startswith(b':') or len(data[i+1:i+1+length]) != length + 1:\n            raise ValueError('Invalid frame structure')\n        frame += data[i+1:i+1+length].decode('utf-8')\n        i += length + 1\n    return frame.split('') if frame else []\ndef response(items: List[str]) -> Response:\n    return Response(200, content=pack(items), headers={'Content-Type': 'application/octet-stream'})",
+  "usage": {
+    "calls": 1,
+    "cost": 7.573e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 796
+  }
+}

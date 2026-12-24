@@ -1,0 +1,17 @@
+{
+  "error": "",
+  "problems": [],
+  "prompt": "418bceaecb7be4762307f46a45e233526a0dd44c76127441052aa82dcecb6fb5",
+  "source": "def parts(path):\n    if not path.startswith('/'):\n        raise ValueError('Path must start with /')\n    if '?' in path or '#' in path:\n        raise ValueError('Path cannot contain ? or #')\n    segments = []\n    for seg in path.split('/'):\n        if seg == '' or seg == '.':\n            continue\n        elif seg == '..':\n            if segments:\n                segments.pop()\n            else:\n                raise ValueError('Cannot escape root')\n        else:\n            segments.append(seg)\n    return tuple(segments)\n\ndef match(pattern, segments):\n    if len(pattern) != len(segments):\n        return None\n    bindings = {}\n    for p_seg, s_seg in zip(pattern, segments):\n        if p_seg.startswith(':'):\n            key = p_seg[1:]\n            if key in bindings:\n                if bindings[key] != s_seg:\n                    return None\n            else:\n                bindings[key] = s_seg\n        else:\n            if p_seg != s_seg:\n                return None\n    return bindings\n\ndef route(path, patterns):\n    path_parts = parts(path)\n    candidates = []\n    for pattern in patterns:\n        if isinstance(pattern, str):\n            pattern_tuple = parts(pattern)\n        else:\n            pattern_tuple = pattern\n        result = match(pattern_tuple, path_parts)\n        if result is not None:\n            literal_count = sum(1 for p in pattern_tuple if not p.startswith(':'))\n            candidates.append((literal_count, result))\n    if not candidates:\n        return None\n    max_literal = max(c[0] for c in candidates)\n    best_candidates = [c for c in candidates if c[0] == max_literal]\n    if len(best_candidates) > 1:\n        return None\n    index = best_candidates[0][0]\n    return (index, best_candidates[0][1])",
+  "usage": {
+    "calls": 1,
+    "cost": 9.266e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 885
+  }
+}

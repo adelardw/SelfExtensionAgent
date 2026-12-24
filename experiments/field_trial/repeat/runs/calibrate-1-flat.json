@@ -1,0 +1,134 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "from numpy import asarray, argsort, unique, concatenate\nimport numpy as np\n\ndef curve(y, scores, weights):\n    \"\"\"Return distinct decreasing scores and corresponding weighted F1 scores.\n\n    Parameters\n    ----------\n    y : ndarray of int, shape (n_,)\n        Ground truth binary labels (0 or 1), containing both classes.\n    scores : ndarray of float, shape (n_,)\n        Predicted scores, finite real numbers.\n    weights : ndarray of float, shape (n_,)\n        Positive sample weights.\n\n    Returns\n    -------\n    t : ndarray of float, shape (k,)\n        Distinct scores in decreasing order.\n    f : ndarray of float, shape (k,)\n        Weighted F1 scores at each score in t.\n    \"\"\"\n    y = asarray(y, dtype=int)\n    scores = asarray(scores, dtype=float)\n    weights = asarray(weights, dtype=float)\n    \n    if len(y) == 0:\n        return scores[[]], weights[[]]\n    \n    # Ensure both classes present\n    if not (np.any(y == 0) and np.any(y == 1)):\n        raise ValueError('y must contain both classes 0 and 1')\n    \n    # Sort by scores descending while keeping alignment\n    idx = argsort(-scores)\n    y_sorted = y[idx]\n    scores_sorted = scores[idx]\n    weights_sorted = weights[idx]\n    \n    # Get unique scores in descending order\n    uniq_scores = unique(scores_sorted)[::-1]  # descending\n    \n    # Precompute prefix sums for TP, FP, FN weighted by weights\n    # We'll accumulate as we iterate through sorted unique scores\n    total_w = weights_sorted.sum()\n    \n    # Initialize accumulators\n    w_tp = 0.0\n    w_fp = 0.0\n    w_fn = 0.0\n    \n    # Map from score value to index in sorted array where this score starts\n    # We'll process blocks of equal scores together\n    i = 0\n    n = len(scores_sorted)\n    \n    f_vals = []\n    t_vals = []\n    \n    while i < n:\n        # Find block of equal scores\n        j = i\n        while j < n and scores_sorted[j] == scores_sorted[i]:\n            j += 1\n        block_scores = scores_sorted[i:j]\n        block_y = y_sorted[i:j]\n        block_w = weights_sorted[i:j]\n        \n        # Add block contributions to accumulators\n        # For positive class (y=1): TP when score >= cutoff (i.e., include this block if cutoff <= block score)\n        # For negative class (y=0): FP when score >= cutoff\n        # We evaluate F1 at the score equal to the block's score (since cutoff = score)\n        # At cutoff = block_score, all scores in block are predicted positive\n        \n        # Current TP: sum of weights where y=1 and score >= current cutoff (i.e., all processed blocks + current block)\n        # Current FP: sum of weights where y=0 and score >= current cutoff\n        # Current FN: sum of weights where y=1 and score < current cutoff (not in processed blocks)\n        \n        # Add block contributions\n        block_w_tp = block_w[block_y == 1].sum()\n        block_w_fp = block_w[block_y == 0].sum()\n        \n        w_tp += block_w_tp\n        w_fp += block_w_fp\n        # FN is total w_pos - w_tp, where w_pos = sum weights where y=1\n        # We'll compute w_pos once\n        \n        i = j\n    \n    # Recompute properly in one pass\n    # Reset accumulators\n    w_tp = 0.0\n    w_fp = 0.0\n    w_pos = weights_sorted[y_sorted == 1].sum()\n    \n    i = 0\n    while i < n:\n        j = i\n        while j < n and scores_sorted[j] == scores_sorted[i]:\n            j += 1\n        block_y = y_sorted[i:j]\n        block_w = weights_sorted[i:j]\n        \n        block_w_tp = block_w[block_y == 1].sum()\n        block_w_fp = block_w[block_y == 0].sum()\n        \n        # At cutoff = scores_sorted[i] (the score of this block),\n        # all scores in this block and all previous blocks are predicted positive\n        w_tp += block_w_tp\n        w_fp += block_w_fp\n        \n        # FN = total positive weight - TP\n        w_fn = w_pos - w_tp\n        \n        # Weighted precision = TP / (TP + FP), weighted recall = TP / (TP + FN)\n        # Weighted F1 = 2 * precision * recall / (precision + recall)\n        # Handle zero denominators\n        denom_prec = w_tp + w_fp\n        denom_rec = w_tp + w_fn\n        if denom_prec == 0 or denom_rec == 0:\n            f1 = 0.0\n        else:\n            prec = w_tp / denom_prec\n            rec = w_tp / denom_rec\n            f1 = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0.0\n        \n        f_vals.append(f1)\n        t_vals.append(scores_sorted[i])\n        \n        i = j\n    \n    # t should be unique descending scores\n    # f corresponds to F1 at each unique score (using the score value as cutoff)\n    # Remove duplicates if any (shouldn't happen due to block processing)\n    # But ensure we return only one entry per unique score\n    # Our loop already processes each unique score once\n    \n    t = np.array(t_vals, dtype=float)\n    f = np.array(f_vals, dtype=float)\n    return t, f\n\ndef cutoff(y, scores, weights):\n    \"\"\"Return the largest score achieving maximal weighted F1.\n\n    Ties (scores within 1e-12 of the maximum F1) are resolved by taking the largest score.\n    \"\"\"\n    t, f = curve(y, scores, weights)\n    max_f = np.max(f)\n    tol = 1e-12\n    # Find all indices where f is within tol of max_f\n    mask = np.abs(f - max_f) <= tol\n    # Among those, pick the largest t (since t is decreasing, first in array is largest)\n    # Find the first index where mask is True (largest score)\n    idx_max = np.argmax(mask)  # first True gives largest t\n    return t[idx_max]\n",
+  "arm": "flat",
+  "case": "calibrate",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "176b363ceef140db0d77bae430e9426aaaee77c39dcf44c821caf3ea1d872e91",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1272,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1272,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1272,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "1a698e7a219cac92adba6d42b3c2a22ee68752a7336ac26bfd509b28bfe0873e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "194c5993f168e99415644d0d9855fa4d3f17111397e7aa57cc6d9eff1acef408",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "b17eaf8d7e64e175fb82791188f9f6b434068c12c425345a83d4899653122568",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "194c5993f168e99415644d0d9855fa4d3f17111397e7aa57cc6d9eff1acef408",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": true,
+  "seconds": 54.932,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 7072,
+    "calls": 8,
+    "cost": 0.00178251,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 8
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 43,
+    "tokens": 23023,
+    "tokens_in": 15030,
+    "tokens_out": 7993,
+    "truncated_outputs": 0
+  }
+}

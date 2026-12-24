@@ -1,0 +1,551 @@
+{
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "ledger.py": "def replay(ops):\n    \"\"\"Return final stack bottom first after applying ops.\n    Positive integer pushes that integer.\n    Zero pops if possible, otherwise does nothing.\n    Negative operations raise ValueError.\n    \"\"\"\n    stack = []\n    for op in ops:\n        if op < 0:\n            raise ValueError(\"Negative operation not allowed\")\n        if op == 0:\n            if stack:\n                stack.pop()\n            # else do nothing\n        else:  # op > 0\n            stack.append(op)\n    # Return stack bottom first (i.e., as list from bottom to top)\n    # Since we pushed in order, stack[0] is bottom, stack[-1] is top\n    return stack",
+    "rollback.py": "from ledger import replay\n\ndef undo(ops):\n    \"\"\"Return the shortest list of extra operations that restores the stack\n    just before the last operation. Return [] when there are no operations.\n    \"\"\"\n    if not ops:\n        return []\n    \n    # Simulate replay to get final stack and also track intermediate states\n    stack = []\n    history = []  # list of (op, stack_before) pairs\n    \n    for op in ops:\n        if op < 0:\n            raise ValueError(\"Negative operation not allowed\")\n        stack_before = stack[:]\n        if op == 0:\n            if stack:\n                stack.pop()\n        else:  # op > 0\n            stack.append(op)\n        history.append((op, stack_before))\n    \n    # We need to restore the stack just before the last operation.\n    # That is the stack after processing all but the last op.\n    # If there is at least one op, take the stack_before of the last op.\n    if ops:\n        last_op, stack_before_last = history[-1]\n        target_stack = stack_before_last\n    else:\n        target_stack = []\n    \n    # Now we need to produce a list of operations (positive ints or zeros)\n    # that when applied starting from the final stack will produce target_stack.\n    # We want the shortest list.\n    \n    # Work backwards from final stack to target stack.\n    # We have final stack = stack (after all ops).\n    # We want to revert the last operation if possible.\n    \n    # Simple approach: undo the last operation if it was a push (positive),\n    # otherwise if it was a pop (zero), we need to push back the popped value.\n    # But we must return operations that restore the stack just before the last op.\n    # That means we need to produce operations that when applied to the final stack\n    # yield the stack before the last op.\n    \n    # Let's compute the stack before last op (target_stack) and final stack.\n    # We need ops that transform final -> target.\n    \n    # We can simulate backwards: start from final stack and apply inverse ops\n    # until we reach target_stack. The inverse of a push (positive) is a pop (0).\n    # The inverse of a pop (zero) is a push of the popped value.\n    # However, we cannot push a value that wasn't originally pushed? We can push any positive integer.\n    # The popped value is known from the history.\n    \n    # We'll collect inverse ops in reverse order and then return them in forward order.\n    \n    # But we need the shortest list. The natural inverse of the last operation is sufficient\n    # if it restores exactly to target_stack. Let's test:\n    \n    # Case 1: last op is positive (push). Then target_stack is stack without that push.\n    # Inverse: pop (0) will remove that push, giving target_stack. So one operation [0] works.\n    \n    # Case 2: last op is zero (pop). Then target_stack is stack with the popped value pushed back.\n    # Inverse: push the popped value. We need to know what was popped. From history[-1],\n    # stack_before_last had that value on top. So we can push that value. One operation [popped] works.\n    \n    # However, if the last op is zero and stack was empty at that time, then pop did nothing.\n    # Then target_stack == final stack. So undo should be []? Let's check: ops=[0] -> undo([0]) should be [].\n    # Indeed, target_stack = [] (since stack_before_last = []), final stack = [] (pop did nothing). So [] works.\n    \n    # But what about multiple ops where undo might need more than one op? Example: ops=[5,0,3] -> replay gives [5,3]? Let's test:\n    # 5 push -> [5]; 0 pop -> [] (pop 5); 3 push -> [3]; final stack [3]. target before last op (op=3) is [] after ops [5,0]. So we need to restore [] from [3]. That requires pop (0). So [0] works.\n    \n    # Another: ops=[9,0] -> replay gives []? 9 push -> [9]; 0 pop -> []; final []. target before last op (op=0) is [9]. So we need to restore [9] from []. That requires push 9. So [9] works.\n    \n    # The spec says \"shortest list of extra operations that restores the stack just before the last operation.\"\n    # The natural inverse of the last operation seems sufficient and shortest.\n    \n    # Edge: if last op is zero and stack was empty, target == final, so [] is shortest.\n    \n    # Let's implement:\n    \n    if not ops:\n        return []\n    \n    # Get final stack and target stack using replay (but we already have stack and history)\n    final_stack = stack\n    target_stack = history[-1][1]  # stack before last op\n    \n    # If final_stack == target_stack, return []\n    if final_stack == target_stack:\n        return []\n    \n    # Otherwise, determine the last op\n    last_op, _ = history[-1]\n    \n    if last_op > 0:  # push\n        # Inverse is pop (0)\n        return [0]\n    else:  # last_op == 0 (pop)\n        # Need to push back the popped value.\n        # The popped value is the top of target_stack (since target_stack is stack before pop).\n        # target_stack is stack before the pop, so its top is the value that was popped.\n        # We need to push that value.\n        if target_stack:\n            popped = target_stack[-1]  # top of target_stack\n            return [popped]\n        else:\n            # target_stack empty means pop did nothing (stack empty), so final == target, already handled\n            return []"
+  },
+  "arm": "previous",
+  "case": "lifo",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "bafea4e98da88223367532b2c7a10b6bdcdace7c51dbb6234262dd06a89399e0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 1,
+      "digest": "bafea4e98da88223367532b2c7a10b6bdcdace7c51dbb6234262dd06a89399e0",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 40380,
+      "evidence_weight": 5,
+      "expected_tokens": 3000,
+      "gain": 1,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 1,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.43667,
+        "return": 0.0
+      },
+      "seconds": 305,
+      "selected": "pair",
+      "stage": "repair",
+      "tokens": 40380,
+      "workers": 6
+    },
+    {
+      "action": "pair",
+      "category": "logic",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.64,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "rebuild",
+      "signal": "logic"
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "reason",
+      "options": {
+        "independent": [
+          0.64,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "independent",
+      "signal": "fresh"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "draft",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 1622
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 879
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 1622,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "rebuild",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 879,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "independent",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "364839cf08196c09553660768562d7ebcad8d5879fa6d1c325bb43f9a94b3266",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "available": true,
+      "count": 1,
+      "digest": "364839cf08196c09553660768562d7ebcad8d5879fa6d1c325bb43f9a94b3266",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "813733b1da7fabf83399a56965a5920730053147d59cbfc889ea2c5c030c87c7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": true,
+      "count": 1,
+      "digest": "813733b1da7fabf83399a56965a5920730053147d59cbfc889ea2c5c030c87c7",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 38210,
+      "evidence_weight": 2,
+      "expected_tokens": 1085,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 2170,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "reason",
+      "options": {
+        "independent": [
+          0.32248,
+          1
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "mind-1",
+      "pressure": false,
+      "selected": "native",
+      "signal": "fresh"
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.31943,
+          1
+        ]
+      },
+      "parent": "mind-1",
+      "pressure": false,
+      "selected": "native",
+      "signal": "logic"
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "review",
+      "options": {
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "mind-1",
+      "pressure": false,
+      "selected": "native",
+      "signal": "fresh"
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 879
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "draft",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 1811
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "draft",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "review",
+      "parent": "mind-1",
+      "payload_bytes": 2551
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 879,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 1811,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "draft"
+      ],
+      "context_bytes": 2551,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "review",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "bd805513a300f472562a06dfa9889bc96d85def74f6e68ee7d2c35318ea8041b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "available": true,
+      "count": 1,
+      "digest": "bd805513a300f472562a06dfa9889bc96d85def74f6e68ee7d2c35318ea8041b",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "50c13505dabd227f05c2290117ca075050a864ccfb74443c54ec63295a3e0a66",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "available": true,
+      "count": 1,
+      "digest": "50c13505dabd227f05c2290117ca075050a864ccfb74443c54ec63295a3e0a66",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "e0f58662f1cfb44afdaf3b4768f4c2854c93c24dc5804a2fdbd320ca357cf45d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-5",
+      "available": true,
+      "count": 1,
+      "digest": "e0f58662f1cfb44afdaf3b4768f4c2854c93c24dc5804a2fdbd320ca357cf45d",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "return",
+      "available_tokens": 33787,
+      "evidence_weight": 1,
+      "expected_tokens": 1475,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 4423,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 1,
+      "stalls": 2,
+      "workers": 3
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 1,
+      "level": 2,
+      "parent": "mind-1",
+      "peer": true,
+      "peer_actor": "mind-2",
+      "roles": [
+        "reason",
+        "repair",
+        "review"
+      ],
+      "source": "mind-1"
+    },
+    {
+      "kind": "recursive-return",
+      "origin": "mind-2"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "bafea4e98da88223367532b2c7a10b6bdcdace7c51dbb6234262dd06a89399e0",
+      "unique": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 288,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 33787,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 287,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 31293,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 276,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 27187,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 276,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 27187,
+      "workers": 1
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 31.652,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 2512,
+    "calls": 8,
+    "cost": 0.00130284,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 15480,
+    "tokens_in": 10068,
+    "tokens_out": 5412
+  }
+}

@@ -1,0 +1,237 @@
+{
+  "activity": {
+    "edit": 4,
+    "failed_check": 3,
+    "failed_edit": 1,
+    "preview": 6,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "prior",
+  "budget": {
+    "accounted": 27739,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 6,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 36261,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.002597415
+  },
+  "candidates": {
+    "344dc96015e6454ab26fa675d36c037759ca109fd8f513dac00c57f9604940e2": "from typing import Sequence\nimport numpy as np\nfrom sklearn.metrics._ranking import _binary_clf_curve, _average_precision_binary}\n\ndef concordance(y: Sequence[int], score: Sequence[float], group: Sequence[int], weight: Sequence[float]) -> float:\n    \"\"\"\n    Compute the weighted concordance index within groups.\n    \n    Parameters\n    ----------\n    y : array-like of shape (n_samples,)\n        True binary labels. Values must be in {0, 1}.\n    score : array-like of shape (n_samples,)\n        Predicted scores for each sample.\n    group : array-like of shape (n_samples,)\n        Group identifiers for each sample.\n    weight : array-like of shape (n_samples,)\n        Non-negative weights for each sample.\n    \n    Returns\n    -------\n    float\n        The weighted concordance index.\n    \"\"\"\n    y = np.asarray(y, dtype=int)\n    score = np.asarray(score, dtype=float)\n    group = np.asarray(group, dtype=int)\n    weight = np.asarray(weight, dtype=float)\n    \n    if len(y) != len(score) or len(y) != len(group) or len(y) != len(weight):\n        raise ValueError(\"All input arrays must have the same length\")\n    \n    if not np.all((weight >= 0).astype(bool)):\n        raise ValueError(\"Weights must be non-negative\")\n    \n    unique_groups = np.unique(group)\n    total_weight = 0.0\n    concordant_sum = 0.0\n    \n    for g in unique_groups:\n        mask = group == g\n        y_g = y[mask]\n        score_g = score[mask]\n        w_g = weight[mask]\n        \n        pos_mask = y_g == 1\n        neg_mask = y_g == 0\n        \n        if not np.any(pos_mask) or not np.any(neg_mask):\n            continue\n            \n        y_pos = y_g[pos_mask]\n        y_neg = y_g[neg_mask]\n        score_pos = score_g[pos_mask]\n        score_neg = score_g[neg_mask]\n        w_pos = w_g[pos_mask]\n        w_neg = w_g[neg_mask]\n        \n        # Sort by score to enable efficient comparison\n        sort_idx = np.argsort(score_neg)\n        score_neg_sorted = score_neg[sort_idx]\n        w_neg_sorted = w_neg[sort_idx]\n        \n        # For each positive instance, compare with all negative instances\n        for i, s_p in enumerate(score_pos):\n            w_p = w_pos[i]\n            concordant_count = 0\n            tied_count = 0\n            \n            for j, s_n in enumerate(score_neg_sorted):\n                if s_p > s_n:\n                    concordant_count += 1\n                elif s_p == s_n:\n                    tied_count += 1\n            \n            concordant_sum += concordant_count * w_p\n            concordant_sum += 0.5 * tied_count * w_p\n            total_weight += w_p * np.sum(w_neg_sorted)\n    \n    if total_weight == 0:\n        return 0.0\n    \n    return concordant_sum / total_weight",
+    "44a78a51645c1effc856abfabf10408ccddd95de8f2b9f7401655fe6ea9f7ee3": "\"\"\"Weighted concordance within groups.\"\"\"\n\nimport numpy as np\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"Compute weighted concordance within groups.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Finite scores for each sample.\n    group : array-like of shape (n,)\n        Integer group identifiers.\n    weight : array-like of shape (n,)\n        Nonnegative finite weights for each sample.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n    \"\"\"\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    weight = np.asarray(weight)\n\n    # Validate y contains only 0 and 1\n    if np.any(y < 0) or np.any(y > 1):\n        raise ValueError(\"y must contain only 0 and 1\")\n    \n    # Validate score is finite\n    if not np.all(np.isfinite(score)):\n        raise ValueError(\"score must be finite\")\n    \n    # Validate group is integer\n    if not np.issubdtype(group.dtype, np.integer):\n        raise ValueError(\"group must be integer\")\n    \n    # Validate weight is nonnegative and finite\n    if np.any(weight < 0) or not np.all(np.isfinite(weight)):\n        raise ValueError(\"weight must be nonnegative finite\")\n\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Group indices by unique group IDs\n    unique_groups = np.unique(group)\n    total_weight = 0.0\n    concordant_sum = 0.0\n\n    for g in unique_groups:\n        mask = group == g\n        pos_mask = mask & (y == 1)\n        neg_mask = mask & (y == 0)\n\n        pos_indices = np.where(pos_mask)[0]\n        neg_indices = np.where(neg_mask)[0]\n\n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n\n        pos_scores = score[pos_indices]\n        pos_weights = weight[pos_indices]\n        neg_scores = score[neg_indices]\n        neg_weights = weight[neg_indices]\n\n        # Sort by score to enable efficient comparison\n        sort_order = np.argsort(pos_scores)\n        pos_scores_sorted = pos_scores[sort_order]\n        pos_weights_sorted = pos_weights[sort_order]\n\n        # For each negative sample, count how many positive samples have higher/lower/equal score\n        for i, (neg_idx, neg_score, neg_w) in enumerate(zip(neg_indices, neg_scores, neg_weights)):\n            # Find split point where pos_scores > neg_score\n            # Use binary search for O(log n) lookup\n            left = 0\n            right = len(pos_scores_sorted)\n            while left < right:\n                mid = (left + right) // 2\n                if pos_scores_sorted[mid] <= neg_score:\n                    left = mid + 1\n                else:\n                    right = mid\n            greater_count = left\n            less_count = len(pos_scores_sorted) - left\n            equal_count = len(pos_scores_sorted) - greater_count - less_count\n\n            # Add weighted contributions\n            concordant_sum += greater_count * neg_w * pos_weights_sorted.sum()\n            discordant_sum += less_count * neg_w * pos_weights_sorted.sum()\n            tie_sum += equal_count * neg_w * pos_weights_sorted.sum()\n\n            total_weight += neg_w * pos_weights_sorted.sum()\n\n    if total_weight == 0:\n        return 0.0\n\n    return (concordant_sum + 0.5 * tie_sum) / total_weight\n",
+    "6d400483931a99481a2b5adf034f3dae4db2a1e837bda4e798cad060c20a05c9": "\"\"\"Weighted concordance within groups.\"\"\"\n\nimport numpy as np\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"Compute weighted concordance within groups.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Finite scores for each sample.\n    group : array-like of shape (n,)\n        Integer group identifiers.\n    weight : array-like of shape (n,)\n        Nonnegative finite weights for each sample.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n    \"\"\"\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    weight = np.asarray(weight)\n\n    np.assert_array_equal(np.unique(y), np.array([0, 1]), \"y must contain only 0 and 1\")\n    np.testing.assert_array_less(np.min(score) - 1e-8, np.max(score) + 1e-8, \"score must be finite\")\n    np.testing.assert_array_equal(np.unique(group), np.unique(group), \"group must be integer\")\n    np.testing.assert_array_less(np.min(weight), np.max(weight) + 1e-8, \"weight must be nonnegative finite\")\n\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Group indices by unique group IDs\n    unique_groups = np.unique(group)\n    total_weight = 0.0\n    concordant_sum = 0.0\n\n    for g in unique_groups:\n        mask = group == g\n        pos_mask = mask & (y == 1)\n        neg_mask = mask & (y == 0)\n\n        pos_indices = np.where(pos_mask)[0]\n        neg_indices = np.where(neg_mask)[0]\n\n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n\n        pos_scores = score[pos_indices]\n        pos_weights = weight[pos_indices]\n        neg_scores = score[neg_indices]\n        neg_weights = weight[neg_indices]\n\n        # Sort by score to enable efficient comparison\n        sort_order = np.argsort(pos_scores)\n        pos_scores_sorted = pos_scores[sort_order]\n        pos_weights_sorted = pos_weights[sort_order]\n\n        # For each negative sample, count how many positive samples have higher/lower/equal score\n        for i, (neg_idx, neg_score, neg_w) in enumerate(zip(neg_indices, neg_scores, neg_weights)):\n            # Find split point where pos_scores > neg_score\n            # Use binary search for O(log n) lookup\n            left = 0\n            right = len(pos_scores_sorted)\n            while left < right:\n                mid = (left + right) // 2\n                if pos_scores_sorted[mid] <= neg_score:\n                    left = mid + 1\n                else:\n                    right = mid\n            greater_count = left\n            less_count = len(pos_scores_sorted) - left\n            equal_count = len(pos_scores_sorted) - greater_count - less_count\n\n            # Add weighted contributions\n            concordant_sum += greater_count * neg_w * pos_weights_sorted.sum()\n            discordant_sum += less_count * neg_w * pos_weights_sorted.sum()\n            tie_sum += equal_count * neg_w * pos_weights_sorted.sum()\n\n            total_weight += neg_w * pos_weights_sorted.sum()\n\n    if total_weight == 0:\n        return 0.0\n\n    return (concordant_sum + 0.5 * tie_sum) / total_weight\n",
+    "731d288a6c7e669eef747ec92b92af681596abdbf22139ebf1e3c8afe1a4362f": "\"\"\"Weighted concordance within groups.\"\"\"\n\nimport numpy as np\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"Compute weighted concordance within groups.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Finite scores for each sample.\n    group : array-like of shape (n,)\n        Integer group identifiers.\n    weight : array-like of shape (n,)\n        Nonnegative finite weights for each sample.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n    \"\"\"\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    weight = np.asarray(weight)\n\n    assert_all_finite(y)\n    assert_all_finite(score)\n    assert_all_finite(group)\n    assert_all_finite(weight)\n    check_consistent_length(y, score, group, weight)\n\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    # Group indices by unique group IDs\n    unique_groups = np.unique(group)\n    total_weight = 0.0\n    concordant_sum = 0.0\n\n    for g in unique_groups:\n        mask = group == g\n        pos_mask = mask & (y == 1)\n        neg_mask = mask & (y == 0)\n\n        pos_indices = np.where(pos_mask)[0]\n        neg_indices = np.where(neg_mask)[0]\n\n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n\n        pos_scores = score[pos_indices]\n        pos_weights = weight[pos_indices]\n        neg_scores = score[neg_indices]\n        neg_weights = weight[neg_indices]\n\n        # Sort by score to enable efficient comparison\n        sort_order = np.argsort(pos_scores)\n        pos_scores_sorted = pos_scores[sort_order]\n        pos_weights_sorted = pos_weights[sort_order]\n\n        # For each negative sample, count how many positive samples have higher/lower/equal score\n        for i, (neg_idx, neg_score, neg_w) in enumerate(zip(neg_indices, neg_scores, neg_weights)):\n            # Find split point where pos_scores > neg_score\n            # Use binary search for O(log n) lookup\n            left = 0\n            right = len(pos_scores_sorted)\n            while left < right:\n                mid = (left + right) // 2\n                if pos_scores_sorted[mid] <= neg_score:\n                    left = mid + 1\n                else:\n                    right = mid\n            greater_count = left\n            less_count = len(pos_scores_sorted) - left\n            equal_count = len(pos_scores_sorted) - greater_count - less_count\n\n            # Add weighted contributions\n            concordant_sum += greater_count * neg_w * pos_weights_sorted.sum()\n            discordant_sum += less_count * neg_w * pos_weights_sorted.sum()\n            tie_sum += equal_count * neg_w * pos_weights_sorted.sum()\n\n            total_weight += neg_w * pos_weights_sorted.sum()\n\n    if total_weight == 0:\n        return 0.0\n\n    return (concordant_sum + 0.5 * tie_sum) / total_weight\n",
+    "89fc454277eeed6fe8610e70222ee2f8b09776c6a09430d34873c4baa9d8e423": "\"\"\"Weighted concordance within groups.\"\"\"\n\nimport numpy as np\nfrom scipy.sparse import csr_matrix\nfrom sklearn.utils.validation import check_consistent_length, _assert_all_finite\n\n\ndef concordance(y, score, group, weight):\n    \"\"\"Compute weighted concordance within groups.\n\n    Parameters\n    ----------\n    y : array-like of shape (n,)\n        Binary labels (0 or 1).\n    score : array-like of shape (n,)\n        Finite scores for each sample.\n    group : array-like of shape (n,)\n        Integer group identifiers.\n    weight : array-like of shape (n,)\n        Nonnegative finite weights for each sample.\n\n    Returns\n    -------\n    float\n        Weighted concordance score.\n    \"\"\"\n    y = np.asarray(y)\n    score = np.asarray(score)\n    group = np.asarray(group)\n    weight = np.asarray(weight)\n\n    _assert_all_finite(y)\n    _assert_all_finite(score)\n    _assert_all_finite(group)\n    _assert_all_finite(weight)\n    check_consistent_length(y, score, group, weight)\n\n    n = len(y)\n    if n == 0:\n        return 0.0\n\n    unique_groups = np.unique(group)\n    total_weight = 0.0\n    concordant_sum = 0.0\n    tie_sum = 0.0\n\n    for g in unique_groups:\n        mask = group == g\n        pos_mask = mask & (y == 1)\n        neg_mask = mask & (y == 0)\n\n        pos_indices = np.where(pos_mask)[0]\n        neg_indices = np.where(neg_mask)[0]\n\n        if len(pos_indices) == 0 or len(neg_indices) == 0:\n            continue\n\n        pos_scores = score[pos_indices]\n        pos_weights = weight[pos_indices]\n        neg_scores = score[neg_indices]\n        neg_weights = weight[neg_indices]\n\n        sort_order = np.argsort(pos_scores)\n        pos_scores_sorted = pos_scores[sort_order]\n        pos_weights_sorted = pos_weights[sort_order]\n\n        # Create sorted negative indices to iterate efficiently\n        neg_sort_order = np.argsort(neg_scores)\n        neg_scores_sorted = neg_scores[neg_sort_order]\n        neg_weights_sorted = neg_weights[neg_sort_order]\n\n        # Precompute cumulative sums for O(1) range queries\n        cum_pos_w = np.cumsum(pos_weights_sorted)\n        cum_pos_w[0] = pos_weights_sorted[0]\n\n        for i, (neg_idx, neg_score, neg_w) in enumerate(zip(neg_indices, neg_scores, neg_weights)):\n            # Find split point where pos_scores > neg_score\n            left = 0\n            right = len(pos_scores_sorted)\n            while left < right:\n                mid = (left + right) // 2\n                if pos_scores_sorted[mid] <= neg_score:\n                    left = mid + 1\n                else:\n                    right = mid\n            greater_count = left\n            less_count = len(pos_scores_sorted) - left\n            equal_count = len(pos_scores_sorted) - greater_count - less_count\n\n            # Sum of weights for positives with higher scores\n            if greater_count > 0:\n                w_greater = cum_pos_w[greater_count - 1]\n            else:\n                w_greater = 0.0\n\n            # Sum of weights for positives with lower scores\n            if less_count > 0:\n                w_less = cum_pos_w[-1] - (cum_pos_w[greater_count - 1] if greater_count > 0 else 0.0)\n            else:\n                w_less = 0.0\n\n            # Sum of weights for tied positives\n            if equal_count > 0:\n                start_idx = greater_count\n                end_idx = greater_count + equal_count\n                w_tie = cum_pos_w[end_idx - 1] - (cum_pos_w[start_idx - 1] if start_idx > 0 else 0.0)\n            else:\n                w_tie = 0.0\n\n            concordant_sum += greater_count * neg_w * w_greater\n            discordant_sum += less_count * neg_w * w_less\n            tie_sum += equal_count * neg_w * w_tie\n\n            pair_weight = neg_w * w_greater + neg_w * w_less + neg_w * w_tie\n            total_weight += pair_weight\n\n    if total_weight == 0:\n        return 0.0\n\n    return (concordant_sum + 0.5 * tie_sum) / total_weight"
+  },
+  "case": "rank",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-override": 1,
+    "recursive-lattice-result": 1,
+    "recursive-return": 2,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 6
+  },
+  "final": "44a78a51645c1effc856abfabf10408ccddd95de8f2b9f7401655fe6ea9f7ee3",
+  "initial": "79060e4b3fd608dadab3ae6a325b85a19f012d9b0d90212947d5999b75a90590",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "a53e8c928bf8c0595e53b35a37bbda73c8ce05648ccf587c5a3d0c7f09220b7b",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8285,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "d72b8ed2b2e1f7f9218d52fc5666567db97d1515275553432c061ea74af36b82",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14543,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "main",
+      "digest": "9a7e5821f38e097004af01e08d1fb856da120c699b8c8d0db0d4a7299008ec65",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 14543,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "f287a326c1f447a658513ff652c097ec6cc71abaeeda402439ee5d75350f9598",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 7477,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "e1b35278b160173fd53e3643a4747762121092a5f2d00871ef49ddaecc316035",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 2000,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "e6b287c92935c5451a6ab0d0dd65cc6239e6e3a71d41b81a54ccea4de4c890b1",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 11994,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "3af25f499832f87e82e94cd4c9931795bb3a5aed031785383092f14ae69ac12f",
+      "index": 7,
+      "parent_evidence": false,
+      "payload_bytes": 13117,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "caf6588068097a37669e69ed594ab91f6c4941df554b2d50fe003775e2b824d3",
+      "index": 8,
+      "parent_evidence": false,
+      "payload_bytes": 14154,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 3,
+      "candidate": "731d288a6c7e669eef747ec92b92af681596abdbf22139ebf1e3c8afe1a4362f",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 4,
+      "candidate": "89fc454277eeed6fe8610e70222ee2f8b09776c6a09430d34873c4baa9d8e423",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 5,
+      "candidate": "344dc96015e6454ab26fa675d36c037759ca109fd8f513dac00c57f9604940e2",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "731d288a6c7e669eef747ec92b92af681596abdbf22139ebf1e3c8afe1a4362f",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 6,
+      "candidate": "6d400483931a99481a2b5adf034f3dae4db2a1e837bda4e798cad060c20a05c9",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 7,
+      "candidate": "44a78a51645c1effc856abfabf10408ccddd95de8f2b9f7401655fe6ea9f7ee3",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 44.223,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 8,
+    "cost": 0.00259742,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 8
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 491,
+    "tokens": 27739,
+    "tokens_in": 21749,
+    "tokens_out": 5990,
+    "truncated_outputs": 1
+  }
+}

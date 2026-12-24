@@ -1,0 +1,183 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 4,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "answer": "\"\"\"Isotonic regression using the Pool Adjacent Violators Algorithm (PAVA).\n\nThis module provides functions for fitting isotonic regression models, which are\nuseful for monotonic regression problems where we want to find a non-decreasing\n(or non-increasing) function that best fits the data in the least squares sense.\n\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef isotonic_fit(x):\n    \"\"\"Fit isotonic regression to data.\n    \n    Minimizes sum((x - y)^2) subject to y[i] <= y[i+1] for all i.\n    \n    Parameters\n    ----------\n    x : array-like of shape (n,)\n        Input data. Must be a nonempty real vector.\n    \n    Returns\n    -------\n    y : ndarray of shape (n,)\n        Isotonic regression fit. A non-decreasing vector that minimizes\n        the sum of squared differences from x.\n    \n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.metrics.isotonic_fit import isotonic_fit\n    >>> x = np.array([2., 0., 4.])\n    >>> y = isotonic_fit(x)\n    >>> print(y)\n    [1. 1. 4.]\n    \"\"\"\n    x = np.asarray(x)\n    \n    if x.size == 0:\n        raise ValueError(\"Input must be nonempty\")\n    \n    n = len(x)\n    if n == 1:\n        return x.copy()\n    \n    # Initialize pools with individual points\n    # Each pool has: value (mean), count (number of points), left boundary index\n    pools = []\n    for i in range(n):\n        pools.append({'value': x[i], 'count': 1, 'left': i})\n    \n    # Apply PAVA algorithm\n    i = n - 1\n    while i > 0:\n        # Check if current pool violates isotonic constraint\n        if pools[i]['value'] < pools[i-1]['value']:\n            # Merge pools i-1 and i\n            merged_value = (pools[i-1]['value'] * pools[i-1]['count'] + \n                          pools[i]['value'] * pools[i]['count']) / \\\n                         (pools[i-1]['count'] + pools[i]['count'])\n            merged_count = pools[i-1]['count'] + pools[i]['count']\n            merged_left = pools[i-1]['left']\n            \n            # Replace pools[i-1] with merged pool\n            pools[i-1] = {'value': merged_value, 'count': merged_count, 'left': merged_left}\n            \n            # Remove pool i\n            del pools[i]\n            i -= 1\n        else:\n            i -= 1\n    \n    # Reconstruct result from final pools\n    y = np.zeros(n)\n    for pool in pools:\n        start = pool['left']\n        end = start + pool['count']\n        y[start:end] = pool['value']\n    \n    return y\n",
+  "arm": "recursive",
+  "case": "shrink",
+  "domain": "ml",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 40499,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "dc90a562a9db691781b0115d98aa8a9024b67b9fac9468cd79dd99444ae6dd82",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "isotonic_fit",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.47667,
+        "expression": 0.63333,
+        "module": 0.85333,
+        "retain": 0.18
+      },
+      "seconds": 299,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 35388,
+      "workers": 6
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 429,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "control",
+      "role": "verify"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "dc90a562a9db691781b0115d98aa8a9024b67b9fac9468cd79dd99444ae6dd82",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 296,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 34586,
+      "workers": 5
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/metrics/isotonic_fit.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 295,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 34586,
+      "workers": 5
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 13.004,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.0007764,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 977,
+    "tokens": 8081,
+    "tokens_in": 5843,
+    "tokens_out": 2238,
+    "truncated_outputs": 0
+  }
+}

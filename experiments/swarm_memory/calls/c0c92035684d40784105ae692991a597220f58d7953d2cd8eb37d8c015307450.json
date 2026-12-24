@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    from collections import defaultdict\n    \n    # Initialize counters for all classes seen in positive-weight rows\n    # We need to track TP, FP, FN for each class\n    # TP: true positives (predicted == actual)\n    # FP: false positives (predicted != actual but predicted is the class)\n    # FN: false negatives (actual is the class but predicted != actual)\n    \n    # First pass: identify all classes that appear in positive-weight rows\n    all_classes = set()\n    \n    for true_class, predicted_class, weight in rows:\n        if weight > 0:\n            all_classes.add(true_class)\n            all_classes.add(predicted_class)\n    \n    # Initialize counters\n    counts = {}\n    for cls in all_classes:\n        counts[cls] = (0, 0, 0)  # (TP, FP, FN)\n    \n    # Second pass: process rows and update counts\n    for true_class, predicted_class, weight in rows:\n        if weight <= 0:\n            continue\n        \n        if true_class not in counts or predicted_class not in counts:\n            # This shouldn't happen based on our initialization, but just in case\n            continue\n        \n        if true_class == predicted_class:\n            # True positive for both classes (they are the same)\n            counts[true_class] = (counts[true_class][0] + weight,\n                                  counts[true_class][1],\n                                  counts[true_class][2])\n        else:\n            # Different classes\n            # For true_class: this is a false negative (we didn't predict it correctly)\n            # For predicted_class: this is a false positive (we predicted it but it wasn't true)\n            counts[true_class] = (counts[true_class][0],\n                                  counts[true_class][1],\n                                  counts[true_class][2] + weight)\n            counts[predicted_class] = (counts[predicted_class][0],\n                                       counts[predicted_class][1] + weight,\n                                       counts[predicted_class][2])\n    \n    return counts",
+  "usage": {
+    "calls": 1,
+    "cost": 9.076e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 840
+  }
+}

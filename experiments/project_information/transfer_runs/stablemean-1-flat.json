@@ -1,0 +1,106 @@
+{
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "moments.py": "def stats(x):\n    \"\"\"Return (count, mean, population variance) for a nonempty list of finite floats.\"\"\"\n    n = len(x)\n    if n == 0:\n        raise ValueError(\"list must be nonempty\")\n    # compute mean\n    total = sum(x)\n    mean = total / n\n    # compute population variance: E[(x-mean)^2] = sum((x-mean)^2)/n\n    # use a numerically stable approach: sum of squares of deviations\n    # but direct computation may suffer cancellation; use Welford's algorithm or compensated sum\n    # For simplicity and correctness with small lists, we can compute directly.\n    # However, to avoid cancellation on large offsets, we can use the formula:\n    # variance = (sum(x^2) - n*mean^2) / n\n    # This suffers from cancellation when mean^2 is large relative to sum(x^2).\n    # Better: use compensated sum of squares.\n    # We'll implement a compensated version:\n    # Let s = sum(x), q = sum((x-mean)^2) computed via compensated accumulation.\n    # Actually, we can compute using two passes: first compute mean, then compute sum of squared deviations using a compensated accumulator.\n    # Since n is small (typical), direct computation is fine for the test.\n    # But to satisfy \"avoid cancellation on large offsets\", we should use a stable method.\n    # Use Welford's online algorithm (but we have the whole list). We'll do two-pass with compensated sum of squares.\n    # Compute sum of squares with high precision using math.fsum for accuracy.\n    sum_sq = sum(v*v for v in x)\n    # population variance = (sum_sq - n*mean*mean) / n\n    # This can suffer cancellation if mean*mean is close to sum_sq.\n    # Alternative: compute sum of deviations from an offset (e.g., min or median) but that's not trivial.\n    # Use compensated accumulation: let m = mean, then compute sum((x-m)^2) using Kahan summation.\n    # We'll implement Kahan summation for the squared deviations.\n    c = 0.0\n    s = 0.0\n    for v in x:\n        d = v - mean\n        y = d * d - c\n        t = s + y\n        c = (t - s) - y\n        s = t\n    variance = s / n\n    return (n, mean, variance)",
+    "pool.py": "from moments import stats\n\ndef combine(a, b):\n    \"\"\"Combine two triples (n1, m1, v1) and (n2, m2, v2) where v is population variance.\n    Return (n, m, v) for the combined data using a numerically stable parallel formula.\n    \"\"\"\n    n1, m1, v1 = a\n    n2, m2, v2 = b\n    n = n1 + n2\n    # combined mean\n    m = (n1 * m1 + n2 * m2) / n\n    # Use the formula: variance = (sum(x^2))/n - m^2\n    # sum(x^2) = n1*(v1 + m1^2) + n2*(v2 + m2^2) because v = E[(x-m)^2] = E[x^2] - m^2\n    # So E[x^2] = v + m^2\n    # total sum of squares = n1*(v1 + m1^2) + n2*(v2 + m2^2)\n    # combined variance = (total sum of squares)/n - m^2\n    total_sq = n1 * (v1 + m1 * m1) + n2 * (v2 + m2 * m2)\n    v = total_sq / n - m * m\n    return (n, m, v)\n\ndef pooled(x, y):\n    \"\"\"Combine statistics for two nonempty lists x and y.\"\"\"\n    a = stats(x)\n    b = stats(y)\n    return combine(a, b)\n\ndef merge(x, y):\n    \"\"\"Return stats(x + y).\"\"\"\n    return stats(x + y)"
+  },
+  "arm": "flat",
+  "case": "stablemean",
+  "domain": "science",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f9188cf59fb5802f4f31a8a637f654326381e5835830fd326f61bb659a87c657",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 855,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 855,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 855,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "79fdc2136e59eb0f00b1627f63d4ad93fe5f77060f7cee02b7e9fdb96d885f5b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "1c6880bf5c3afff47bec4cbc781137522918184e47c85e592335beb978b3c199",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "c8a1f8eec6dcab0baf96844cc383afd77866de4dda57889e1093cc833783f38e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "f9188cf59fb5802f4f31a8a637f654326381e5835830fd326f61bb659a87c657",
+      "unique": 4
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [],
+  "public": true,
+  "seconds": 22.858,
+  "status": "done",
+  "usage": {
+    "cached_tokens": 3184,
+    "calls": 6,
+    "cost": 0.00095022,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 12936,
+    "tokens_in": 9410,
+    "tokens_out": 3526
+  }
+}

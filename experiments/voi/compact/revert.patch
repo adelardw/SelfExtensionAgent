@@ -1,0 +1,116 @@
+--- a/src/harness/case_witness.py
++++ b/src/harness/case_witness.py
+@@ -8,3 +8,3 @@
+ 
+-from .peer_examples import public_line
++from src.security.sensitive import guard_text
+ 
+@@ -21,4 +21,12 @@
+     for key in sorted(current.cases or current.failed):
+-        if value := public_line(examples.get(key)):
+-            pool[key] = value
++        value = examples.get(key)
++        if type(value) is not str or not value.isprintable() or not value.strip():
++            continue
++        if len(value) > 240 or len(value.encode()) > 240:
++            continue
++        try:
++            guard_text(value)
++        except ValueError:
++            continue
++        pool[key] = value
+     if fixed:
+--- a/src/harness/edge_lattice.py
++++ b/src/harness/edge_lattice.py
+@@ -21,3 +21,3 @@
+ 
+-def peer_value(card, remaining, *, scarce=False, coverage=None):
++def peer_value(card, remaining, *, scarce=False):
+     """Conservative coverage proxy. No claim of calibrated success probabilities.
+@@ -28,4 +28,5 @@
+     size = len(json.dumps({"peer_evidence": card}, ensure_ascii=False).encode()) - 2
+-    fixes, protect = coverage or (card["peer_fixes"], card["protect"])
+-    return 0.25 * fixes / (remaining + protect) - size / (1024 if scarce else 2048)
++    return 0.25 * card["peer_fixes"] / (remaining + card["protect"]) - size / (
++        1024 if scarce else 2048
++    )
+ 
+@@ -47,5 +48,3 @@
+         peer = hints.get("peer_evidence", {})
+-        contrast = any(
+-            peer.get(k) for k in ("peer_passes", "peer_fixes", "progress", "fix")
+-        )
++        contrast = any(peer.get(k) for k in ("peer_passes", "peer_fixes", "progress"))
+         estimates = {}
+--- a/src/harness/peer_examples.py
++++ b/src/harness/peer_examples.py
+@@ -2,22 +2,3 @@
+ 
+-import re
+-
+ from src.security.sensitive import SecurityViolation, guard_text
+-
+-
+-def public_line(value):
+-    """Keep printable examples, or remove one simple matching import."""
+-    if type(value) is not str or len(value) > 240 or len(value.encode()) > 240:
+-        return None
+-    try:
+-        guard_text(value)
+-    except SecurityViolation:
+-        return None
+-    if "\n" in value:
+-        header, line = value.split("\n", 1)
+-        match = re.fullmatch(r"from ([a-zA-Z]\w*) import \1", header, re.ASCII)
+-        if not match or not line.startswith(f"assert {match[1]}("):
+-            return None
+-        value = line
+-    return value if value.isprintable() and value.strip() else None
+ 
+@@ -41,4 +22,15 @@
+         for key in items:
+-            line = public_line(rows.get(key))
+-            if not line or not line.startswith("assert ") or len(line.encode()) > 110:
++            value = rows.get(key)
++            if type(value) is not str or len(value) > 240:
++                continue
++            line = value.strip().split("\n")[-1]
++            if (
++                not line.startswith("assert ")
++                or not line.isprintable()
++                or len(line.encode()) > 110
++            ):
++                continue
++            try:
++                guard_text(line)
++            except SecurityViolation:
+                 continue
+--- a/src/harness/recursive.py
++++ b/src/harness/recursive.py
+@@ -232,14 +232,3 @@
+             )
+-            # A final merge often has room for a discriminating example but
+-            # not its verbose metadata. Compact before dropping the example.
+             value = peer_value(card, len(needed), scarce=self.left == 1)
+-            if value <= 0 and "fix" in card:
+-                card.pop("protect")
+-                card.pop("peer_fixes")
+-                value = peer_value(
+-                    card,
+-                    len(needed),
+-                    scarce=self.left == 1,
+-                    coverage=(len(needed - other), len(other - needed)),
+-                )
+             if value <= 0 and ("fix" in card or "keep" in card):
+@@ -247,3 +236,2 @@
+                 card.pop("keep", None)
+-                card.update(peer_fixes=len(needed - other), protect=len(other - needed))
+                 value = peer_value(card, len(needed), scarce=self.left == 1)
+@@ -275,6 +263,3 @@
+             prices = {
+-                b.actor: max(
+-                    (v for v, card in self._market(actors[b.actor]) if "fix" in card),
+-                    default=0,
+-                )
++                b.actor: max((v for v, _ in self._market(actors[b.actor])), default=0)
+                 for b in front

@@ -1,0 +1,48 @@
+{
+  "actions": [
+    {
+      "action": "read",
+      "ok": true
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 4,
+  "author_tools": {},
+  "case": "httpx",
+  "elapsed": 5.195,
+  "exported": [],
+  "label": "off",
+  "mode": "off",
+  "problems": [],
+  "public": true,
+  "source": "\"\"\"Windows-specific HTTP client functionality.\"\"\"\n\nfrom datetime import datetime, timezone\nfrom typing import Iterable, Optional, Tuple\n\n\ndef retry_window(responses: Iterable[\"Response\"], now: datetime, cap: int) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Calculate the earliest and latest valid wait times from Retry-After headers.\n    \n    Args:\n        responses: A finite one-pass iterable of httpx.Response objects.\n        now: Current time as a timezone-aware datetime.\n        cap: Maximum wait time in seconds (nonnegative integer).\n    \n    Returns:\n        A tuple (earliest_wait, latest_wait) of valid wait seconds, or None if no valid waits found.\n    \n    Valid statuses are 429 and 503.\n    A single Retry-After header is valid if it's ASCII unsigned whole seconds\n    or a timezone-aware HTTP date. Strip outer whitespace.\n    Round positive date differences up and clamp each wait to [0, cap].\n    Skip duplicates, malformed and naive values.\n    Do not mutate inputs.\n    \"\"\"\n    seen_values: set[int] = set()\n    earliest: Optional[int] = None\n    latest: Optional[int] = None\n    \n    for response in responses:\n        # Only consider 429 and 503 status codes\n        status_code = response.status_code\n        if status_code not in (429, 503):\n            continue\n        \n        # Get Retry-After header value(s)\n        retry_after_values = response.headers.get_list(\"Retry-After\")\n        \n        for raw_value in retry_after_values:\n            # Strip outer whitespace\n            value = raw_value.strip()\n            \n            if not value:\n                continue\n            \n            wait_seconds: Optional[int] = None\n            \n            # Try parsing as integer (seconds)\n            try:\n                # Check if it's an ASCII unsigned whole number\n                if all(c.isdigit() or c == '-' for c in value) and value[0] != '-':\n                    parsed_int = int(value)\n                    if parsed_int >= 0:\n                        wait_seconds = parsed_int\n            except ValueError:\n                pass\n            \n            # If not parsed as integer, try parsing as HTTP date\n            if wait_seconds is None:\n                try:\n                    # Parse as HTTP date format\n                    parsed_date = _parse_http_date(value)\n                    if parsed_date is not None:\n                        # Must be timezone-aware\n                        if parsed_date.tzinfo is not None:\n                            # Calculate difference from now\n                            diff = parsed_date - now\n                            total_seconds = diff.total_seconds()\n                            \n                            # Only consider positive differences (future dates)\n                            if total_seconds > 0:\n                                # Round up to nearest second\n                                wait_seconds = int(total_seconds) + (1 if total_seconds != int(total_seconds) else 0)\n                except (ValueError, TypeError):\n                    pass\n            \n            # If we got a valid wait_seconds, process it\n            if wait_seconds is not None:\n                # Skip duplicates\n                if wait_seconds in seen_values:\n                    continue\n                \n                seen_values.add(wait_seconds)\n                \n                # Clamp to [0, cap]\n                clamped = max(0, min(wait_seconds, cap))\n                \n                # Update earliest and latest\n                if earliest is None or clamped < earliest:\n                    earliest = clamped\n                if latest is None or clamped > latest:\n                    latest = clamped\n            \n            # If we successfully parsed either format, move to next value\n            # (we don't want to try both formats on the same value)\n            if wait_seconds is not None:\n                continue\n    \n    # Return result if we found at least one valid wait\n    if earliest is not None and latest is not None:\n        return (earliest, latest)\n    return None\n\n\ndef _parse_http_date(date_str: str) -> Optional[datetime]:\n    \"\"\"\n    Parse an HTTP date string into a datetime object.\n    \n    HTTP date format: RFC 1123, RFC 850, or ANSI C\n    Examples:\n        Sun, 06 Nov 1994 08:49:37 GMT\n        Sunday, 06-Nov-94 08:49:37 UTC\n        Sat Oct  6 08:49:37 1994\n    \n    Returns None if parsing fails.\n    \"\"\"\n    from email.utils import parsedate_to_datetime\n    \n    try:\n        dt = parsedate_to_datetime(date_str)\n        # Ensure it's timezone-aware\n        if dt.tzinfo is None:\n            return None\n        return dt\n    except (ValueError, TypeError):\n        return None\n",
+  "source_hash": "bf5b5299a6198adde3a35eb5a04193b1df12447a236bff6615f0836ecfa56046",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00116252,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 4,
+    "tokens": 13081,
+    "tokens_in": 11815,
+    "tokens_out": 1266,
+    "truncated_outputs": 0
+  }
+}

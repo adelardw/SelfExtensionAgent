@@ -1,0 +1,536 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -394,2 +394,4 @@
+                 if name == "check":
++                    if result['ok'] and getattr(self, 'swarm_check', None):
++                        result = await self.swarm_check(str(args['name']), result, **project_receipt)
+                     if "case_outcomes" in result or getattr(self, "_case_suites", {}).get(args["name"]):
+@@ -403,9 +405,5 @@
+                             result = {"ok":False, "output":"Missing or inconsistent check cases."}
+-                    # Validate registered coverage before a supplemental check can
+-                    # veto it. Its diagnostic must survive a green case panel.
+-                    if result['ok'] and getattr(self, 'swarm_check', None):
+-                        result = await self.swarm_check(str(args['name']), result, **project_receipt)
+                     self.last_check_revision=self.revision
+                     if getattr(self, 'project_tools', None):
+-                        self.project_tools.after_check(result['ok'] and not result.get('swarm_disputed'))
++                        self.project_tools.after_check(result['ok'])
+                     if result["ok"]:
+@@ -2089,17 +2087,11 @@
+                                                            failed_sample, self.control.version())
+-                    disputed = result.get("swarm_disputed") or (swarm_search and swarm_search.unresolved())
+-                    confirmed = result["ok"] and not disputed
+-                    evidence_result = {**result, "ok": False, "swarm_disputed": True} if disputed else result
+-                    if orchestration and orchestration.policy and not disputed:
+-                        orchestration.policy.check_result(name, confirmed, name in initial_checks)
++                    if orchestration and orchestration.policy:
++                        orchestration.policy.check_result(name, result['ok'], name in initial_checks)
+                     if swarm_search and swarm_search.adaptation:
+-                        swarm_search.adaptation.confirm(name, evidence_result)
++                        swarm_search.adaptation.confirm(name,result)
+                     if swarm_search and swarm_search.portfolio:
+-                        swarm_search.portfolio.confirm(name, evidence_result)
++                        swarm_search.portfolio.confirm(name, result)
+                     if (swarm_search and swarm_search.router and not result.get('timed_out')
+                             and result.get('exit_code') != -1 and getattr(ws, 'last_check_revision', None) == ws.revision):
+-                        if disputed:
+-                            swarm_search.router.pending = None
+-                        else:
+-                            swarm_search.router.confirm(name, confirmed)
++                        swarm_search.router.confirm(name, result['ok'])
+                     if result["ok"]:
+@@ -2226,4 +2218,2 @@
+                 **usage}
+-        disputed = bool(swarm_search and swarm_search.unresolved())
+-        result["completion"]["disputed"] = disputed
+         result['reasoning_policy'] = self.effort_policy.snapshot()
+@@ -2243,3 +2233,3 @@
+                 warnings.append('Final model output invalid. Returned a file check receipt only. No positive experience credit.')
+-            if disputed:
++            if swarm_search.unresolved():
+                 if swarm_search.reference_unavailable():
+@@ -2252,3 +2242,3 @@
+             try:
+-                result['project_tools'] = registry.finish(ws, status == 'done' and not disputed, required_checks)
++                result['project_tools'] = registry.finish(ws, status == 'done', required_checks)
+             except OSError:
+@@ -2256,4 +2246,3 @@
+         if orchestration and orchestration.policy:
+-            if not disputed:
+-                orchestration.policy.remember(query, status, required_checks, initial_checks, stop_reason)
++            orchestration.policy.remember(query, status, required_checks, initial_checks, stop_reason)
+             result['allocation'] = orchestration.policy.last
+--- a/src/coding/semantic_router.py
++++ b/src/coding/semantic_router.py
+@@ -358,17 +358,21 @@
+                     raise ValueError("closed")
+-                branches = self.cards()
+-                revision = (c.version(), getattr(self.chat.jobs, "version", None))
+-                route = resolve(text, branches, self.chat.jobs) if not self.previous else None
+-                if route:
+-                    plan = decode(text, Selection(routes=route))
+-                else:
+-                    async with asyncio.timeout(25):
+-                        async with getattr(
+-                            getattr(c, "scheduler", None), "slots", nullcontext()
+-                        ):
+-                            if (c.pause or self.chat.closed or c.expired()
+-                                    or revision != (c.version(), getattr(self.chat.jobs, "version", None))):
+-                                raise ValueError("stale")
+-                            branches = self.cards()
+-                            plan = await self.classify(text, branches)
++                async with asyncio.timeout(25):
++                    async with getattr(
++                        getattr(c, "scheduler", None), "slots", nullcontext()
++                    ):
++                        branches = self.cards()
++                        revision = (
++                            c.version(),
++                            getattr(self.chat.jobs, "version", None),
++                        )
++                        route = (
++                            resolve(text, branches, self.chat.jobs)
++                            if not self.previous
++                            else None
++                        )
++                        plan = (
++                            decode(text, Selection(routes=route))
++                            if route
++                            else await self.classify(text, branches)
++                        )
+                 if (
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -194,3 +194,3 @@
+         except (OSError, ValueError):
+-            return True
++            return False
+ 
+@@ -268,8 +268,8 @@
+                     and target.stat().st_size <= 16000 and 'read' in self.o.scheduler.nodes['main'].tools):
+-                snapshot = target.read_bytes()
+-                source = snapshot.decode()
+-                digest = hashlib.sha256(snapshot).hexdigest()
++                source = target.read_text()
+                 warning = diagnostic(self, name, path, source, 'live')
++                if warning:
++                    result = {**result, 'swarm_disputed': True, 'output': warning}
+                 outcome = await challenge(self, name, path, source, 'live')
+-                if target != ws.path(path) or not target.is_file() or target.stat().st_size > 16000 or target.read_bytes() != snapshot:
++                if target != ws.path(path) or not target.is_file() or target.stat().st_size > 16000 or target.read_text() != source:
+                     return {'ok': False, 'output': 'Changed during additional verification.'}
+@@ -277,10 +277,3 @@
+                     self.record('representation-dispute', check=name)
+-                if warning or outcome is False:
+-                    # Do not let a green suite override a concrete contract violation.
+-                    self.mark_disputed(digest, path=path)
+-                    return {**result, "ok": False, "swarm_disputed": True,
+-                            "output": warning or DIAGNOSTIC}
+-                if self.disputed(path, digest):
+-                    return {**result, "ok": False, "swarm_disputed": True,
+-                            "output": "Previously disputed module unchanged. Repair it before retrying."}
++                    result = {**result, 'swarm_disputed': True, 'output': DIAGNOSTIC}
+ 
+--- a/src/coding/workflows.py
++++ b/src/coding/workflows.py
+@@ -83,7 +83,2 @@
+                 options.setdefault('reproduce_first', True)
+-            if (options["swarm_coevolution"] and options.get("swarm_steps")
+-                    and len(options.get("required_checks") or ()) > 1
+-                    and options.get("swarm_recovery") and options.get("swarm_control", True)):
+-                options.setdefault("swarm_continual", "session")
+-                options.setdefault("swarm_collective", "send")
+             options.setdefault('swarm_joint', True)
+--- a/src/harness/adaptation.py
++++ b/src/harness/adaptation.py
+@@ -164,3 +164,2 @@
+             result.get("denied")
+-            or result.get("swarm_disputed")
+             or result.get("timed_out")
+--- a/src/harness/collective_policy.py
++++ b/src/harness/collective_policy.py
+@@ -136,11 +136,2 @@
+         )
+-        from .conjectures import Conjectures
+-
+-        self.control = cfg.get("swarm_control", True) is True
+-        # Keep aggregate pair performance only within the operator generation.
+-        self.generation = getattr(getattr(search, "o", None), "control", None)
+-        self.generation = self.generation.version() if self.generation else None
+-        self.conjectures = (previous.conjectures if previous and previous.generation == self.generation
+-                            else Conjectures())
+-        self.conjectures.pending = None
+         self.counts = Counter()
+@@ -220,13 +211,4 @@
+         )
+-        channel = getattr(self.s, "channel", None)
+-        use_wire = bool(self.control and channel and getattr(self.s, "stage_preview", False)
+-                        and language == "worker-py" and not getattr(self.s, "expected", None)
+-                        and (channel.ok or channel.bad))
+-        count = len(samples)
+-        good = samples.count("valid")
+-        if use_wire:
+-            good = sum(channel.ok.values())
+-            count = good + sum(channel.bad.values())
+-        delivery = (1 + good) / (2 + count)
+-        pressure = max(0, 0.75 - delivery) * min(1, count / 6)
++        delivery = (1 + samples.count("valid")) / (2 + len(samples))
++        pressure = max(0, 0.75 - delivery) * min(1, len(samples) / 6)
+         menu = {}
+@@ -242,13 +224,3 @@
+             offset = 0.10 * (sum(bids) / len(bids) - 0.4) if bids else 0
+-            penalty = pressure * len(jobs)
+-            modes = []
+-            if use_wire:
+-                penalty = 0
+-                for job in jobs:
+-                    mode = channel.choose(job.role, single=len(jobs) == 1)
+-                    modes.append(mode)
+-                    n_mode = channel.ok[mode] + channel.bad[mode]
+-                    reliability = (1 + channel.ok[mode]) / (2 + n_mode)
+-                    penalty += max(0, 0.75 - reliability) * min(1, n_mode / 4)
+-            values[action] += offset - 0.4 * penalty
++            values[action] += offset - 0.4 * pressure * len(jobs)
+             menu[action] = {
+@@ -258,3 +230,2 @@
+                 "bids": bids,
+-                "channels": modes,
+             }
+@@ -265,4 +236,3 @@
+             delivery=delivery,
+-            samples=count,
+-            source="draft" if use_wire else "profile",
++            samples=len(samples),
+         )
+@@ -275,5 +245,2 @@
+         open_cases = residual(self.s.evidence, anchor)
+-        if self.control:
+-            self.conjectures.price(self.s, category, open_cases, batches, values,
+-                                   plans, profile.get("pair", (0,))[0])
+         niche = (
+@@ -336,4 +303,3 @@
+             if (
+-                not self.control
+-                and action == "pair"
++                action == "pair"
+                 and open_cases
+@@ -440,3 +406,2 @@
+         gains = []
+-        children = []
+         for row in rows:
+@@ -453,3 +418,2 @@
+                 base = feedback.ledger.baseline[check].failed
+-                children.append(child)
+                 gain = child < parent and child < base
+@@ -466,4 +430,2 @@
+             )
+-        if self.control and g.action == "pair":
+-            self.conjectures.observe(self.s, parent, children)
+         if plan:
+--- a/src/harness/conjectures.py
++++ /dev/null
+@@ -1,150 +0,0 @@
+-"""Bounded public input contrasts for prospective, falsifiable worker assignments."""
+-
+-import ast
+-from collections import Counter
+-from dataclasses import replace
+-
+-from .peer_examples import public_line
+-
+-
+-def shapes(line, name):
+-    """Only return vocabulary from this module. Never execute example text."""
+-    if not line or not line.startswith("assert "):
+-        return None
+-    try:
+-        tree = ast.parse(line)
+-    except (ValueError, SyntaxError, RecursionError):
+-        return None
+-    if len(tree.body) != 1 or not isinstance(tree.body[0], ast.Assert):
+-        return None
+-    calls = [
+-        n
+-        for n in ast.walk(tree.body[0].test)
+-        if isinstance(n, ast.Call)
+-        and isinstance(n.func, ast.Name)
+-        and n.func.id == name
+-    ]
+-    if len(calls) != 1:
+-        return None
+-    tags = set()
+-    for i, arg in enumerate(calls[0].args[:6], 1):
+-        for node in ast.walk(arg):
+-            tag = None
+-            if isinstance(node, (ast.List, ast.Set, ast.Tuple, ast.Dict)):
+-                n = len(node.keys if isinstance(node, ast.Dict) else node.elts)
+-                tag = ("empty container", "singleton container", "multiple elements")[
+-                    min(n, 2)
+-                ]
+-            elif isinstance(node, ast.Constant):
+-                if type(node.value) in (float, int):
+-                    tag = "zero" if not node.value else "nonzero number"
+-                elif type(node.value) is str and not node.value:
+-                    tag = "empty string"
+-                elif node.value is None:
+-                    tag = "None"
+-            elif isinstance(node, ast.USub):
+-                tag = "unary minus"
+-            if tag:
+-                tags.add(f"argument {i} contains {tag}")
+-    return tags
+-
+-
+-def split(search, cases):
+-    if (
+-        not cases
+-        or not 2 <= len(cases) <= 64
+-        or not getattr(search.joint, "witnesses", False)
+-    ):
+-        return None
+-    name = search.checks[0]
+-    owner = getattr(search, "o", None)
+-    catalog = getattr(getattr(owner, "ws", None), "public_case_examples", None)
+-    if catalog is None:
+-        catalog = getattr(getattr(owner, "harness", None), "config", {}).get(
+-            "public_case_examples"
+-        )
+-    rows = catalog.get(name) if type(catalog) is dict else None
+-    if type(rows) is not dict:
+-        return None
+-    labels = {}
+-    for key in cases:
+-        tags = shapes(public_line(rows.get(key)), name)
+-        if tags is None:
+-            return None
+-        for tag in tags:
+-            labels.setdefault(tag, set()).add(key)
+-    choices = [
+-        (abs(2 * len(ids) - len(cases)), tag)
+-        for tag, ids in labels.items()
+-        if ids != cases
+-    ]
+-    if choices:
+-        _, tag = min(choices)
+-        left = frozenset(labels[tag])
+-        return tag, (left, cases - left)
+-    return None
+-
+-
+-class Conjectures:
+-    """Session-local evidence. No identifiers, examples or answers enter the logs."""
+-
+-    def __init__(self):
+-        self.trials = Counter()
+-        self.useful = Counter()
+-        self.pending = None
+-
+-    def price(self, search, category, cases, batches, values, plans, support):
+-        self.pending = None
+-        if "pair" not in values:
+-            return
+-        contrast = split(search, cases)
+-        plan = plans.get("pair")
+-        diverse = bool(plan and len({p.kind for p in plan.probes}) == 2)
+-        key = (category, bool(contrast), diverse)
+-        n = self.trials[key]
+-        # One exploration allowance, replacing three overlapping width bonuses.
+-        # The second slot can add coverage or rescue a failed first attempt.
+-        prior = 0.6 if contrast and diverse else 0.32 if diverse else 0.12
+-        marginal = (2 * prior + self.useful[key]) / (2 + n)
+-        adjustment = (0.50 * marginal - 0.10 - 0.06 / (2 + n) ** 0.5) / (
+-            1 + support
+-        ) ** 0.5
+-        values["pair"] += adjustment
+-        if contrast:
+-            tag, masks = contrast
+-            batches["pair"] = [
+-                replace(
+-                    j,
+-                    instruction=j.instruction
+-                    + f" Falsify the hypothesis that the defect occurs when this condition is {truth}: {tag}."
+-                    " Check the opposite case too. Repair the general contract.",
+-                )
+-                for j, truth in zip(batches["pair"], ("true", "false"), strict=True)
+-            ]
+-        else:
+-            masks = None
+-        self.pending = key, masks
+-        search.record(
+-            "marginal-worker",
+-            contrast=bool(contrast),
+-            diverse=diverse,
+-            comparable=n,
+-            adjustment=round(adjustment, 5),
+-        )
+-
+-    def observe(self, search, parent, children):
+-        if not self.pending or len(children) != 2 or not parent:
+-            return
+-        key, masks = self.pending
+-        self.pending = None
+-        gains = [parent - child if child <= parent else set() for child in children]
+-        unique = [len(gains[i] - gains[1 - i]) for i in range(2)]
+-        hits = [len(g & m) for g, m in zip(gains, masks, strict=True)] if masks else []
+-        self.trials[key] += 1
+-        self.useful[key] += unique[1] / len(parent)
+-        search.record(
+-            "contrast-result",
+-            unique=unique,
+-            predicted_hits=hits,
+-            targets=[len(m) for m in masks] if masks else [],
+-        )
+--- a/src/harness/hierarchy.py
++++ b/src/harness/hierarchy.py
+@@ -308,3 +308,4 @@
+             or self.s.o.control.is_cancelled("main")
+-            or self.s.unresolved()
++            or self.s.disputes
++            or getattr(self.s.project, "disputed", False)
+         ):
+--- a/src/harness/hypothesis_game.py
++++ b/src/harness/hypothesis_game.py
+@@ -166,11 +166,5 @@
+         pending, self.pending = self.pending, ()
+-        if not pending:
+-            return
+-        if len(rows) != len(pending):
+-            self.attempts.subtract(pending)
++        if not pending or len(rows) != len(pending):
+             return
+         verdicts = feedback.last["outcomes"]
+-        for probe, status in zip(pending, verdicts, strict=True):
+-            if status in {"unknown", "unavailable"}:
+-                self.attempts[probe] -= 1
+         if not feedback.allowed(anchor.actor) or anchor.source in feedback.incomplete:
+@@ -246,3 +240,3 @@
+ 
+-def allocate(game, search, anchor, batches, values, *, bid=None, normalized=False):
++def allocate(game, search, anchor, batches, values, *, bid=None):
+     plans = game.propose(search, anchor, batches, bid=bid)
+@@ -263,10 +257,3 @@
+         ]
+-        if normalized:
+-            # Remove the mechanical reward for width. Price the second
+-            # participant once, against a prospective observable contrast.
+-            width = len(plan.probes)
+-            units = plan.value + (3 if width == 2 else 0)
+-            values[action] += (units / width - 7) / 20
+-        else:
+-            values[action] += (plan.value - 7) / 20
++        values[action] += (plan.value - 7) / 20
+     return plans
+--- a/src/harness/recovery_cost.py
++++ b/src/harness/recovery_cost.py
+@@ -254,8 +254,2 @@
+         self.used_handoff = False
+-        self.control = bool(getattr(getattr(getattr(self.s, "joint", None),
+-                                            "collective", None), "control", False))
+-        self.uncertain = set()
+-        self.reprobed = set()
+-        self.delivered = set()
+-        self.packet_start = 0
+         self.evolution = None
+@@ -384,3 +378,2 @@
+         )
+-        measurable = True
+         if anchor:
+@@ -400,27 +393,10 @@
+                     self.s.joint.outcome(results, self.feedback)
+-            roles = ("repair", "independent") if action == "pair" else (action,)
+-            key = self.failure_key(anchor)
+-            if self.control and self.feedback and action in {"repair", "independent", "pair"}:
+-                outcomes = self.feedback.last["outcomes"]
+-                trace = self.s.trace[self.packet_start:]
+-                recipients = {e["actor"]: e.get("mode") for e in trace if e["kind"] == "delivery"}
+-                for e in trace:
+-                    if e["kind"] == "exchange-input" and e["actor"] in recipients:
+-                        self.delivered.add((key, e["edge"], e["source"], recipients[e["actor"]]))
+-                measured = [(role, status) for role, status in zip(roles, outcomes)
+-                            if status not in {"unknown", "unavailable"}]
+-                measurable = len(measured) == len(roles)
+-                if not measurable:
+-                    self.uncertain.add(key)
+-                    self.s.record("recovery-unmeasured", slots=len(roles) - len(measured),
+-                                  retry_available=key not in self.reprobed)
+-                roles = tuple(role for role, status in measured
+-                              if status in {"repeat", "regression", "stalled"})
+             if not progress:
+                 self.stalls += 1
+-                if roles:
+-                    self.blocked.setdefault(key, set()).update(roles)
++                blocked = self.blocked.setdefault(self.failure_key(anchor), set())
++                blocked.update(
++                    ("repair", "independent") if action == "pair" else (action,)
++                )
+             else:
+                 self.stalls = 0
+-                self.uncertain.discard(key)
+         if (calls or tokens) and action != "components":
+@@ -428,3 +404,3 @@
+             self.times[action] = elapsed
+-        if results and all(results) and measurable:
++        if results and all(results):
+             self.router.observe(action, start[0], [r.source for r in good], category)
+@@ -585,4 +561,3 @@
+             choices["pair"] = [fix, other]
+-        key = self.failure_key(anchor)
+-        blocked = self.blocked.get(key, set())
++        blocked = self.blocked.get(self.failure_key(anchor), set())
+         plausible = {
+@@ -598,17 +573,2 @@
+         handoff = issues.get("peer_evidence") or issues.get("parent_evidence")
+-        if self.control:
+-            handoff = any(
+-                (key, field, issues[field]["actor"], "repair") not in self.delivered
+-                for field in ("peer_evidence", "parent_evidence") if field in issues
+-            )
+-        retry = key in self.uncertain and key not in self.reprobed
+-        if key in self.uncertain:
+-            # One more *proposal* through ordinary pricing, never replay a tool.
+-            plausible.pop("pair", None)
+-            if not retry:
+-                plausible.clear()
+-            for method, (job,) in list(plausible.items()):
+-                plausible[method] = [replace(job, instruction=job.instruction +
+-                    " Previous proposal could not be measured. Rebuild a complete, parseable result."
+-                    " Preserve every required interface. Check the output format first.")]
+         if (
+@@ -616,3 +576,2 @@
+             and handoff
+-            and key not in self.reprobed
+             and not self.used_handoff
+@@ -658,3 +617,2 @@
+             and not self.tried_pair
+-            and not self.control
+             # Without evidence, a single repair is cheaper. Only pay an
+@@ -711,3 +669,3 @@
+             bid = partial(collective.bid, category) if collective else None
+-            plans = allocate(allocation, s, anchor, plausible, values, bid=bid, normalized=self.control)
++            plans = allocate(allocation, s, anchor, plausible, values, bid=bid)
+         if collective:
+@@ -740,8 +698,4 @@
+             self.tried_pair = True
+-        if handoff and not self.control:
++        if handoff:
+             self.used_handoff = True
+-        if retry:
+-            self.reprobed.add(key)
+-            s.record("recovery-reprobe", action=selected)
+-        self.packet_start = len(getattr(s, "trace", ()))
+         self.start(selected, category, anchor)
+--- a/src/interface/server.py
++++ b/src/interface/server.py
+@@ -331,4 +331,2 @@
+         answer = result["final_answer"]
+-        if result.get("completion", {}).get("disputed"):
+-            answer += '\n\nНезависимая проверка не подтвердила результат. Успех не записан в память.'
+         if control.steering_failures or control.pending:
+@@ -342,3 +340,2 @@
+                          "completion": result.get("completion", {}),
+-                         "warnings": result.get("warnings", []),
+                          "changed": result["changed"], "checks_passed": result["checks_passed"],
+@@ -364,3 +361,2 @@
+                 success = ((run.get("result") or {}).get("coding_status") in {"done", "planned"}
+-                           and not run["result"].get("completion", {}).get("disputed")
+                            and not control.pause and not control.pending and not control.steering_failures

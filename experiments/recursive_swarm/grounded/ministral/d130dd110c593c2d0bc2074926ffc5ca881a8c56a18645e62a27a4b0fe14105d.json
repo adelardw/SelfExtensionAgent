@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\nclass Predictor:\n    def __init__(self):\n        self.mean_ = None\n        self.scale_ = None\n        self.noise_scale_ = None\n        self.label_indices_ = None\n\n    def _normalize(self, X):\n        X_norm = (X - self.mean_) / self.scale_\n        return X_norm\n\n    def _invert_normalize(self, X):\n        return X * self.scale_ + self.mean_\n\n    def _fit(self, X, y):\n        self.mean_ = np.mean(X, axis=0)\n        self.scale_ = np.std(X, axis=0) + 1e-8\n        self.noise_scale_ = np.std(X[:, -8:], axis=0) + 1e-8\n        self.label_indices_ = np.argsort(np.unique(y))\n\n    def predict(self, X, y, X_test):\n        self._fit(X, y)\n        X_norm = self._normalize(X_test)\n        Z = X_norm[:, :64]\n        noise = X_norm[:, -8:]\n        constants = X_norm[:, -2:]\n        \n        # Compute squared Euclidean distance\n        Z2 = np.sum(Z**2, axis=1, keepdims=True)\n        X2 = np.sum(X_norm**2, axis=1)\n        dist = Z2 + X2 - 2 * np.dot(Z, X_norm.T)\n        \n        # Nearest neighbor prediction\n        pred = np.argmin(dist, axis=1)\n        return self.label_indices_[pred] + 1  # +1 for 1-based indexing\n",
+  "usage": {
+    "calls": 1,
+    "cost": 7.96e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 796
+  }
+}

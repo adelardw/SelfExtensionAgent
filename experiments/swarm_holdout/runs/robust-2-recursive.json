@@ -1,0 +1,574 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 4,
+    "preview": 9,
+    "read": 22,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom sklearn.utils.validation import check_array\n\n\ndef fit(X):\n    \"\"\"\n    Fit the robust scaling parameters.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Training data.\n\n    Returns\n    -------\n    median : ndarray of shape (n_features,)\n        Median of each feature in the training data. Missing columns have median 0.\n    scale : ndarray of shape (n_features,)\n        Linearly interpolated 75th minus 25th percentile of each feature.\n        Missing scales are set to 1.\n    \"\"\"\n    X = check_array(X)\n    n_samples, n_features = X.shape\n    \n    # Compute median, ignoring NaNs; missing columns have median 0\n    median = np.nanmedian(X, axis=0)\n    median[np.isnan(median)] = 0.0\n    \n    # Compute quantiles, ignoring NaNs\n    q75 = np.nanpercentile(X, 75, axis=0)\n    q25 = np.nanpercentile(X, 25, axis=0)\n    \n    # Compute scale as the difference between 75th and 25th percentiles\n    # Replace zero or missing scales with 1\n    scale = np.maximum(q75 - q25, 0)\n    scale[np.isnan(scale)] = 1.0\n    scale[scale == 0] = 1.0\n    \n    return median, scale\n\n\ndef transform(X, Z):\n    \"\"\"\n    Transform the data using robust scaling.\n\n    Parameters\n    ----------\n    X : array-like of shape (n_samples, n_features)\n        Data to transform.\n    Z : array-like of shape (n_samples, n_features)\n        Data to transform, with missing values to be filled with training centers.\n\n    Returns\n    -------\n    Y : ndarray of shape (n_samples, n_features)\n        Transformed data, clipped to [-3, 3].\n    \"\"\"\n    X = check_array(X)\n    Z = check_array(Z)\n    \n    # Fit the parameters\n    median, scale = fit(X)\n    \n    # Fill missing values in Z with training medians\n    Z_filled = np.where(np.isnan(Z), median, Z)\n    \n    # Center and scale the data\n    centered = Z_filled - median\n    scaled = centered / scale\n    \n    # Clip to [-3, 3]\n    Y = np.clip(scaled, -3, 3)\n    \n    return Y",
+  "arm": "recursive",
+  "case": "robust",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "d9ba9c7c067823611937be804f04d004f2ae157be9230e2943bbc18da2b0fff9",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "available": false,
+      "count": 1,
+      "digest": "d9ba9c7c067823611937be804f04d004f2ae157be9230e2943bbc18da2b0fff9",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 36205,
+      "evidence_weight": 5,
+      "expected_tokens": 3000,
+      "gain": 1,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 1,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 19,
+      "context_bytes": 1496,
+      "kind": "reference",
+      "path": "sklearn/preprocessing/_data.py"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2978
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 3212
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2978,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3212,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "52ea4a2d0798e2ada2d6bb50b592cbbbd68b42b5e8adec7050b1df43f3da420f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": false,
+      "count": 1,
+      "digest": "52ea4a2d0798e2ada2d6bb50b592cbbbd68b42b5e8adec7050b1df43f3da420f",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "9cd8b53fb76e8807e180d1a75c594a4d32d34ab54292a668e7c2f3e4700f7d72",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "available": false,
+      "count": 1,
+      "digest": "9cd8b53fb76e8807e180d1a75c594a4d32d34ab54292a668e7c2f3e4700f7d72",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "709604147f164adc89d53ed0729b2add755f8dd9413a1ba06dbca22b5e139cb9",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "available": false,
+      "count": 1,
+      "digest": "709604147f164adc89d53ed0729b2add755f8dd9413a1ba06dbca22b5e139cb9",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 33884,
+      "evidence_weight": 2,
+      "expected_tokens": 1161,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 2321,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "numerics",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 4610
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 4610,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "action": "return",
+      "available_tokens": 32243,
+      "evidence_weight": 1,
+      "expected_tokens": 1641,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1641,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "numerics",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 4333
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4333,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "4ce69c7eeceb62f20a273586c32e5ae817d16f9743d15a629db0a9d376fc986f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "count": 2,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-4",
+      "available": false,
+      "count": 1,
+      "digest": "4ce69c7eeceb62f20a273586c32e5ae817d16f9743d15a629db0a9d376fc986f",
+      "failed": [],
+      "kind": "probe"
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "fit"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "fit",
+        "transform"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "fit",
+        "transform"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "fit",
+        "transform"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "fit"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "transform"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "fd56e790f95e6237010ca5f37ae9d82f025a33cd89a743c63cc543e8f3323586",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "a1ccf6659372aa53019c3f5e5dc63fe505eb725a553c9b963133309713b4bfac",
+      "digest": "fd56e790f95e6237010ca5f37ae9d82f025a33cd89a743c63cc543e8f3323586",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [
+        "public"
+      ],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "a1ccf6659372aa53019c3f5e5dc63fe505eb725a553c9b963133309713b4bfac",
+      "digest": "1e68e84fe93f8e8caa224ee907e514e51a3755ca34b867324fd49ca529a252e5",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [
+        "public"
+      ],
+      "unresolved": [
+        "inconclusive",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "a1ccf6659372aa53019c3f5e5dc63fe505eb725a553c9b963133309713b4bfac",
+      "digest": "7147cacfc0d0ab14c7dda70d15e157bbc6d6ce81beee03526240cbd2301076eb",
+      "gained": [],
+      "kept": [
+        "public"
+      ],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "inconclusive"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -2,
+        "implement/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [
+        "public"
+      ],
+      "digest": "7147cacfc0d0ab14c7dda70d15e157bbc6d6ce81beee03526240cbd2301076eb",
+      "kind": "contract-retain"
+    },
+    {
+      "controls": {
+        "fit": "1e68e84fe93f8e8caa224ee907e514e51a3755ca34b867324fd49ca529a252e5",
+        "transform": "7147cacfc0d0ab14c7dda70d15e157bbc6d6ce81beee03526240cbd2301076eb"
+      },
+      "joint": "fd56e790f95e6237010ca5f37ae9d82f025a33cd89a743c63cc543e8f3323586",
+      "kind": "contract-isolate",
+      "targets": [
+        "fit"
+      ]
+    },
+    {
+      "full": false,
+      "kind": "contract-replan",
+      "mode": "repair",
+      "parent": "mind-2",
+      "targets": [
+        "fit"
+      ]
+    },
+    {
+      "allowance": 3,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 15,
+      "slots": 1,
+      "targets": [
+        "fit"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "fit"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "fit"
+    },
+    {
+      "actor": "mind-3",
+      "kind": "contract-rejected_patch",
+      "unit": "fit"
+    },
+    {
+      "count": 1,
+      "kind": "contract-stalled"
+    },
+    {
+      "calls": 3,
+      "gap": "inconclusive",
+      "kind": "contract-experiment",
+      "observed": 0,
+      "panel": [
+        "probe:transform:transform_batch:41102c1455a5",
+        "probe:transform:transform_batch:3f8aae9e70d7",
+        "probe:transform:transform_batch:3895c3dd2ad7"
+      ],
+      "pool": [
+        "7147cacfc0d0ab14c7dda70d15e157bbc6d6ce81beee03526240cbd2301076eb",
+        "1e68e84fe93f8e8caa224ee907e514e51a3755ca34b867324fd49ca529a252e5",
+        "fd56e790f95e6237010ca5f37ae9d82f025a33cd89a743c63cc543e8f3323586"
+      ]
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-4",
+      "base": "7147cacfc0d0ab14c7dda70d15e157bbc6d6ce81beee03526240cbd2301076eb",
+      "digest": "460b4206afe8fe8728f07364973ec63f74f4b264b5734028d28fba7002171f06",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [
+        "public"
+      ],
+      "unresolved": [
+        "inconclusive",
+        "interface:def fit(X)",
+        "interface:def transform(X, Z)",
+        "public"
+      ]
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "d9ba9c7c067823611937be804f04d004f2ae157be9230e2943bbc18da2b0fff9",
+      "unique": 5
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": false,
+      "path": "sklearn/preprocessing/robust_projection.py"
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": false,
+      "path": "sklearn/preprocessing/robust_projection.py"
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": false,
+      "path": "sklearn/preprocessing/robust_projection.py"
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 56.56,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 8626,
+    "calls": 9,
+    "cost": 0.00200136,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 9
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 27777,
+    "tokens_in": 19998,
+    "tokens_out": 7779,
+    "truncated_outputs": 0
+  }
+}

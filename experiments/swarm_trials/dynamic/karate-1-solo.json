@@ -1,0 +1,65 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 13440,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 8,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 50560,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 9.502,
+  "peak": 1,
+  "problems": [],
+  "public": true,
+  "source": "import numpy as np\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n    \n    Args:\n        adj: NumPy adjacency matrix (n x n), unweighted graph\n        labels: NumPy array of length n, integer labels where -1 means unknown\n    \n    Returns:\n        NumPy 1D array of predicted labels for unknown vertices only,\n        in ascending row order, using original label codes.\n    \"\"\"\n    n = len(labels)\n    \n    # Find known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        return np.array([], dtype=np.int64)\n    \n    # Get indices of unknown nodes (in ascending order)\n    unknown_indices = np.where(unknown_mask)[0]\n    \n    # Get unique label values (excluding -1)\n    unique_labels = np.unique(labels[known_mask])\n    \n    # Initialize probability distributions for each class\n    # P[i][c] = probability that node i belongs to class c\n    P = np.zeros((n, len(unique_labels)), dtype=np.float64)\n    \n    # Initialize known nodes with their label probabilities\n    for i in range(n):\n        if known_mask[i]:\n            c = np.where(unique_labels == labels[i])[0][0]\n            P[i, c] = 1.0\n        else:\n            # Unknown nodes start with uniform distribution over all classes\n            P[i, :] = 1.0 / len(unique_labels)\n    \n    # Label propagation iterations\n    # Use normalized random walk transition matrix\n    # For unweighted graph: T[i,j] = 1/deg(j) if edge exists, else 0\n    \n    # Compute degrees\n    deg = np.sum(adj, axis=0)\n    \n    # Handle isolated nodes (degree 0)\n    deg_safe = np.maximum(deg, 1.0)\n    \n    # Transition matrix: T[j,i] = 1/deg(i) if edge j->i exists\n    # This represents moving from j to i\n    T = np.zeros_like(adj)\n    for j in range(n):\n        if deg[j] > 0:\n            T[:, j] = adj[:, j] / deg[j]\n    \n    # Number of iterations\n    max_iter = 1000\n    tol = 1e-9\n    \n    for iteration in range(max_iter):\n        P_new = np.dot(T, P)\n        \n        # Check convergence\n        diff = np.abs(P_new - P).max()\n        P = P_new\n        \n        if diff < tol:\n            break\n    \n    # Extract predictions for unknown nodes\n    predictions = []\n    for idx in unknown_indices:\n        # Find the class with highest probability\n        best_class_idx = np.argmax(P[idx, :])\n        predictions.append(unique_labels[best_class_idx])\n    \n    return np.array(predictions, dtype=np.int64)\n",
+  "source_hash": "9544800fde6fc6784b5f558987fe964416f923e567ee81e539b7462dc0bef929",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00120288,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 450,
+    "reasoning_usage_calls": 4,
+    "tokens": 13440,
+    "tokens_in": 11928,
+    "tokens_out": 1512,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "admitted": 15,
+  "arm": "evolved",
+  "case": "jinja2",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-1",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "mind-4",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 49.301,
+  "sha": "c19130b1ff8c393cf30e7d75d233496dfcd8f1301afd95e2712a98ec4494c51b",
+  "source": "\"\"\"Group consecutive items by a key attribute.\"\"\"\n\nimport typing as t\nfrom itertools import groupby\n\nfrom .utils import pass_environment\nfrom .defaults import MISSING\n\n\ndef _prepare_attribute_parts(attribute: t.Optional[t.Union[str, int]]) -> t.List[t.Union[str, int]]:\n    \"\"\"Split attribute path into parts for nested access.\"\"\"\n    if attribute is None:\n        return []\n    if isinstance(attribute, str):\n        return attribute.split('.')\n    return [attribute]\n\n\ndef _get_key(item: t.Any, attrgetter: t.Callable[[t.Any], t.Any], case_sensitive: bool) -> t.Any:\n    \"\"\"Extract and optionally normalize the key from an item.\"\"\"\n    key = attrgetter(item)\n    if not case_sensitive and isinstance(key, str):\n        key = key.casefold()\n    return key\n\n\ndef runs(\n    rows: t.Iterable[t.Any],\n    *,\n    attribute: t.Optional[t.Union[str, int]] = None,\n    default: t.Optional[t.Any] = None,\n    case_sensitive: bool = False,\n) -> t.List[t.Tuple[t.Any, t.List[t.Any]]]:\n    \"\"\"Group consecutive items by a key attribute.\n    \n    Returns a list of (key, list_of_original_items) tuples for consecutive\n    items with equal keys, without sorting.\n    \n    Args:\n        rows: An iterable of items to group.\n        attribute: Attribute path to extract as key (e.g., \"user.name\" or 0).\n                   If None, each item itself is used as the key.\n        default: Value to use when attribute lookup fails.\n        case_sensitive: Whether to treat keys as case-sensitive. Default is True.\n                       When False, string keys are compared case-insensitively\n                       using casefold(), but the first original key is retained.\n    \n    Examples:\n        >>> rows = [{'user': 'alice'}, {'user': 'bob'}, {'user': 'alice'}]\n        >>> runs(rows, attribute='user')\n        [('alice', [{'user': 'alice'}]), ('bob', [{'user': 'bob'}]), ('alice', [{'user': 'alice'}])]\n        \n        >>> rows = [{'name': 'Alice'}, {'name': 'ALICE'}, {'name': 'Bob'}]\n        >>> runs(rows, attribute='name', case_sensitive=False)\n        [('Alice', [{'name': 'Alice'}, {'name': 'ALICE'}]), ('Bob', [{'name': 'Bob'}])]\n    \"\"\"\n    # Build attribute getter using the environment's getitem method\n    def attrgetter(item: t.Any) -> t.Any:\n        parts = _prepare_attribute_parts(attribute)\n        current = item\n        for part in parts:\n            current = environment.getitem(current, part)\n            if default is not None and isinstance(current, Undefined):\n                current = default\n        return current\n    \n    # Get the actual environment from context\n    env = environment\n    \n    # Convert iterator to list to avoid consuming it before we can iterate twice\n    # Actually, we need to work on iterators - let's consume once\n    items = list(rows)\n    \n    result = []\n    if not items:\n        return result\n    \n    # Group by consecutive equal keys\n    prev_key = None\n    current_group = []\n    \n    for item in items:\n        key = _get_key(item, attrgetter, case_sensitive)\n        \n        if prev_key is None:\n            # First item\n            prev_key = key\n            current_group.append(item)\n        elif key == prev_key:\n            # Same key as previous\n            current_group.append(item)\n        else:\n            # Different key - save previous group and start new one\n            result.append((prev_key, current_group))\n            prev_key = key\n            current_group = [item]\n    \n    # Don't forget the last group\n    if current_group:\n        result.append((prev_key, current_group))\n    \n    return result\n\n\n@pass_environment\ndef install(env: t.Any) -> None:\n    \"\"\"Register the runs filter on the given Jinja2 environment.\"\"\"\n    env.filters['runs'] = runs\n",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "e9709f2341709a1f5b715a6a959e62a03bdc3801198dc4b7ff315dedcfc1ab85",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "search",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 1
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "repair"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6033,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "implement"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "a8c74537be0c85068289af020ae5c0a2fd41754de90dac406be4e6389a4b8b92",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "kind": "policy-step",
+      "roles": [
+        "reason"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1227,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "50b808d1aa8e312ecd9856f4ce80e277c37d8e603a387ff8df2832b9f0409547",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "compose",
+      "kind": "policy-step"
+    },
+    {
+      "action": "repair",
+      "kind": "policy-step"
+    },
+    {
+      "actor": "mind-3",
+      "checks": 0,
+      "kind": "repair-parent",
+      "round": 1,
+      "source_actor": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "peer_errors"
+      ],
+      "context_bytes": 3298,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "action": "continue",
+      "kind": "policy-step"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "e9709f2341709a1f5b715a6a959e62a03bdc3801198dc4b7ff315dedcfc1ab85",
+      "unique": 3
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 14,
+    "cost": 0.00514655,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 14
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 52486,
+    "tokens_in": 35355,
+    "tokens_out": 17131,
+    "truncated_outputs": 2
+  }
+}

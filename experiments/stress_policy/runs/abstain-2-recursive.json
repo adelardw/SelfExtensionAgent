@@ -1,0 +1,901 @@
+{
+  "activity": {
+    "edit": 4,
+    "failed_check": 3,
+    "failed_edit": 6,
+    "preview": 12,
+    "read": 13,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "mind-5",
+    "mind-6",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\n\ndef curve(correct, confidence):\n    \"\"\"Compute coverage and risk for each nonempty prefix ending at a tie group boundary.\n\n    Args:\n        correct: Boolean array indicating correct/incorrect selections.\n        confidence: Finite real array of scores.\n\n    Returns:\n        List of (coverage, risk) pairs.\n    \"\"\"\n    if len(correct) == 0 or len(confidence) == 0:\n        return []\n\n    # Group consecutive ties by their confidence values in descending order\n    groups = []\n    current_group = []\n    prev_conf = None\n\n    for conf in confidence:\n        if prev_conf is None or conf != prev_conf:\n            if current_group:\n                groups.append((prev_conf, np.array(current_group)))\n            current_group = [conf]\n        else:\n            current_group.append(conf)\n        prev_conf = conf\n\n    if current_group:\n        groups.append((prev_conf, np.array(current_group)))\n\n    # Sort groups by confidence in descending order\n    groups.sort(key=lambda x: -x[0])\n\n    curve_points = []\n    cumulative_coverage = 0.0\n    cumulative_risk = 0.0\n\n    for conf, group_conf in groups:\n        mask = np.array(confidence == conf)\n        selected_group = correct[mask]\n        selected_correct = np.sum(selected_group)\n        selected_incorrect = np.sum(~selected_group)\n\n        coverage = cumulative_coverage + np.sum(mask) / len(confidence)\n        risk = cumulative_risk + selected_incorrect / np.sum(mask)\n        curve_points.append((coverage, risk))\n        cumulative_coverage = coverage\n        cumulative_risk = risk\n\n    return curve_points\n\ndef area(correct, confidence):\n    \"\"\"Compute the area under the curve of risk vs coverage.\n\n    Args:\n        correct: Boolean array indicating correct/incorrect selections.\n        confidence: Finite real array of scores.\n\n    Returns:\n        Sum of risk * (increase in coverage) for each prefix.\n    \"\"\"\n    curve_points = curve(correct, confidence)\n    if not curve_points:\n        return 0.0\n\n    area = 0.0\n    prev_coverage = 0.0\n\n    for coverage, risk in curve_points:\n        area += risk * (coverage - prev_coverage)\n        prev_coverage = coverage\n\n    return area",
+  "arm": "recursive",
+  "case": "abstain",
+  "domain": "ml",
+  "events": [
+    {
+      "bytes": 422,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "1c9d815f3da64de41903b906d449fbd38ab4a37058952d0d391ac01966b6e776",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 38885,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 11,
+      "context_bytes": 1519,
+      "kind": "reference",
+      "path": "sklearn/metrics/_ranking.py"
+    },
+    {
+      "action": "components",
+      "category": "counterexample",
+      "cold": "components",
+      "general_support": {
+        "components": 0,
+        "whole": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "components": 0.65,
+        "whole": 0.44
+      },
+      "support": {
+        "components": 0,
+        "whole": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2432
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 2493
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2432,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2493,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "37bea650abdc086758798757653398537dfd1ad7c9b3763f3027b0cae95e8dc4",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "1cc7e65d8d5a6009b4f083de01fd6a28922f6de597e19bb6ad692f58677e6bc5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b9394ddaadd63e055c8359dde10d8d801187509dd3cd17248ac43ce5d5a8ee79",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 36431,
+      "evidence_weight": 2,
+      "expected_tokens": 1227,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 2454,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 3246
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-2",
+      "payload_bytes": 3307
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3246,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 3307,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "f6e8680ae219b878f9b8aaf2c7b10f7f75163ab4ad02555ab8cf782011d3dead",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "42730ad0308774d17ea7fa037b7bf79c37f5674917f5e9a76cfa64fe98205d48",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "0f0a956bb6482e530842364477aa08ae3f6197f96714e287f2cebdafb7bdf822",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "narrow",
+      "available_tokens": 33548,
+      "evidence_weight": 2,
+      "expected_tokens": 1442,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 1,
+      "measured_tokens": 2883,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 2,
+      "stalls": 2,
+      "workers": 2
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "reason",
+      "options": {
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.56,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "native",
+      "signal": "types"
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2818
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 2818,
+      "effort": "low",
+      "examples": 0,
+      "harness": "native",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-5",
+      "check": "public",
+      "digest": "ed1430959e2d2f2d3e5ee8b2b2000f649ffcaefceb3cf164fd9ec76e13518c13",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "available_tokens": 32074,
+      "evidence_weight": 2,
+      "expected_tokens": 1474,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1474,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 1,
+      "stalls": 3,
+      "workers": 1
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.72,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.41,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": true,
+      "selected": "local",
+      "signal": "api"
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5411
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 5411,
+      "effort": "low",
+      "examples": 0,
+      "harness": "local",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "284c8ff658901d2eb5aa729383540e98a1fd6ad2416943e601affaaad9487839",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "dependencies": [
+        [],
+        [
+          "curve"
+        ]
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "implement",
+        "implement"
+      ],
+      "units": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "curve"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "implement",
+      "target": "area"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "43aaa68cc64194c4bb136a80437536df5960a7f0844e9cfc4d90868ff44a9679",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-2",
+      "base": "54b5dec9290ccea6f8ba1f699f615c07cea1534fc01b8061ec206f2375518098",
+      "digest": "43aaa68cc64194c4bb136a80437536df5960a7f0844e9cfc4d90868ff44a9679",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "54b5dec9290ccea6f8ba1f699f615c07cea1534fc01b8061ec206f2375518098",
+      "digest": "f82895ce8647db32d6ab5092bc9f2ab537159a2a562c1bba4e5a39a7f9b2d3d1",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "54b5dec9290ccea6f8ba1f699f615c07cea1534fc01b8061ec206f2375518098",
+      "digest": "0a5e6f5e01b8fd604ec8541a29585a3f4bb0619fba7e5d80cca74507d6081cf4",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "implement/low": -1,
+        "implement/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [],
+      "digest": "43aaa68cc64194c4bb136a80437536df5960a7f0844e9cfc4d90868ff44a9679",
+      "kind": "contract-retain"
+    },
+    {
+      "allowance": 3,
+      "cost": 3,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 24,
+      "slots": 2,
+      "targets": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 2,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1",
+        "mind-2"
+      ],
+      "roles": [
+        "reason",
+        "reason"
+      ],
+      "units": [
+        "curve",
+        "area"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "curve"
+    },
+    {
+      "actor": "mind-4",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-2",
+      "role": "reason",
+      "target": "area"
+    },
+    {
+      "actors": [
+        "mind-3",
+        "mind-4"
+      ],
+      "digest": "12f66e1cb97c54280ccb78f736b0815559b705533a2bab0db596185d15372570",
+      "kind": "contract-assemble"
+    },
+    {
+      "actor": "mind-4",
+      "base": "43aaa68cc64194c4bb136a80437536df5960a7f0844e9cfc4d90868ff44a9679",
+      "digest": "12f66e1cb97c54280ccb78f736b0815559b705533a2bab0db596185d15372570",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "43aaa68cc64194c4bb136a80437536df5960a7f0844e9cfc4d90868ff44a9679",
+      "digest": "c7998cce2dbece039e1cd5e47056387862239400e62e3f0647cd916b0b57204c",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "base": "43aaa68cc64194c4bb136a80437536df5960a7f0844e9cfc4d90868ff44a9679",
+      "digest": "457fb41918a17cacf7833eacdf907ce2bed702e97a93f158b000f0de28e3a329",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "changes": {
+        "reason/low": -1,
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-4",
+      "checks": [],
+      "digest": "12f66e1cb97c54280ccb78f736b0815559b705533a2bab0db596185d15372570",
+      "kind": "contract-retain"
+    },
+    {
+      "full": true,
+      "kind": "contract-replan",
+      "mode": "reason",
+      "parent": "main",
+      "targets": []
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 1,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-5",
+      "base": "12f66e1cb97c54280ccb78f736b0815559b705533a2bab0db596185d15372570",
+      "digest": "f23df4092df83f8d2d582dd0312a01cf6a62fca65c8400feaf67307a4512e415",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-5",
+      "checks": [],
+      "digest": "f23df4092df83f8d2d582dd0312a01cf6a62fca65c8400feaf67307a4512e415",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-6",
+      "base": "f23df4092df83f8d2d582dd0312a01cf6a62fca65c8400feaf67307a4512e415",
+      "digest": "4f95d0d9ebdbe23ff2058368c3a4518988eb7b12ff2ad0fcdaac0b63b5070d8a",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-6",
+      "checks": [],
+      "digest": "4f95d0d9ebdbe23ff2058368c3a4518988eb7b12ff2ad0fcdaac0b63b5070d8a",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "1c9d815f3da64de41903b906d449fbd38ab4a37058952d0d391ac01966b6e776",
+      "unique": 9
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 274,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 30138,
+      "workers": 0
+    },
+    {
+      "harness": "native",
+      "kind": "harness-feedback",
+      "tokens": 1474,
+      "won": false
+    },
+    {
+      "harness": "local",
+      "kind": "harness-feedback",
+      "tokens": 1936,
+      "won": false
+    },
+    {
+      "action": "components",
+      "eligible": true,
+      "kind": "repair-feedback",
+      "scope": "46abae0a079bc8055918ce7bf1a39b9670c7cdc29b7d6654bfc227a2f992b59f",
+      "tokens": 8747,
+      "won": false
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 274,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 30138,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 261,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 25446,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 261,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 25446,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 247,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 20297,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 233,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 15407,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 226,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 10572,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 216,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 5511,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.61
+      },
+      "seconds": 216,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 5511,
+      "workers": 0
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 91.613,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 3890,
+    "calls": 12,
+    "cost": 0.0033655,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 12
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 37156,
+    "tokens_in": 23323,
+    "tokens_out": 13833,
+    "truncated_outputs": 0
+  }
+}

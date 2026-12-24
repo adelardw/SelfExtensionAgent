@@ -1,0 +1,173 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "varints.py": "def encode(x):\n    \"\"\"Encode signed integer x using zigzag then unsigned LEB128 (low group first).\"\"\"\n    # Zigzag mapping: 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 2 -> 4, ...\n    # For signed int n: if n >= 0: z = 2*n; else: z = -(2*n + 1)\n    if x >= 0:\n        z = x << 1\n    else:\n        z = -(x << 1) - 1  # because 2*x + 1 where x negative\n    # Now encode z as unsigned LEB128 (variable-length encoding), low group first (least significant byte first).\n    # LEB128: each byte has 7 bits of data, continuation bit 1 if more bytes follow.\n    # For unsigned integer z, produce bytes with low 7 bits first.\n    # Standard LEB128 (used in protobuf) encodes with continuation bit in high bit of each byte, and bytes are emitted from least significant to most significant? Actually protobuf LEB128 emits bytes from least significant to most significant (i.e., low group first). Yes, that matches \"low group first\".\n    # Algorithm:\n    #   result = []\n    #   while z > 127:\n    #       byte = (z & 0x7F) | 0x80\n    #       result.append(byte)\n    #       z >>= 7\n    #   byte = z & 0x7F\n    #   result.append(byte)\n    #   return result (list of ints 0-255)\n    # But note: z can be zero or positive.\n    # However, z can be very large (since x can be any integer), but Python handles it.\n    # We'll implement straightforwardly.\n    if z < 0:\n        # This should not happen because z is non-negative? Let's check: for x negative, z = -(2*x+1). Since x negative, 2*x+1 is negative or zero? Example x=-1: 2*(-1)+1 = -1, z = -(-1)=1 positive. x=-2: 2*(-2)+1 = -3, z = 3 positive. So z is always non-negative.\n        # Indeed, for x negative, 2*x+1 <= -1, so -(2*x+1) >= 1. So z >= 0.\n        pass\n    z_val = z  # non-negative\n    bytes_list = []\n    while True:\n        byte = z_val & 0x7F\n        if z_val >> 7 == 0:\n            bytes_list.append(byte)\n            break\n        bytes_list.append(byte | 0x80)\n        z_val >>= 7\n    # bytes_list is low group first (least significant byte first), which matches \"low group first\".\n    return bytes_list\n\ndef decode(b):\n    \"\"\"Decode a list of bytes (from LEB128 encoding of zigzag-encoded integer) back to signed integer.\"\"\"\n    # First decode LEB128 unsigned integer z from bytes b (low group first).\n    # Algorithm: start with z = 0, shift = 0, for each byte in b:\n    #   z |= (byte & 0x7F) << shift\n    #   if byte & 0x80 == 0: break\n    #   shift += 7\n    # But careful: since bytes are low group first, the first byte is least significant 7 bits.\n    # So we can accumulate as above.\n    z = 0\n    shift = 0\n    for byte in b:\n        if byte & 0x80:\n            # continuation bit set\n            z |= (byte & 0x7F) << shift\n            shift += 7\n        else:\n            # last byte\n            z |= (byte & 0x7F) << shift\n            break\n    # Now convert zigzag back to signed integer n:\n    # z = 2*n if n >= 0 else -(2*n + 1)\n    # Solve: if z is even: n = z // 2; if z is odd: n = -(z + 1) // 2\n    # Because:\n    #   n >= 0 => z = 2*n (even)\n    #   n < 0 => z = -(2*n + 1) = -2*n - 1 (odd, since -2*n -1 is odd when n integer)\n    # So:\n    if z % 2 == 0:\n        n = z // 2\n    else:\n        n = -(z + 1) // 2\n    return n",
+    "wire.py": "from varints import encode, decode\n\ndef frame(xs):\n    \"\"\"Encode list of integers xs into bytes using varint encoding.\"\"\"\n    bytes_list = []\n    for x in xs:\n        enc = encode(x)  # list of ints 0-255\n        bytes_list.extend(enc)\n    return bytes(bytes_list)\n\ndef parse(b):\n    \"\"\"Decode bytes b into list of integers using varint decoding.\n    Raises ValueError if incomplete trailing varint (i.e., bytes left after decoding all complete varints).\n    \"\"\"\n    i = 0\n    n = len(b)\n    result = []\n    while i < n:\n        # read first byte of varint\n        if i >= n:\n            raise ValueError(\"Incomplete trailing varint\")\n        byte = b[i]\n        if byte & 0x80 == 0:\n            # single-byte varint\n            val = decode([byte])\n            result.append(val)\n            i += 1\n        else:\n            # multi-byte varint\n            z_bytes = []\n            i += 1\n            while i < n and b[i] & 0x80:\n                z_bytes.append(b[i])\n                i += 1\n            # now b[i] is last byte (without continuation bit)\n            z_bytes.append(b[i])\n            i += 1\n            # decode z from z_bytes (list of ints)\n            # decode expects list of bytes (ints), but our decode works on list of ints 0-255\n            z = decode(z_bytes)\n            result.append(z)\n    # after loop, if i < n, there are leftover bytes that were not part of a complete varint\n    # but our loop consumes exactly the bytes of each varint, so i should equal n if all varints complete.\n    # However, if the input ends in the middle of a varint (i.e., we have a continuation byte but no final byte),\n    # our loop would have tried to read beyond n when collecting continuation bytes.\n    # We need to detect incomplete trailing varint: if we attempt to read a continuation byte but i reaches n,\n    # that means the varint is incomplete.\n    # Let's adjust: while reading multi-byte varint, if we reach end of bytes while expecting continuation, raise.\n    # We'll implement a helper that reads varint from b starting at i and returns (value, new_i) or raises.\n    # Simpler: reimplement parse with careful reading.\n    # Let's rewrite parse correctly.\n    pass"
+  },
+  "arm": "recursive",
+  "case": "frames",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 294,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 38413,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 293,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 34528,
+      "workers": 6
+    },
+    {
+      "kind": "skip",
+      "reason": "ValueError"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 282,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 27813,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 281,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 23909,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 274,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 17676,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 274,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 13348,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 273,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 7637,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 267,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 2236,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 263,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 0,
+      "workers": 0
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 44.393,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 17008,
+    "calls": 9,
+    "cost": 0.00232959,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 45605,
+    "tokens_in": 41620,
+    "tokens_out": 3985
+  }
+}

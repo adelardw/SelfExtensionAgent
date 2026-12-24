@@ -107,6 +107,7 @@ COMMANDS = {
     "/improve":  "самообучение вручную",
     "/new":      "новый тред (вложения сессии очищаются)",
     "/help":     "показать баннер",
+    "/workflows": "возможности харнесса",
     "exit":      "выход (также quit · q · Ctrl+D)",
 }
 
@@ -945,6 +946,10 @@ async def main():
                 await cmd_attach(query.split()[1:], thread_id); continue
             if low.startswith("/kb"):
                 await cmd_kb(query.split()[1:], user_id); continue
+            if low == "/workflows":
+                from src.coding.workflows import catalog
+                console.print(catalog(), markup=False)
+                continue
             if low in ("/help", "help", "?"):
                 banner(); continue
             if low.startswith("/model"):

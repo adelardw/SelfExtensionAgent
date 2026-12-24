@@ -1,0 +1,200 @@
+{
+  "activity": {
+    "edit": 1,
+    "failed_check": 2,
+    "failed_edit": 4,
+    "preview": 3,
+    "read": 6,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Row statistics computation with missing data handling.\"\"\"\n\nfrom numbers import Real\n\nimport numpy as np\n\n\ndef stats(x, w):\n    \"\"\"Compute weighted mean and weighted population variance per row.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples, n_features)\n        Input data. Nonfinite values are ignored in the computation.\n\n    w : array-like of shape (n_samples,) or (n_samples, n_features)\n        Nonnegative finite weights. Broadcastable to x.\n\n    Returns\n    -------\n    result : ndarray of shape (n_samples, 2)\n        Weighted mean and weighted population variance for each row.\n        Column 0 contains the weighted mean, column 1 contains the weighted\n        population variance. Both are zero if no valid (finite) values exist\n        for that row.\n\n    Notes\n    -----\n    The weighted population variance is computed as:\n    var = sum(w_i * (x_i - mean)^2) / sum(w_i)\n\n    where only finite x values contribute to the sums.\n    \"\"\"\n    x = np.asarray(x, dtype=np.float64)\n    w = np.asarray(w, dtype=np.float64)\n\n    # Ensure x is 2D\n    if x.ndim != 2:\n        raise ValueError(f\"x must be 2D, got {x.ndim}D\")\n\n    n_rows, n_cols = x.shape\n\n    # Broadcast weights to match x shape\n    if w.ndim == 1:\n        w = w.reshape(-1, 1)\n    elif w.ndim == 2:\n        if w.shape[0] != n_rows:\n            raise ValueError(\n                f\"w first dimension ({w.shape[0]}) must match x first dimension ({n_rows})\"\n            )\n    else:\n        raise ValueError(f\"w must be 1D or 2D, got {w.ndim}D\")\n\n    # Mask nonfinite values in x\n    mask = np.isfinite(x)\n\n    # Compute weighted sums for each row\n    # For each row, we compute: sum(w * x), sum(w), sum(w * x^2)\n    wx = np.where(mask, w * x, 0.0)\n    ww = np.where(mask, w, 0.0)\n    wx2 = np.where(mask, w * x * x, 0.0)\n\n    # Sum over features (axis=1)\n    sum_w = np.sum(ww, axis=1)\n    sum_wx = np.sum(wx, axis=1)\n    sum_wx2 = np.sum(wx2, axis=1)\n\n    # Initialize result array\n    result = np.zeros((n_rows, 2), dtype=np.float64)\n\n    # Find rows with valid weights\n    valid_rows = sum_w > 0\n\n    # Compute weighted mean and variance for valid rows\n    # Mean = sum(w*x) / sum(w)\n    # Var = sum(w*(x-mean)^2) / sum(w) = sum_wx2 / sum_w - mean^2\n    mean = sum_wx[valid_rows] / sum_w[valid_rows]\n    var = sum_wx2[valid_rows] / sum_w[valid_rows] - mean ** 2\n\n    result[valid_rows, 0] = mean\n    result[valid_rows, 1] = var\n\n    return resultos((n_rows, 2), dtype=np.float64)\n\n    # Find rows with at least one valid value\n    valid_rows = sum_w > 0\n\n    if np.any(valid_rows):\n        mean = sum_wx[valid_rows] / sum_w[valid_rows]\n        var = sum_wx2[valid_rows] / sum_w[valid_rows] - mean ** 2\n        result[valid_rows, 0] = mean\n        result[valid_rows, 1] = var\n\n    return result\n",
+  "arm": "legacy",
+  "case": "weighted_rows",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "bef998f99ace097efa1c78df7124af7c4dd32ed784a8418e1d7fdb35d9b6f2da",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35806,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 3,
+      "context_bytes": 75,
+      "kind": "reference",
+      "path": "sklearn/preprocessing/_target_encoder.py"
+    },
+    {
+      "action": "pair",
+      "category": "counterexample",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 2,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5125,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 5818
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "numerics",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2502
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 5818,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2502,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "bef998f99ace097efa1c78df7124af7c4dd32ed784a8418e1d7fdb35d9b6f2da",
+      "unique": 1
+    }
+  ],
+  "problems": [
+    [
+      "mind-1",
+      "ValueError",
+      null
+    ],
+    [
+      "mind-2",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 30.558,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 7,
+    "cost": 0.00562899,
+    "cost_estimated": true,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1903,
+    "tokens": 33613,
+    "tokens_in": 23196,
+    "tokens_out": 10417,
+    "truncated_outputs": 0
+  }
+}

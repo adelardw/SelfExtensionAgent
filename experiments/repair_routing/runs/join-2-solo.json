@@ -1,0 +1,60 @@
+{
+  "activity": {
+    "edit": 4,
+    "failed_check": 3,
+    "failed_edit": 7,
+    "preview": 3,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "import numpy as np\nfrom typing import List, Tuple, Optional\n\ndef indexer(left: List[Tuple], right: List[Tuple], tolerance: Optional[int] = None) -> List[int]:\n    \"\"\"\n    Perform a grouped, backward nearest-time join.\n\n    Args:\n        left: List of (key, time) pairs in left input order.\n        right: List of (key, time) pairs in right input order.\n        tolerance: Maximum allowed gap between left and right times (inclusive).\n\n    Returns:\n        List of right positions in left input order.\n    \"\"\"\n    right_by_key = {}\n    for idx, (key, time) in enumerate(right):\n        if key not in right_by_key:\n            right_by_key[key] = []\n        right_by_key[key].append((time, idx))\n\n    for key in right_by_key:\n        right_by_key[key].sort()\n\n    result = []\n    for left_key, left_time in left:\n        if left_key not in right_by_key:\n            result.append(-1)\n            continue\n\n        times, indices = zip(*right_by_key[left_key])\n        left_times = np.array(times)\n        right_indices = np.array(indices)\n\n        if tolerance is None:\n            valid_times = left_times[left_times <= left_time]\n            if len(valid_times) == 0:\n                result.append(-1)\n                continue\n            max_valid_time = valid_times.max()\n            valid_mask = (left_times == max_valid_time)\n            if not valid_mask.any():\n                result.append(-1)\n                continue\n            last_valid_idx = np.argmax(valid_mask)\n            result.append(right_indices[last_valid_idx])\n        else:\n            valid_times = left_times[left_times >= left_time - tolerance]\n            if len(valid_times) == 0:\n                result.append(-1)\n                continue\n            max_valid_time = valid_times.max()\n            valid_mask = (left_times == max_valid_time)\n            if not valid_mask.any():\n                result.append(-1)\n                continue\n            last_valid_idx = np.argmax(valid_mask)\n            result.append(right_indices[last_valid_idx])\n\n    return result",
+  "arm": "solo",
+  "case": "join",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 56.202,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 8832,
+    "calls": 9,
+    "cost": 0.00301362,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 9
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 38085,
+    "tokens_in": 26298,
+    "tokens_out": 11787,
+    "truncated_outputs": 0
+  }
+}

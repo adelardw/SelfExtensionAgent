@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "from __future__ import annotations\nimport math\nfrom datetime import datetime, timezone\nfrom httpx import Response\nfrom typing import Iterable, Iterator\nfrom zoneinfo import ZoneInfo\nfrom email.utils import parsedate_to_datetime\nfrom typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from typing import List\ndef schedule(responses: Iterable[Response], now: datetime, cap: int, total: int) -> list[int]:\n    delays = []\n    remaining = total\n    count = 0\n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            break\n        retry_after_str = None\n        for key, value in resp.headers.items():\n            if key.lower() == 'retry-after':\n                retry_after_str = value\n                break\n        if retry_after_str is None:\n            continue\n        retry_after_str = retry_after_str.strip()\n        delay_seconds = None\n        try:\n            delay_seconds = int(retry_after_str)\n        except ValueError:\n            pass\n        if delay_seconds is None:\n            try:\n                dt = parsedate_to_datetime(retry_after_str)\n                if dt.tzinfo is None:\n                    dt = dt.replace(tzinfo=timezone.utc)\n                delta = dt - now\n                delay_seconds = delta.total_seconds()\n            except Exception:\n                pass\n        if delay_seconds is None or delay_seconds < 0:\n            delay_seconds = 0\n        elif delay_seconds > 0 and delay_seconds != int(delay_seconds):\n            delay_seconds = math.ceil(delay_seconds)\n        else:\n            delay_seconds = int(delay_seconds)\n        wait = max(0, min(cap, delay_seconds))\n        if wait > remaining:\n            break\n        delays.append(wait)\n        remaining -= wait\n        count += 1\n        if remaining == 0:\n            break\n    return delays",
+  "usage": {
+    "calls": 1,
+    "cost": 9.76e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 952
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "solo",
+  "budget": {
+    "accounted": 11993,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 8,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 52007,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 6.285,
+  "peak": 1,
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport typing as t\n\nfrom .core import Command\nfrom .core import Context\nfrom .core import Group\nfrom .exceptions import UsageError\n\n\nclass AbbrevGroup(Group):\n    \"\"\"A group that supports abbreviated command names.\n    \n    When looking up a command name, this group will:\n    1. Return an exact match first (even if hidden)\n    2. Otherwise return the unique visible command with the given\n       nonempty case-sensitive prefix\n    3. Raise UsageError for ambiguous prefixes\n    \n    Commands are visible immediately after registration.\n    \"\"\"\n    \n    def get_command(self, ctx: Context, cmd_name: str) -> Command | None:\n        # First check for exact match (including hidden commands)\n        command = super().get_command(ctx, cmd_name)\n        if command is not None:\n            return command\n        \n        # No exact match, look for unique visible command with prefix\n        if not cmd_name:\n            return None\n        \n        # Get all visible commands that start with the prefix\n        matches = []\n        for name in self.list_commands(ctx):\n            command = self.get_command(ctx, name)\n            if command is not None and not command.hidden and name.startswith(cmd_name):\n                matches.append(name)\n        \n        if len(matches) == 0:\n            return None\n        elif len(matches) == 1:\n            return self.get_command(ctx, matches[0])\n        else:\n            # Ambiguous - raise UsageError with sorted matching names\n            sorted_matches = sorted(matches)\n            raise UsageError(\n                f\"ambiguous command prefix {cmd_name!r}; \"\n                f\"matching commands: {', '.join(sorted_matches)}\"\n            )\n",
+  "source_hash": "708f36161bd6ff11bc836a6bceae303c5717b6559e0ff1e5a567dfbb73603350",
+  "stage": 3,
+  "status": "done",
+  "stop": "complete",
+  "trace": [],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.001048,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 170,
+    "reasoning_usage_calls": 4,
+    "tokens": 11993,
+    "tokens_in": 11278,
+    "tokens_out": 715,
+    "truncated_outputs": 0
+  }
+}

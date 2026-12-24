@@ -1,0 +1,44 @@
+{
+  "activity": {
+    "check": 1,
+    "edit": 1,
+    "failed_check": 1,
+    "preview": 2,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Robust projection preprocessing.\n\nThis module implements leakage-free scaling for held-out rows using\nmedian and linearly interpolated IQR scale.\n\"\"\"\nfrom typing import Tuple, Union\n\nimport numpy as np\nfrom sklearn.utils import check_array\nfrom sklearn.utils.validation import check_is_fitted\n\n\ndef _median_scale(col: np.ndarray) -> Tuple[float, float]:\n    \"\"\"Compute median and linearly interpolated IQR scale for a 1-D array.\n\n    Parameters\n    ----------\n    col : np.ndarray\n        1-D numeric array possibly containing NaNs.\n\n    Returns\n    -------\n    median : float\n        Median ignoring NaNs.\n    scale : float\n        Linearly interpolated 75th percentile minus 25th percentile.\n        If only one non-NaN value, scale = 1.\n    \"\"\"\n    # Remove NaNs\n    col_clean = col[~np.isnan(col)]\n    if len(col_clean) == 0:\n        # All NaNs -> center 0, scale 1\n        return 0.0, 1.0\n\n    # Compute median\n    median = np.median(col_clean)\n\n    # Compute 25th and 75th percentiles with linear interpolation\n    # Use np.percentile with method='linear'\n    q25 = np.percentile(col_clean, 25, method='linear')\n    q75 = np.percentile(col_clean, 75, method='linear')\n    scale = q75 - q25\n\n    # Replace zero or missing scale by 1\n    if scale == 0.0:\n        scale = 1.0\n    return float(median), float(scale)\n\n\ndef fit(X: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:\n    \"\"\"Fit robust projection on training data.\n\n    Parameters\n    ----------\n    X : np.ndarray, shape (n_samples, n_features)\n        2-D numeric array, at least one training row, no infinities.\n\n    Returns\n    -------\n    medians : np.ndarray, shape (n_features,)\n        Median per column ignoring NaNs.\n    scales : np.ndarray, shape (n_features,)\n        Linearly interpolated IQR scale per column, zero or missing\n        scale replaced by 1.\n    \"\"\"\n    X = check_array(X, ensure_2d=True, dtype=float, order='C')\n    if X.ndim != 2:\n        raise ValueError(\"X must be a 2-D array\")\n    n_features = X.shape[1]\n\n    medians = np.zeros(n_features)\n    scales = np.ones(n_features)\n\n    for j in range(n_features):\n        col = X[:, j]\n        median_j, scale_j = _median_scale(col)\n        medians[j] = median_j\n        scales[j] = scale_j\n\n    return medians, scales\n\n\ndef transform(X: np.ndarray, Z: np.ndarray) -> np.ndarray:\n    \"\"\"Transform query data using fitted parameters.\n\n    Parameters\n    ----------\n    X : np.ndarray, shape (n_train, n_features)\n        Training data used to compute medians and scales.\n    Z : np.ndarray, shape (n_query, n_features) or scalar\n        Query data; may contain NaNs. Missing columns (all NaN in a column)\n        are filled with training center 0.\n\n    Returns\n    -------\n    Y : np.ndarray, shape (n_query, n_features)\n        Transformed query data, clipped to [-3, 3].\n    \"\"\"\n    # Ensure X and Z are arrays\n    X = check_array(X, ensure_2d=True, dtype=float)\n    Z = check_array(Z, ensure_2d=True, dtype=float)\n\n    # Retrieve fitted parameters (must be called after fit)\n    # We recompute fit inside transform to be leakage-free\n    medians, scales = fit(X)\n\n    # Determine n_features\n    n_features = X.shape[1]\n    if Z.shape[1] != n_features:\n        raise ValueError(\"Z must have same number of columns as X\")\n\n    # Fill missing Z entries with training centers (medians), then center and divide\n    # First, create a copy of Z\n    Y = Z.copy()\n\n    # For each column, if all entries in Z are NaN, fill with median\n    for j in range(n_features):\n        col_z = Y[:, j]\n        if np.all(np.isnan(col_z)):\n            col_z[:] = medians[j]\n        # Otherwise, fill individual NaNs with median\n        nan_mask = np.isnan(col_z)\n        if np.any(nan_mask):\n            col_z[nan_mask] = medians[j]\n\n    # Center by subtracting median and divide by scale (scale >= 1)\n    for j in range(n_features):\n        scale_j = scales[j]\n        if scale_j == 0.0:\n            scale_j = 1.0\n        col = Y[:, j]\n        col = col - medians[j]\n        if scale_j > 0:\n            col = col / scale_j\n        Y[:, j] = col\n\n    # Clip to [-3, 3]\n    Y = np.clip(Y, -3.0, 3.0)\n\n    return Y",
+  "arm": "solo",
+  "case": "robust",
+  "domain": "ml",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 18.907,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1760,
+    "calls": 3,
+    "cost": 0.00063747,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 3
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 151,
+    "tokens": 9336,
+    "tokens_in": 7597,
+    "tokens_out": 1739,
+    "truncated_outputs": 0
+  }
+}

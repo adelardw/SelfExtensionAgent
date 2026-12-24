@@ -1,0 +1,68 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Leakage-free leave-one-out target encoder utilities.\n\nThis module provides functions for computing leave-one-out target encodings\nwithout data leakage, suitable for use in cross-validation settings.\n\"\"\"\n\nfrom numbers import Real\n\nimport numpy as np\n\n\ndef encode(keys, y, alpha):\n    \"\"\"Compute leakage-free leave-one-out target encoding.\n\n    For each observation, computes an encoding based on other observations\n    in the same category, avoiding information leakage from the held-out\n    observation.\n\n    Parameters\n    ----------\n    keys : list of hashable\n        Categories for each observation. Can be mixed types including None.\n\n    y : ndarray of shape (n_samples,)\n        Target values (finite real numbers).\n\n    alpha : float >= 0\n        Smoothing parameter. Controls the weight given to the global mean.\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded values in the same order as the input. Uses NaN for rows\n        where the category has no other observations.\n\n    Notes\n    -----\n    The encoding for observation i is computed as:\n    \n    (sum_other_in_category + alpha * global_mean_excluding_i) / \n    (count_other_in_category + alpha)\n    \n    where \"other\" refers to all observations in the same category except i.\n    If the denominator would be zero (i.e., only one observation in category),\n    the global mean excluding i is returned instead.\n    \"\"\"\n    n = len(keys)\n    \n    # Edge case: empty input\n    if n == 0:\n        return np.array([], dtype=np.float64)\n    \n    # Edge case: single row\n    if n == 1:\n        return np.array([np.nan], dtype=np.float64)\n    \n    # Convert keys to numpy array for efficient indexing\n    keys_arr = np.asarray(keys, dtype=object)\n    \n    # Compute global mean excluding each observation\n    # This requires careful handling to avoid using observation i's value\n    # We compute: sum_all - y[i] / (n - 1)\n    sum_all = np.sum(y)\n    global_mean_excluding = (sum_all - y) / (n - 1)\n    \n    # Group observations by key and compute statistics per category\n    # Using dictionary for O(n) expected time\n    category_data = {}\n    for i, k in enumerate(keys_arr):\n        if k not in category_data:\n            category_data[k] = {'sum': 0.0, 'count': 0}\n        category_data[k]['sum'] += y[i]\n        category_data[k]['count'] += 1\n    \n    # Compute encodings\n    encoded = np.empty(n, dtype=np.float64)\n    \n    for i, k in enumerate(keys_arr):\n        cat_sum = category_data[k]['sum']\n        cat_count = category_data[k]['count']\n        \n        # sum_other = total sum in category minus current observation\n        sum_other = cat_sum - y[i]\n        count_other = cat_count - 1\n        \n        # Denominator\n        denom = count_other + alpha\n        \n        if denom == 0:\n            # Use global mean excluding i when denominator is zero\n            encoded[i] = global_mean_excluding[i]\n        else:\n            encoded[i] = (sum_other + alpha * global_mean_excluding[i]) / denom\n    \n    return encoded\n",
+  "arm": "legacy",
+  "case": "smoothing",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "0bfaf8f33dfe251a32d4fcd10f702ed8eb65199cd866036a2b9e9da803fc8b2b",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "0bfaf8f33dfe251a32d4fcd10f702ed8eb65199cd866036a2b9e9da803fc8b2b",
+      "unique": 1
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/loo_stats.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 7.619,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3776,
+    "calls": 2,
+    "cost": 0.00052298,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 213,
+    "tokens": 7006,
+    "tokens_in": 5984,
+    "tokens_out": 1022,
+    "truncated_outputs": 0
+  }
+}

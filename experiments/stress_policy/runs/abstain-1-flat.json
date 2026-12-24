@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from typing import List, Tuple\nimport numpy as np\n\ndef curve(correct: np.ndarray, confidence: np.ndarray) -> List[Tuple[float, float]]:\n    \"\"\"Return list of (coverage, risk) pairs for each tie group boundary.\n    \n    Parameters\n    ----------\n    correct : np.ndarray\n        Boolean array of correct predictions.\n    confidence : np.ndarray\n        Finite real scores.\n        \n    Returns\n    -------\n    List[Tuple[float, float]]\n        Coverage and risk for each nonempty prefix ending at a tie group boundary.\n    \"\"\"\n    if len(correct) == 0:\n        return []\n    \n    # Combine confidence and correct, sort by decreasing confidence\n    # Use stable sort to keep tie groups together\n    idx = np.argsort(-confidence)\n    sorted_correct = correct[idx]\n    sorted_conf = confidence[idx]\n    \n    # Identify tie groups: equal confidence values\n    # Group by equal confidence in descending order\n    groups = []\n    i = 0\n    while i < len(sorted_conf):\n        j = i\n        cur_conf = sorted_conf[i]\n        while j + 1 < len(sorted_conf) and np.isclose(sorted_conf[j + 1], cur_conf):\n            j += 1\n        group_correct = sorted_correct[i:j + 1]\n        groups.append((group_correct, cur_conf))\n        i = j + 1\n    \n    # Accumulate coverage and risk across groups\n    total_selected = 0\n    total_incorrect = 0\n    curve_points = []\n    \n    for group_correct, _ in groups:\n        group_size = len(group_correct)\n        group_incorrect = np.sum(group_correct == False)\n        total_selected += group_size\n        total_incorrect += group_incorrect\n        coverage = total_selected / len(correct)\n        risk = total_incorrect / total_selected if total_selected > 0 else 0.0\n        curve_points.append((coverage, risk))\n    \n    return curve_points\n\ndef area(correct: np.ndarray, confidence: np.ndarray) -> float:\n    \"\"\"Return the area under the curve defined by risk times coverage increase.\n    \n    Parameters\n    ----------\n    correct : np.ndarray\n        Boolean array of correct predictions.\n    confidence : np.ndarray\n        Finite real scores.\n        \n    Returns\n    -------\n    float\n        Area under the curve.\n    \"\"\"\n    if len(correct) == 0:\n        return 0.0\n    \n    # Get curve points\n    curve_points = curve(correct, confidence)\n    \n    # Compute area: sum of risk * increase in coverage\n    area_val = 0.0\n    prev_coverage = 0.0\n    for coverage, risk in curve_points:\n        coverage_inc = coverage - prev_coverage\n        area_val += risk * coverage_inc\n        prev_coverage = coverage\n    \n    return area_val\n",
+  "arm": "flat",
+  "case": "abstain",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "cb49f80aa98426d53e625eb9211cca73421e5003bca720d036ce32bd2084199e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1220,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1220,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1220,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "4dd795b2c7728af57adc1a20bc0c38bc785fe32fc6bfd3d1cf679a6434160337",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b74814531923944c828ed2c778f2e6f5473940314b72e2cb12025f5a0372d4ba",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "01248bc689f81110f4aa80f8514c72f60c22e52daadd9f5462c61d691fb21101",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "b74814531923944c828ed2c778f2e6f5473940314b72e2cb12025f5a0372d4ba",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 41.093,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 2960,
+    "calls": 5,
+    "cost": 0.00098793,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 14,
+    "tokens": 11442,
+    "tokens_in": 6613,
+    "tokens_out": 4829,
+    "truncated_outputs": 0
+  }
+}

@@ -288,6 +288,17 @@ async def _heal_bg() -> None:
 _CODING_LOCKS: dict[str, asyncio.Lock] = {}
 
 
+def _append_chat(run, *rows):
+    chat_store.record_messages(run['thread_id'], run['user_id'], list(rows))
+    run['messages'].extend({'role': role, 'content': content} for role, content in rows)
+
+
+def _active_coding(tid, uid):
+    return next((key for key, run in _RUNS.items()
+                 if run.get('thread_id') == tid and run.get('user_id') == uid
+                 and run.get('task_mode') == 'coding' and run['status'] in {'running', 'waiting'}), None)
+
+
 async def _run_coding(run_id: str, inp: ChatIn, tid: str) -> None:
     from src.coding.harness import CodingHarness
     run = _RUNS[run_id]
@@ -311,16 +322,25 @@ async def _run_coding(run_id: str, inp: ChatIn, tid: str) -> None:
         run["progress"] = "Waiting for workspace"
         # All writes to one workspace are serialized, including different chat threads.
         async with lock:
+            if run.get("jobs"):
+                run["jobs"].claim()
             with run_context.request_scope("coding-" + run_id, inp.user_id):
                 result = await CodingHarness(root).run(inp.query, reasoning=inp.reasoning,
-                    execution=inp.execution, session_id=inp.user_id + ":" + tid,
+                    execution=inp.execution, session_id=run["jobs"].session if run.get("jobs") else inp.user_id + ":" + tid,
                     resume=inp.resume, progress=progress, control=control)
         answer = result["final_answer"]
-        combined_query = inp.query + ''.join('\n\n[Уточнение оператора]\n' + e['text'] for e in control.history if e.get('origin') == 'user')
-        chat_store.record_turn(tid, inp.user_id, combined_query, answer)
+        if result.get("completion", {}).get("disputed"):
+            answer += '\n\nНезависимая проверка не подтвердила результат. Успех не записан в память.'
+        if control.steering_failures or control.pending:
+            answer += '\n\nЧасть уточнений не была обработана до завершения работы.'
+        if 'messages' in run:
+            _append_chat(run, ('assistant', answer))
+        else:
+            chat_store.record_turn(tid, inp.user_id, inp.query, answer)
         run["result"] = {"answer": answer, "thread_id": tid, "mode": result["mode"],
                          "coding_status": result["status"], "plan": result["plan"],
                          "completion": result.get("completion", {}),
+                         "warnings": result.get("warnings", []),
                          "changed": result["changed"], "checks_passed": result["checks_passed"],
                          "delegates": result["delegates"], "tools_used": [{"name": n, "sec": None} for n in result["tools_used"]],
                          "tokens": result.get("tokens", 0), "tokens_in": result.get("tokens_in", 0),
@@ -333,6 +353,52 @@ async def _run_coding(run_id: str, inp: ChatIn, tid: str) -> None:
         run["status"], run["error"] = "error", "Stopped; checkpoint retained. Use resume to continue."
     except Exception as exc:
         run["status"], run["error"] = "error", f"{type(exc).__name__}: {exc}"
+
+    finally:
+        if 'messages' in run:
+            control.chat.closed = True
+            if run['status'] == 'error':
+                _append_chat(run, ('assistant', 'Выполнение прервано.'))
+            jobs = run.get("jobs")
+            if jobs:
+                success = ((run.get("result") or {}).get("coding_status") in {"done", "planned"}
+                           and not run["result"].get("completion", {}).get("disputed")
+                           and not control.pause and not control.pending and not control.steering_failures
+                           and not control.chat.choice and not control.chat.unresolved)
+                try:
+                    following = jobs.finish(success)
+                    if following:
+                        follow = inp.model_copy(update={"query": following["text"], "resume": False})
+                        run["next_run"] = _start_run(follow, tid, queued=True, jobs=jobs)["run_id"]
+                    elif not success:
+                        _append_chat(run, ("assistant", "Очередь остановлена. Для восстановления из контрольной точки напишите «продолжи очередь», для сброса — «отмени очередь»."))
+                except ValueError:
+                    _append_chat(run, ("assistant", "Очередь изменилась. Автозапуск остановлен."))
+
+
+class ThreadMessage(BaseModel, extra='forbid'):
+    thread_id: str
+    user_id: str
+    message: str
+
+
+@app.post('/run/{run_id}/message')
+async def thread_message(run_id: str, inp: ThreadMessage) -> dict:
+    run = _RUNS.get(run_id)
+    if not run or run.get('thread_id') != inp.thread_id or run.get('user_id') != inp.user_id:
+        raise HTTPException(404, 'unknown thread or run')
+    if run['status'] != 'running' or 'messages' not in run or run['control'].chat.closed:
+        raise HTTPException(409, 'Задача завершилась или ожидает ответа на вопрос.')
+    text = inp.message.strip()
+    if not 1 <= len(text) <= 8000:
+        raise HTTPException(422, 'Введите от 1 до 8000 символов.')
+    try:
+        control = run['control']
+        answer = control.chat.receive(control, text)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    _append_chat(run, ('user',text), ('assistant',answer))
+    return {'answer':answer}
 
 
 async def _run_graph(run_id: str, inp: ChatIn, tid: str) -> None:
@@ -462,20 +528,66 @@ async def chat(inp: ChatIn) -> dict:
     _last_request = time.time()
     _idle_done = False
     tid = inp.thread_id or inp.user_id
+    thread = chat_store.get_thread(tid)
+    if thread and thread.get("user_id") != inp.user_id:
+        raise HTTPException(404, "unknown thread")
+    if inp.task_mode == 'coding':
+        from src.security.sensitive import guard_text
+        try:
+            guard_text(inp.query)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    if _active_coding(tid, inp.user_id):
+        raise HTTPException(409, 'В этом диалоге уже есть активная задача.')
+    return _start_run(inp, tid)
+
+
+def _start_run(inp, tid, *, queued=False, jobs=None):
+    original = inp.query
+    notice = None
+    if inp.task_mode == "coding" and not queued:
+        from src.interface.thread_jobs import Jobs
+        try:
+            jobs = Jobs(tid, inp)
+            notice = jobs.begin(inp)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
     run_id = uuid.uuid4().hex
     _RUNS[run_id] = {"status": "running", "pending": None, "future": None, "result": None,
                      "error": None, "progress": "Starting", "steps": [], 'task_mode': inp.task_mode}
     if inp.task_mode == 'coding':
         from src.coding.control import SessionControl
-        _RUNS[run_id]['control'] = SessionControl()
+        from src.coding.thread_chat import ThreadChat
+        control = SessionControl()
+        run = _RUNS[run_id]
+        run.update(control=control, jobs=jobs, messages=[], user_id=inp.user_id, thread_id=tid)
+        control.chat = ThreadChat(lambda text: _append_chat(run, ('assistant', text)), jobs=jobs)
+        if not queued:
+            _append_chat(run, ('user', original))
+            if notice:
+                _append_chat(run, ("assistant", notice))
+                control.chat.closed = True
+                run.update(status="done", result={"answer": notice, "thread_id": tid, "mode": "coding:queue"})
+        else:
+            _append_chat(run, ('assistant', 'Начинаю следующую задачу.'))
     if len(_RUNS) > 60:  # анти-утечка: чистим старые завершённые
         for k in [k for k, v in list(_RUNS.items()) if v["status"] in ("done", "error")][:40]:
             _RUNS.pop(k, None)
-    _RUNS[run_id]["task"] = asyncio.create_task(_run_graph(run_id, inp, tid))
+    if not notice:
+        _RUNS[run_id]["task"] = asyncio.create_task(_run_graph(run_id, inp, tid))
     return {"run_id": run_id}
 
 
 @app.get("/run/{run_id}")
+async def live_status(run_id: str, since: int = 0) -> dict:
+    state = run_status(run_id)
+    run = _RUNS.get(run_id)
+    if run and 'messages' in run:
+        state.update(messages=run['messages'][max(0,since):], cursor=len(run['messages']),
+                     next_run=run.get('next_run'))
+    return state
+
+
 def run_status(run_id: str) -> dict:
     """Статус прогона: running | waiting(+pending Q/A) | done(+answer) | error."""
     run = _RUNS.get(run_id)
@@ -506,6 +618,9 @@ async def cancel_run(run_id: str) -> dict:
         raise HTTPException(status_code=404, detail="unknown run")
     task = run.get("task")
     if task and not task.done():
+        if 'messages' in run:
+            run['control'].chat.closed = True
+            run.update(status='error', error='Остановлено.')
         task.cancel()
     return {"cancelled": True}
 
@@ -586,9 +701,14 @@ async def run_respond(run_id: str, r: RespondIn) -> dict:
     if not fut or fut.done():
         return {"ok": False}
     if (run["pending"] or {}).get("type") == "clarify":
+        if 'messages' in run:
+            for question, answer in zip(run['pending']['questions'], r.answers or []):
+                _append_chat(run, ('assistant',question['question']), ('user',answer))
         fut.set_result(r.answers or [])
     else:
-        fut.set_result(r.value if r.value is not None else "да")
+        if not r.value:
+            raise HTTPException(422, 'Требуется явный ответ на подтверждение.')
+        fut.set_result(r.value)
     return {"ok": True}
 
 
@@ -599,9 +719,14 @@ def chats(user_id: str = "local", limit: int = 50) -> list[dict]:
 
 
 @app.get("/chats/{thread_id}")
-def chat_messages(thread_id: str) -> dict:
+async def chat_messages(thread_id: str, user_id: str = "local") -> dict:
     """Сообщения одного треда + его метаданные (для открытия разговора в GUI)."""
-    return {"thread": chat_store.get_thread(thread_id),
+    thread = chat_store.get_thread(thread_id)
+    if thread and thread.get("user_id") != user_id:
+        raise HTTPException(404, "unknown thread")
+    active = _active_coding(thread_id, user_id)
+    return {"thread": thread, "active_run":active,
+            "cursor": len(_RUNS[active]['messages']) if active else 0,
             "messages": chat_store.get_messages(thread_id)}
 
 

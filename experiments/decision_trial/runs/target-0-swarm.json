@@ -1,0 +1,185 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 7,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 12430,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 2,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 51570,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00121047
+  },
+  "candidates": {
+    "536f85ee9387c69c450f35c2c46eb8970d5163cadbaea19d985fd7fcafc9618d": "# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"Grouped leakage-free target encoding for categorical features.\n\n    This function encodes a categorical feature by computing a shrunk estimate\n    of the average target values, using cross-group validation to prevent data\n    leakage. For each observation, all observations from the same group are\n    excluded from the calculation.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Categorical feature represented as integer labels.\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group identifiers for cross-fitting. Each unique value represents\n        a separate fold.\n\n    alpha : float\n        Smoothing parameter. A larger value puts more weight on the global\n        target mean. Must be non-negative.\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded values in the original order.\n\n    Raises\n    ------\n    ValueError\n        If there are fewer than two groups or if alpha is negative.\n\n    See Also\n    --------\n    sklearn.preprocessing.TargetEncoder : Target encoder with cross-fitting.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing.excluded_means import encode\n    >>> x = np.array([0, 0, 0, 1, 1, 1])\n    >>> y = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    >>> group = np.array([0, 1, 2, 0, 1, 2])\n    >>> encoded = encode(x, y, group, alpha=1.0)\n    >>> print(encoded)\n    [2.5 2.5 2.5 2.5 2.5 2.5]\n    \"\"\"\n    # Validate inputs\n    x = np.asarray(x)\n    y = np.asarray(y)\n    group = np.asarray(group)\n    alpha = np.asarray(alpha)\n\n    if not isinstance(alpha, (Integral, Real)):\n        raise ValueError(\"alpha must be a number\")\n\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    if len(np.unique(group)) < 2:\n        raise ValueError(\"There must be at least two groups\")\n\n    if x.shape[0] != y.shape[0] or x.shape[0] != group.shape[0]:\n        raise ValueError(\"x, y, and group must have the same length\")\n\n    n_samples = x.shape[0]\n    n_groups = len(np.unique(group))\n    categories = np.unique(x)\n\n    # Compute global mean\n    global_mean = np.mean(y)\n\n    # Precompute group masks for efficiency\n    # For each sample, we need to exclude all samples from its group\n    # Create a mask where True means the sample should be included\n    result = np.empty(n_samples, dtype=np.float64)\n\n    for cat_idx, cat in enumerate(categories):\n        # Get indices where x equals this category\n        cat_mask = x == cat\n        \n        # For each sample in this category, find which group it belongs to\n        # and exclude all samples from that group\n        for i in range(n_samples):\n            if not cat_mask[i]:\n                continue\n            \n            # Exclude all samples from the same group as sample i\n            group_i = group[i]\n            exclude_mask = group == group_i\n            \n            # Remaining samples after exclusion\n            remaining_y = y[~exclude_mask]\n            \n            if len(remaining_y) == 0:\n                # All samples were excluded (shouldn't happen with >= 2 groups)\n                result[i] = global_mean\n            else:\n                S = np.sum(remaining_y)\n                n = len(remaining_y)\n                m = np.mean(remaining_y)\n                \n                if n == 0:\n                    result[i] = global_mean\n                else:\n                    result[i] = (S + alpha * m) / (n + alpha)\n\n    return result.astype(np.float64)\n",
+    "573141ed0c4307574bfe4ff92bd5b098872c6993fce4a5fe702000fd0641c685": "# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nfrom numbers import Integral, Real\n\nimport numpy as np\n\n\ndef encode(x, y, group, alpha):\n    \"\"\"Grouped leakage-free target encoding for categorical features.\n\n    This function encodes a categorical feature by computing a shrunk estimate\n    of the average target values, using cross-group validation to prevent data\n    leakage. For each observation, all observations from the same group are\n    excluded from the calculation.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Categorical feature represented as integer labels.\n\n    y : array-like of shape (n_samples,)\n        Target values (finite floating point).\n\n    group : array-like of shape (n_samples,)\n        Group identifiers for cross-fitting. Each unique value represents\n        a separate fold.\n\n    alpha : float\n        Smoothing parameter. A larger value puts more weight on the global\n        target mean. Must be non-negative.\n\n    Returns\n    -------\n    encoded : ndarray of shape (n_samples,)\n        Encoded values in the original order.\n\n    Raises\n    ------\n    ValueError\n        If there are fewer than two groups or if alpha is negative.\n\n    See Also\n    --------\n    sklearn.preprocessing.TargetEncoder : Target encoder with cross-fitting.\n\n    Examples\n    --------\n    >>> import numpy as np\n    >>> from sklearn.preprocessing.excluded_means import encode\n    >>> x = np.array([0, 0, 0, 1, 1, 1])\n    >>> y = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    >>> group = np.array([0, 1, 2, 0, 1, 2])\n    >>> encoded = encode(x, y, group, alpha=1.0)\n    >>> print(encoded)\n    [2.5 2.5 2.5 2.5 2.5 2.5]\n    \"\"\"\n    # Validate inputs\n    x = np.asarray(x)\n    y = np.asarray(y)\n    group = np.asarray(group)\n    alpha = np.asarray(alpha)\n\n    if not isinstance(alpha, (Integral, Real)):\n        raise ValueError(\"alpha must be a number\")\n\n    if alpha < 0:\n        raise ValueError(\"alpha must be non-negative\")\n\n    if len(np.unique(group)) < 2:\n        raise ValueError(\"There must be at least two groups\")\n\n    if x.shape[0] != y.shape[0] or x.shape[0] != group.shape[0]:\n        raise ValueError(\"x, y, and group must have the same length\")\n\n    n_samples = x.shape[0]\n    n_groups = len(np.unique(group))\n    categories = np.unique(x)\n\n    # Compute global mean\n    global_mean = np.mean(y)\n\n    # Precompute group masks for efficiency\n    # For each sample, we need to exclude all samples from its group\n    # Create a mask where True means the sample should be included\n    result = np.empty(n_samples, dtype=np.float64)\n\n    for cat_idx, cat in enumerate(categories):\n        # Get indices where x equals this category\n        cat_mask = x == cat\n        \n        # For each sample in this category, find which group it belongs to\n        # and exclude all samples from that group\n        for i in range(n_samples):\n            if not cat_mask[i]:\n                continue\n            \n            # Exclude all samples from the same group as sample i\n            group_i = group[i]\n            exclude_mask = group == group_i\n            \n            # Remaining samples after exclusion\n            remaining_y = y[~exclude_mask]\n            \n            if len(remaining_y) == 0:\n                # All samples were excluded (shouldn't happen with >= 2 groups)\n                result[i] = global_mean\n            else:\n                S = np.sum(remaining_y)\n                n = len(remaining_y)\n                m = np.mean(remaining_y)\n                \n                if n == 0:\n                    result[i] = m\n                else:\n                    result[i] = (S + alpha * m) / (n + alpha)\n\n    return result\n",
+    "de071b62c7fefacc2746fd332bfc9843c18161152725611c45664901453cd28b": "import numpy as np\n\ndef encode(x, y, group, alpha):\n    \"\"\"\n    Grouped leakage-free target encoding.\n    \n    For each row, excludes all rows sharing its group label,\n    then computes smoothed mean of target values for matching category.\n    \n    Parameters\n    ----------\n    x : 1D array-like of int\n        Categorical feature values\n    y : 1D array-like of float\n        Target values\n    group : 1D array-like of int\n        Group labels\n    alpha : float\n        Smoothing parameter (non-negative)\n    \n    Returns\n    -------\n    encoded : 1D ndarray of float\n        Encoded values in original order\n    \"\"\"\n    x = np.asarray(x, dtype=int)\n    y = np.asarray(y, dtype=float)\n    group = np.asarray(group, dtype=int)\n    \n    if len(np.unique(group)) < 2:\n        raise ValueError(\"Need at least two groups\")\n    \n    if not np.isfinite(alpha) or alpha < 0:\n        raise ValueError(\"alpha must be finite and non-negative\")\n    \n    n_samples = len(x)\n    result = np.empty(n_samples, dtype=float)\n    \n    for i in range(n_samples):\n        current_group = group[i]\n        current_category = x[i]\n        \n        # Exclude all rows with same group\n        mask = group != current_group\n        \n        # Among remaining, find rows with same category\n        category_mask = mask & (x == current_category)\n        \n        if np.any(category_mask):\n            subset_y = y[category_mask]\n            n = len(subset_y)\n            s = np.sum(subset_y)\n            m = np.mean(subset_y)\n            result[i] = (s + alpha * m) / (n + alpha)\n        else:\n            result[i] = m\n    \n    return result"
+  },
+  "case": "target",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "contract-final": 1,
+    "delivery": 2,
+    "diverse-checks": 2,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-outcome": 4,
+    "joint-plan": 4,
+    "joint-stability": 1,
+    "marginal": 2,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 1,
+    "recursive-group": 2,
+    "recursive-lattice": 2,
+    "recursive-lattice-result": 2,
+    "recursive-return": 1,
+    "recursive-topology": 2,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 2,
+    "selection": 1,
+    "swarm-choice": 3,
+    "verification-plan": 1
+  },
+  "final": "de071b62c7fefacc2746fd332bfc9843c18161152725611c45664901453cd28b",
+  "initial": "27b965b6e61e806fcf6b2d9ddfd669548919aaf6223cc13b67fe6ad969e61983",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "7af787b5f829f24d4f90c4aa6ab9c571b6904ed89fcbcf1c7106390eeb658d5c",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8355,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "34b3358aa2851a602bbe2046e2db27d925e3c8ea4791336d35c6722d737dfc05",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 16075,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "49feefbe86a02fe8998d95b0864d95fd4d22d13a01e4877a7b3f5b32080c9344",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 8332,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "235d9e981f40db8671d0cb11b5dda41c0669cb27c388e0f26d664eb052472442",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 2062,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "573141ed0c4307574bfe4ff92bd5b098872c6993fce4a5fe702000fd0641c685",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "536f85ee9387c69c450f35c2c46eb8970d5163cadbaea19d985fd7fcafc9618d",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "de071b62c7fefacc2746fd332bfc9843c18161152725611c45664901453cd28b",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "de071b62c7fefacc2746fd332bfc9843c18161152725611c45664901453cd28b",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "de071b62c7fefacc2746fd332bfc9843c18161152725611c45664901453cd28b",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 19.3798,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00121047,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1455,
+    "tokens": 12430,
+    "tokens_in": 8582,
+    "tokens_out": 3848,
+    "truncated_outputs": 0
+  }
+}

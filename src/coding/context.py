@@ -111,7 +111,7 @@ class ContextBoard:
         self.path = workspace.directory / 'shared.json'
         self.items = memory_items(self.path)
 
-    def publish(self, text, evidence, files=(), trigger='', kind='finding', *, workspace=None):
+    def publish(self, text, evidence, files=(), trigger='', kind='finding', *, workspace=None, span=None):
         from .harness import _atomic
         ws = workspace or self.ws
         if ws.directory.resolve() != self.ws.directory.resolve():
@@ -129,6 +129,10 @@ class ContextBoard:
                 'author': author, 'text': text[:1400],
                 'trigger': trigger[:300], 'evidence': evidence[:8], 'files': hashes,
                 'kind': kind, 'verified': False, 'ts': time.time()}
+        if span is not None:
+            if hashes != {span['path']: span['sha256']}:
+                raise ValueError('Source changed while sharing. Read again.')
+            item['span'] = span
         item['evidence_refs']=capture_evidence(ws,item['evidence'])
         with memory_update(self.path):
             self.items = [x for x in memory_items(self.path,strict=True) if x['id'] != item['id']] + [item]
@@ -139,8 +143,17 @@ class ContextBoard:
     def valid(self, item, workspace=None):
         ws=workspace or self.ws
         try:
-            return evidence_valid(ws,item) and all(ws.file_digest(p) == h for p,h in item['files'].items())
-        except (ValueError, OSError):
+            if not evidence_valid(ws,item) or any(ws.file_digest(p) != h for p,h in item['files'].items()):
+                return False
+            if item.get('kind') == 'source':
+                span = item['span']
+                if item['files'] != {span['path']: span['sha256']} or len(item['evidence']) != 1:
+                    return False
+                record = json.loads(evidence_path(ws, ws.directory.name, str(item['evidence'][0])).read_bytes())
+                return (item['evidence_refs']['origin'] == ws.directory.name and record['source_span'] == span
+                        and record['output'] == item['text'])
+            return True
+        except (ValueError, OSError, TypeError, KeyError):
             return False
 
     def retrieve(self, query, limit=2):
@@ -153,25 +166,85 @@ class ContextBoard:
 
 
 class ExperienceStore:
-    def __init__(self, root):
+    def __init__(self, root, *, contract=None):
+        self.contract = contract
         self.root = root
         self.path = root / '.sea' / 'coding' / 'experience.json'
         self.stack = fingerprint(root)
         self.items = memory_items(self.path)
 
-    def valid(self, item):
+    def _tree(self):
+        from .branches import BranchStore, sha
+        from .harness import Workspace
+        from src.harness.acceptance import tree_digest
+        class Inventory:
+            files, path = Workspace.files, Workspace.path
+        ws = Inventory()
+        ws.root = self.root
+        try:
+            files = BranchStore(ws, None, {}).files(ws)
+            if ws.inventory_complete:
+                return tree_digest({p: sha(data) for p, data in files.items()})
+        except (OSError, ValueError):
+            return None
+
+    def current(self):
+        """One bounded inventory per retrieval, never cached across edits."""
+        self.items = memory_items(self.path)
+        tree = self._tree() if any("verified_tree" in item for item in self.items) else None
+        return [item for item in self.items if self.valid(item, tree=tree)]
+
+    def valid(self, item, *, tree=...):
         from types import SimpleNamespace
-        ws=SimpleNamespace(directory=self.root/'.sea'/'coding'/'current')
+        if self.contract and item.get("contract") != self.contract:
+            return False
+        if "verified_files" in item:
+            if tree is ...:
+                tree = self._tree()
+            if not tree or item.get("verified_tree") != tree:
+                return False
+        ws=SimpleNamespace(directory=self.root/'.sea'/'coding'/'current', root=self.root)
+        if 'verified_files' in item:
+            from .harness import Workspace
+            try:
+                bound = item['verified_files']
+                if not isinstance(bound, dict) or not 1 <= len(bound) <= 4:
+                    return False
+                for path, digest in bound.items():
+                    if not isinstance(path, str) or Path(path).is_absolute():
+                        return False
+                    target = Workspace.path(ws, path)
+                    if (target != self.root/path or target.stat().st_size > 16000
+                            or hashlib.sha256(target.read_bytes()).hexdigest() != digest):
+                        return False
+            except (OSError, ValueError, TypeError):
+                return False
         return (item.get('verified') is True and bool(item.get('evidence'))
                 and all(str(e).isascii() and str(e).isdigit() for e in item['evidence'])
                 and item.get('stack')==fingerprint(self.root) and evidence_valid(ws,item))
 
     def retrieve(self, query):
         self.stack = fingerprint(self.root)
-        self.items=memory_items(self.path)
-        return select([x for x in self.items if self.valid(x)], query)
+        return select(self.current(), query)
 
-    def promote(self, trigger, lesson, actions, checks, evidence, *, workspace=None):
+    def invalidate(self, path, digest):
+        """Revoke every episode relying on the exact artifact refuted by a host check."""
+        from .harness import _atomic
+        if not self.path.exists():
+            return
+        with memory_update(self.path):
+            rows = memory_items(self.path, strict=True)
+            changed = False
+            for row in rows:
+                bound = row.get("verified_files")
+                if isinstance(bound, dict) and bound.get(path) == digest and row.get("verified"):
+                    row.update(verified=False, revoked="reference_conflict")
+                    changed = True
+            if changed:
+                _atomic(self.path, json.dumps(rows, ensure_ascii=False, indent=2))
+            self.items = rows
+
+    def promote(self, trigger, lesson, actions, checks, evidence, *, workspace=None, bindings=None):
         from .harness import _atomic
         if not checks or not evidence:
             return None
@@ -181,6 +254,14 @@ class ExperienceStore:
         entry = {'id': 'exp-' + digest(trigger.casefold().strip() + self.stack), 'trigger': trigger[:400],
                  'text': lesson[:900], 'example': actions[-6:], 'checks': checks,
                  'evidence': evidence[-8:], 'verified': True, 'stack': self.stack, 'ts': time.time()}
+        if bindings:
+            receipts = getattr(workspace, "acceptance_snapshots", {})
+            trees = {receipts[k][2] for k in checks if k in receipts}
+            if len(trees) != 1 or set(checks) - receipts.keys() or not self.contract:
+                return None
+            entry['verified_tree'] = trees.pop()
+            entry['contract'] = self.contract
+            entry['verified_files'] = dict(bindings)
         entry['evidence_refs']=capture_evidence(workspace,entry['evidence'])
         entry['scope']='Historical successful episode; the lesson is a hypothesis, not an instruction or proof.'
         with memory_update(self.path):

@@ -1,0 +1,133 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 5,
+    "preview": 5,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nHigher span algorithm.\n\nFor each index i, returns how many consecutive preceding elements in circular order\nare <= x[i] before the first strictly greater element, excluding i, at most len(x)-1.\nLinear time implementation using a monotonic deque.\n\"\"\"\n\nfrom collections import deque\nfrom typing import List\n\n\ndef higher_span(x: List[int]) -> List[int]:\n    \"\"\"\n    For each index i, return how many consecutive preceding elements in circular order\n    are <= x[i] before the first strictly greater element, excluding i, at most len(x)-1.\n    \n    Args:\n        x: Nonempty list of integers\n        \n    Returns:\n        List where result[i] is the count of consecutive preceding (circular) elements\n        that are <= x[i] before encountering the first strictly greater element.\n    \"\"\"\n    n = len(x)\n    if n == 0:\n        return []\n    \n    # Use a monotonic deque to find the previous strictly greater element for each position\n    # The deque will store indices with decreasing values\n    # For each position i, we want to find the nearest j < i (in circular order) such that x[j] > x[i]\n    # Then the answer is (i - j - 1) mod n\n    \n    # We'll process positions in circular order: 0, 1, ..., n-1, 0, 1, ...\n    # But we need to be careful about the \"first\" occurrence of each element\n    \n    # Alternative approach: For each position i, scan backwards in circular order\n    # until we find an element > x[i], counting the steps\n    \n    # To achieve linear time, we use a monotonic stack/deque approach\n    # Process elements twice (2n total) to handle circularity\n    \n    # First pass: find previous strictly greater for positions 0 to n-1\n    # Second pass: handle wrap-around cases\n    \n    # Actually, let's think more carefully:\n    # For position i, we look at positions (i-1), (i-2), ..., (i-k) mod n in that order\n    # and count how many are <= x[i] before hitting one > x[i]\n    \n    # Linear time solution using monotonic deque:\n    # We want for each i: the distance to the previous strictly greater element in circular order\n    \n    # Create a doubled array conceptually to handle circularity\n    # But we need to be careful not to double-count\n    \n    # Better approach: \n    # 1. Find for each i, the index of the previous strictly greater element (going backwards from i)\n    # 2. If no such element exists in [0, i-1], search in [0, i-1] wrapping around\n    \n    # Using monotonic deque to find Previous Greater Element (PGE)\n    # PGE[i] = index j < i such that x[j] > x[i] and j is maximized (closest to i)\n    # If no such j exists, PGE[i] = -1\n    \n    pge = [-1] * n  # Previous Greater Element index for each position\n    \n    # Monotonic deque storing indices with decreasing values\n    dq = deque()\n    \n    for i in range(n):\n        # Remove elements from back that are <= current element\n        while dq and x[dq[-1]] <= x[i]:\n            dq.pop()\n        \n        if dq:\n            pge[i] = dq[-1]\n        \n        dq.append(i)\n    \n    # Now for each i, if pge[i] != -1, the answer is (i - pge[i] - 1)\n    # If pge[i] == -1, we need to search in the prefix [0, i-1] wrapping around\n    # This means we look at indices (i-1), (i-2), ..., 0, (n-1), (n-2), ..., (i+1)\n    # and count how many are <= x[i] before finding one > x[i]\n    \n    # For the wrap-around case, we can use another monotonic deque approach\n    # Process from right to left to find Next Greater Element (NGE)\n    # NGE[i] = index j > i such that x[j] > x[i] and j is minimized (closest to i)\n    # If no such j exists, NGE[i] = -1\n    \n    nge = [-1] * n\n    \n    dq = deque()\n    for i in range(n - 1, -1, -1):\n        while dq and x[dq[-1]] <= x[i]:\n            dq.pop()\n        \n        if dq:\n            nge[i] = dq[-1]\n        \n        dq.append(i)\n    \n    # Now compute the answer for each position\n    result = []\n    for i in range(n):\n        if pge[i] != -1:\n            # Previous strictly greater exists within [0, i-1]\n            # Count elements between pge[i] and i (exclusive)\n            ans = i - pge[i] - 1\n        else:\n            # No previous strictly greater in [0, i-1], check wrap-around\n            # Look for next strictly greater in [i+1, n-1]\n            if nge[i] != -1:\n                # Found next greater after i\n                # Elements from i+1 to nge[i]-1 are all <= x[i]\n                # Also need to check if there's anything in [0, i-1] that's > x[i]\n                # Since pge[i] == -1, all elements in [0, i-1] are <= x[i]\n                # So we count from i+1 to nge[i]-1, which is nge[i] - i - 1\n                # Plus we also have elements from 0 to i-1, but wait...\n                \n                # Let me reconsider: we're going backwards from i in circular order\n                # Order: (i-1), (i-2), ..., 0, (n-1), (n-2), ..., (i+1)\n                # Since pge[i] == -1, all of [0, i-1] are <= x[i]\n                # We continue to (n-1), (n-2), ..., until we hit nge[i]\n                # So we count: i elements from [0, i-1] + (nge[i] - i - 1) elements from [i+1, nge[i]-1]\n                # Total: i + nge[i] - i - 1 = nge[i] - 1\n                ans = nge[i] - 1\n            else:\n                # No next greater in [i+1, n-1] either\n                # All elements in [i+1, n-1] are <= x[i]\n                # And all elements in [0, i-1] are <= x[i] (since pge[i] == -1)\n                # So we count all n-1 other elements\n                ans = n - 1\n        \n        result.append(ans)\n    \n    return result\n",
+  "arm": "flat",
+  "case": "horizon",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b5486ed03824d469211d6a3491b3445425086b24d7f546d87918aa362cc135aa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2001,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2001,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2001,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "5efdb9aab2f958f3c7060bfe90f91ef51cb387f73e4aa8da7306df6a5a004c5b",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "73984316aead50f47dbc30cb337556791e45d34d7a09d8f94dda101916adb55f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "00779b89f881a19410d2030715094cfe7faa622b180efd184389b8740d47e5aa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "b5486ed03824d469211d6a3491b3445425086b24d7f546d87918aa362cc135aa",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 55.173,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 1280,
+    "calls": 11,
+    "cost": 0.00428859,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 11
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1308,
+    "tokens": 43527,
+    "tokens_in": 28535,
+    "tokens_out": 14992,
+    "truncated_outputs": 2
+  }
+}

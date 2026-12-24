@@ -1,0 +1,129 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      true
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 16079,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 5,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 47921,
+    "reserved": 0
+  },
+  "case": "click",
+  "domain": "swe",
+  "elapsed": 8.79,
+  "peak": 3,
+  "problems": [],
+  "public": true,
+  "source": "from click import ParamType, BadParameter\nimport re\n\nclass Duration(ParamType):\n    name = \"duration\"\n    \n    def convert(self, value, param, ctx):\n        if isinstance(value, bool):\n            self.fail(\"Invalid duration: booleans are not accepted\", param, ctx)\n        if isinstance(value, int) and not isinstance(value, bool):\n            return value\n        if not isinstance(value, str):\n            try:\n                value = str(value)\n            except Exception:\n                self.fail(f\"Invalid duration: {value}\", param, ctx)\n        \n        value = value.strip()\n        if not value:\n            self.fail(\"Invalid duration: empty string\", param, ctx)\n        \n        pattern = r'^(\\d+[hms]+)(\\d+[hms]+)*$'\n        match = re.match(pattern, value)\n        if not match:\n            self.fail(f\"Invalid duration format: {value}\", param, ctx)\n        \n        groups = match.groups()\n        seen_units = set()\n        total_seconds = 0\n        \n        for group in groups:\n            unit_match = re.match(r'(\\d+)([hms])', group)\n            if not unit_match:\n                self.fail(f\"Invalid duration component: {group}\", param, ctx)\n            num_str, unit = unit_match.groups()\n            num = int(num_str)\n            if unit in seen_units:\n                self.fail(f\"Duplicate unit '{unit}' in duration: {value}\", param, ctx)\n            seen_units.add(unit)\n            \n            if unit == 'h':\n                total_seconds += num * 3600\n            elif unit == 'm':\n                total_seconds += num * 60\n            elif unit == 's':\n                total_seconds += num\n        \n        return total_seconds",
+  "source_hash": "9d98f7774e1f89e33cecf7dc03c734704539db38451e1ccb14fc3f151e29cd69",
+  "stage": 1,
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "61fd00ee4782feb0cc95035148dd21dbf75490e2c500391987880fa366947732",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2394,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2394,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2394,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "9d98f7774e1f89e33cecf7dc03c734704539db38451e1ccb14fc3f151e29cd69",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "90bb5fb7602c01229a40d31399856745159df3a8ae853551754b3b886b68fc77",
+      "ok": true,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "22840d04958d72c2ec4fbcda2c9d14d0062a10ecc09776b7766a33fcf3da9c33",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 2,
+      "replaced": true,
+      "selected": "9d98f7774e1f89e33cecf7dc03c734704539db38451e1ccb14fc3f151e29cd69",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 8000,
+    "calls": 7,
+    "cost": 0.00139503,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 164,
+    "reasoning_usage_calls": 7,
+    "tokens": 16079,
+    "tokens_in": 13671,
+    "tokens_out": 2408,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,477 @@
+{
+  "admitted": 16,
+  "arm": "feedback",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 1,
+  "seconds": 50.915,
+  "sha": "faad3c3f82ca2ddffd8459c755d81223545551ce51a350d922100e10607387e1",
+  "source": "\"\"\"Field diff utilities for requests structures.\"\"\"\n\nfrom typing import Any, Iterator, List, Tuple\n\nfrom .structures import CaseInsensitiveDict\n\n\ndef diff(before: CaseInsensitiveDict[str], after: CaseInsensitiveDict[str]) -> List[Tuple[str, Any]]:\n    \"\"\"Compute the difference between two CaseInsensitiveDicts.\n    \n    Returns a list of (name, value) edits where:\n    - Removed fields appear first in before order with value None\n    - New or changed fields appear next in after order\n    \n    Field identity is compared case-insensitively. Reordering alone is not a change.\n    \"\"\"\n    edits: List[Tuple[str, Any]] = []\n    \n    # Build lowercase lookup for both dicts\n    before_lower = {k.lower(): k for k in before}\n    after_lower = {k.lower(): k for k in after}\n    \n    # Track which keys have been processed\n    processed_before: set[str] = set()\n    processed_after: set[str] = set()\n    \n    # Find removed fields (in before order)\n    for key in before:\n        lower_key = key.lower()\n        if lower_key not in after_lower:\n            edits.append((key, None))\n        else:\n            processed_before.add(lower_key)\n    \n    # Find added or changed fields (in after order)\n    for key in after:\n        lower_key = key.lower()\n        if lower_key not in processed_before:\n            # New field or changed spelling\n            edits.append((key, after[key]))\n        elif lower_key in before_lower:\n            # Same field but check if value or spelling changed\n            old_value = before[lower_key]\n            new_value = after[key]\n            old_spelling = before_lower[lower_key]\n            \n            # Check if value changed or spelling changed\n            if old_value != new_value or old_spelling != key:\n                edits.append((key, new_value))\n        \n        processed_after.add(lower_key)\n    \n    return edits\n\n\ndef apply(\n    before: CaseInsensitiveDict[str],\n    edits: Iterator[Tuple[str, Any]],\n) -> CaseInsensitiveDict[str]:\n    \"\"\"Apply a sequence of edits to a CaseInsensitiveDict.\n    \n    Args:\n        before: The original dict (not mutated)\n        edits: One-shot iterable of (name, value) tuples where value=None means delete\n        \n    Returns:\n        A fresh CaseInsensitiveDict with edits applied\n        \n    Behavior:\n    - Updates keep their old position with the latest spelling\n    - Removal then addition moves the field to the end\n    - Deletion of absent names is ignored\n    \"\"\"\n    result = CaseInsensitiveDict()\n    \n    # First pass: collect all updates to preserve order\n    updates: dict[str, tuple[str, Any]] = {}\n    deletions: set[str] = set()\n    \n    for name, value in edits:\n        if value is None:\n            # Mark for deletion\n            deletions.add(name.lower())\n        else:\n            # Store update with original casing\n            updates[name.lower()] = (name, value)\n    \n    # Apply updates in original order, skipping deleted fields\n    for name, value in updates.items():\n        orig_name, val = value\n        if orig_name.lower() not in deletions:\n            result[orig_name] = val\n    \n    # Handle deletions - remove from result\n    for lower_name in deletions:\n        if lower_name in result._store:\n            del result._store[lower_name]\n    \n    return result",
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "faad3c3f82ca2ddffd8459c755d81223545551ce51a350d922100e10607387e1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "context_bytes": 178,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        157
+      ],
+      "kind": "dispatch",
+      "net": [
+        3
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "main",
+      "tokens_available": 29404,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1743
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "possible_issues"
+      ],
+      "context_bytes": 1743,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ccf6b9c73a561b71a10f752232f57009670134be408e5e3ae455f32424b3b9b7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1321
+      ],
+      "kind": "dispatch",
+      "net": [
+        13
+      ],
+      "parent": "mind-1",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-1",
+      "tokens_available": 27726,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-1",
+      "payload_bytes": 2907
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2907,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "13a4078caa1e1968e92f68b7bad7f1e664bf20ecadbe73607cc08f8a14424b52",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-3",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-2",
+      "kind": "crossover",
+      "parent": "mind-1",
+      "transfer_bytes": 306,
+      "unit": "apply"
+    },
+    {
+      "actor": "mix-3",
+      "check": "public",
+      "digest": "eeae6cb8c64e97a1937341db0ce7436e9c3fe952919db23e146fd26420e2d96d",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-4",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-2",
+      "kind": "crossover",
+      "parent": "mind-1",
+      "transfer_bytes": 810,
+      "unit": "diff"
+    },
+    {
+      "actor": "mix-4",
+      "check": "public",
+      "digest": "62ab4b31ea5f69a1afc20e85df462845938093dc87e16e8dba1f4e8767cb5472",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        6
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "mix-4",
+      "tokens_available": 25936,
+      "workers": 1
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1396
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1396,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "7bad896babbdb713ebc53d007d1d5068af028d24e7a8dea990373ff9bade8cf2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-6",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-1",
+      "kind": "crossover",
+      "parent": "mind-2",
+      "transfer_bytes": 307,
+      "unit": "apply"
+    },
+    {
+      "actor": "mix-6",
+      "check": "public",
+      "digest": "dfa774826ceca1970342c4ad08be24857f5361ae7a20f7bb0baa7659f974b6b0",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-7",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-1",
+      "kind": "crossover",
+      "parent": "mind-2",
+      "transfer_bytes": 824,
+      "unit": "diff"
+    },
+    {
+      "actor": "mix-7",
+      "check": "public",
+      "digest": "f22174d080d72b40ce9f5ef759fff28d9af222758ea972137153e6ac13b753f7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1135
+      ],
+      "kind": "dispatch",
+      "net": [
+        13
+      ],
+      "parent": "mind-3",
+      "reason": "untried-child",
+      "roles": [
+        "repair"
+      ],
+      "source_actor": "mind-3",
+      "tokens_available": 25162,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "mind-3",
+      "payload_bytes": 2721
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 2721,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "mind-3"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "63b4257eff14a567698ab96662a0f57a7ac00efc4521fbdfc756fc54b8899d3e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-9",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-1",
+      "kind": "crossover",
+      "parent": "mix-3",
+      "transfer_bytes": 307,
+      "unit": "apply"
+    },
+    {
+      "actor": "mix-9",
+      "check": "public",
+      "digest": "f8e47d8ad2cd97a1c0c0387e0ff528cfbe35e045539aa8285bb2e48bd98cfcb7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mix-10",
+      "component_size": 1,
+      "direct_dependents": 0,
+      "donor": "mind-2",
+      "kind": "crossover",
+      "parent": "mix-3",
+      "transfer_bytes": 810,
+      "unit": "diff"
+    },
+    {
+      "actor": "mix-10",
+      "check": "public",
+      "digest": "7e5cdb3e4dd4237d6b41a7a18cc5ce3452067dd07276edd47869231f4378d518",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        68
+      ],
+      "kind": "dispatch",
+      "net": [
+        10
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "mix-10",
+      "tokens_available": 21087,
+      "workers": 1
+    },
+    {
+      "actor": "mind-5",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1464
+    },
+    {
+      "actor": "mind-5",
+      "channels": [
+        "interfaces",
+        "target_function"
+      ],
+      "context_bytes": 1464,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-5",
+      "kind": "incompatible",
+      "reason": "graft"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        1419
+      ],
+      "kind": "dispatch",
+      "net": [
+        5
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "review"
+      ],
+      "source_actor": "mix-10",
+      "tokens_available": 20182,
+      "workers": 1
+    },
+    {
+      "actor": "mind-6",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "possible_issues",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "review",
+      "parent": "main",
+      "payload_bytes": 3005
+    },
+    {
+      "actor": "mind-6",
+      "channels": [
+        "draft",
+        "possible_issues"
+      ],
+      "context_bytes": 3005,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "review",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-6",
+      "check": "public",
+      "digest": "eaeda970a38a8914d901cc9890b6dbc54506b437502705ec681f1b487c95d782",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "return",
+      "kind": "dispatch",
+      "reason": "budget",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "faad3c3f82ca2ddffd8459c755d81223545551ce51a350d922100e10607387e1",
+      "unique": 12
+    }
+  ],
+  "usage": {
+    "cached_tokens": 4352,
+    "calls": 15,
+    "cost": 0.00482193,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 15
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 49577,
+    "tokens_in": 33455,
+    "tokens_out": 16122,
+    "truncated_outputs": 0
+  }
+}

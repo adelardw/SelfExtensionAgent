@@ -1,0 +1,57 @@
+{
+  "admitted": 4,
+  "arm": "evolved",
+  "case": "packaging",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 7.2,
+  "sha": "8910e9d994e900dd6f9a6cff3fa583af0cadfc52367e5f1b962e3b32e00ed009",
+  "source": "\"\"\"Channel selection utilities for packaging.\"\"\"\n\nfrom __future__ import annotations\n\nimport typing\nfrom typing import Iterable, Optional\n\nfrom packaging.specifiers import SpecifierSet\nfrom packaging.version import InvalidVersion, Version\n\n\ndef choose(\n    tags: Iterable[str],\n    spec: str,\n    *,\n    allow_pre: bool = False,\n) -> Optional[str]:\n    \"\"\"Choose the best matching version from a set of tags.\n\n    :param tags: An iterable of version strings to choose from.\n    :param spec: A valid packaging specifier string (e.g., \">=1.0,<2.0\").\n    :param allow_pre: If False, exclude prerelease and dev releases.\n                      If True, include them.\n    :return: The original spelling of the highest satisfying version,\n             or None if no version satisfies the spec.\n    \"\"\"\n    try:\n        sset = SpecifierSet(spec)\n    except InvalidVersion:\n        return None\n\n    candidates: list[tuple[Version, str]] = []\n\n    for tag in tags:\n        try:\n            version = Version(tag)\n        except InvalidVersion:\n            continue\n\n        # Check if version satisfies the spec\n        if not sset.contains(version.base_version):\n            continue\n\n        # Filter out pre/dev releases if allow_pre is False\n        if not allow_pre:\n            if version.is_prerelease or version.is_devrelease:\n                continue\n\n        candidates.append((version, tag))\n\n    if not candidates:\n        return None\n\n    # Sort by version key (highest first), then by original order for ties\n    # We want the highest version, and retain first spelling on ties\n    # Since we iterate in order and append, we just need to find the max\n    # by version, keeping the first occurrence\n    best_version: Optional[Version] = None\n    best_tag: Optional[str] = None\n\n    for version, tag in candidates:\n        if best_version is None or version > best_version:\n            best_version = version\n            best_tag = tag\n\n    return best_tag\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "8910e9d994e900dd6f9a6cff3fa583af0cadfc52367e5f1b962e3b32e00ed009",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "action": "verify",
+      "family": "general",
+      "kind": "policy",
+      "support": 14
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "8910e9d994e900dd6f9a6cff3fa583af0cadfc52367e5f1b962e3b32e00ed009",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 4,
+    "cost": 0.00111538,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 4
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 12708,
+    "tokens_in": 11828,
+    "tokens_out": 880,
+    "truncated_outputs": 0
+  }
+}

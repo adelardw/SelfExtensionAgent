@@ -1,0 +1,764 @@
+{
+  "activity": {
+    "failed_check": 1,
+    "failed_edit": 3,
+    "preview": 9,
+    "read": 18,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "mind-4",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nStrict stream codec for strings.\n\nProvides pack and unpack functions that encode a list of strings as\nASCII decimal code point count, colon, then the original string.\nNo leading zero except for length 0. No terminator.\n\nRaises ValueError on malformed input.\n\"\"\"\n\ndef pack(seq):\n    \"\"\"\n    Pack a list of strings into a single string.\n\n    Each element is encoded as <length>:<string>, where length is the\n    decimal ASCII code point count of the string (i.e., number of characters).\n    No leading zeros are allowed except for the length 0 case (encoded as \"0\").\n    The encoding uses only ASCII digits and colon.\n\n    Parameters\n    ----------\n    seq : list of str\n        List of strings to encode.\n\n    Returns\n    -------\n    str\n        The packed representation.\n\n    Raises\n    ------\n    TypeError\n        If seq is not a list or if any element is not a string.\n    \"\"\"\n    if not isinstance(seq, list):\n        raise TypeError(\"seq must be a list\")\n    for item in seq:\n        if not isinstance(item, str):\n            raise TypeError(\"all elements must be strings\")\n    parts = []\n    for s in seq:\n        # count characters (code points) - Python str length counts Unicode code points\n        # but spec says ASCII decimal code point count; we assume strings contain only ASCII\n        # For safety we check that all characters are ASCII (0-127)\n        for ch in s:\n            code = ord(ch)\n            if code > 127:\n                # non-ASCII not allowed per spec? spec says ASCII decimal code point count,\n                # but we can still encode any string? The spec says \"original string\",\n                # but malformed input includes non-ASCII digits? We'll allow any string,\n                # but length is just number of characters.\n                pass\n        length = len(s)\n        # encode length without leading zeros\n        if length == 0:\n            len_str = \"0\"\n        else:\n            len_str = str(length)  # no leading zeros automatically\n        parts.append(f\"{len_str}:{s}\")\n    return \"\".join(parts)\n\n\ndef unpack(s):\n    \"\"\"\n    Unpack a packed string into a list of strings.\n\n    Parses the whole stream. Raises ValueError on any malformed input:\n    - signed lengths (e.g., \"-1:x\")\n    - whitespace in lengths (e.g., \"1 :x\")\n    - non-ASCII digits in lengths (e.g., \"1\\x01:x\")\n    - noncanonical zeros (e.g., \"01:x\")\n    - truncation (e.g., incomplete length or colon)\n    - garbage (e.g., extra characters after parsing)\n    Empty stream (empty string) means empty list.\n\n    Parameters\n    ----------\n    s : str\n        Packed string.\n\n    Returns\n    -------\n    list of str\n        List of decoded strings.\n\n    Raises\n    ------\n    ValueError\n        On malformed input.\n    \"\"\"\n    if not isinstance(s, str):\n        raise TypeError(\"s must be a string\")\n    if s == \"\":\n        return []\n\n    i = 0\n    n = len(s)\n    result = []\n\n    while i < n:\n        # find next colon\n        j = s.find(':', i)\n        if j == -1:\n            raise ValueError(\"missing colon separator\")\n        len_part = s[i:j]\n        # validate len_part\n        if len_part == \"\":\n            raise ValueError(\"empty length\")\n        # check for leading zero when length > 0\n        if len_part[0] == '0' and len(len_part) > 1:\n            raise ValueError(\"noncanonical zero in length\")\n        # check that all characters are ASCII digits\n        for ch in len_part:\n            if not ('0' <= ch <= '9'):\n                raise ValueError(\"non-digit in length\")\n        # check that length part does not have sign\n        if len_part[0] == '-' or len_part[0] == '+':\n            raise ValueError(\"signed length not allowed\")\n        try:\n            length = int(len_part)\n        except ValueError:\n            raise ValueError(\"invalid integer length\")\n        if length < 0:\n            raise ValueError(\"negative length not allowed\")\n        # consume colon\n        if j == i:\n            raise ValueError(\"colon without length\")\n        # determine string part length\n        if length == 0:\n            # string part must be empty\n            if j + 1 > n:\n                raise ValueError(\"expected empty string but stream ended\")\n            # consume zero-length string (i.e., no characters)\n            # the string part should be empty; we expect no characters between colon and next colon or end\n            # but spec says \"0:\" then empty string? Example: \"0:\" encodes empty string.\n            # So we need to ensure that after colon we have zero characters before next delimiter.\n            # That means the next delimiter must be a colon or end.\n            # We'll check that the next character is either colon or end.\n            if j + 1 < n and s[j+1] != ':':\n                # there is a character that belongs to the string, but length 0 forbids it\n                raise ValueError(\"non-empty string for zero length\")\n            # consume zero-length string (i.e., move i to j+1? Actually string part length 0 means no chars,\n            # so the next record starts at j+1)\n            i = j + 1\n            continue\n        # length > 0: we need exactly length characters for the string\n        if j + 1 + length > n:\n            raise ValueError(\"truncation: not enough characters for string\")\n        str_part = s[j+1:j+1+length]\n        # optional: verify that str_part contains only ASCII? Not required by spec but we can check\n        # for non-ASCII digits? The spec says non-ASCII digits in lengths are invalid, but string can be any?\n        # We'll just accept any characters (including non-ASCII) as they are part of original string.\n        result.append(str_part)\n        # move i to start of next record\n        i = j + 1 + length\n\n    # after loop, ensure we consumed entire string (i == n)\n    if i != n:\n        # there is leftover garbage\n        raise ValueError(\"garbage after parsing\")\n    return result",
+  "arm": "recursive",
+  "case": "frames",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "45f2789dbafd9ffd2098c7ccfda4827fa828c21b0ce91b7f180e83e436a569dd",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "count": 1,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "count": 1,
+      "digest": "45f2789dbafd9ffd2098c7ccfda4827fa828c21b0ce91b7f180e83e436a569dd",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35923,
+      "evidence_weight": 5,
+      "expected_tokens": 3000,
+      "gain": 1,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 1,
+      "new_diagnostics": 2,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 1180,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "actor": "mind-1",
+      "kind": "negative-transfer",
+      "sources": [
+        "main"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "reference",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4015
+    },
+    {
+      "actor": "mind-2",
+      "kind": "negative-transfer",
+      "sources": [
+        "main"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "reference",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4027
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 4015,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "draft",
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 4027,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "b2a0347ee7a77f33584949a25345c327d52a67d09aaf3ef4de7547823160db3e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "available": true,
+      "count": 1,
+      "digest": "b2a0347ee7a77f33584949a25345c327d52a67d09aaf3ef4de7547823160db3e",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "50ca41c9ae214a68e83ede0e46cc12c887ac5a7602fa77b98d2cd30dce84f8f6",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "count": 1,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-2",
+      "available": true,
+      "count": 1,
+      "digest": "50ca41c9ae214a68e83ede0e46cc12c887ac5a7602fa77b98d2cd30dce84f8f6",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "0c62db6ab802e00cf64592f9c23773d2de38151556616afb027d76fb96e86284",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "count": 1,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-1",
+      "available": true,
+      "count": 1,
+      "digest": "0c62db6ab802e00cf64592f9c23773d2de38151556616afb027d76fb96e86284",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "15ccea309e270a3ada9452c678d6a71c7a6098ba488c63898b7276c3f0db3fe9",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-2",
+      "count": 1,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-2",
+      "available": true,
+      "count": 1,
+      "digest": "15ccea309e270a3ada9452c678d6a71c7a6098ba488c63898b7276c3f0db3fe9",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 32019,
+      "evidence_weight": 2,
+      "expected_tokens": 1952,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 4,
+      "measured_tokens": 3904,
+      "new_checks": 0,
+      "new_diagnostics": 2,
+      "slots": 4,
+      "stalls": 1,
+      "workers": 2
+    },
+    {
+      "actor": "mind-3",
+      "kind": "negative-transfer",
+      "sources": [
+        "mind-2",
+        "mind-1"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "fields": [
+        "api",
+        "excerpts",
+        "interfaces",
+        "possible_issues",
+        "reference",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "mind-1",
+      "payload_bytes": 2979
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "interfaces",
+        "possible_issues",
+        "target_function"
+      ],
+      "context_bytes": 2979,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-1"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "988638406becf11aacfc632d56c00c4d304fdb965dd3a4c76c38ff4d7500560f",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "available": true,
+      "count": 1,
+      "digest": "988638406becf11aacfc632d56c00c4d304fdb965dd3a4c76c38ff4d7500560f",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "007a2239145637f9e54d12a14c569ad9e9f9bb112bf6c28fccb101f1324bac84",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-3",
+      "count": 1,
+      "kind": "interface-mismatch"
+    },
+    {
+      "actor": "mind-3",
+      "available": true,
+      "count": 1,
+      "digest": "007a2239145637f9e54d12a14c569ad9e9f9bb112bf6c28fccb101f1324bac84",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "action": "return",
+      "available_tokens": 30131,
+      "evidence_weight": 1,
+      "expected_tokens": 1888,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 0,
+      "measured_tokens": 1888,
+      "new_checks": 0,
+      "new_diagnostics": 0,
+      "slots": 3,
+      "stalls": 2,
+      "workers": 1
+    },
+    {
+      "actor": "mind-4",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "possible_issues",
+        "reference",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 4893
+    },
+    {
+      "actor": "mind-4",
+      "channels": [
+        "draft",
+        "failure",
+        "possible_issues"
+      ],
+      "context_bytes": 4893,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-4",
+      "check": "public",
+      "digest": "99cf2ace7ca37c34e6e019888b5e0f92d7cdb6e527471e460b9b6b016ff17f6a",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "mind-4",
+      "available": true,
+      "count": 1,
+      "digest": "99cf2ace7ca37c34e6e019888b5e0f92d7cdb6e527471e460b9b6b016ff17f6a",
+      "failed": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ],
+      "kind": "probe"
+    },
+    {
+      "dependencies": [
+        [],
+        []
+      ],
+      "kind": "contract-partition",
+      "units": [
+        "pack",
+        "unpack"
+      ]
+    },
+    {
+      "allowance": 5,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 1,
+      "score": 40,
+      "slots": 2,
+      "targets": [
+        "pack",
+        "unpack"
+      ]
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low",
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 4,
+      "parent": "main",
+      "parents": [
+        "main",
+        "main"
+      ],
+      "roles": [
+        "repair",
+        "repair"
+      ],
+      "units": [
+        "pack",
+        "unpack"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "pack"
+    },
+    {
+      "actor": "mind-2",
+      "effort": "low",
+      "kind": "contract-vertical",
+      "parent": "main",
+      "role": "repair",
+      "target": "unpack"
+    },
+    {
+      "actors": [
+        "mind-1",
+        "mind-2"
+      ],
+      "digest": "961759874ca96800c3ed4532ded9f780b51f99250f230b624a46d46f17b9f919",
+      "kind": "contract-assemble"
+    },
+    {
+      "digest": "df37781dc053a63054dbea7c8e77356db04e494060bfe2e5f0f52564b194ac03",
+      "kind": "contract-interface-repair"
+    },
+    {
+      "actor": "mind-2",
+      "base": "35ce9e2659ce1593ba0f2abfc8cd5136370cf7e93bebd9568b3924aa49fde406",
+      "digest": "df37781dc053a63054dbea7c8e77356db04e494060bfe2e5f0f52564b194ac03",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [
+        "public"
+      ],
+      "unresolved": [
+        "probe:unpack:pack:roundtrip:55d4875d869f",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "35ce9e2659ce1593ba0f2abfc8cd5136370cf7e93bebd9568b3924aa49fde406",
+      "digest": "961759874ca96800c3ed4532ded9f780b51f99250f230b624a46d46f17b9f919",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [
+        "public"
+      ],
+      "unresolved": [
+        "interface:def pack(x)",
+        "probe:unpack:pack:roundtrip:55d4875d869f",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-1",
+      "base": "35ce9e2659ce1593ba0f2abfc8cd5136370cf7e93bebd9568b3924aa49fde406",
+      "digest": "43334548c29859700099a198cc9133e61d6fe3f741058d8a769008ec91a46f29",
+      "gained": [],
+      "kept": [],
+      "kind": "contract-compatibility",
+      "lost": [
+        "public"
+      ],
+      "unresolved": [
+        "interface:def pack(x)",
+        "probe:unpack:pack:roundtrip:55d4875d869f",
+        "public"
+      ]
+    },
+    {
+      "actor": "mind-2",
+      "base": "35ce9e2659ce1593ba0f2abfc8cd5136370cf7e93bebd9568b3924aa49fde406",
+      "digest": "e411ac23018ec857a79125373f4981467ea8cc7f8e4fded07ec12d56aedf4cf9",
+      "gained": [],
+      "kept": [
+        "public"
+      ],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def pack(x)",
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ]
+    },
+    {
+      "changes": {
+        "repair/low": -3
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-2",
+      "checks": [
+        "public"
+      ],
+      "digest": "e411ac23018ec857a79125373f4981467ea8cc7f8e4fded07ec12d56aedf4cf9",
+      "kind": "contract-retain"
+    },
+    {
+      "controls": {
+        "pack": "43334548c29859700099a198cc9133e61d6fe3f741058d8a769008ec91a46f29",
+        "unpack": "e411ac23018ec857a79125373f4981467ea8cc7f8e4fded07ec12d56aedf4cf9"
+      },
+      "joint": "961759874ca96800c3ed4532ded9f780b51f99250f230b624a46d46f17b9f919",
+      "kind": "contract-isolate",
+      "targets": [
+        "pack"
+      ]
+    },
+    {
+      "full": false,
+      "kind": "contract-replan",
+      "mode": "repair",
+      "parent": "mind-2",
+      "targets": [
+        "pack"
+      ]
+    },
+    {
+      "allowance": 3,
+      "cost": 2,
+      "kind": "contract-allocation",
+      "round": 2,
+      "score": 15,
+      "slots": 1,
+      "targets": [
+        "pack"
+      ]
+    },
+    {
+      "depth": 2,
+      "efforts": [
+        "medium"
+      ],
+      "kind": "contract-wave",
+      "left": 3,
+      "parent": "mind-2",
+      "parents": [
+        "mind-1"
+      ],
+      "roles": [
+        "reason"
+      ],
+      "units": [
+        "pack"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "effort": "medium",
+      "kind": "contract-vertical",
+      "parent": "mind-1",
+      "role": "reason",
+      "target": "pack"
+    },
+    {
+      "actors": [
+        "mind-3"
+      ],
+      "digest": "8c220700b834bc273e085946d467e4d731c3c0e8f003bef957429f0ae2bcc4a4",
+      "kind": "contract-assemble"
+    },
+    {
+      "digest": "6cc8c5a95e20bb0b6db13282a6661c35edbe029c8fc06b3387c5c6695e7739ad",
+      "kind": "contract-interface-repair"
+    },
+    {
+      "actor": "mind-3",
+      "base": "e411ac23018ec857a79125373f4981467ea8cc7f8e4fded07ec12d56aedf4cf9",
+      "digest": "6cc8c5a95e20bb0b6db13282a6661c35edbe029c8fc06b3387c5c6695e7739ad",
+      "gained": [],
+      "kept": [
+        "public"
+      ],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ]
+    },
+    {
+      "actor": "mind-3",
+      "base": "e411ac23018ec857a79125373f4981467ea8cc7f8e4fded07ec12d56aedf4cf9",
+      "digest": "8c220700b834bc273e085946d467e4d731c3c0e8f003bef957429f0ae2bcc4a4",
+      "gained": [],
+      "kept": [
+        "public"
+      ],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "interface:def pack(x)",
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ]
+    },
+    {
+      "changes": {
+        "reason/medium": -1
+      },
+      "kind": "contract-feedback",
+      "offline": false
+    },
+    {
+      "actor": "mind-3",
+      "checks": [
+        "public"
+      ],
+      "digest": "6cc8c5a95e20bb0b6db13282a6661c35edbe029c8fc06b3387c5c6695e7739ad",
+      "kind": "contract-retain"
+    },
+    {
+      "calls": 3,
+      "gap": "no_witness",
+      "kind": "contract-experiment",
+      "observed": 3,
+      "panel": [
+        "probe:unpack:pack:roundtrip:e3023e4b48fa",
+        "probe:unpack:pack:roundtrip:628622ad7c04",
+        "probe:unpack:pack:roundtrip:659aaf7331c7"
+      ],
+      "pool": [
+        "6cc8c5a95e20bb0b6db13282a6661c35edbe029c8fc06b3387c5c6695e7739ad",
+        "8c220700b834bc273e085946d467e4d731c3c0e8f003bef957429f0ae2bcc4a4",
+        "e411ac23018ec857a79125373f4981467ea8cc7f8e4fded07ec12d56aedf4cf9"
+      ]
+    },
+    {
+      "kind": "contract-integration-reserve"
+    },
+    {
+      "depth": 1,
+      "efforts": [
+        "low"
+      ],
+      "kind": "contract-wave",
+      "left": 0,
+      "parent": "main",
+      "parents": [
+        "main"
+      ],
+      "roles": [
+        "repair"
+      ],
+      "units": []
+    },
+    {
+      "actor": "mind-4",
+      "base": "6cc8c5a95e20bb0b6db13282a6661c35edbe029c8fc06b3387c5c6695e7739ad",
+      "digest": "52819a7ab2ce7de35d4ceb2f2c87001f0d11f420f5681a2bc96d91ff86f7e9e1",
+      "gained": [],
+      "kept": [
+        "public"
+      ],
+      "kind": "contract-compatibility",
+      "lost": [],
+      "unresolved": [
+        "probe:unpack:pack:roundtrip:55d4875d869f"
+      ]
+    },
+    {
+      "actor": "mind-4",
+      "checks": [
+        "public"
+      ],
+      "digest": "52819a7ab2ce7de35d4ceb2f2c87001f0d11f420f5681a2bc96d91ff86f7e9e1",
+      "kind": "contract-retain"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "45f2789dbafd9ffd2098c7ccfda4827fa828c21b0ce91b7f180e83e436a569dd",
+      "unique": 8
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": false,
+      "path": "sympy/utilities/text_frames.py"
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 94.925,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 14672,
+    "calls": 12,
+    "cost": 0.00283602,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 12
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 4508,
+    "tokens": 40619,
+    "tokens_in": 28851,
+    "tokens_out": 11768,
+    "truncated_outputs": 1
+  }
+}

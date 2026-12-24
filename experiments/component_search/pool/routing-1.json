@@ -1,0 +1,18 @@
+{
+  "case": "routing",
+  "error": "",
+  "problems": [],
+  "role": 1,
+  "sha": "693b35323048c53d7876be4d3e0dbad14a97f661cf7c38ce5a2baa8796647546",
+  "source": "def parts(path):\n    if not path.startswith('/'):\n        raise ValueError('Path must start with /')\n    segments = []\n    for seg in path.split('/'):\n        if seg == '.':\n            continue\n        elif seg == '..':\n            if segments:\n                segments.pop()\n            else:\n                raise ValueError('Cannot escape root')\n        elif seg:\n            segments.append(seg)\n    return tuple(segments)\n\ndef match(pattern, segments):\n    if len(pattern) != len(segments):\n        return None\n    bindings = {}\n    for pat_seg, seg in zip(pattern, segments):\n        if pat_seg.startswith(':') and pat_seg[1:]:\n            key = pat_seg[1:]\n            if key in bindings:\n                if bindings[key] != seg:\n                    return None\n            else:\n                bindings[key] = seg\n        elif pat_seg != seg:\n            return None\n    return bindings\n\ndef route(path, patterns):\n    try:\n        path_parts = parts(path)\n    except ValueError:\n        return None\n    best_match = None\n    best_index = None\n    best_literal_count = -1\n    \n    idx = 0\n    for pattern in patterns:\n        try:\n            pattern_parts = parts(pattern)\n        except ValueError:\n            continue\n        \n        literal_count = 0\n        for p in pattern_parts:\n            if not (p.startswith(':') and len(p) > 1):\n                literal_count += 1\n        \n        result = match(pattern_parts, path_parts)\n        if result is not None:\n            if literal_count > best_literal_count or (literal_count == best_literal_count and best_match is None):\n                best_literal_count = literal_count\n                best_match = result\n                best_index = idx\n        idx += 1\n    \n    if best_match is not None:\n        return (best_index, best_match)\n    return None",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 7.926e-05,
+    "cost_estimated": false,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 724,
+    "tokens_in": 281,
+    "tokens_out": 443
+  }
+}

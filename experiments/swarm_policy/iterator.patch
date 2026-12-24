@@ -1,0 +1,160 @@
+--- a/src/coding/swarm_grounding.py
++++ b/src/coding/swarm_grounding.py
+@@ -185,3 +185,104 @@
+             + "\n[use read for remaining lines]"
+         )
+     return observation
++
++
++def retain_first(source):
++    """Propose one lossless group materialization after a consuming peek.
++
++    Require an itertools.groupby loop, exactly two uses of the group variable,
++    and two consecutive statements. Keep the original calls and comments.
++    """
++    if len(source.encode()) > 16000 or "groupby" not in source or "next" not in source:
++        return
++    try:
++        tree = ast.parse(source)
++    except (SyntaxError, ValueError, RecursionError):
++        return
++    names = {
++        a.asname or a.name
++        for n in tree.body
++        if isinstance(n, ast.ImportFrom) and not n.level and n.module == "itertools"
++        for a in n.names
++        if a.name == "groupby"
++    }
++    if not names or "_sw_first" in source:
++        return
++
++    def arg(call, name):
++        if (
++            isinstance(call, ast.Call)
++            and isinstance(call.func, ast.Name)
++            and call.func.id == name
++            and not call.keywords
++            and len(call.args) == 1
++        ):
++            return call.args[0]
++        return None
++
++    for loop in ast.walk(tree):
++        if (
++            not isinstance(loop, ast.For)
++            or not isinstance(loop.iter, ast.Call)
++            or not isinstance(loop.iter.func, ast.Name)
++            or loop.iter.func.id not in names
++            or not isinstance(loop.target, ast.Tuple)
++            or len(loop.target.elts) != 2
++            or not isinstance(loop.target.elts[1], ast.Name)
++            or loop.orelse
++        ):
++            continue
++        group = loop.target.elts[1].id
++        if (
++            sum(
++                isinstance(n, ast.Name) and n.id == group
++                for stmt in loop.body
++                for n in ast.walk(stmt)
++            )
++            != 2
++        ):
++            continue
++        for stmt, later in zip(loop.body, loop.body[1:], strict=False):
++            if (
++                not isinstance(stmt, ast.Assign)
++                or not isinstance(later, (ast.Expr, ast.Assign))
++                or any(
++                    isinstance(
++                        n, (ast.Lambda, ast.IfExp, ast.BoolOp, ast.comprehension)
++                    )
++                    for s in (stmt, later)
++                    for n in ast.walk(s)
++                )
++            ):
++                continue
++            peeks, drains = [], []
++            for n in ast.walk(stmt.value):
++                value = arg(n, "next")
++                value = arg(value, "iter") or value
++                if isinstance(value, ast.Name) and value.id == group:
++                    peeks.append(n)
++            for n in ast.walk(later.value):
++                value = arg(n, "list")
++                if isinstance(value, ast.Name) and value.id == group:
++                    drains.append(n)
++            if (
++                len(peeks) != 1
++                or len(drains) != 1
++                or peeks[0].lineno >= drains[0].lineno
++            ):
++                continue
++            peek, drain = peeks[0], drains[0]
++            lines = source.encode().splitlines(keepends=True)
++            for expr, replacement in (
++                (peek, "(_sw_first := " + ast.unparse(peek) + ")"),
++                (drain, "[_sw_first, *" + group + "]"),
++            ):
++                if expr.lineno != expr.end_lineno:
++                    return
++                i = expr.lineno - 1
++                lines[i] = (
++                    lines[i][: expr.col_offset]
++                    + replacement.encode()
++                    + lines[i][expr.end_col_offset :]
++                )
++            return b"".join(lines).decode()
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -19,7 +19,7 @@
+ from .coordination import files
+ from .decision import Branch
+ from .swarm_compose import combine_python, witness_plans
+-from .swarm_grounding import exports, move_import, proof_plans
++from .swarm_grounding import exports, move_import, proof_plans, retain_first
+ from .swarm_policy import contract, graft, portfolio
+ from .swarm_context import api_excerpt, excerpt, strategy
+ from .swarm_evidence import (
+@@ -150,6 +150,7 @@
+                                              if k in files(task) and k != path),2400)
+             self.api = ''
+             self.symbols = {}
++            self.iterator_attempts = 0
+             self.seen = set()
+             self.passing = []
+             self.failed = []
+@@ -211,6 +212,14 @@
+                 message = str(result.get('output', ''))[-1000:]
+                 self.failed.append((actor, source, message))
+                 self.progress[actor] = diagnostic_rank(index, message)
++                if (self.mode == 'adaptive' and self.path.endswith('.py') and not self.expected
++                        and 'AssertionError' in message and self.iterator_attempts < 2
++                        and portfolio(self.o.harness.config, self.family)):
++                    candidate = retain_first(source)
++                    if candidate and not self.digest_seen(candidate):
++                        self.iterator_attempts += 1
++                        self.record('policy-step', action='retain-first', source_actor=actor)
++                        await self.evaluate(f'local-iterator-{self.iterator_attempts}', candidate)
+                 return
+         if self.mode == 'adaptive' and self.path.endswith('.py') and self.family == 'general':
+             self.notes[source] = python_risks(artifact, self.task)
+@@ -371,6 +380,9 @@
+         passed = bool(self.passing)
+         policy = portfolio(self.o.harness.config, self.family) if self.mode == 'adaptive' else None
+         if policy:
++            if passed and self.iterator_attempts:
++                self.record('policy', family=self.family, support=policy.support, action='local-repair')
++                return self.passing[0]
+             self.record('policy', family=self.family, support=policy.support,
+                         action='verify' if passed else 'search')
+             if not passed and self.proof_block:
+@@ -403,7 +415,7 @@
+                     self.record('policy-step', action='relocate-import')
+                     await self.evaluate('local-import', proposal)
+                     if self.passing:
+-                        return proposal
++                        return self.passing[0]
+             if not passed and (self.proof_block or self.proof_prefix):
+                 if policy:
+                     for n, body in enumerate(proof_plans(self.declarations, self.proof_prefix or self.task)):

@@ -1,0 +1,217 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": {
+    "columns.py": "from escaping import escape, unescape\n\ndef pack(xs):\n    \"\"\"Pack a list of strings into a slash-prefixed escaped string.\"\"\"\n    # Empty list maps to empty string\n    if not xs:\n        return \"\"\n    # Concatenate slash-prefixed escaped fields\n    # Each field is escaped, then prefixed with '/'\n    # The first field also gets a leading '/'? The spec: \"concatenate slash-prefixed escaped fields\"\n    # Example: pack([\"a/b\", \"~\"]) == \"/a~1b/~0\"\n    # So we escape each field, then join with '/'? Actually \"slash-prefixed\" means each field is prefixed with '/'?\n    # The example: fields [\"a/b\", \"~\"] -> escaped: \"a~1b\" and \"~0\", then concatenated with '/'? Result \"/a~1b/~0\"\n    # That suggests we put a '/' before each escaped field, and join them with '/'? But there is a leading '/' before first field.\n    # So pack = \"/\" + escaped(xs[0]) + \"/\" + escaped(xs[1]) + ...? That would give \"/a~1b/~0\" for two fields.\n    # Yes: \"/\" + \"a~1b\" + \"/\" + \"~0\" = \"/a~1b/~0\". Good.\n    parts = [escape(x) for x in xs]\n    # Prepend a slash before each part and join with '/'? Actually we need a leading slash and then each part separated by '/'\n    # So result = \"/\" + \"/\".join(parts) would give \"/a~1b/~0\"? No: \"/\".join(parts) gives \"a~1b/~0\", then prepend '/' gives \"/a~1b/~0\". That matches.\n    # But careful: if xs empty, we return \"\" (already handled).\n    return \"/\" + \"/\".join(parts)\n\ndef unpack(s):\n    \"\"\"Unpack a slash-prefixed escaped string into a list of strings.\"\"\"\n    # s is like \"/a~1b/~0\" or empty string.\n    if s == \"\":\n        return []\n    # Remove leading '/' and split by '/'\n    # The format: '/' + escaped_field1 + '/' + escaped_field2 + ... + '/' + escaped_fieldN\n    # So after removing leading '/', we have escaped_field1 + '/' + escaped_field2 + ... etc.\n    # Split by '/' to get escaped fields.\n    # But note: escaped fields themselves may contain '/'? No, because we escaped '/' as '~1', so escaped fields do not contain raw '/'.\n    # So splitting by '/' works.\n    # Remove leading '/'\n    if s.startswith('/'):\n        content = s[1:]\n    else:\n        # Should not happen per spec, but handle\n        content = s\n    # Split by '/'\n    parts = content.split('/')\n    # Unescape each part\n    return [unescape(p) for p in parts]\n\ndef single(s):\n    \"\"\"Return unpack(pack([s]))[0].\"\"\"\n    # pack([s]) returns \"/\" + escape(s) if s list has one element? Actually pack([\"s\"]) = \"/\" + escape(s)\n    # unpack returns list with one element unescaped(escape(s)) = s.\n    # So single(s) == s.\n    # Implement directly:\n    return s",
+    "escaping.py": "def escape(s: str) -> str:\n    \"\"\"Escape a single field: replace ~ with ~0 and / with ~1.\"\"\"\n    # Replace ~ first to avoid double escaping: ~ should become ~0, not ~1~0\n    # Then replace / with ~1\n    # Since ~0 and ~1 are the only escape sequences, we can do sequential replacement\n    # but careful: after replacing ~ with ~0, we don't want to replace the ~ in ~0\n    # So replace ~ with ~0 first, then replace / with ~1\n    # However, if we replace ~ first, we get ~0, then replacing / with ~1 is safe\n    # because ~0 does not contain /\n    # Similarly, if we replace / first, we get ~1, then replacing ~ with ~0 is safe\n    # because ~1 does not contain ~ (it starts with ~ but the second char is 1, not ~)\n    # Actually ~1 starts with ~, but the pattern is exactly ~1, not ~something else.\n    # So we can do either order, but to be safe do ~ first then /\n    return s.replace('~', '~0').replace('/', '~1')\n\ndef unescape(s: str) -> str:\n    \"\"\"Inverse of escape: replace ~0 with ~ and ~1 with /.\"\"\"\n    # Replace ~1 with / first? Need to avoid double decoding: ~0 should become ~, ~1 should become /\n    # Since ~0 and ~1 are distinct and don't overlap (they start with ~ followed by 0 or 1),\n    # we can replace ~1 with / first, then ~0 with ~, or vice versa.\n    # But if we replace ~0 first, we get ~, then ~1 might appear in the result? No, because ~1 contains ~1, not ~0.\n    # However, after replacing ~0 with ~, the string might contain ~ that was originally ~0, but ~1 remains intact.\n    # So safe to do ~1 first then ~0? Let's test: s = \"~0\" -> if we replace ~1 first (no match), then ~0 -> ~. Good.\n    # s = \"~1\" -> replace ~1 first -> /, then ~0 (no match). Good.\n    # s = \"~0/1\" -> replace ~1 first: no ~1? Actually \"~0/1\" has no ~1, so replace ~0 -> ~, result \"~/1\". Then no ~1? \"~/1\" has no ~1 because ~1 requires ~ followed by 1, but we have ~ followed by /? No, we have ~ then /, not ~1. So fine.\n    # But what about \"~1/\"? replace ~1 first -> /, result \"//\", then ~0 no match. Good.\n    # However, if we replace ~0 first: \"~0~1\" -> replace ~0 -> ~, get \"~~1\", then replace ~1 -> /, get \"~/\", which is wrong because original \"~0~1\" should become \"~/\"? Let's compute: original field \"~0~1\" means field with ~0 and ~1 escapes? But ~0 and ~1 are escape sequences for ~ and /. So \"~0~1\" should decode to \"~/\"? Actually escape would encode ~ as ~0 and / as ~1. So if original field had \"~\" and \"/\", they'd become \"~0\" and \"~1\". So \"~0~1\" encodes a field that had \"~\" and \"/\" consecutively? Example: original \"a~b/c\" -> escape: \"a~0b~1c\"? No, escape replaces each ~ with ~0 and each / with ~1. So \"a~b/c\" -> \"a~0b~1c\". Then unescape should recover \"a~b/c\". So \"~0~1\" as part of a field would decode to \"~/\"? Yes, because ~0 -> ~, ~1 -> /. So \"~0~1\" -> \"~/\". So replacing ~0 first then ~1 works: \"~0~1\" -> replace ~0 -> ~ gives \"~~1\", then replace ~1 -> / gives \"~/\". Good.\n    # Similarly, if we replace ~1 first then ~0: \"~0~1\" -> replace ~1 -> / gives \"~0/\", then replace ~0 -> ~ gives \"~/\", same result.\n    # So either order works. We'll do ~1 first then ~0 to avoid accidentally creating a new ~0 from ~1? No.\n    # Let's do ~1 first then ~0 for consistency with typical unescape order (decode special chars first).\n    # But to be safe, we'll do both replacements in a single pass using a simple loop or str.replace sequentially.\n    # Since ~0 and ~1 are fixed two-character sequences, sequential replace works.\n    # However, if we do replace('~1', '/') first, then replace('~0', '~'), it works.\n    # Let's implement that.\n    return s.replace('~1', '/').replace('~0', '~')"
+  },
+  "arm": "recursive",
+  "case": "paths",
+  "domain": "project",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 298,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 38667,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 297,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 34906,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.55987,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 296,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 29658,
+      "workers": 6
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 294,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 25153,
+      "workers": 5
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a5ec87e0176c694cbab4947c1c99e6189a7ac1284654dd120e3e28cd220f28bb",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "actor": "main",
+      "cases": 50,
+      "context_bytes": 0,
+      "failed": 0,
+      "kind": "project-probe",
+      "modules": 2,
+      "properties": 2,
+      "selected": 0,
+      "separated_pairs": 0,
+      "unknown": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "a5ec87e0176c694cbab4947c1c99e6189a7ac1284654dd120e3e28cd220f28bb",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 287,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 20022,
+      "workers": 4
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 286,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 16173,
+      "workers": 3
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 285,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 11035,
+      "workers": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "verify": 0.99
+      },
+      "seconds": 284,
+      "selected": "verify",
+      "stage": "turn",
+      "tokens": 6661,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "experiment": 0.59,
+        "recover": 0.81
+      },
+      "seconds": 280,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 1030,
+      "workers": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "recover": 0.81
+      },
+      "seconds": 278,
+      "selected": "recover",
+      "stage": "turn",
+      "tokens": 0,
+      "workers": 0
+    }
+  ],
+  "model": "ibm-granite/granite-4.2-8b",
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 29.655,
+  "status": "paused",
+  "usage": {
+    "cached_tokens": 17936,
+    "calls": 10,
+    "cost": 0.00223986,
+    "cost_estimated": false,
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "tokens": 46523,
+    "tokens_in": 43683,
+    "tokens_out": 2840
+  }
+}

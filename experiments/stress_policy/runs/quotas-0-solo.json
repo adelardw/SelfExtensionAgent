@@ -1,0 +1,39 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main"
+  ],
+  "answer": "\"\"\"Module for near_repeats algorithm.\"\"\"\n\nfrom typing import List\n\n\ndef near_repeats(x: List[int]) -> int:\n    \"\"\"\n    Returns the number of nonempty contiguous subarrays having exactly two distinct values.\n    \n    Count equal slices at different positions separately. Expected linear time.\n    Accepts all nonempty integer lists.\n    \"\"\"\n    if not x:\n        return 0\n    \n    n = len(x)\n    count = 0\n    \n    # For each starting position i, we want to count ending positions j > i\n    # such that x[i:j+1] has exactly 2 distinct values.\n    # \n    # Strategy: For each i, find the first j where we have 2 distinct values (call it j1),\n    # then find the first k where we have 3 distinct values (call it k).\n    # Then for this i, valid j are in [j1, k-1].\n    # The number of such j is max(0, k - j1).\n    #\n    # We can do this efficiently by maintaining a sliding window of distinct values.\n    # As we move i forward, we shrink from the left and update distinct counts.\n    \n    # Let's use a different approach:\n    # For each pair of adjacent positions (i, i+1), consider them as potential \"boundary\"\n    # between the two distinct values.\n    # \n    # Actually, let's think about it differently:\n    # A subarray has exactly 2 distinct values if and only if:\n    # - It contains at least one occurrence of value A and at least one occurrence of value B\n    # - It does NOT contain any other value C\n    #\n    # For a fixed starting position i, as we extend to the right:\n    # - Initially we have 1 distinct value (x[i])\n    # - When we encounter a new value, we increment our distinct count\n    # - Once we hit 3 distinct values, no more subarrays starting at i will have exactly 2\n    #\n    # So for each i:\n    #   Find j1 = first index >= i where x[j1] != x[i] (or n if none exists)\n    #   Find j2 = first index > j1 where x[j2] is neither x[i] nor x[j1] (or n if none exists)\n    #   Then valid endings are j1 <= j < j2, giving us max(0, j2 - j1) subarrays\n    #\n    # This is O(n^2) in worst case. We need O(n).\n    #\n    # Better approach: Use the fact that we're counting subarrays with exactly 2 distinct values.\n    # Total subarrays with <= 2 distinct values minus total subarrays with <= 1 distinct value.\n    #\n    # Subarrays with <= 1 distinct value are just runs of identical values.\n    # If we have runs of lengths r1, r2, ..., rk, then subarrays with <= 1 distinct value is sum(r_i * (r_i + 1) / 2).\n    #\n    # For subarrays with <= 2 distinct values, we can use a sliding window approach:\n    # Maintain a window [left, right] and track distinct values.\n    # For each right, find the smallest left such that x[left:right+1] has <= 2 distinct values.\n    # Then all windows [l:right+1] for l in [left, right] have <= 2 distinct values.\n    # Number of such windows is (right - left + 1).\n    #\n    # Sum over all right gives total subarrays with <= 2 distinct values.\n    # Subtract subarrays with <= 1 distinct value to get exactly 2 distinct values.\n    \n    # Calculate subarrays with <= 1 distinct value (runs of identical values)\n    def count_single_distinct(arr):\n        total = 0\n        run_length = 1\n        for i in range(1, len(arr)):\n            if arr[i] == arr[i-1]:\n                run_length += 1\n            else:\n                total += run_length * (run_length + 1) // 2\n                run_length = 1\n        total += run_length * (run_length + 1) // 2\n        return total\n    \n    single_distinct_count = count_single_distinct(x)\n    \n    # Calculate subarrays with <= 2 distinct values using sliding window\n    def count_at_most_two_distinct(arr):\n        n = len(arr)\n        if n == 0:\n            return 0\n        \n        left = 0\n        distinct_count = 0\n        distinct_values = {}\n        total = 0\n        \n        for right in range(n):\n            val_right = arr[right]\n            \n            if val_right not in distinct_values:\n                distinct_values[val_right] = 0\n                distinct_count += 1\n            \n            distinct_values[val_right] += 1\n            \n            while distinct_count > 2:\n                val_left = arr[left]\n                distinct_values[val_left] -= 1\n                if distinct_values[val_left] == 0:\n                    del distinct_values[val_left]\n                    distinct_count -= 1\n                left += 1\n            \n            # All windows [l:right+1] for l in [left, right] have <= 2 distinct values\n            total += (right - left + 1)\n        \n        return total\n    \n    at_most_two_distinct_count = count_at_most_two_distinct(x)\n    \n    # Subarrays with exactly 2 distinct values = at most 2 - at most 1\n    return at_most_two_distinct_count - single_distinct_count\n",
+  "arm": "solo",
+  "case": "quotas",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 4.702,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.00043542,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 4516,
+    "tokens_in": 3227,
+    "tokens_out": 1289,
+    "truncated_outputs": 0
+  }
+}

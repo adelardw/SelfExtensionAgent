@@ -1,0 +1,62 @@
+{
+  "activity": {
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Dependency execution layers.\n\nProvides functions to compute strongly connected components and execution waves\nfor a directed graph given by vertices and edges.\n\nPublic API:\n    blocks(vertices, edges)\n    layers(vertices, edges)\n\"\"\"\n\nfrom sympy.utilities.iterables import strongly_connected_components\n\n\ndef blocks(vertices, edges):\n    \"\"\"\n    Return a list of strongly connected components (lists) for the graph\n    defined by vertices and edges.\n\n    Parameters\n    ----------\n    vertices : iterable of distinct strings\n        The vertex identifiers.\n    edges : iterable of (u, v) pairs\n        Edges where u and v are vertices.\n\n    Returns\n    -------\n    list of list of str\n        Each component is a list of vertices sorted alphabetically.\n        Components are sorted by the position of their first vertex in the\n        input ``vertices`` list.\n\n    Raises\n    ------\n    ValueError\n        If an edge references a vertex not in ``vertices``.\n    \"\"\"\n    # Validate vertices\n    vertex_set = set(vertices)\n    # Map vertex to its index for sorting by first appearance\n    vertex_index = {v: i for i, v in enumerate(vertices)}\n\n    # Validate edges and collect all vertices seen in edges\n    edge_vertices = set()\n    edge_list = []\n    for e in edges:\n        if len(e) != 2:\n            raise ValueError(\"Edge must be a pair (u, v)\")\n        u, v = e\n        if u not in vertex_set:\n            raise ValueError(f\"Unknown vertex endpoint u={u}\")\n        if v not in vertex_set:\n            raise ValueError(f\"Unknown vertex endpoint v={v}\")\n        edge_list.append((u, v))\n        edge_vertices.add(u)\n        edge_vertices.add(v)\n\n    # Compute strongly connected components using sympy's function\n    # strongly_connected_components returns components as lists of vertices\n    # (order may vary). We sort each component and then sort components\n    # by the index of their first vertex in the original vertices list.\n    raw_components = strongly_connected_components(edge_list)\n\n    # Sort each component alphabetically\n    sorted_components = [sorted(comp) for comp in raw_components]\n\n    # Sort components by the position of their first vertex in vertices\n    def component_key(comp):\n        # first vertex in the component according to original order\n        first_v = min(comp, key=lambda v: vertex_index[v])\n        return vertex_index[first_v]\n\n    sorted_components.sort(key=component_key)\n    return sorted_components\n\n\ndef layers(vertices, edges):\n    \"\"\"\n    Return a list of waves (layers) of components that can be executed\n    in parallel. A wave removes all currently predecessor-free components\n    together.\n\n    Parameters\n    ----------\n    vertices : iterable of distinct strings\n        The vertex identifiers.\n    edges : iterable of (u, v) pairs\n        Edges where u must precede v.\n\n    Returns\n    -------\n    list of list of list of str\n        Each wave is a list of components (each component is a list of\n        vertices sorted alphabetically). Components within a wave are\n        ordered by the position of their first vertex in ``vertices``.\n\n    Raises\n    ------\n    ValueError\n        If an edge references a vertex not in ``vertices``.\n    \"\"\"\n    # Validate vertices\n    vertex_set = set(vertices)\n    vertex_index = {v: i for i, v in enumerate(vertices)}\n\n    # Validate edges\n    edge_list = []\n    for e in edges:\n        if len(e) != 2:\n            raise ValueError(\"Edge must be a pair (u, v)\")\n        u, v = e\n        if u not in vertex_set:\n            raise ValueError(f\"Unknown vertex endpoint u={u}\")\n        if v not in vertex_set:\n            raise ValueError(f\"Unknown vertex endpoint v={v}\")\n        edge_list.append((u, v))\n\n    # Compute blocks (strongly connected components)\n    comps = blocks(vertices, edge_list)\n\n    # Build a mapping from component to its vertices\n    comp_to_vertices = {frozenset(c): c for c in comps}\n    # Map each vertex to its component\n    vertex_to_comp = {}\n    for c in comps:\n        for v in c:\n            vertex_to_comp[v] = frozenset(c)\n\n    # Build predecessor and successor counts per component\n    # We need to consider edges between components\n    comp_pred_count = {c: 0 for c in comps}\n    comp_succ_set = {c: set() for c in comps}\n\n    # Map component identifier (use the frozenset) to index for easier handling\n    comp_list = list(comps)\n    comp_index = {frozenset(c): i for i, c in enumerate(comp_list)}\n\n    for u, v in edge_list:\n        cu = vertex_to_comp[u]\n        cv = vertex_to_comp[v]\n        if cu == cv:\n            # Edge inside the same component; ignore for layering\n            continue\n        # Edge from component cu to component cv\n        if cv not in comp_succ_set[cu]:\n            comp_succ_set[cu].add(cv)\n            comp_pred_count[cv] += 1\n\n    # Waves\n    remaining = set(comp_list)\n    waves = []\n\n    while remaining:\n        # Find components with zero predecessor count among remaining\n        ready = []\n        for c in remaining:\n            if comp_pred_count[c] == 0:\n                ready.append(c)\n\n        if not ready:\n            # No ready component but remaining not empty -> cycle not resolved?\n            # Should not happen because we already condensed SCCs.\n            # However, if there are edges between components forming a cycle,\n            # then some component would have pred count >0 and we would have no ready.\n            # This indicates a bug; but per spec cycles are atomic and should be\n            # inside a single component. So we raise an error.\n            raise ValueError(\"Graph has a cycle between components\")\n\n        # Sort ready components by first vertex position\n        def ready_key(c):\n            first_v = min(c, key=lambda v: vertex_index[v])\n            return vertex_index[first_v]\n\n        ready.sort(key=ready_key)\n\n        # Remove ready components from remaining and add to current wave\n        wave_comps = []\n        for c in ready:\n            remaining.remove(c)\n            wave_comps.append(c)\n\n        # Decrease predecessor counts for successors\n        for c in ready:\n            for succ in comp_succ_set[c]:\n                if succ in remaining:\n                    comp_pred_count[succ] -= 1\n\n        # Sort wave components by first vertex position (already sorted ready)\n        waves.append(wave_comps)\n\n    return waves",
+  "arm": "solo",
+  "case": "components",
+  "domain": "swe",
+  "events": [],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 17.692,
+  "status": "paused",
+  "stop": "invalid_model_output",
+  "usage": {
+    "cached_tokens": 9456,
+    "calls": 6,
+    "cost": 0.00097239,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 6
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 39,
+    "tokens": 20432,
+    "tokens_in": 18521,
+    "tokens_out": 1911,
+    "truncated_outputs": 0
+  }
+}

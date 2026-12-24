@@ -1,0 +1,140 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [],
+  "answer": "\"\"\"Trimmed residuals transformation.\n\nThis module provides the :func:`trimmed_residuals` function.\n\"\"\"\nfrom typing import Union\n\nimport numpy as np\nfrom sklearn.utils import check_array\n\n\ndef trimmed_residuals(x: Union[np.ndarray, list, tuple]) -> np.ndarray:\n    \"\"\"Compute trimmed residuals.\n\n    Parameters\n    ----------\n    x : array-like of shape (n_samples,)\n        Input data.\n\n    Returns\n    -------\n    res : ndarray of shape (n_samples,)\n        Trimmed residuals in input order.\n    \"\"\"\n    # Convert to 1D numpy array of floats\n    x = np.asarray(x, dtype=float)\n    if x.ndim != 1:\n        raise ValueError(\"Input must be a 1-dimensional array-like.\")\n    if len(x) == 0:\n        raise ValueError(\"Input must be non-empty.\")\n\n    n = len(x)\n    k = n // 4  # floor(n/4)\n\n    # Sort indices to determine which elements to trim\n    sorted_indices = np.argsort(x)\n    sorted_x = x[sorted_indices]\n\n    # Trim exactly floor(n/4) from each end\n    if k == 0:\n        # No trimming when n < 4\n        retained_indices = np.arange(n)\n    else:\n        retained_indices = sorted_indices[k:-k] if k < n - k else np.array([], dtype=int)\n\n    # If all values are trimmed (possible only when n <= 2k), return zeros\n    if len(retained_indices) == 0:\n        return np.zeros_like(x, dtype=float)\n\n    retained_x = x[retained_indices]\n    retained_sorted = sorted_x[k:-k] if k < n - k else np.array([], dtype=float)\n\n    # Compute mean and population std of retained values\n    retained_mean = np.mean(retained_sorted)\n    # population std: ddof=0\n    retained_std = np.std(retained_sorted, ddof=0)\n\n    if retained_std == 0.0:\n        # Return all zeros\n        return np.zeros_like(x, dtype=float)\n\n    # Subtract retained mean and divide by retained std for original values\n    # Use original x values, not sorted\n    res = (x - retained_mean) / retained_std\n\n    return res",
+  "arm": "recursive",
+  "case": "robust",
+  "domain": "ml",
+  "events": [
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.67125,
+        "subswarm": 0.7225
+      },
+      "seconds": 307,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "254e015faa947d308d5de5b93173f549983d9c04207b87402d1c1dae607f0c5d",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 16,
+      "function": "trimmed_residuals",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "kind": "crosscheck-reject",
+      "reason": "format",
+      "role": "original"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "254e015faa947d308d5de5b93173f549983d9c04207b87402d1c1dae607f0c5d",
+      "unique": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "delegate": 0.67125,
+        "subswarm": 0.7225
+      },
+      "seconds": 293,
+      "selected": "subswarm",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "actor": "live",
+      "available": false,
+      "failed": [],
+      "inconclusive": 1,
+      "kind": "verification",
+      "passed": 0,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sklearn/preprocessing/trimmed_residuals.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 288,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 19.645,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 0,
+    "cost": 0.0,
+    "cost_estimated": false,
+    "endpoints_used": {},
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 0,
+    "tokens": 0,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "truncated_outputs": 0
+  }
+}

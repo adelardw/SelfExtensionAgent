@@ -1,0 +1,193 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 4,
+    "read": 18,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2"
+  ],
+  "answer": "from collections import defaultdict, deque\n\ndef order(nodes, edges, targets):\n    \"\"\"\n    Return a list of exactly the targets and their transitive prerequisites.\n    Edge (u, v) means u is needed by v.\n    Nodes lists all keys once.\n    At every step choose the earliest currently available needed key in nodes order.\n    Ignore cycles outside the closure. Raise ValueError on a cycle inside it.\n    Supports duplicate edges and deep graphs without recursion.\n    \"\"\"\n    # Build adjacency list for reverse edges (prerequisites -> dependents)\n    # and forward edges (dependents -> prerequisites) for indegree counting.\n    # We only need indegree for nodes in the closure.\n    # First collect all nodes that appear in targets or as prerequisites.\n    # Use a set for fast membership.\n    nodes_set = set(nodes)  # nodes is iterable of hashable keys\n    # Map node -> index in nodes order for tie-breaking.\n    node_index = {node: i for i, node in enumerate(nodes)}\n    # Build forward adjacency (prereq -> dependents) and indegree map.\n    forward = defaultdict(list)\n    indegree = defaultdict(int)\n    # Initialize indegree for nodes that appear as prerequisites.\n    for u, v in edges:\n        # edge (u, v) means u is needed by v, i.e., v depends on u.\n        # So u is a prerequisite of v.\n        forward[u].append(v)\n        indegree[v] += 1\n        # Ensure both u and v are in indegree dict (if they have no incoming edges, indegree default 0)\n        if u not in indegree:\n            indegree[u] = 0\n        if v not in indegree:\n            indegree[v] = 0\n    # Include nodes that are only in nodes but not in edges.\n    for node in nodes_set:\n        if node not in indegree:\n            indegree[node] = 0\n    # Closure: start from targets and collect all prerequisites.\n    # Use BFS/DFS to collect reachable prerequisites.\n    closure_set = set()\n    stack = list(targets)\n    while stack:\n        cur = stack.pop()\n        if cur in closure_set:\n            continue\n        closure_set.add(cur)\n        # cur may have prerequisites (incoming edges).\n        # We need reverse adjacency (dependents -> prerequisites).\n        # We'll build reverse map.\n    # Build reverse adjacency (dependents -> prerequisites) for closure.\n    # Simpler: iterate edges and add prereq if dependent in closure.\n    # We'll do a BFS from targets following reverse edges.\n    # Build reverse adjacency list.\n    reverse = defaultdict(list)\n    for u, v in edges:\n        # u is prereq of v\n        reverse[v].append(u)\n    # BFS from targets to collect all prerequisites.\n    closure_set = set()\n    queue = deque(targets)\n    while queue:\n        cur = queue.popleft()\n        if cur in closure_set:\n            continue\n        closure_set.add(cur)\n        for prereq in reverse.get(cur, []):\n            if prereq not in closure_set:\n                queue.append(prereq)\n    # Now restrict to nodes that are in nodes_set (should be all).\n    # Filter closure to only nodes present in nodes (input guarantee).\n    closure_nodes = [node for node in closure_set if node in nodes_set]\n    # If any node in closure not in nodes_set, ignore? spec says nodes lists all keys once.\n    # We'll assume all closure nodes are in nodes.\n    # Build subgraph indegree and adjacency only for closure nodes.\n    indegree_sub = {node: 0 for node in closure_nodes}\n    forward_sub = defaultdict(list)\n    for u, v in edges:\n        if u in closure_nodes and v in closure_nodes:\n            forward_sub[u].append(v)\n            indegree_sub[v] += 1\n        # also need edges where prereq in closure and dependent in closure\n        # already covered.\n    # Use priority queue (min-heap) keyed by node_index to pick earliest available.\n    import heapq\n    heap = []\n    for node in closure_nodes:\n        if indegree_sub[node] == 0:\n            heapq.heappush(heap, (node_index[node], node))\n    result = []\n    # Detect cycles: if after processing heap empty but result length < len(closure_nodes), cycle exists.\n    while heap:\n        _, node = heapq.heappop(heap)\n        result.append(node)\n        for dependent in forward_sub[node]:\n            indegree_sub[dependent] -= 1\n            if indegree_sub[dependent] == 0:\n                heapq.heappush(heap, (node_index[dependent], dependent))\n    if len(result) != len(closure_nodes):\n        # cycle inside closure\n        raise ValueError('Cycle detected in dependency closure')\n    # result is topological order respecting node order tie-breaking.\n    # Ensure result contains exactly targets and their prerequisites (closure).\n    # It does.\n    return result\n",
+  "arm": "recursive",
+  "case": "closure",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "8c28d459234bbf5dd6405842b7a0880778c5a3b446bbef11af965457dae95291",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 35171,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 16,
+      "context_bytes": 981,
+      "kind": "reference",
+      "path": "sympy/utilities/iterables.py"
+    },
+    {
+      "action": "pair",
+      "category": "counterexample",
+      "cold": "pair",
+      "general_support": {
+        "independent": 0,
+        "pair": 1,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.5619,
+        "repair": 0.48
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "observed_definitions",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6163
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 2075
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6163,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2075,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "d1ca9c39968a55497e070b7733dda481254d7f3fc0ad4573e49856e54255eec1",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "ba5aabcc6f10051eab3095df61aff6d5faa11e08dc96c93d3065a6c8030ae274",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "kind": "recursive-group",
+      "left": 4,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair",
+        "reason"
+      ],
+      "source": "main"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "ba5aabcc6f10051eab3095df61aff6d5faa11e08dc96c93d3065a6c8030ae274",
+      "unique": 3
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/dependency_order.py"
+    },
+    {
+      "action": "pair",
+      "kind": "repair-feedback",
+      "scope": "ab5f9e82b4abcc2c855a0ef33f6e2ccea8abff37d34a753ca71e3ac24fa57269",
+      "tokens": 5547,
+      "won": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 35.637,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 736,
+    "calls": 4,
+    "cost": 0.00122637,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 4
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 21,
+    "tokens": 13043,
+    "tokens_in": 7744,
+    "tokens_out": 5299,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 14,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "flow",
+  "budget": {
+    "accounted": 10260,
+    "auxiliary_calls": 1,
+    "auxiliary_left": 3,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 53740,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.0009581799999999999
+  },
+  "candidates": {
+    "15b9624308ec682159a1f73c1364d2eeac85603383fc5f75aa91cd24d781a253": "\"\"\"Pool statistics module for merging batch summaries.\"\"\"\n\nimport numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"Merge per-batch summaries into (mean, population_variance).\n    \n    This function combines statistics from multiple batches using Welford's\n    online algorithm principles to avoid numerical cancellation when means\n    are large and close together.\n    \n    Parameters\n    ----------\n    n : array-like of shape (n_batches,)\n        Nonnegative integer count array for each batch.\n    \n    means : array-like of shape (n_batches, n_features)\n        Mean values for each batch and feature.\n    \n    variances : array-like of shape (n_batches, n_features)\n        Population variance values for each batch and feature.\n    \n    Returns\n    -------\n    mean : ndarray of shape (n_features,)\n        Pooled mean across all batches.\n    \n    variance : ndarray of shape (n_features,)\n        Pooled population variance across all batches.\n    \n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \n    Notes\n    -----\n    - Zero-size batches are ignored even if their statistics are NaN.\n    - Input variances are assumed to be population variances.\n    - Uses numerically stable computation to avoid cancellation for means\n      near 1e12 separated by less than 10.\n    - Does not materialize samples; operates only on summary statistics.\n    \"\"\"\n    n = np.asarray(n, dtype=np.intp)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n    \n    # Filter out zero-size batches\n    valid_mask = n > 0\n    n_valid = n[valid_mask]\n    means_valid = means[valid_mask]\n    variances_valid = variances[valid_mask]\n    \n    # Check if any valid data exists\n    if n_valid.sum() == 0:\n        raise ValueError(\"Total count is zero\")\n    \n    total_n = n_valid.sum()\n    \n    # Compute pooled mean using weighted average\n    # mean = sum(n_i * mean_i) / sum(n_i)\n    weighted_sum = np.sum(n_valid[:, None] * means_valid, axis=0)\n    mean = weighted_sum / total_n\n    \n    # Compute pooled variance using the formula for combining population variances\n    # For population variance: Var(X) = E[X^2] - E[X]^2\n    # E[X^2] = sum(n_i * (variance_i + mean_i^2)) / sum(n_i)\n    # variance = E[X^2] - mean^2\n    \n    # Use Kahan summation for numerical stability\n    def kahan_sum(values, weights):\n        \"\"\"Kahan summation for weighted sums.\"\"\"\n        s = np.zeros_like(values, dtype=np.float64)\n        c = np.zeros_like(values, dtype=np.float64)\n        \n        for i in range(len(weights)):\n            y = values[i] - c[i]\n            t = s[i] + y\n            c[i] = (t - s[i]) - y\n            s[i] = t\n        \n        return s\n    \n    # Compute second moment: E[X^2] = sum(n_i * (variance_i + mean_i^2)) / sum(n_i)\n    second_moment = kahan_sum(\n        n_valid[:, None] * (variances_valid + means_valid**2),\n        n_valid\n    ) / total_n\n    \n    # Variance = E[X^2] - E[X]^2\n    variance = second_moment - mean**2\n    \n    return mean, variance\n",
+    "4b79742a5d2f9c37f2017b435e3e47e7fe0d86a51183c0ee674c00075b70fa07": "\"\"\"Pool statistics module for merging batch summaries.\"\"\"\n\nimport numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"Merge per-batch summaries into (mean, population_variance).\n    \n    Parameters\n    ----------\n    n : array-like of shape (n_batches,)\n        Nonnegative integer count array for each batch.\n    \n    means : array-like of shape (n_batches, n_features)\n        Mean values for each batch and feature.\n    \n    variances : array-like of shape (n_batches, n_features)\n        Population variance values for each batch and feature.\n    \n    Returns\n    -------\n    mean : ndarray of shape (n_features,)\n        Pooled mean across all batches.\n    \n    variance : ndarray of shape (n_features,)\n        Pooled population variance across all batches.\n    \n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \"\"\"\n    n = np.asarray(n, dtype=np.intp)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n    \n    valid_mask = n > 0\n    n_valid = n[valid_mask]\n    means_valid = means[valid_mask]\n    variances_valid = variances[valid_mask]\n    \n    if n_valid.sum() == 0:\n        raise ValueError(\"Total count is zero\")\n    \n    total_n = n_valid.sum()\n    weighted_sum = np.sum(n_valid[:, None] * means_valid, axis=0)\n    mean = weighted_sum / total_n\n    \n    second_moment = np.sum(n_valid[:, None] * (variances_valid + means_valid**2), axis=0) / total_n\n    variance = second_moment - mean**2\n    \n    return mean, variance"
+  },
+  "case": "pool",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 1,
+    "branch-return": 1,
+    "contract-final": 1,
+    "delivery": 1,
+    "diverse-plan": 1,
+    "evolution-choice": 1,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 2,
+    "marginal": 1,
+    "preview": 2,
+    "profile-start": 1,
+    "recovery-choice": 1,
+    "recovery-result": 1,
+    "recursive-group": 1,
+    "recursive-lattice": 1,
+    "recursive-lattice-result": 1,
+    "recursive-narrow": 1,
+    "recursive-topology": 1,
+    "reference": 1,
+    "repair-delta": 1,
+    "repair-feedback": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 3,
+    "verification-plan": 1
+  },
+  "final": "4b79742a5d2f9c37f2017b435e3e47e7fe0d86a51183c0ee674c00075b70fa07",
+  "initial": "56101ee48f17eb852457cb6903008c0d1e0901de3526a3b6f4a94e3773a3eff8",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "ee929091ee11c0c353444fa1db464b64588d6d9f2efd2d6a801642f1fb4b5326",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8351,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "8ad67ba709096ded230ea8e1810ae93c6886be1a8461fe521aa9d7a7c7df6740",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14702,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "e9a03099aafbdb224264dd0853b63a74340b453962adc931cab27b751782feb4",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 9620,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "15b9624308ec682159a1f73c1364d2eeac85603383fc5f75aa91cd24d781a253",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "4b79742a5d2f9c37f2017b435e3e47e7fe0d86a51183c0ee674c00075b70fa07",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 3,
+      "candidate": "4b79742a5d2f9c37f2017b435e3e47e7fe0d86a51183c0ee674c00075b70fa07",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 11.0939,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00095818,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 849,
+    "tokens": 10260,
+    "tokens_in": 8108,
+    "tokens_out": 2152,
+    "truncated_outputs": 0
+  }
+}

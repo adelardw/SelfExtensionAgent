@@ -1,0 +1,149 @@
+{
+  "admitted": 13,
+  "arm": "feedback",
+  "case": "requests",
+  "domain": "swe",
+  "problems": [
+    [
+      "mind-2",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "rep": 0,
+  "seconds": 45.433,
+  "sha": "88cd15d3062b84c8b6bcf53ac4fff255407037f08a17545dd7ae0d13919b8920",
+  "source": "\"\"\"Field diff utilities for requests.structures.CaseInsensitiveDict.\"\"\"\n\nfrom typing import Any, Iterable, Iterator, Tuple\n\n\ndef diff(before: \"CaseInsensitiveDict[str]\", after: \"CaseInsensitiveDict[str]\") -> list[Tuple[str, Any]]:\n    \"\"\"Compute the difference between two CaseInsensitiveDicts.\n    \n    Returns a list of (name, value) edits where:\n    - Removed fields appear first in their original order from 'before'\n      with the old spelling and None as value\n    - New or changed fields follow in 'after' order with new name and value\n    \n    Field identity is compared case-insensitively. Reordering alone is not a change.\n    \"\"\"\n    from .structures import CaseInsensitiveDict\n    \n    # Build lowercase lookup for efficient case-insensitive comparison\n    before_lower = {k.lower(): k for k in before._store}\n    after_lower = {k.lower(): k for k in after._store}\n    \n    edits = []\n    \n    # First pass: collect removed fields in before order\n    for key in before._store:\n        if key.lower() not in after_lower:\n            edits.append((key, None))\n    \n    # Second pass: collect new or changed fields in after order\n    for key in after._store:\n        if key.lower() not in before_lower:\n            # New field\n            edits.append((key, after[key]))\n        else:\n            # Check if value changed (exact comparison)\n            before_value = before[key]\n            after_value = after[key]\n            if before_value != after_value:\n                edits.append((key, after_value))\n    \n    return edits\n\n\ndef apply(before: \"CaseInsensitiveDict[str]\", edits: Iterable[Tuple[str, Any]]) -> \"CaseInsensitiveDict[str]\":\n    \"\"\"Apply a one-shot iterable of edits to a CaseInsensitiveDict.\n    \n    Args:\n        before: The source dict (not mutated)\n        edits: Iterable of (name, value) tuples where value=None means delete\n        \n    Returns:\n        A fresh CaseInsensitiveDict with edits applied\n        \n    Behavior:\n    - Setting a value (including empty string) updates that field\n    - Deleting with None removes the field\n    - Deletion of absent names is ignored\n    - An update keeps its old position with the latest spelling\n    - A removal followed by addition moves the field to the end\n    \"\"\"\n    from .structures import CaseInsensitiveDict\n    \n    result = CaseInsensitiveDict()\n    \n    # Copy all existing fields first\n    for key, value in before.items():\n        result[key] = value\n    \n    # Apply edits in order\n    for name, value in edits:\n        if value is None:\n            # Delete operation - only if exists\n            if name in result:\n                del result[name]\n        else:\n            # Set operation - this handles both new and updated fields\n            # Updates keep old position, deletions+additions move to end\n            result[name] = value\n    \n    return result\n",
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "fd1d8a90c41cf9e7e51e6411eca93fd2ee6d9e245e41c05ad4537dac86d938b5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "context_bytes": 178,
+      "kind": "api"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        124
+      ],
+      "kind": "dispatch",
+      "net": [
+        10
+      ],
+      "parent": "main",
+      "reason": "progress",
+      "roles": [
+        "implement"
+      ],
+      "source_actor": "main",
+      "tokens_available": 24189,
+      "workers": 1
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "excerpts",
+        "interfaces",
+        "target",
+        "target_function",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "implement",
+      "parent": "main",
+      "payload_bytes": 1520
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "interfaces",
+        "target_function"
+      ],
+      "context_bytes": 1520,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "action": "delegate",
+      "capacity": 1,
+      "context_bytes": [
+        2
+      ],
+      "kind": "dispatch",
+      "net": [
+        8
+      ],
+      "parent": "main",
+      "reason": "plateau",
+      "roles": [
+        "reason"
+      ],
+      "source_actor": "main",
+      "tokens_available": 23428,
+      "workers": 1
+    },
+    {
+      "actor": "mind-2",
+      "fields": [
+        "api",
+        "excerpts",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "reason",
+      "parent": "main",
+      "payload_bytes": 1586
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1586,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "kind": "unavailable",
+      "status": "error"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "fd1d8a90c41cf9e7e51e6411eca93fd2ee6d9e245e41c05ad4537dac86d938b5",
+      "unique": 1
+    }
+  ],
+  "usage": {
+    "cached_tokens": 6912,
+    "calls": 13,
+    "cost": 0.00438961,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 49460,
+    "tokens_in": 36268,
+    "tokens_out": 13192,
+    "truncated_outputs": 1
+  }
+}

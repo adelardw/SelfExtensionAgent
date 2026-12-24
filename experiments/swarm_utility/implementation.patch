@@ -1,0 +1,227 @@
+--- a/src/coding/cli.py
++++ b/src/coding/cli.py
+@@ -24,8 +24,8 @@
+                         help='Allow bounded JS functions. Project mode retains used functions after successful checks.')
+     parser.add_argument('--bounded-build', action='store_true',
+                         help='Focus a single-file build with a required check. Limits helper setup and repetitive reads.')
+-    parser.add_argument('--swarm', choices=['off', 'flat', 'adaptive', 'feedback', 'space'],
+-                        help='space adjusts prompts, context, effort and tools. Add --auto --require-check NAME for checked drafts')
++    parser.add_argument('--swarm', choices=['off', 'flat', 'adaptive', 'feedback', 'space', 'utility'],
++                        help='utility ranks checked branches by progress per token. Add --auto --require-check NAME for checked drafts')
+     parser.add_argument('--swarm-memory', choices=['off', 'session', 'project'],
+                         help='Reuse checked artifact interfaces with --swarm adaptive')
+     parser.add_argument("--plan", action="store_true")
+@@ -75,16 +75,16 @@
+     if opts.swarm_memory:
+         config['swarm_memory'] = opts.swarm_memory
+     if opts.swarm:
+-        if opts.swarm == 'space':
++        if opts.swarm in {'space', 'utility'}:
+             if opts.critic:
+-                parser.error('--swarm space requires one model without a separate critic')
+-            config.update(swarm_search='adaptive', swarm_policy='space')
++                parser.error(f'--swarm {opts.swarm} requires one model without a separate critic')
++            config.update(swarm_search='adaptive', swarm_policy=opts.swarm)
+         elif opts.swarm == 'feedback':
+             config.update(swarm_search='adaptive', swarm_policy='feedback')
+             config.setdefault('orchestration', {})['same_model'] = True
+         else:
+             config['swarm_search'] = opts.swarm
+-            if config.get('swarm_policy') in {'space','feedback'}:
++            if config.get('swarm_policy') in {'space','feedback','utility'}:
+                 config.pop('swarm_policy')
+     if opts.focused_repair:
+         config.setdefault('orchestration', {})['focused_repair'] = True
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -531,7 +531,7 @@
+             from omegaconf import OmegaConf
+             base = load_base_config().get('coding')
+             config = select_backend(OmegaConf.to_container(base, resolve=True) if base is not None else {})
+-        if config.get('swarm_policy') == 'space':
++        if config.get('swarm_policy') in {'space', 'utility'}:
+             from .swarm_space import configure
+             config = configure(config)
+         self.base_config = dict(config)
+--- a/src/coding/swarm_feedback.py
++++ b/src/coding/swarm_feedback.py
+@@ -138,6 +138,10 @@
+ async def search(s, strategies):
+     """Return control on saturation. The main actor owns every write and final check."""
+     o = s.o
++    utility = None
++    if s.utility:
++        from .swarm_utility import Utility
++        utility = Utility()
+     dispatched = False
+     attempted = set()
+     repaired = set()
+@@ -199,14 +203,17 @@
+             return a.role, a.instruction, json.dumps(a.context, sort_keys=True)
+ 
+         choices = [a for a in offers if identity(a) not in attempted]
+-        picked = choose(choices, capacity, available)
++        picked = (
++            utility.choose(s, choices, capacity, available)
++            if utility else choose(choices, capacity, available)
++        )
+         wave = [offer for offer, _ in picked]
+         if not wave:
+             s.record(
+                 "dispatch",
+                 action="return",
+                 workers=0,
+-                reason="budget" if not capacity else "saturated",
++                reason="budget" if not capacity else "low-utility" if utility and choices else "saturated",
+             )
+             return s.passing[0] if s.passing else None
+         attempted.update(identity(a) for a in wave)
+@@ -227,10 +234,14 @@
+             net=[gain for _, gain in picked],
+         )
+         jobs = [(a.role, a.instruction, a.context) for a in wave]
++        if utility:
++            start, before = o.policy.budget.spent, len(s.failed)
+         rows = await s.wave(jobs, parent)
+         if not s.current():
+             return None
+         if not rows:
++            if utility:
++                utility.observe(s, wave[0].role, start, before)
+             # Only recover from model truncation or a malformed structured reply.
+             # Transport, cancellation and authorization errors terminate the wave.
+             if s.passing or not s.recoverable_wave:
+@@ -247,6 +258,8 @@
+                     s.record("incompatible", actor=row["id"], reason="graft")
+             else:
+                 await s.evaluate_child(row)
++        if utility:
++            utility.observe(s, wave[0].role, start, before)
+         if (
+             not s.passing
+             and s.path.endswith(".py")
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -81,7 +81,8 @@
+         self.trace = []
+         self.attempted = set()
+         self.space = mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'space'
+-        self.feedback = self.space or (mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'feedback')
++        self.utility = mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'utility'
++        self.feedback = self.utility or self.space or (mode == 'adaptive' and owner.harness.config.get('swarm_policy') == 'feedback')
+ 
+     def record(self, kind, **fields):
+         self.trace.append(dict(kind=kind, **fields))
+--- /dev/null
++++ b/src/coding/swarm_utility.py
+@@ -0,0 +1,110 @@
++"""Online, within-edit utility of the next checked branch. No learned parameters."""
++
++from __future__ import annotations
++
++import re
++from collections import Counter
++from dataclasses import dataclass, field
++
++from .swarm_feedback import size
++
++
++def signature(message):
++    # Temporary directories, line numbers and addresses are not new evidence.
++    text = re.sub(r"(?:/private)?/var/folders/\S+|0x[0-9a-f]+|line \d+", "#", message)
++    return " ".join(text.split())[-320:]
++
++
++@dataclass
++class Utility:
++    """One observation per completed wave; choose again after each observation."""
++
++    attempts: Counter = field(default_factory=Counter)
++    gains: Counter = field(default_factory=Counter)
++    tokens: Counter = field(default_factory=Counter)
++    stalls: int = 0
++
++    def choose(self, s, choices, capacity, available):
++        if not capacity or available <= 0 or not choices:
++            return []
++        # An alternative to branching is to release the slot to the parent.
++        # Its opportunity cost grows with stalls and as budget runs out.
++        floor = 90 + 55 * self.stalls + 480000 // available
++        ranked = []
++        repeated = Counter(signature(err) for _, _, err in s.failed if err)
++        for option in choices:
++            role = option.role
++            diagnostic = option.context.get("failure", "")
++            repeats = max(0, repeated[signature(diagnostic)] - 1) if diagnostic else 0
++            # One pseudo-observation, grounded in the type of available evidence.
++            initial = 400
++            if diagnostic:
++                initial = 730 if re.search(r"Error|error:|failed", diagnostic) else 570
++            elif "target_function" in option.context:
++                initial = 540
++            elif role == "review":
++                initial = 300
++            elif role == "reason" and self.stalls:
++                initial = 550
++            elif role == "implement":
++                initial = 330
++            prompt = (
++                size(option.context)
++                + len(option.instruction.encode())
++                + len(s.task.encode())
++            )
++            estimated = 1300 + prompt // 3
++            # Smoothed progress per 1000 tokens, discounted for repeated diagnostics.
++            benefit = initial + self.gains[role]
++            cost = estimated + self.tokens[role]
++            value = (1000 * benefit) // (cost * (1 + repeats))
++            ranked.append((value, option, estimated))
++        value, chosen, _ = max(ranked, key=lambda x: x[0])
++        dispatch = value > floor
++        s.record(
++            "utility",
++            action=chosen.role if dispatch else "return",
++            threshold=floor,
++            stalls=self.stalls,
++            estimates=[
++                {
++                    "role": a.role,
++                    "per_k": v,
++                    "prior_tokens": t,
++                    "tried": self.attempts[a.role],
++                    "observed_tokens": self.tokens[a.role],
++                    "gain": self.gains[a.role],
++                }
++                for v, a, t in ranked
++            ],
++        )
++        return [(chosen, value - floor)] if dispatch else []
++
++    def observe(self, s, role, start, before):
++        # Attribute only direct draft outcomes. Composition is evaluated separately.
++        cost = max(0, s.o.policy.budget.spent - start)
++        previous = s.failed[:before]
++        recent = s.failed[before:]
++        old = max((s.progress[a] for a, _, _ in previous), default=())
++        new = max((s.progress[a] for a, _, _ in recent), default=())
++        known = {signature(msg) for _, _, msg in previous}
++        if s.passing and not previous:
++            # A lint review starts with a passing incumbent.
++            gain = 1000 if len(s.passing) > 1 and not s.notes.get(s.passing[-1]) else 0
++        elif s.passing:
++            gain = 1000
++        elif new > old:
++            gain = 600
++        elif new == old and any(
++            msg and signature(msg) not in known for _, _, msg in recent
++        ):
++            gain = 100
++        else:
++            gain = 0
++        self.attempts[role] += 1
++        self.tokens[role] += max(cost, 1)
++        self.gains[role] += gain
++        self.stalls = 0 if gain >= 600 else self.stalls + 1
++        s.record(
++            "utility-result", role=role, gain=gain, tokens=cost, stalls=self.stalls
++        )

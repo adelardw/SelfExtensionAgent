@@ -1,0 +1,124 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 3,
+    "failed_edit": 5,
+    "preview": 7,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Selective scoring metrics for classification tasks.\"\"\"\n\n# Authors: The scikit-learn developers\n# SPDX-License-Identifier: BSD-3-Clause\n\nimport numpy as np\n\n\ndef curve(correct, confidence):\n    \"\"\"Compute (coverage, risk) pairs for each prefix ending at tie group boundaries.\n\n    Parameters\n    ----------\n    correct : array-like of shape (n,)\n        Boolean array indicating which samples are correctly classified.\n    confidence : array-like of shape (n,)\n        Array of finite real scores representing confidence levels.\n\n    Returns\n    -------\n    curve : list of tuple\n        List of (coverage, risk) pairs for each nonempty prefix ending at a\n        tie group boundary, where coverage is the fraction selected and risk\n        is the fraction incorrect among the selected.\n\n    Notes\n    -----\n    - Ties in confidence are handled together as a group.\n    - Items are processed in decreasing order of confidence.\n    - Time complexity is O(n log n) due to sorting.\n    \"\"\"\n    if len(correct) == 0 or len(confidence) == 0:\n        return []\n\n    # Convert to numpy arrays\n    correct = np.asarray(correct, dtype=bool)\n    confidence = np.asarray(confidence, dtype=float)\n\n    # Create index array and sort by confidence in decreasing order\n    n = len(correct)\n    indices = np.arange(n)\n    sorted_indices = indices[np.argsort(-confidence)]\n\n    # Initialize cumulative counters\n    cumulative_correct = 0\n    cumulative_incorrect = 0\n    \n    # Process items in sorted order, handling ties as groups\n    curve_points = []\n    i = 0\n    while i < n:\n        # Find all items with the same confidence value (tie group)\n        j = i + 1\n        while j < n and confidence[sorted_indices[j]] == confidence[sorted_indices[i]]:\n            j += 1\n        \n        # Process the entire tie group\n        group_correct = 0\n        for k in range(i, j):\n            idx = sorted_indices[k]\n            if correct[idx]:\n                group_correct += 1\n        \n        # Update cumulative counts\n        total_selected = j - i  # number of items in this group\n        cumulative_correct += group_correct\n        cumulative_incorrect = n - cumulative_correct\n        coverage = cumulative_correct / n\n        risk = cumulative_incorrect / total_selected if total_selected > 0 else 0.0\n        \n        curve_points.append((coverage, risk))\n        \n        i = j\n    \n    return curve_points\n\n\ndef area(correct, confidence):\n    \"\"\"Compute the selective score area under the curve.\n\n    Parameters\n    ----------\n    correct : array-like of shape (n,)\n        Boolean array indicating which samples are correctly classified.\n    confidence : array-like of shape (n,)\n        Array of finite real scores representing confidence levels.\n\n    Returns\n    -------\n    area : float\n        Sum over curve points of risk times the increase in coverage.\n        Initial coverage is zero.\n\n    Notes\n    -----\n    - Uses the curve function internally.\n    - Empty input returns 0.0.\n    \"\"\"\n    if len(correct) == 0 or len(confidence) == 0:\n        return 0.0\n\n    curve_points = curve(correct, confidence)\n    \n    if not curve_points:\n        return 0.0\n\n    total_area = 0.0\n    prev_coverage = 0.0\n    \n    for coverage, risk in curve_points:\n        coverage_increase = coverage - prev_coverage\n        total_area += risk * coverage_increase\n        prev_coverage = coverage\n    \n    return total_area\n",
+  "arm": "flat",
+  "case": "abstain",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "cdfff4d12a5472867940da2b229ecf61f0a53482b927840fbb97112dface202e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2446,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2446,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2446,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "fcf1f72b02cc9c74adefb1dfc92f0e621f4da46c15f356b31fcb50cced81aa83",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "c6ff24747d69539e63fadc99908e8727eaa3374c76cccba38f5e5adc3f9d8c55",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "2d95f8cca14a80bddfff73a996b18622a7994bde7bf9e1c9f9c08056f21b820c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "cdfff4d12a5472867940da2b229ecf61f0a53482b927840fbb97112dface202e",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": false,
+  "receipt": false,
+  "seconds": 33.766,
+  "status": "paused",
+  "stop": "turn_limit",
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 12,
+    "cost": 0.00358427,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 3803,
+    "tokens": 38255,
+    "tokens_in": 29641,
+    "tokens_out": 8614,
+    "truncated_outputs": 0
+  }
+}

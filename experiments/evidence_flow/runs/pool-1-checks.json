@@ -1,0 +1,210 @@
+{
+  "activity": {
+    "edit": 2,
+    "failed_check": 2,
+    "preview": 5,
+    "read": 13,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "main",
+    "main"
+  ],
+  "agents": [
+    {
+      "depth": 1,
+      "id": "mind-1",
+      "mode": "repair",
+      "parent": "main",
+      "status": "done"
+    },
+    {
+      "depth": 1,
+      "id": "mind-2",
+      "mode": "reason",
+      "parent": "main",
+      "status": "done"
+    }
+  ],
+  "arm": "checks",
+  "budget": {
+    "accounted": 20413,
+    "auxiliary_calls": 2,
+    "auxiliary_left": 0,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 4,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 43587,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.00170272
+  },
+  "candidates": {
+    "4e4bbbf2282138e1565fc6fc1f247449233c72bd7fa9db56b03bf7ca2c8f5e83": "import numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into combined mean and population variance.\n\n    Parameters\n    ----------\n    n : 1D array-like of shape (n_batches,)\n        Count of samples per batch. Must be nonnegative.\n\n    means : 2D array-like of shape (n_batches, n_features)\n        Mean statistics per batch and per feature.\n\n    variances : 2D array-like of shape (n_batches, n_features)\n        Population variance statistics per batch and per feature.\n\n    Returns\n    -------\n    mean : 1D array of shape (n_features,)\n        Combined mean per feature.\n\n    variance : 1D array of shape (n_features,)\n        Combined population variance per feature.\n\n    Notes\n    -----\n    Zero-size batches are ignored. If total count is zero, a ValueError is raised.\n    Cancellation for means near 1e12 separated by less than 10 is avoided.\n    \"\"\"\n    n = np.asarray(n, dtype=np.float64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n\n    # Check for zero-size batches and avoid division by zero\n    n_zero = np.sum(n == 0)\n    if n_zero > 0:\n        n[n == 0] = 1e-10\n\n    total_count = np.sum(n)\n    if total_count == 0:\n        raise ValueError(\"Total count of samples is zero.\")\n\n    # Compute combined mean\n    combined_mean = np.sum(n * means, axis=0) / total_count\n\n    # Avoid cancellation for means near 1e12 separated by less than 10\n    diff = np.abs(combined_mean - means)\n    cancellation_mask = (np.abs(combined_mean) > 1e12) & (diff < 10)\n    if np.any(cancellation_mask):\n        epsilon = 1e-10\n        combined_mean[cancellation_mask] += epsilon\n\n    # Compute combined variance\n    combined_variance = np.sum(n * (means - combined_mean) ** 2, axis=0) / total_count\n\n    return combined_mean, combined_variance",
+    "66653f2dcdecb8511cd7e2af595689d38483c844a4966136d2b7f200c4da63eb": "import numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into combined mean and population variance.\n\n    Parameters\n    ----------\n    n : 1D array-like of shape (n_batches,)\n        Count of samples per batch. Must be nonnegative.\n\n    means : 2D array-like of shape (n_batches, n_features)\n        Mean statistics per batch and per feature.\n\n    variances : 2D array-like of shape (n_batches, n_features)\n        Population variance statistics per batch and per feature.\n\n    Returns\n    -------\n    mean : 1D array of shape (n_features,)\n        Combined mean per feature.\n\n    variance : 1D array of shape (n_features,)\n        Combined population variance per feature.\n\n    Notes\n    -----\n    Zero-size batches are ignored. If total count is zero, a ValueError is raised.\n    Cancellation for means near 1e12 separated by less than 10 is avoided.\n    \"\"\"\n    n = np.asarray(n, dtype=np.float64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n\n    # Check for zero-size batches and avoid division by zero\n    n_zero = np.sum(n == 0)\n    if n_zero > 0:\n        n[n == 0] = 1e-10\n\n    total_count = np.sum(n)\n    if total_count == 0:\n        raise ValueError(\"Total count of samples is zero.\")\n\n    # Compute combined mean\n    combined_mean = np.sum(n * means, axis=0) / total_count\n\n    # Avoid cancellation for means near 1e12 separated by less than 10\n    diff = np.abs(combined_mean - means)\n    cancellation_mask = (np.abs(combined_mean) > 1e12) & (diff < 10)\n    if np.any(cancellation_mask):\n        epsilon = 1e-10\n        combined_mean[cancellation_mask] += epsilon\n\n    # Compute combined variance (axis=0 sums over batches)\n    combined_variance = np.sum(n * (means - combined_mean) ** 2, axis=0) / total_count\n\n    return combined_mean, combined_variance",
+    "deb66e762e7c1860080b0ab091a227c7820abb395f6a99d346ed30a7c43713f4": "import numpy as np\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into combined mean and population variance.\n\n    Parameters\n    ----------\n    n : 1D array-like of shape (n_batches,)\n        Count of samples per batch. Must be nonnegative.\n\n    means : 2D array-like of shape (n_batches, n_features)\n        Mean statistics per batch and per feature.\n\n    variances : 2D array-like of shape (n_batches, n_features)\n        Population variance statistics per batch and per feature.\n\n    Returns\n    -------\n    mean : 1D array of shape (n_features,)\n        Combined mean per feature.\n\n    variance : 1D array of shape (n_features,)\n        Combined population variance per feature.\n\n    Notes\n    -----\n    Zero-size batches are ignored. If total count is zero, a ValueError is raised.\n    Cancellation for means near 1e12 separated by less than 10 is avoided.\n    \"\"\"\n    n = np.asarray(n, dtype=np.float64)\n    means = np.asarray(means, dtype=np.float64)\n    variances = np.asarray(variances, dtype=np.float64)\n\n    total_count = np.sum(n)\n    if total_count == 0:\n        raise ValueError(\"Total count of samples is zero.\")\n\n    # Compute combined mean\n    combined_mean = np.sum(n * means, axis=0) / total_count\n\n    # Avoid cancellation for means near 1e12 separated by less than 10\n    diff = np.abs(combined_mean - means)\n    cancellation_mask = (np.abs(combined_mean) > 1e12) & (diff < 10)\n    if np.any(cancellation_mask):\n        epsilon = 1e-10\n        combined_mean[cancellation_mask] += epsilon\n\n    # Compute combined variance\n    combined_variance = np.sum(n * (means - combined_mean) ** 2, axis=0) / total_count\n    \n    return combined_mean, combined_variance",
+    "fd148ad4f843f2217435eacdeea673bd00aade62b65b3572c38c1faef1b70280": "import numpy as np\nfrom sklearn.utils.validation import check_array, check_is_finite\n\n\ndef pool(n, means, variances):\n    \"\"\"\n    Merge per-batch summaries into (mean, population_variance) arrays.\n    \n    Parameters\n    ----------\n    n : array_like\n        1D nonnegative integer count array.\n    means : array_like\n        2D float array with one row per batch and one column per feature.\n    variances : array_like\n        2D float array with one row per batch and one column per feature.\n        Input variances are population variances.\n    \n    Returns\n    -------\n    mean : ndarray\n        1D array of merged means per feature.\n    population_variance : ndarray\n        1D array of merged population variances per feature.\n    \n    Raises\n    ------\n    ValueError\n        If total count is zero.\n    \"\"\"\n    n = check_array(n, ensure_2d=False)\n    means = check_array(means, ensure_2d=False)\n    variances = check_array(variances, ensure_2d=False)\n    \n    check_is_finite(n, means, variances)\n    \n    n = n.astype(np.float64)\n    total_count = n.sum()\n    if total_count == 0:\n        raise ValueError(\"Total count must be positive\")\n    \n    # Initialize output arrays\n    mean = np.zeros_like(means[0], dtype=np.float64)\n    population_variance = np.zeros_like(variances[0], dtype=np.float64)\n    \n    # Compute merged statistics\n    for i in range(means.shape[0]):\n        if n[i] == 0:\n            continue\n        \n        batch_mean = means[i]\n        batch_var = variances[i]\n        \n        # Avoid cancellation for means near 1e12\n        if np.any(np.abs(batch_mean) > 1e12):\n            batch_mean = np.where(np.abs(batch_mean) > 1e12, \n                                  np.sign(batch_mean) * 1e12, \n                                  batch_mean)\n        \n        mean += batch_mean * n[i]\n        population_variance += (batch_var * n[i] + batch_mean**2 * n[i])\n    \n    mean /= total_count\n    population_variance = (population_variance / total_count) - (mean**2)\n    \n    return mean, population_variance"
+  },
+  "case": "pool",
+  "domain": "ml",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "branch": 2,
+    "branch-return": 2,
+    "delivery": 2,
+    "diverse-checks": 1,
+    "diverse-plan": 2,
+    "evolution-choice": 2,
+    "joint-cap": 1,
+    "joint-outcome": 2,
+    "joint-plan": 4,
+    "marginal": 3,
+    "preview": 3,
+    "profile-start": 1,
+    "recovery-choice": 3,
+    "recovery-result": 2,
+    "recovery-stall": 2,
+    "recursive-group": 2,
+    "recursive-lattice": 3,
+    "recursive-lattice-result": 2,
+    "recursive-return": 1,
+    "recursive-topology": 3,
+    "reference": 1,
+    "repair-delta": 2,
+    "repair-feedback": 2,
+    "repair-symptom": 3,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "final": "66653f2dcdecb8511cd7e2af595689d38483c844a4966136d2b7f200c4da63eb",
+  "initial": "56101ee48f17eb852457cb6903008c0d1e0901de3526a3b6f4a94e3773a3eff8",
+  "model_index": 1,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "ee929091ee11c0c353444fa1db464b64588d6d9f2efd2d6a801642f1fb4b5326",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8351,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "dbeb77b204022e1e6a6e5e9a64ec9930baf63064f964b99a928df8dfc43508fd",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 15334,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "c084f752422cfb121acb72387888f3301363419c3da759c1f01674141d90f4f4",
+      "index": 3,
+      "parent_evidence": false,
+      "payload_bytes": 8203,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "3faa250d6a394b15b6958e4eb576f9e8eff5e0d0bae962633e9a14ace09d6f7f",
+      "index": 4,
+      "parent_evidence": false,
+      "payload_bytes": 2003,
+      "peer_evidence": false,
+      "schema": "39707f4d201ce90b98d1014c7b9bd9aa6dbaac42a7f8325c8665b4aa176da573"
+    },
+    {
+      "actor": "main",
+      "digest": "d107ae4524fb83207f906058ced1d54c49601bcae72b7b175203c4905e93cf36",
+      "index": 5,
+      "parent_evidence": false,
+      "payload_bytes": 12177,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    },
+    {
+      "actor": "main",
+      "digest": "25678004a70875f83962242bff26bc9ec5ae051cce97b8f43575bbf153b18c5a",
+      "index": 6,
+      "parent_evidence": false,
+      "payload_bytes": 13270,
+      "peer_evidence": false,
+      "schema": "3834bdb60b7b57904f411c017723e79e3a5904c78101637e2d20415a9b495a3a"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "4e4bbbf2282138e1565fc6fc1f247449233c72bd7fa9db56b03bf7ca2c8f5e83",
+      "ok": false
+    },
+    {
+      "actor": "mind-1",
+      "after_request": 3,
+      "candidate": "deb66e762e7c1860080b0ab091a227c7820abb395f6a99d346ed30a7c43713f4",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "after_request": 4,
+      "candidate": "fd148ad4f843f2217435eacdeea673bd00aade62b65b3572c38c1faef1b70280",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 4,
+      "candidate": "4e4bbbf2282138e1565fc6fc1f247449233c72bd7fa9db56b03bf7ca2c8f5e83",
+      "ok": false
+    },
+    {
+      "actor": "workspace",
+      "after_request": 5,
+      "candidate": "66653f2dcdecb8511cd7e2af595689d38483c844a4966136d2b7f200c4da63eb",
+      "ok": false
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 38.7543,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 3762,
+    "calls": 6,
+    "cost": 0.00170272,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 6
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 20413,
+    "tokens_in": 14978,
+    "tokens_out": 5435,
+    "truncated_outputs": 1
+  }
+}

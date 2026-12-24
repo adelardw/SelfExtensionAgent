@@ -1,0 +1,419 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 3,
+    "read": 14,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "from typing import Iterable, List\n\nimport numpy as np\n\nfrom pandas._typing import ArrayLike\n\nfrom collections import defaultdict\n\ndef near_repeats(x: ArrayLike) -> int:\n    \"\"\"Return the number of nonempty contiguous subarrays having exactly two distinct values.\n\n    Parameters\n    ----------\n    x : array-like of integers\n        Nonempty input.\n\n    Returns\n    -------\n    int\n        Count of contiguous subarrays (length >= 2) that contain exactly two\n        distinct values.\n    \"\"\"\n    # Convert to list of ints\n    arr = []\n    for v in x:\n        arr.append(int(v))\n    n = len(arr)\n    if n < 2:\n        return 0\n\n    total = 0\n    # For each left index, find maximal right index r such that arr[left:r+1] has <=2 distinct\n    # and maximal right index s such that arr[left:s+1] has <=1 distinct\n    # Then number of subarrays starting at left with exactly two distinct = (r - left) - (s - left) = r - s\n    # where r is last index with <=2 distinct, s is last index with <=1 distinct (i.e., all same as arr[left])\n    # We'll slide pointers forward.\n    r = 0\n    s = 0\n    last_idx = defaultdict(int)\n    distinct = 0\n    # We'll maintain window [left, right] where right is current maximal index with <=2 distinct\n    # and also window for <=1 distinct.\n    # Simpler: for each left, expand r while distinct <=2, expand s while distinct <=1.\n    # Since both pointers only move forward, overall O(n).\n    for left in range(n):\n        if r < left:\n            r = left\n            distinct = 0\n            last_idx.clear()\n        if s < left:\n            s = left\n            distinct = 0\n            last_idx.clear()\n        # Expand r\n        while r < n and distinct <= 2:\n            val = arr[r]\n            if val in last_idx and last_idx[val] >= left:\n                # already in window\n                pass\n            else:\n                distinct += 1\n            last_idx[val] = r\n            r += 1\n        # After loop, window [left, r-1] has <=2 distinct\n        # Expand s while distinct <=1\n        while s < n and distinct <= 1:\n            val = arr[s]\n            if val in last_idx and last_idx[val] >= left:\n                pass\n            else:\n                distinct += 1\n            last_idx[val] = s\n            s += 1\n        # Now s is first index where adding would make >1 distinct? Actually after loop, window [left, s-1] has <=1 distinct\n        # So maximal index with <=1 distinct is s-1\n        # maximal index with <=2 distinct is r-1\n        # Number of subarrays starting at left with exactly two distinct = (r-1 - left + 1) - (s-1 - left + 1) = r - s\n        total += max(0, r - s)\n    return total\n",
+  "arm": "recursive",
+  "case": "quotas",
+  "domain": "swe",
+  "events": [
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 0
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 307,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 42667,
+      "workers": 6
+    },
+    {
+      "bytes": 328,
+      "kind": "construction",
+      "step": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 305,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 38937,
+      "workers": 6
+    },
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "8ff157b7b8393edbf6201e0d08a6859f3c22e6b862b9bf05e938a24e8a64f9b2",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 34422,
+      "evidence_weight": 2,
+      "expected_tokens": 3000,
+      "gain": 0,
+      "kind": "marginal",
+      "limit": 6,
+      "measured_tokens": 0,
+      "new_checks": 0,
+      "new_diagnostics": 1,
+      "slots": 6,
+      "stalls": 0,
+      "workers": 0
+    },
+    {
+      "blocks": 9,
+      "context_bytes": 1674,
+      "kind": "reference",
+      "path": "pandas/core/algorithms.py"
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "independent": 0.35667,
+        "pair": 0.51333,
+        "repair": 0.61667,
+        "return": 0.0
+      },
+      "seconds": 283,
+      "selected": "repair",
+      "stage": "repair",
+      "tokens": 34422,
+      "workers": 6
+    },
+    {
+      "action": "repair",
+      "category": "counterexample",
+      "cold": "repair",
+      "general_support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      },
+      "kind": "repair-choice",
+      "scores": {
+        "independent": 0.4,
+        "pair": 0.6,
+        "repair": 0.66
+      },
+      "support": {
+        "independent": 0,
+        "pair": 0,
+        "repair": 0
+      }
+    },
+    {
+      "kind": "harness-choice",
+      "mode": "repair",
+      "options": {
+        "local": [
+          0.56,
+          0
+        ],
+        "native": [
+          0.56,
+          0
+        ],
+        "rebuild": [
+          0.64,
+          0
+        ]
+      },
+      "parent": "main",
+      "pressure": false,
+      "selected": "rebuild",
+      "signal": "counterexample"
+    },
+    {
+      "actor": "mind-1",
+      "fields": [
+        "api",
+        "draft",
+        "excerpts",
+        "failure",
+        "target",
+        "task"
+      ],
+      "kind": "delivery",
+      "mode": "repair",
+      "parent": "main",
+      "payload_bytes": 6260
+    },
+    {
+      "actor": "mind-1",
+      "channels": [
+        "draft",
+        "failure"
+      ],
+      "context_bytes": 6260,
+      "effort": "medium",
+      "examples": 0,
+      "harness": "rebuild",
+      "harness_digest": "a683435839db8c92089901eee6f6458d1ecdc2f6031839c8623a54ceec82c4dc",
+      "kind": "branch",
+      "mode": "repair",
+      "parent": "main",
+      "subswarm": "native"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "9ad674764ba458634d655f3920432f5b0a0c279ddb3927259c86c6bcff375f16",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 29,
+      "families": [
+        "fixture_unchanged",
+        "invariant_total",
+        "invariant_pure"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "mind-1",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "kind": "recursive-group",
+      "left": 5,
+      "level": 1,
+      "parent": "main",
+      "peer": false,
+      "peer_actor": null,
+      "roles": [
+        "repair"
+      ],
+      "source": "main"
+    },
+    {
+      "controls": 1,
+      "fresh_cases": 24,
+      "function": "near_repeats",
+      "kind": "crosscheck-plan"
+    },
+    {
+      "available": true,
+      "kind": "stress-test",
+      "role": "original",
+      "signals": []
+    },
+    {
+      "action": "delegate",
+      "available_tokens": 31497,
+      "evidence_weight": 4,
+      "expected_tokens": 2925,
+      "gain": 1,
+      "kind": "marginal",
+      "limit": 5,
+      "measured_tokens": 2925,
+      "new_checks": 1,
+      "new_diagnostics": 0,
+      "slots": 5,
+      "stalls": 0,
+      "workers": 1
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.498,
+        "reference": 0.766,
+        "retain": 0.2
+      },
+      "seconds": 272,
+      "selected": "reference",
+      "stage": "stress",
+      "tokens": 31497,
+      "workers": 5
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "blind": 0.468,
+        "expression": 0.666,
+        "module": 0.836,
+        "retain": 0.18
+      },
+      "seconds": 272,
+      "selected": "module",
+      "stage": "verify",
+      "tokens": 31497,
+      "workers": 5
+    },
+    {
+      "actor": "mind-2",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 474,
+      "effort": "low",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "verify",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "cases": 24,
+      "differences": 18,
+      "kind": "crosscheck-compare",
+      "runtime_failures": 0,
+      "verifier": "module"
+    },
+    {
+      "actor": "mind-3",
+      "harness": "native",
+      "kind": "independent-driver"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [
+        "disputed_inputs",
+        "example_inputs",
+        "input_type",
+        "specification"
+      ],
+      "context_bytes": 516,
+      "effort": "medium",
+      "examples": 1,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "mind-2"
+    },
+    {
+      "available": true,
+      "kind": "stress-test",
+      "role": "confirmation",
+      "signals": [
+        [
+          "growth",
+          1
+        ]
+      ]
+    },
+    {
+      "kind": "stress-retain",
+      "reason": "risk-or-inconclusive"
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": true,
+      "selected": "9ad674764ba458634d655f3920432f5b0a0c279ddb3927259c86c6bcff375f16",
+      "unique": 2
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44
+      },
+      "seconds": 264,
+      "selected": "continue",
+      "stage": "turn",
+      "tokens": 30355,
+      "workers": 3
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 3,
+      "unresolved": 0
+    },
+    {
+      "kind": "crosscheck-abstain",
+      "reason": "unresolved-disagreement"
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "pandas/core/near_repeats.py"
+    },
+    {
+      "kind": "graph-abstain",
+      "reason": "unresolved-disagreement"
+    },
+    {
+      "harness": "rebuild",
+      "kind": "harness-abstain"
+    },
+    {
+      "action": "repair",
+      "eligible": false,
+      "kind": "repair-feedback",
+      "scope": "ab5f9e82b4abcc2c855a0ef33f6e2ccea8abff37d34a753ca71e3ac24fa57269",
+      "tokens": 2925,
+      "won": true
+    },
+    {
+      "excluded": {},
+      "kind": "swarm-choice",
+      "scores": {
+        "continue": 0.44,
+        "stop": 1.0
+      },
+      "seconds": 263,
+      "selected": "stop",
+      "stage": "turn",
+      "tokens": 30355,
+      "workers": 3
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 44.941,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1024,
+    "calls": 5,
+    "cost": 0.00098586,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 261,
+    "tokens": 12312,
+    "tokens_in": 9054,
+    "tokens_out": 3258,
+    "truncated_outputs": 0
+  }
+}

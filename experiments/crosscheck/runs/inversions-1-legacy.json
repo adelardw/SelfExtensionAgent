@@ -1,0 +1,93 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 3,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"Count weak inversions in a list.\n\nA weak inversion is a pair (i, j) with i < j and x[i] >= x[j].\n\nThe function weak_inversions(x) returns the total number of weak inversions\nin the list x (nonempty integer list). It runs in O(n log n) time using\ncoordinate compression and a Fenwick tree.\n\nExamples\n========\n>>> from sympy.utilities.weak_inversions import weak_inversions\n>>> weak_inversions([4, 1, 3, 2])\n4\n>>> weak_inversions([1, 2, 3])\n0\n>>> weak_inversions([3, 2, 1])\n3\n>>> weak_inversions([2, 2, 2])\n3\n\"\"\"\nfrom collections import Counter\nfrom bisect import bisect_left\nfrom typing import List\n\n\ndef weak_inversions(x: List[int]) -> int:\n    \"\"\"Return the number of weak inversions in list x.\n\n    A weak inversion is a pair (i, j) with i < j and x[i] >= x[j].\n\n    Parameters\n    ==========\n    x : list of int\n        Nonempty integer list.\n\n    Returns\n    =======\n    int\n        Number of weak inversions.\n\n    Examples\n    ========\n    >>> weak_inversions([4, 1, 3, 2])\n    4\n    \"\"\"\n    if not x:\n        raise ValueError(\"list must be nonempty\")\n\n    # Coordinate compression: map values to ranks 0..m-1 preserving order.\n    # Use sorted unique values.\n    sorted_vals = sorted(set(x))\n    rank = {v: i for i, v in enumerate(sorted_vals)}\n    # Transform x to ranks (smaller rank means smaller value).\n    ranks = [rank[v] for v in x]\n\n    # Fenwick tree (Binary Indexed Tree) for frequencies of ranks seen so far.\n    # size = number of distinct ranks.\n    m = len(sorted_vals)\n    bit = [0] * (m + 1)  # 1-indexed\n\n    def bit_add(idx: int, delta: int) -> None:\n        \"\"\"Add delta at position idx (0-indexed in x, 1-indexed in BIT).\"\"\"\n        i = idx + 1\n        while i <= m:\n            bit[i] += delta\n            i += i & -i\n\n    def bit_sum(idx: int) -> int:\n        \"\"\"Return sum of frequencies for ranks <= idx (0-indexed).\"\"\"\n        # sum of [0..idx] inclusive\n        i = idx + 1\n        s = 0\n        while i > 0:\n            s += bit[i]\n            i -= i & -i\n        return s\n\n    total = 0\n    # Process from left to right.\n    # For each element rank r, we need count of previous elements with rank >= r.\n    # That equals (number of previous elements) - (number of previous elements with rank < r).\n    # Number of previous elements = i (0-indexed position).\n    # Number with rank < r = bit_sum(r-1) (if r>0 else 0).\n    for i, r in enumerate(ranks):\n        # count of previous elements with rank < r\n        less = bit_sum(r - 1) if r > 0 else 0\n        # previous elements count = i\n        ge = i - less  # includes equal ranks because we subtract only strictly less\n        total += ge\n        # add current rank to BIT\n        bit_add(r, 1)\n\n    return total",
+  "arm": "legacy",
+  "case": "inversions",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "305a56294162b7f808f35244a4d99be0dc929c80c24b62498f9ddba78cceee82",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "cases": 1,
+      "families": [
+        "fixture_unchanged"
+      ],
+      "kind": "verification-plan"
+    },
+    {
+      "actor": "main",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "action": "accept",
+      "kind": "dispatch",
+      "reason": "clean",
+      "workers": 0
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "305a56294162b7f808f35244a4d99be0dc929c80c24b62498f9ddba78cceee82",
+      "unique": 1
+    },
+    {
+      "actor": "live",
+      "available": true,
+      "failed": [],
+      "inconclusive": 0,
+      "kind": "verification",
+      "passed": 1,
+      "unresolved": 0
+    },
+    {
+      "check": "public",
+      "kind": "contract-final",
+      "ok": true,
+      "path": "sympy/utilities/weak_inversions.py"
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 16.291,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 1664,
+    "calls": 2,
+    "cost": 0.00049122,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 34,
+    "tokens": 7953,
+    "tokens_in": 6965,
+    "tokens_out": 988,
+    "truncated_outputs": 0
+  }
+}

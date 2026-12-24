@@ -1,0 +1,70 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "js_body": "const val = data;\nif (typeof val !== 'string') return null;\nval = val.trim();\n// Try integer first\nconst intMatch = /^(\\d+)$/.exec(val);\nif (intMatch) {\n  const n = parseInt(intMatch[1], 10);\n  if (Number.isInteger(n) && n >= 0) return n;\n}\n// Try HTTP date - simplified check\nconst datePattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}/;\nif (!datePattern.test(val)) return null;\nreturn val; // Return as string for Python to parse",
+        "name": "parse_retry_after",
+        "tests": "[[\"  429  \", 429], [\"invalid-date\", null]]"
+      },
+      "ok": false,
+      "output": "JSException TypeError: 'val' is read-only\n    at solve (<input>:15:8)\n    at <eval> (<input>:17:23)",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Parse Retry-After header value to seconds or datetime, returning None for invalid",
+        "js_body": "const val = data;\nif (typeof val !== 'string') return null;\nval = val.trim();\n// Try integer first\nconst intMatch = /^(\\d+)$/.exec(val);\nif (intMatch) {\n  const n = parseInt(intMatch[1], 10);\n  if (Number.isInteger(n) && n >= 0) return n;\n}\n// Try HTTP date - simplified check\nconst datePattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}/;\nif (!datePattern.test(val)) return null;\nreturn val; // Return as string for Python to parse",
+        "name": "parse_retry_after",
+        "tests": "[[\"  429  \", 429], [\"invalid-date\", null]]"
+      },
+      "ok": false,
+      "output": "JSException TypeError: 'val' is read-only\n    at solve (<input>:15:8)\n    at <eval> (<input>:17:23)",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": true,
+      "output": "ACCEPTANCE_END\n"
+    }
+  ],
+  "admissions": 5,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "httpx",
+  "elapsed": 10.809,
+  "exported": [],
+  "label": "project",
+  "mode": "project",
+  "problems": [],
+  "public": true,
+  "source": "from __future__ import annotations\n\nimport datetime\nfrom typing import Iterable, Optional, Tuple\n\nfrom httpx._models import Response\n\n\ndef retry_window(\n    responses: Iterable[Response], now: datetime.datetime, cap: int\n) -> Optional[Tuple[int, int]]:\n    \"\"\"\n    Compute the earliest and latest valid wait seconds from Retry-After headers.\n    \n    Only statuses 429 and 503 qualify. A single Retry-After header (case insensitive)\n    is valid if ASCII unsigned whole seconds or a timezone-aware HTTP date.\n    Strip outer whitespace. Round positive date differences from aware datetime now up\n    and clamp each wait to [0, cap] for nonnegative integer cap.\n    Skip duplicates, malformed and naive values.\n    \n    Returns (earliest, latest) valid wait seconds or None if none.\n    Does not mutate inputs.\n    \"\"\"\n    earliest: Optional[int] = None\n    latest: Optional[int] = None\n    \n    seen: set[str] = set()\n    \n    for resp in responses:\n        status = resp.status_code\n        if status not in (429, 503):\n            continue\n        \n        retry_after = resp.headers.get(\"Retry-After\", \"\")\n        if retry_after is None:\n            continue\n        \n        # Case-insensitive check\n        retry_after_lower = retry_after.lower()\n        \n        # Strip outer whitespace\n        retry_after_stripped = retry_after_lower.strip()\n        \n        # Skip duplicates\n        if retry_after_stripped in seen:\n            continue\n        seen.add(retry_after_stripped)\n        \n        wait_seconds = _parse_retry_after(retry_after_stripped, now)\n        if wait_seconds is None:\n            continue\n        \n        # Clamp to [0, cap]\n        if cap < 0:\n            continue\n        wait_seconds = max(0, min(wait_seconds, cap))\n        \n        if earliest is None or wait_seconds < earliest:\n            earliest = wait_seconds\n        if latest is None or wait_seconds > latest:\n            latest = wait_seconds\n    \n    if earliest is None:\n        return None\n    return (earliest, latest)\n\n\ndef _parse_retry_after(value: str, now: datetime.datetime) -> Optional[int]:\n    \"\"\"\n    Parse Retry-After header value to seconds or datetime, returning None for invalid.\n    \n    - ASCII unsigned whole seconds: e.g., \"42\"\n    - Timezone-aware HTTP date: e.g., \"Wed, 21 Oct 2015 07:28:00 GMT\"\n    \n    Skips naive dates and malformed values.\n    \"\"\"\n    # Try integer first\n    try:\n        n = int(value)\n        if n >= 0:\n            return n\n    except ValueError:\n        pass\n    \n    # Try HTTP date format\n    # RFC 7231: Sun, 06 Nov 1994 08:12:00 GMT\n    # Pattern: Day, DD Mon YYYY HH:MM:SS GMT\n    day_names = [\"sun\", \"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\"]\n    month_names = [\n        \"jan\", \"feb\", \"mar\", \"apr\", \"may\", \"jun\",\n        \"jul\", \"aug\", \"sep\", \"oct\", \"nov\", \"dec\"\n    ]\n    \n    parts = value.split()\n    if len(parts) != 5:\n        return None\n    \n    day_str, mon_str, year_str, time_str, tz_str = parts\n    \n    # Validate timezone is GMT\n    if tz_str.lower() != \"gmt\":\n        return None\n    \n    # Validate day\n    day_idx = day_names.index(day_str.lower())\n    if day_idx < 0:\n        return None\n    \n    # Validate month\n    mon_idx = month_names.index(mon_str.lower())\n    if mon_idx < 0:\n        return None\n    \n    # Parse year, day, time\n    try:\n        year = int(year_str)\n        day = int(day_str)\n        hour, minute, second = map(int, time_str.split(\":\"))\n    except ValueError:\n        return None\n    \n    # Create timezone-aware datetime\n    try:\n        parsed_dt = datetime.datetime(\n            year, mon_idx + 1, day, hour, minute, second,\n            tzinfo=datetime.timezone.utc\n        )\n    except ValueError:\n        return None\n    \n    # Check if it's naive (shouldn't be with utc, but double-check)\n    if parsed_dt.tzinfo is None:\n        return None\n    \n    # Calculate difference from now\n    diff = parsed_dt - now\n    \n    # If past, treat as 0 seconds\n    if diff.total_seconds() <= 0:\n        return 0\n    \n    # Round up positive differences\n    total_seconds = diff.total_seconds()\n    rounded_seconds = int(total_seconds)\n    if total_seconds > rounded_seconds:\n        rounded_seconds += 1\n    \n    return rounded_seconds\n",
+  "source_hash": "55f3bbfa28fae9262f52920f73f3bc707b73a87526c267a17659feb1ffea5985",
+  "stage": 2,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 5,
+    "cost": 0.00151665,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 5
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 17002,
+    "tokens_in": 15215,
+    "tokens_out": 1787,
+    "truncated_outputs": 0
+  }
+}

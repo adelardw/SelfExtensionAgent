@@ -1,0 +1,82 @@
+--- a/src/coding/harness.py
++++ b/src/coding/harness.py
+@@ -407,6 +407,2 @@
+                         result = await self.swarm_check(str(args['name']), result, **project_receipt)
+-                    elif (not result['ok'] and getattr(self, 'swarm_failure_probe', None)
+-                          and result.get('exit_code', 1) > 0
+-                          and not any(result.get(k) for k in ('denied', 'timed_out', 'truncated'))):
+-                        result = await self.swarm_failure_probe(str(args['name']), result)
+                     self.last_check_revision=self.revision
+@@ -825,4 +821,2 @@
+                 ws.swarm_check = swarm_search.final_check
+-                if swarm_search.experiments:
+-                    ws.swarm_failure_probe = swarm_search.explain_failure
+                 if swarm_search.project:
+--- a/src/coding/swarm_search.py
++++ b/src/coding/swarm_search.py
+@@ -260,7 +260,2 @@
+         return await probe(text, laws, prepare=getattr(self.o.ws, 'prepare_probe_dependencies', None))
+-
+-    async def explain_failure(self, name, result):
+-        if name in self.experiments.domains and result.get("ok") is False:
+-            return await self.experiments.live(self, name, result)
+-        return result
+ 
+--- a/src/harness/discovery.py
++++ b/src/harness/discovery.py
+@@ -260,3 +260,3 @@
+     def bind(cls, search, task, checks):
+-        ws = getattr(search.o, "ws", None)
++        ws = search.o.ws
+         cfg = search.o.harness.config
+@@ -297,3 +297,3 @@
+ 
+-    async def probe(self, search, name, source, actor, *, include_seeds=False):
++    async def probe(self, search, name, source, actor):
+         """Return '' for consistency, None for abstention, or a confirmed public witness."""
+@@ -332,4 +332,3 @@
+ 
+-            seeds = domain.seeds[:8] if include_seeds else ()
+-            inputs = tuple(seeds) + tuple(islice(panel(domain), 24 - len(seeds)))
++            inputs = tuple(islice(panel(domain), 24))
+             if not inputs:
+@@ -354,3 +353,3 @@
+                 return ""
+-            # Only replicated counterexamples may guide future splits.
++            # Keep only replicated, public-green counterexamples for future splits.
+             args = inputs[index]
+@@ -390,4 +389,3 @@
+             return result
+-        if result.get("ok"):
+-            self.unverified.add(name)
++        self.unverified.add(name)
+         target = ws.path(path)
+@@ -400,14 +398,4 @@
+         data = target.read_bytes()
+-        if path.endswith(".py"):
+-            try:
+-                ast.parse(data.decode())
+-            except (SyntaxError, ValueError, RecursionError):
+-                return (
+-                    {**result, "swarm_disputed": True} if result.get("ok") else result
+-                )
+         revision = ws.revision
+-        failed = result.get("ok") is False
+-        note = await self.probe(
+-            search, name, data.decode(), "live", include_seeds=failed
+-        )
++        note = await self.probe(search, name, data.decode(), "live")
+         if (
+@@ -424,12 +412,2 @@
+             }
+-        if failed:
+-            # Preserve public failure flags, including the original ledger and exit code.
+-            # A diagnostic can never promote the result or turn a failing check green.
+-            if note:
+-                self.hints[name] = note
+-                return {
+-                    **result,
+-                    "output": str(result.get("output", ""))[-700:] + "\n" + note,
+-                }
+-            return result
+         file_hash = hashlib.sha256(data).hexdigest()

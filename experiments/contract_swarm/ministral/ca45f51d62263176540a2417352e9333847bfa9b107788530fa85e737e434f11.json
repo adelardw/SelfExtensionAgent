@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "import numpy as np\n\ndef transform(X, Z):\n    med_X = np.nanmedian(X, axis=0)\n    med_Z = np.nanmedian(Z, axis=0)\n    imputed_X = np.where(np.isnan(X), 0, med_X)\n    imputed_Z = np.where(np.isnan(Z), 0, med_Z)\n    \n    mean_X = np.nanmean(imputed_X, axis=0)\n    std_X = np.nanstd(imputed_X, axis=0) + 1e-6\n    mean_Z = np.nanmean(imputed_Z, axis=0)\n    std_Z = np.nanstd(imputed_Z, axis=0) + 1e-6\n    \n    centered_X = (imputed_X - mean_X) / std_X\n    centered_Z = (imputed_Z - mean_Z) / std_Z\n    return centered_X, centered_Z\n\n\ndef predict(X, y, X_test):\n    X_test_transformed, Z_test_transformed = transform(X, X_test)\n    centroids = np.array([np.mean(X_test_transformed[y == c], axis=0) for c in np.unique(y)])\n    distances = [np.linalg.norm(X_test_transformed - c, axis=1) for c in centroids]\n    min_distances = np.min(distances, axis=0)\n    labels = np.argmin(min_distances, axis=0)\n    return np.array([c for c, d in zip(centroids, distances) if d == min_distances[:, 0]][labels])",
+  "usage": {
+    "calls": 1,
+    "cost": 7.26e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 1
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "tokens": 726
+  }
+}

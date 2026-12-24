@@ -1,0 +1,151 @@
+{
+  "actions": [
+    [
+      "write",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ],
+    [
+      "edit",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 41301,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 0,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 10,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 22699,
+    "reserved": 0
+  },
+  "case": "httpx",
+  "domain": "swe",
+  "elapsed": 19.351,
+  "peak": 3,
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"Backoff utilities for HTTP retries.\"\"\"\n\nfrom datetime import datetime, timezone\nfrom typing import Optional\n\nimport httpx\n\n\ndef retry_delay(response: httpx.Response, now: datetime, cap: int) -> Optional[int]:\n    \"\"\"Calculate delay in seconds before retrying a request.\n\n    Returns None unless status is 429 or 503.\n    Parses Retry-After header as ASCII unsigned whole seconds or a valid\n    timezone-aware HTTP date. now must be an aware datetime.\n    Rounds positive waits up to the next whole second and clamps to [0, cap].\n    Missing, duplicate, malformed or timezone-naive values yield None.\n    Preserves the response object.\n    \"\"\"\n    if response.status_code not in (429, 503):\n        return None\n\n    headers = response.headers.get(\"Retry-After\")\n    if headers is None:\n        return None\n\n    # Strip surrounding whitespace\n    headers = headers.strip()\n    if not headers:\n        return None\n\n    # Try parsing as integer seconds first\n    try:\n        value = int(headers)\n        if value < 0:\n            return None\n        # Round up to next whole second (already integer, so just ensure non-negative)\n        wait = value\n    except ValueError:\n        # Try parsing as HTTP date\n        try:\n            parsed_dt = _parse_http_date(headers)\n            if parsed_dt is None:\n                return None\n            # Ensure it's timezone-aware\n            if parsed_dt.tzinfo is None:\n                return None\n            delta = parsed_dt - now\n            total_seconds = delta.total_seconds()\n            if total_seconds < 0:\n                return None\n            # Round up to next whole second\n            wait = int(total_seconds) + (1 if total_seconds != int(total_seconds) else 0)\n        except Exception:\n            return None\n\n    # Clamp to [0, cap]\n    if wait < 0:\n        wait = 0\n    if wait > cap:\n        wait = cap\n\n    return wait\n\n\ndef _parse_http_date(date_str: str) -> Optional[datetime]:\n    \"\"\"Parse an HTTP date string into a datetime object.\n\n    Returns None if parsing fails or the result is timezone-naive.\n    \"\"\"\n    try:\n        # HTTP date format: \"Mon, DD Mon YYYY HH:MM:SS GMT\" or similar\n        # Use email.message to parse RFC 2822 dates\n        msg = email.message.EmailMessage()\n        msg[\"Date\"] = date_str\n        dt = msg.get(\"Date\", \"\")\n        if dt:\n            # Parse using datetime.strptime with common HTTP date formats\n            # Common formats: \"Mon, 01 Jan 2024 00:01:30 GMT\"\n            formats = [\n                \"%a, %d %b %Y %H:%M:%S %Z\",\n                \"%a, %d %b %Y %H:%M:%S %z\",\n                \"%a, %d %b %Y %H:%M:%S %Z%z\",\n            ]\n            for fmt in formats:\n                try:\n                    dt_obj = datetime.strptime(dt, fmt)\n                    # Check if timezone-aware\n                    if dt_obj.tzinfo is not None:\n                        return dt_obj\n                except ValueError:\n                    continue\n        return None\n    except Exception:\n        return None\n",
+  "source_hash": "736e2ed127ca79690561690a9b449807aa50c53deb1b1fc49e4232cc1858930c",
+  "stage": 1,
+  "status": "paused",
+  "stop": "no_progress",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "f26b1167b13d6a1cd9bfe1cf0babe0c765c6eab9d70e9f04b8caf1f3075f5f6f",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2343,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2343,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2343,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "51217fa8d35877a92304dd8c83f19bd1e703fe4b57378bf1f57ff0b5a86c5bca",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "9f2510934373252e01dd2eaae9976db7083160227f41f6a4b91686f5ea938606",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "f52dbd648b69c1af35592faead6ea5e215ffbc8260dbfafb5d71859905671a1a",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 0,
+      "replaced": false,
+      "selected": "f26b1167b13d6a1cd9bfe1cf0babe0c765c6eab9d70e9f04b8caf1f3075f5f6f",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1536,
+    "calls": 13,
+    "cost": 0.00368529,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 13
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1321,
+    "reasoning_usage_calls": 13,
+    "tokens": 41301,
+    "tokens_in": 36607,
+    "tokens_out": 4694,
+    "truncated_outputs": 0
+  }
+}

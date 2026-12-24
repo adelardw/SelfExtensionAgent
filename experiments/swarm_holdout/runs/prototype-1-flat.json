@@ -1,0 +1,116 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 5,
+    "read": 1,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3"
+  ],
+  "answer": "\"\"\"Nearest class centroid rule for integer labels.\n\nThis module implements a simple nearest class centroid classifier for integer\nlabels without class priors. The class centroids are computed as the arithmetic\nmean of training points for each unique label. Prediction selects the label\nwith minimum squared Euclidean distance to the query point; on exact tie,\nthe smallest numeric label is chosen.\n\nThe implementation avoids allocating 3D arrays and handles large integer\ncoordinates safely.\n\nAttributes\n----------\n\"\"\"\nimport numpy as np\nfrom sklearn.utils import check_array\nfrom sklearn.utils.validation import check_is_fitted\n\n\ndef centers(X, y):\n    \"\"\"Return sorted unique labels and class centroids.\n\n    Parameters\n    ----------\n    X : array-like, shape (n_samples, n_features)\n        Training data.\n    y : array-like, shape (n_samples,)\n        Integer class labels.\n\n    Returns\n    -------\n    labels : ndarray, shape (n_classes,)\n        Sorted unique labels present in y.\n    centroids : ndarray, shape (n_classes, n_features)\n        Arithmetic class means for each label in the order of `labels`.\n        The mean is computed over all training samples with that label.\n        The result is a float ndarray even if X contains integers.\n\n    Raises\n    ------\n    ValueError\n        If `y` contains no labels (i.e., X has zero rows).\n    \"\"\"\n    X = check_array(X, dtype=float, ensure_2d=True)\n    y = check_array(y, dtype=int, ensure_2d=False)\n\n    # Flatten if needed\n    if X.ndim == 1:\n        X = X.reshape(1, -1)\n    if y.ndim == 1:\n        pass\n    else:\n        y = y.ravel()\n\n    # Check that X and y have same number of rows\n    if X.shape[0] != y.shape[0]:\n        raise ValueError(\"X and y must have the same number of samples.\")\n\n    # Get unique labels and sort\n    unique_labels = np.unique(y)\n    if len(unique_labels) == 0:\n        raise ValueError(\"y must contain at least one label (X must have at least one row).\")\n\n    # Compute centroids for each label in sorted order\n    n_features = X.shape[1]\n    centroids = np.empty((len(unique_labels), n_features), dtype=float)\n\n    for i, label in enumerate(unique_labels):\n        mask = y == label\n        if mask.sum() == 0:\n            # Should not happen because label came from unique(y)\n            centroids[i] = np.zeros(n_features, dtype=float)\n        else:\n            centroids[i] = X[mask].mean(axis=0)\n\n    return unique_labels, centroids\n\n\ndef predict(X, y, Z):\n    \"\"\"Predict class labels for query points using nearest class centroid.\n\n    Parameters\n    ----------\n    X : array-like, shape (n_samples, n_features)\n        Training data (used to compute centroids).\n    y : array-like, shape (n_samples,)\n        Integer class labels for training data.\n    Z : array-like, shape (n_query, n_features) or None\n        Query points. If None, prediction is not performed (returns empty array).\n\n    Returns\n    -------\n    preds : ndarray, shape (n_query,)\n        Predicted integer class labels for each query point.\n        On exact tie (equal squared Euclidean distance to multiple centroids),\n        the smallest numeric label among those tied is chosen.\n\n    Notes\n    -----\n    * The function calls `centers` internally to obtain centroids.\n    * No 3D arrays are allocated.\n    * The implementation is batch invariant.\n    * Handles large integer coordinates safely by converting to float for mean\n      computation and distance evaluation.\n    \"\"\"\n    # Compute centroids (this also validates X and y)\n    labels, centroids = centers(X, y)\n\n    # If Z is None or empty, return empty prediction array\n    Z = check_array(Z, dtype=float, ensure_2d=True)\n    if Z.shape[0] == 0:\n        return np.empty(0, dtype=int)\n\n    n_query = Z.shape[0]\n    n_features = centroids.shape[1]\n\n    # Compute squared Euclidean distances from each query point to each centroid\n    # Use broadcasting efficiently: (n_query, n_classes, n_features) -> (n_query, n_classes)\n    # Avoid explicit 3D allocation by computing row-wise\n    dists = np.empty((n_query, len(labels)), dtype=float)\n\n    for i in range(n_query):\n        zi = Z[i]\n        # Compute squared distances to all centroids\n        # (centroids - zi) shape (n_classes, n_features), then sum over features\n        diff = centroids - zi  # (n_classes, n_features)\n        sq_diff = np.sum(diff ** 2, axis=1)  # (n_classes,)\n        dists[i] = sq_diff\n\n    # Find index of minimum distance for each query\n    min_idx = np.argmin(dists, axis=1)  # (n_query,)\n\n    # Handle ties: if multiple centroids have exactly the same minimum distance,\n    # choose the smallest label among those tied.\n    # We need to check for exact equality of the minimum value.\n    min_vals = dists[np.arange(n_query), min_idx]\n    for i in range(n_query):\n        # Get all labels that achieve the minimum distance for query i\n        mask_tie = dists[i] == min_vals[i]\n        if mask_tie.sum() > 1:\n            # Among tied centroids, pick the smallest label\n            tied_labels = labels[mask_tie]\n            min_label = np.min(tied_labels)\n            # Find the index of the smallest label among tied ones\n            # (labels are sorted ascending from centers, but we need exact match)\n            # Find first occurrence of min_label in mask_tie\n            idx_min = np.where(mask_tie & (labels == min_label))[0][0]\n            min_idx[i] = idx_min\n\n    # Map centroid indices back to labels\n    preds = labels[min_idx]\n\n    return preds",
+  "arm": "flat",
+  "case": "prototype",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "f328d73486fac3e6ec695acc932875ecf9934dfc872ce73552e6a6260840bc5f",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1192,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1192,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1192,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "ea3c528416087babe4ab7ae45dda51b631c89cb2bd1d85fe9b731c4b2262e840",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "0d63a6c007af66d1a51fc42b14edf3eeaca135f3d05ca8b03d7270481f3b6ce5",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "c95c02da8e4248386fd1e25400bbe9fb8bdeb27dbdf659c11295dec8e196d947",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "f328d73486fac3e6ec695acc932875ecf9934dfc872ce73552e6a6260840bc5f",
+      "unique": 4
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 32.541,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 3072,
+    "calls": 5,
+    "cost": 0.00085287,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 5
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 10,
+    "tokens": 10595,
+    "tokens_in": 6646,
+    "tokens_out": 3949,
+    "truncated_outputs": 0
+  }
+}

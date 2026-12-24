@@ -1,0 +1,102 @@
+{
+  "admitted": 7,
+  "arm": "flat",
+  "case": "packaging",
+  "domain": "swe",
+  "problems": [],
+  "public": true,
+  "rep": 0,
+  "seconds": 24.298,
+  "sha": "b6a6ff4caf979acf98f80fa02c7f74766ea0ec17a02af2282e07ab2bf0aab3ad",
+  "source": "\"\"\"Channel selection utilities.\"\"\"\n\nfrom __future__ import annotations\n\nimport typing\nfrom typing import Iterable, Optional\n\nfrom packaging.specifiers import SpecifierSet\nfrom packaging.version import InvalidVersion, Version\n\n\ndef choose(\n    tags: Iterable[str],\n    spec: str,\n    *,\n    allow_pre: bool = False,\n) -> Optional[str]:\n    \"\"\"Choose the best matching version from a set of tags.\n\n    :param tags: An iterable of version strings to consider.\n    :param spec: A valid packaging specifier string (e.g., \">=1.0,<2.0\").\n    :param allow_pre: If False (default), exclude prerelease and dev releases\n        even when the spec mentions one. If True, include them.\n    :return: The original spelling of the highest satisfying version, or None\n        if no version satisfies the spec.\n    \"\"\"\n    try:\n        sset = SpecifierSet(spec)\n    except InvalidVersion:\n        return None\n\n    candidates: list[tuple[Version, str]] = []\n\n    for tag in tags:\n        try:\n            version = Version(tag)\n        except InvalidVersion:\n            continue\n\n        # Check if version satisfies the spec\n        if not sset.contains(version.base_version):\n            continue\n\n        # Handle prerelease/dev filtering\n        if not allow_pre:\n            # Exclude prerelease and dev releases\n            if version.is_prerelease or version.is_devrelease:\n                continue\n\n        candidates.append((version, tag))\n\n    if not candidates:\n        return None\n\n    # Sort by version key (highest first), then by original order for ties\n    # We want the highest version; on ties, keep the first occurrence\n    # Since we iterate through tags in order and append, the first one wins\n    # for equal versions due to stable sort behavior\n    candidates.sort(key=lambda x: x[0]._key, reverse=True)\n\n    return candidates[0][1]\n",
+  "status": "done",
+  "stop": "complete",
+  "trace": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "b6a6ff4caf979acf98f80fa02c7f74766ea0ec17a02af2282e07ab2bf0aab3ad",
+      "kind": "preview",
+      "ok": true
+    },
+    {
+      "initial_pass": true,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2380,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2380,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2380,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "fc4193082e38eccce018b10ad5116c03102f77e369daff3f024558592a22731f",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "8627f8ee30dd79cd82cc74ac005c87a17093339b97752c12bd102c99f07ab781",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "fe8593aeb5c4d8bef8fcd2fc9df121b744e8731400043658f2021d15c798b7fa",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 1,
+      "replaced": false,
+      "selected": "b6a6ff4caf979acf98f80fa02c7f74766ea0ec17a02af2282e07ab2bf0aab3ad",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 1408,
+    "calls": 7,
+    "cost": 0.00135555,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 7
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 15515,
+    "tokens_in": 13982,
+    "tokens_out": 1533,
+    "truncated_outputs": 0
+  }
+}

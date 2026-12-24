@@ -1,0 +1,178 @@
+\documentclass{article}
+\usepackage{iclr2027_conference}
+\ifdefined\XeTeXversion
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+\else
+  \usepackage{times}
+\fi
+\usepackage{amsmath,booktabs,xcolor,etoolbox,hyperref}
+\definecolor{ink}{HTML}{075D67}
+\definecolor{sand}{HTML}{AB4A28}
+\hypersetup{colorlinks=true,urlcolor=ink,citecolor=ink,linkcolor=ink,
+pdftitle={One More Task at Most},pdfauthor={Anonymous working draft}}
+\makeatletter
+\patchcmd{\@maketitle}{Paper under double-blind review}{Research note in preparation}{}{\errmessage{Check author block}}
+\patchcmd{\@maketitle}{Under review as a conference paper at ICLR 2027}{Working draft}{}{\errmessage{Check draft header}}
+\makeatother
+\newcommand{\preprint}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{One More Task at Most\\[3pt]
+{\large Measuring the headroom of agent routing with verified candidate pools}}
+\author{Anonymous}
+\begin{document}
+\maketitle
+\lhead{\small\textcolor{ink}{Working draft \quad / \quad Agent evaluation \quad / \quad Not submitted}}
+\begin{abstract}
+Can a better agent scheduler help when few proposals are feasible? We collect a graph of candidate answers from one 9B model and replay policies that share the same draws. On 72 held-out constraint problems, a three-call repeat policy solves 12. A policy selected by evolutionary search changes the order of the draws and solves exactly the same 12. Even a selector that sees every recorded answer and its verdict could solve only 13. A separate search experiment finds that ordering choices matter once the harness can construct new candidates. On 120 fresh packing instances, descending item order accounts for most of a 73-task gain under a fixed prefix budget. Lean checks the finite coverage bound, the submitted witnesses and a second implementation of 576 packing runs. The bound is specific to the recorded pool. It places no limit on future model calls.
+\end{abstract}
+
+\section{Measure the room for improvement first}
+
+Agent designers can spend compute on different prompts, extra workers or tools. Search over workflows can automate some of these choices \citep{aflow}. Comparisons also need appropriate cost controls \citep{cost}. In practice a low completion rate leaves an ambiguity. Did the selector miss an available answer, or did the system fail to produce one? We use tasks with executable feasibility tests to separate these cases. Unlike allocation with imperfect verifiers \citep{split}, this setting lets us label every observed candidate.
+
+For task $i$, fix a finite collection $P_i$ of recorded proposals and an exact Boolean predicate $V_i$. A policy $\pi$ visits a sequence $S_i$ of elements of $P_i$ and stops at its first success within $b$ visits. Define $H_i(P)=\max_{x\in P_i}V_i(x)$, with empty maximum zero, and let $D_i(\pi,b)$ indicate delivery. For any other selector $\rho$ restricted to the same pool,
+\[
+  \sum_i \bigl(D_i(\rho,b)-D_i(\pi,b)\bigr)
+   \ \leq\ \sum_i\bigl(H_i(P)-D_i(\pi,b)\bigr).
+\]
+Each successful delivery witnesses a member of its pool. Summing this pointwise implication proves the bound. If both plans visit the same multiset up to early stopping and the budget covers the whole planned list, success is invariant to order. The selected witness and cost can still change.
+
+\paragraph{Scope.}
+The assumptions rule out unobserved follow-ups that depend on the order of the preceding conversation. We enforce this constraint by isolating calls, except for one repair branch with a fixed parent. A tool that constructs a new witness changes the pool. Our experiments distinguish that operation from selecting among existing proposals.
+
+\begin{figure}[h]
+\centering
+\noindent\textcolor{ink}{\rule{0.16666\linewidth}{9pt}}\textcolor{sand}{\rule{0.01388\linewidth}{9pt}}\textcolor{black!17}{\rule{0.81944\linewidth}{9pt}}
+\par\vspace{2pt}
+\small\textcolor{ink}{\textbf{12} solved by repeats}\hfill
+\textcolor{sand}{\textbf{1} more available}\hfill
+\textbf{59} with no passing candidate
+\caption{A post-hoc partition of all 72 held-out tasks. The narrow middle segment bounds what changing selection alone could add, conditional on this collection.}
+\end{figure}
+
+\newpage
+\section{A controlled replay with a small model}
+
+We generated 24 development tasks (subset sum and three-coloring) and 72 held-out tasks (24 each of identical-bin packing, independent set and exact cover). All have a planted feasible solution. An independent set needs a specified size. Exact cover requires a specified number of triples that partition the universe. Packing asks for an assignment in input order with every load within capacity. No task requires optimizing a score. We generated small and large inputs in equal numbers within each family. Small means at most nine items, vertices or sets.
+
+\paragraph{Collection.}
+A root call asks for a JSON array. Two more calls repeat the prompt with different requested seeds. Two isolated prompts emphasize construction and auditing. A repair prompt receives only the failed root array and its first violation class in addition to the task. We omit it after a valid root. No role sees hidden solutions. A strict parser bounds array length and integer range. We requested Qwen3.5-9B through OpenRouter, Prime Intellect BF16 only, temperature 0.65, reasoning disabled and 96 output tokens. After an excluded transport pilot we recorded 144 development and 423 test calls. All returned without truncation or request failure. The 89,042 tokens cost \$0.007732 according to usage records. The API does not guarantee independent draws.
+
+\paragraph{Selection.}
+Each size gets an ordered pair of distinct follow-ups, making $(5\cdot4)^2=400$ policies. For a failed root the coalition value is one if any member succeeds. With $m>0$ winners, each has Shapley credit $1/m$ because the first winner is pivotal \citep{shapley}. The game measures coverage before imposing the two-slot limit. We start with the repeat, construction/audit and repair/construction policies plus the two highest-credit roles per size. Each of four generations keeps the top four seen, exchanges size routes and mutates one slot. We maximize solved count, breaking ties by fewer tokens, fewer calls and lexical order. The search scored 114 policies and matched exhaustive development selection. One of 144 proposals passed. The winner reversed the two repeats for small inputs. We locked the choice locally before test acquisition.
+
+\begin{table}[h]
+\centering
+\caption{Paired replay on the same 72 inputs. Every solve came from independent set. Tokens include cached input. Recorded costs depend on collection order.}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Plan after the root & Solved & Calls & Tokens & USD $\times 10^3$\\
+\midrule
+Stop & 9 & 72 & 10,719 & 0.947\\
+Repeat twice & 12 & 195 & 29,285 & 2.539\\
+Construct, audit & 12 & 196 & 31,506 & 2.776\\
+Repair, construct & 11 & 198 & 32,218 & 2.828\\
+Best fixed on development & 12 & 196 & 29,475 & 2.556\\
+Evolved order by size & 12 & 195 & 29,285 & 2.540\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{A structural tie.}
+The primary comparison has 72 ties. The exact paired test returns $p=1$ and resampling gives only zeros. This follows from the selected permutation and gives no evidence that other workflows are equivalent. A post-hoc census finds 59 pools with no valid answer. Of the 13 remaining pools, nine contain a valid root and four have a winning follow-up after root failure. In just one of these four, only construction succeeds. The repeat baseline thus leaves a maximum gain of $1/72$ on this graph, even with access to all recorded verdicts.
+
+\paragraph{The one missing witness.}
+On \code{independent-23}, the request requires four vertices. The root, both repeats, audit and repair all return $[0,1,2]$. Only construction returns $[0,1,2,5]$, a valid independent set. A post-hoc choice of repeat 1 followed by construction attains all 13 hits. This diagnostic uses the test labels and is excluded from selection. It shows that the upper bound is attainable at the original call limit on this trace.
+\newpage
+\section{When the harness generates candidates}
+
+After development selection and before test collection we added a separate diagnostic. We enumerate partial assignments by depth-first search (DFS). Each attempted nonempty prefix costs one probe, even if immediately rejected. For packing we assign bins in item order and reject overflow. For both set problems we extend increasing index lists, pruning conflicts and branches with too few larger indices. Final answers must satisfy the full predicate. A complete run in fixed order verifies feasibility for all 72 tasks. It visits 40,170 prefixes in total, with median 23.5 and mean 557.9 per task. The difference reflects a long tail.
+
+\paragraph{Orders.}
+Fixed order tries bin or candidate indices in ascending order. A second baseline uses a seeded shuffle. The guided order uses just the root response, moving its proposed bin to the front for each item or prioritizing its valid indices for set problems. Alternation takes one probe from each of the fixed and guided streams, starting with fixed, until success or exhaustion. Each guided or alternating policy additionally consumes 72 root calls (10,719 tokens). The other two consume no model tokens. Probes and tokens are distinct resources. We compare ordering rules within a probe budget and report both costs.
+
+\begin{table}[h]
+\centering
+\caption{Solved counts by probe cap. The final two columns give total probes used at cap 128 and paired gains/losses against fixed order. Only the fourth cap defines the main search diagnostic.}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Order & 16 & 32 & 64 & 128 & Probes & Gains/losses\\
+\midrule
+Fixed & 27 & 42 & 51 & 59 & 3,326 & ---\\
+Shuffled & 17 & 37 & 49 & 56 & 3,814 & 0/3\\
+Model-guided & 27 & 38 & 48 & 56 & 3,690 & 2/5\\
+Alternating & 21 & 28 & 43 & 52 & 4,400 & 1/8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Protection has a price.}
+For two fixed streams $A,B$, taking their alternating merge $W$ and continuing with the survivor after exhaustion yields
+\[
+  \operatorname{take}_n(A)\ \subseteq\ \operatorname{take}_{2n}(W)
+\]
+where inclusion is on elements. Induct on $n$, dropping one head from each nonempty stream. An empty second stream gives the first stream alone. A first success within $n$ fixed probes therefore implies a success within $2n$ joint probes. This comparison spends twice the budget. At the same cap of 128, alternation loses eight fixed successes and adds one. Its 52 solves respect the guarantee for the 51 solves at 64 fixed probes.
+
+\paragraph{Where to intervene.}
+Fixed DFS at 128 probes solves every independent set and exact cover, plus 11 packing instances. The 13 failures concentrate in one family. In that family, many prefixes differ only by a permutation of bins. Also, an early placement of small items can leave little space for large ones. This observation motivated a separate follow-up with classical packing heuristics. We treat all subsequent results on the original 24 packing inputs as exploratory. We seek to separate the sources of improvement. The packing heuristics themselves are established search ideas \citep{packing}.
+
+\paragraph{A useful negative control.}
+The original task generator admits easy ordering effects. A numerical order may be unusually favorable because it reflects how indices were assigned. The shuffled baseline at 128 probes solves the same total as model guidance, with a different mix of successes. One shuffle per task cannot establish an expected random-order rate. Likewise, a single cloud draw per role does not identify a prompt effect.
+
+\newpage
+\section{Attributing the gain in a new packing cohort}
+
+We fixed a second protocol after the preceding diagnostic. For each of three, four and five bins, generate 40 fresh instances. Cut each capacity (18--24 units) at two uniformly sampled distinct interior integer positions, pool the pieces and shuffle. Reject repeated weight multisets at equal capacity, including those from the earlier test. Every instance has an exact fill. DFS receives only the weights, capacity and bin count. We cross input versus descending item order with trying all bins versus one bin per distinct residual capacity. The limit stays at 128 prefixes. We count labels scanned before symmetry pruning separately.
+
+\begin{table}[h]
+\centering
+\caption{Four deterministic searches on the same 120 fresh inputs. Each size column has denominator 40. The final columns count work across all inputs. Sorting and bookkeeping also take time.}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Search & 3 bins & 4 bins & 5 bins & Total & Probes & Labels scanned\\
+\midrule
+Input order &20&11&2&33&12,475&12,475\\
+Descending &38&33&34&105&5,944&5,944\\
+Symmetry &26&13&4&43&11,931&13,695\\
+Both &38&34&34&106&5,273&6,409\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The joint rule gains 77 and loses four relative to input order. The paired difference is 60.8 percentage points (central 95\% resampling range 50.8--70.0, 10,000 paired draws stratified by bin count, seed 261213). The exact two-sided conditional McNemar test gives $p=1.45\times10^{-18}$. The comparison applies to this generator only. Against descending order alone, the joint rule gains one and loses zero. Averaging the two marginal effects per factor gives $(72+63)/2=67.5$ solves for sorting and $(10+1)/2=5.5$ for symmetry. Their interaction is $106-105-43+33=-9$. These are contributions to a deterministic solver. No language model participates in this cohort.
+
+\paragraph{Proof boundary.}
+For interchangeable bins, the remaining feasibility problem depends on the multiset of residual capacities. Selecting capacity $c$ for weight $w\le c$ replaces one occurrence by $c-w$. Equal choices therefore give equivalent continuations. Swapping adjacent items preserves feasibility by considering whether their placements use the same bin. Induction over permutations establishes the result for sorting. These proofs concern exhaustive feasibility. On the four regressions, input order found a witness in 21, 30, 30 and 25 probes, respectively. Sorting with symmetry pruning used all 128 without success.
+
+Lean 4.33.1 checks 35 declarations, including coverage, the two-stream reserve, the five-role pivotal counts, conditional draft retention and fresh evidence requirements. It independently checks 423 test candidates, all positive search witnesses and a functional DFS replay of all four packing arms on 120 new and 24 original tasks. All 576 witness or abstention outcomes agree. Python generates the literal inputs. Lean does not attest API provenance, parser behavior, token reports, statistical calculations or equivalence of arbitrary Python executions.
+
+\paragraph{Limitations.}
+One small model, few prompts, weak development coverage and planted instances limit generalization. A larger adaptive graph can change the pool. Future tests should evaluate that change on new draws, alongside tool-only controls, and measure whole-system latency and cost. No result here establishes performance on software projects or open-ended proofs.
+
+\newpage
+\section*{AI disclosure for this working draft}
+An AI coding assistant proposed the study, designed the generators and analyses, implemented the experiments and Lean proofs, collected the model responses, ran the checks, searched for literature and drafted the text. Qwen3.5-9B provided experimental observations. This preparation document awaits independent human analysis, authorship, verification of citations and review of all AI-assisted work. It has not been submitted.
+
+\begin{thebibliography}{5}
+\bibitem[Iyengar(2026)]{split}
+Srinivasan Iyengar. Sample, Mix, or Verify? Allocating Test-Time Compute under Imperfect Verifiers. \preprint{2610.23255}, 2026.
+
+\bibitem[Kapoor et~al.(2024)]{cost}
+Sayash Kapoor, Benedikt Stroebl, Zachary S. Siegel, Nitya Nadgir, and Arvind Narayanan. AI Agents That Matter. \preprint{2407.01502}, 2024.
+
+\bibitem[Schreiber \& Korf(2013)]{packing}
+Ethan L. Schreiber and Richard E. Korf.
+\href{https://www.ijcai.org/Proceedings/13/Papers/103.pdf}{Improved Bin Completion for Optimal Bin Packing and Number Partitioning}. IJCAI, 2013.
+
+\bibitem[Shapley(1953)]{shapley}
+Lloyd S. Shapley.
+\href{https://www.cambridge.org/core/books/abs/shapley-value/value-for-nperson-games/1AA9D343DE7A87A97F69E999D329B57A}{A Value for $n$-Person Games}. Contributions to the Theory of Games II, 1953.
+
+\bibitem[Zhang et~al.(2025)]{aflow}
+Jiayi Zhang, Jinyu Xiang, Zhaoyang Yu, Fengwei Teng, Xionghui Chen, Jiaqi Chen, Mingchen Zhuge, Xin Cheng, Sirui Hong, Jinlin Wang, Bingnan Zheng, Bang Liu, Yuyu Luo, and Chenglin Wu. AFlow: Automating Agentic Workflow Generation. \preprint{2410.10762}, version 4, 2025.
+\end{thebibliography}
+\end{document}

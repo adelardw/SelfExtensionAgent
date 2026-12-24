@@ -1,0 +1,52 @@
+--- a/repair.py
++++ b/repair.py
+@@ -41,13 +41,13 @@
+         return await super().__call__(messages, schema, effort)
+ 
+ 
+-async def repair(case, source, root, live):
++async def repair(case, source, root, live, focused=False):
+     config = {**CONFIG, 'structured_output': 'auto', 'max_cost_usd': .04, 'max_turns': 10,
+               'max_output_tokens': 1200, 'max_wall_seconds': 180, 'max_total_tokens': 120000, 'cloud_context_tokens': 32768,
+               'trajectory_logging': False, 'allow_web': False, 'learn': False, 'planning': 'adaptive',
+               'context_policy': 'adaptive', 'adaptive_tools': True, 'supervisor_review': False,
+               'checks': {'public': ['python3', '-I', '-B', 'test.py']}, 'required_checks': ['public'],
+-              'orchestration': {'enabled': True, 'max_nodes': 5, 'max_depth': 2, 'observer': True,
++              'orchestration': {'enabled': True, 'max_nodes': 5, 'max_depth': 2, 'observer': True, 'focused_repair': focused,
+                                 'critic': {'enabled': False}, 'decision': {'max_calls': 0}}}
+     model = Cloud(config)
+     if model.base != 'https://openrouter.ai/api/v1':
+@@ -77,13 +77,14 @@
+     with TemporaryDirectory() as test:
+         outcome = await grade(workspace(Path(test)), answer, case['checks'])
+     usage = model.usage()
+-    return {'case': case['id'], 'status': result['status'], 'completion': result['completion']['state'],
++    return {'case': case['id'], 'status': result['status'],
++            'focused_attempts': sum(e['kind']=='focused-repair' for e in engine.supervisor.events), 'completion': result['completion']['state'],
+             'actions': [row['tool'] for row in engine.supervisor.agents['main']['actions']],
+             'answer': answer, 'grade': outcome, 'seconds': round(time.monotonic()-start, 3),
+             'usage': {k: usage[k] for k in METRICS + ['cost_estimated']}}
+ 
+ 
+-async def main(filename):
++async def main(filename, focused):
+     require_integrity()
+     rows = list(map(json.loads, (BASE/'transfer.jsonl').read_text().splitlines()))[1:]
+     tasks = {case['id']: case for case in selected()}
+@@ -94,7 +95,7 @@
+             if arm.get('grade') != 'wrong':
+                 continue
+             with TemporaryDirectory() as tmp:
+-                result = await repair(tasks[record['id']], arm['answer'], Path(tmp), bool(out))
++                result = await repair(tasks[record['id']], arm['answer'], Path(tmp), bool(out), focused)
+             if out:
+                 print(json.dumps(result), file=out, flush=True)
+                 print({k:v for k,v in result.items() if k != 'answer'})
+@@ -106,4 +107,6 @@
+ if __name__ == '__main__':
+     parser = argparse.ArgumentParser()
+     parser.add_argument('--cloud-output', help='Opt into one live repair run per wrong executable answer')
+-    asyncio.run(main(parser.parse_args().cloud_output))
++    parser.add_argument('--focused', action='store_true')
++    args = parser.parse_args()
++    asyncio.run(main(args.cloud_output, args.focused))

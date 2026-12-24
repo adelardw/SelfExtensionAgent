@@ -1,0 +1,134 @@
+{
+  "activity": {
+    "edit": 4,
+    "failed_check": 2,
+    "failed_edit": 3,
+    "preview": 6,
+    "read": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "\nfrom sklearn.model_selection import LeaveOneGroupOut\nfrom sklearn.utils.validation import check_X_y, check_array\nimport numpy as np\n\ndef aligned(estimator, X, classes):\n    \"\"\"Return probabilities in the requested class order, omitting absent classes.\"\"\"\n    probas = estimator.predict_proba(X)\n    class_order = np.argsort(classes)\n    mask = np.isin(classes, estimator.classes_)\n    return probas[:, class_order][:, mask]\n\ndef out_of_fold(estimator, X, y, groups):\n    \"\"\"Compute out-of-fold predictions for multiclass classification.\"\"\"\n    check_X_y(X, y)\n    # Reshape groups to 2D if needed\n    if groups.ndim == 1:\n        groups = groups.reshape(-1, 1)\n    check_array(groups)\n    if len(np.unique(groups)) < 2:\n        raise ValueError(\"At least two groups are required.\")\n\n    loo = LeaveOneGroupOut()\n    n_samples = X.shape[0]\n    oof_preds = np.zeros((n_samples, len(estimator.classes_)))\n\n    for train_idx, test_idx in loo.split(X, y, groups):\n        X_train, X_test = X[train_idx], X[test_idx]\n        y_train, y_test = y[train_idx], y[test_idx]\n        groups_train, groups_test = groups[train_idx], groups[test_idx]\n\n        # Fit fresh clone per fold\n        clone = estimator.clone()\n        clone.fit(X_train, y_train)\n\n        # Align predictions to global class order\n        aligned_preds = aligned(clone, X_test, estimator.classes_)\n        oof_preds[test_idx] = aligned_preds\n\n    return oof_preds",
+  "arm": "flat",
+  "case": "oof",
+  "domain": "ml",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "a0a6301a2581e37ff474b3b1c8642525c958195be47c488f1d35b5b33c781b31",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 1395,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1395,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 1395,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "89ebcf64748f62993a54b209d2db2e6ddace877a2bd1c2323a7a0477939bde1a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5832679ec40349314307bfaecbe74ffd7bf9ec7683dff121cc3ee1508cd05f9e",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "25806a5394aff0aed226213876d2af1514acc256a1cfd019519630345bed32f7",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "a0a6301a2581e37ff474b3b1c8642525c958195be47c488f1d35b5b33c781b31",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ],
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "seconds": 47.04,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "usage": {
+    "cached_tokens": 7830,
+    "calls": 12,
+    "cost": 0.0028067,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 12
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 35114,
+    "tokens_in": 27091,
+    "tokens_out": 8023,
+    "truncated_outputs": 0
+  }
+}

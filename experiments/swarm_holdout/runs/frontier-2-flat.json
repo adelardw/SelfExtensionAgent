@@ -1,0 +1,129 @@
+{
+  "activity": {
+    "edit": 6,
+    "failed_check": 4,
+    "failed_edit": 3,
+    "preview": 8,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "answer": "def rebuild(nodes, edges, changed):\n    \"\"\"\n    Incremental rebuild scheduling for a directed graph.\n    \n    Parameters\n    ----------\n    nodes : iterable of distinct strings\n        All nodes in the graph, ordered by priority.\n    edges : iterable of tuples (u, v)\n        Directed edges where u precedes v.\n    changed : iterable of strings\n        Nodes that have changed; their descendants must be scheduled.\n        \n    Returns\n    -------\n    list of lists\n        A list of steps, where each step is a list of nodes to process.\n        Each step contains nodes with no remaining scheduled predecessors,\n        in original priority order.\n        \n    Raises\n    ------\n    ValueError\n        If there are cycles in the affected subgraph or unknown endpoints.\n    \"\"\"\n    from collections import defaultdict\n    \n    # Build adjacency list and reverse adjacency list\n    adj = defaultdict(set)\n    rev_adj = defaultdict(set)\n    for u, v in edges:\n        adj[u].add(v)\n        rev_adj[v].add(u)\n    \n    # Validate changed nodes and their descendants\n    changed_set = set(changed)\n    affected_nodes = changed_set.copy()\n    \n    # Traverse all descendants of changed nodes\n    stack = list(changed_set)\n    while stack:\n        node = stack.pop()\n        if node not in adj and node not in rev_adj:\n            raise ValueError(f\"Unknown node '{node}' in affected subgraph.\")\n        affected_nodes.add(node)\n        for neighbor in adj.get(node, set()):\n            if neighbor not in affected_nodes:\n                stack.append(neighbor)\n    \n    # Check for cycles in the affected subgraph\n    def has_cycle_in_subgraph(start_nodes):\n        visited = set()\n        recursion_stack = set()\n        \n        def dfs(node):\n            if node in recursion_stack:\n                return True\n            if node in visited:\n                return False\n            \n            visited.add(node)\n            recursion_stack.add(node)\n            \n            for neighbor in adj.get(node, set()):\n                if dfs(neighbor):\n                    return True\n            \n            recursion_stack.remove(node)\n            return False\n        \n        for node in start_nodes:\n            if dfs(node):\n                return True\n        return False\n    \n    if has_cycle_in_subgraph(changed_set):\n        raise ValueError(\"Cycle detected in the affected subgraph.\")\n    \n    # Initialize frontier and scheduled nodes\n    frontier = changed_set.copy()\n    scheduled = set()\n    \n    # Create a mapping from node to its priority index\n    node_to_priority = {node: idx for idx, node in enumerate(nodes)}\n    \n    # Process nodes in priority order\n    result = []\n    remaining_nodes = set(nodes)\n    \n    while frontier:\n        # Collect nodes with no remaining predecessors in frontier\n        current_step = []\n        for node in nodes:\n            if node in frontier and node not in scheduled:\n                current_step.append(node)\n                scheduled.add(node)\n                remaining_nodes.remove(node)\n        \n        if not current_step:\n            break\n        \n        result.append(current_step)\n        \n        # Update frontier: add descendants of newly scheduled nodes\n        for node in current_step:\n            for descendant in adj.get(node, set()):\n                if descendant not in scheduled:\n                    frontier.add(descendant)\n    \n    # Verify all changed nodes and their descendants are scheduled\n    if not all(node in scheduled for node in changed_nodes):\n        raise ValueError(\"Some changed nodes were not scheduled correctly.\")\n    \n    return result",
+  "arm": "flat",
+  "case": "frontier",
+  "domain": "swe",
+  "events": [
+    {
+      "actor": "main",
+      "check": "public",
+      "digest": "6d1ee5132f3f25028fbe1182127f832451367339b617069ae81e03eae55eb90c",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "initial_pass": false,
+      "kind": "allocation",
+      "requested": 3
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 2516,
+      "effort": "low",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "implement",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-1",
+      "check": "public",
+      "digest": "4fb9c8749e535790c7923cddc0dfee71c1e52d1d19af5eecd8208f0ba275bc50",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "5eb45158d012549c141aa24947e4ea0d53b6f808b0818becbfca554808623a57",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "actor": "mind-3",
+      "check": "public",
+      "digest": "313c29fc6c2fddb094fa6064c3baaac37b5c0b7ad595e22926a18d91b44e111a",
+      "kind": "preview",
+      "ok": false
+    },
+    {
+      "kind": "selection",
+      "operation": "write",
+      "passed": 0,
+      "replaced": false,
+      "selected": "6d1ee5132f3f25028fbe1182127f832451367339b617069ae81e03eae55eb90c",
+      "unique": 4
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "ValueError",
+      null
+    ]
+  ],
+  "public": false,
+  "receipt": false,
+  "seconds": 67.479,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 8726,
+    "calls": 11,
+    "cost": 0.00297836,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "Mistral": 11
+    },
+    "failed_requests": 0,
+    "model": "mistralai/ministral-3b-2512",
+    "reasoning_tokens": 0,
+    "tokens": 37637,
+    "tokens_in": 25446,
+    "tokens_out": 12191,
+    "truncated_outputs": 0
+  }
+}

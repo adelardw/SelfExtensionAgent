@@ -1,0 +1,105 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 2,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "arm": "swarm",
+  "budget": {
+    "accounted": 8181,
+    "auxiliary_calls": 0,
+    "auxiliary_left": 4,
+    "call_limit": 9,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 2,
+    "main_floor": 4,
+    "pending_usd": 0.0,
+    "provider_bound_overruns": 0,
+    "remaining": 55819,
+    "reserved": 0,
+    "scope": "session",
+    "spent_usd": 0.000786785
+  },
+  "candidates": {
+    "300ad288ba0e69bddc411c9439cf12f4d8c14eddfaa36fdf3d173201c6e5a7bd": "\"\"\"Outage cost calculation for undirected graphs.\"\"\"\n\nimport networkx as nx\n\n__all__ = [\"outage\"]\n\n\n@nx._dispatchable\ndef outage(G):\n    \"\"\"Calculate the outage cost for each edge in an undirected graph.\n    \n    An edge's outage cost is the number of unordered pairs of distinct nodes\n    that were connected before removing that edge and become disconnected\n    afterwards.\n    \n    Parameters\n    ----------\n    G : undirected Graph\n        A simple undirected graph (may be disconnected).\n    \n    Returns\n    -------\n    dict\n        Dictionary mapping each edge (as frozenset of endpoints) to its\n        outage cost. Edges that don't disconnect any pairs get value 0.\n    \n    Examples\n    --------\n    >>> G = nx.Graph([(1, 2), (2, 3), (3, 1), (3, 4)])\n    >>> outage(G)\n    {frozenset({1, 2}): 0, frozenset({2, 3}): 0, frozenset({1, 3}): 0, frozenset({3, 4}): 3}\n    \"\"\"\n    result = {}\n    \n    # Initialize all edges with 0\n    for u, v in G.edges():\n        result[frozenset([u, v])] = 0\n    \n    # Only bridges can have non-zero outage\n    bridges = list(nx.bridges(G))\n    \n    for u, v in bridges:\n        # Remove the edge temporarily\n        G.remove_edge(u, v)\n        \n        # Find connected components\n        components = list(nx.connected_components(G))\n        \n        # Count pairs that become disconnected\n        # Each pair (node_a, node_b) where node_a and node_b are in different\n        # components was connected before but is now disconnected\n        total_pairs = 0\n        for i in range(len(components)):\n            for j in range(i + 1, len(components)):\n                size_i = len(components[i])\n                size_j = len(components[j])\n                total_pairs += size_i * size_j\n        \n        result[frozenset([u, v])] = total_pairs\n        \n        # Restore the edge\n        G.add_edge(u, v)\n    \n    return result\n"
+  },
+  "case": "outage",
+  "domain": "swe",
+  "edges": {
+    "prepared_edges": 0,
+    "returned_edges": 0
+  },
+  "events": {
+    "preview": 1,
+    "profile-start": 1,
+    "selection": 1,
+    "swarm-choice": 3
+  },
+  "final": "300ad288ba0e69bddc411c9439cf12f4d8c14eddfaa36fdf3d173201c6e5a7bd",
+  "initial": "f3dc873721f5447ba5811de9c4b074d2516530d4b30644bc833aae3ee7a8ffe0",
+  "model_index": 0,
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "6368fc8e889280caf60867b0ac45009f1812889ff0f772036ff3d91a3d06cef5",
+      "index": 1,
+      "parent_evidence": false,
+      "payload_bytes": 8298,
+      "peer_evidence": false,
+      "schema": "a2039324c78d2792012d78bf962318b1854ed7f6afaf91c944543fec1a0c7c92"
+    },
+    {
+      "actor": "main",
+      "digest": "bdda4f1808eedc4850a30964d5729da4c3d0c6ec058c7c84b59f551fd4dbf33a",
+      "index": 2,
+      "parent_evidence": false,
+      "payload_bytes": 14629,
+      "peer_evidence": false,
+      "schema": "2ded9f92a509eb2e4a92f4fdcc213ab235ec527223a2c105402d25231ce00219"
+    }
+  ],
+  "peak": 1,
+  "previews": [
+    {
+      "actor": "main",
+      "after_request": 2,
+      "candidate": "300ad288ba0e69bddc411c9439cf12f4d8c14eddfaa36fdf3d173201c6e5a7bd",
+      "ok": true
+    },
+    {
+      "actor": "workspace",
+      "after_request": 2,
+      "candidate": "300ad288ba0e69bddc411c9439cf12f4d8c14eddfaa36fdf3d173201c6e5a7bd",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "public": true,
+  "seconds": 15.1801,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00078679,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1668,
+    "tokens": 8181,
+    "tokens_in": 5896,
+    "tokens_out": 2285,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "search": 1,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main",
+    "main"
+  ],
+  "answer": "\"\"\"\nCount nonempty contiguous slices whose sum is divisible by len(x).\n\nProvides subarray_divisible(x) that returns the number of nonempty contiguous\nsubarrays of integer list x whose sum is divisible by the length of x.\nRuns in O(n) time.\n\"\"\"\nfrom __future__ import annotations\n\nimport numpy as np\nfrom typing import Iterable, List\n\nfrom pandas._typing import ArrayLike\n\n\ndef subarray_divisible(x: ArrayLike) -> int:\n    \"\"\"\n    Return the number of nonempty contiguous slices whose sum is divisible by len(x).\n\n    Parameters\n    ----------\n    x : list or array-like of integers\n        Nonempty integer sequence.\n\n    Returns\n    -------\n    int\n        Number of nonempty contiguous subarrays whose sum is divisible by the\n        length of x.\n\n    Examples\n    --------\n    >>> subarray_divisible([1, 2, 3])\n    3\n    >>> subarray_divisible([2, 2, 2])\n    6\n    \"\"\"\n    # Ensure we work with a plain list of integers for simplicity.\n    # The function accepts all nonempty integer lists.\n    # Convert to list if needed and check integer type.\n    if hasattr(x, \"tolist\"):\n        # numpy array\n        arr = x.tolist()\n    else:\n        arr = list(x)\n\n    # Validate that all elements are integers (allow Python int or numpy integer)\n    for v in arr:\n        if not isinstance(v, (int, np.integer)):\n            raise TypeError(\"All elements must be integers\")\n\n    n = len(arr)\n    if n == 0:\n        raise ValueError(\"Input must be nonempty\")\n\n    # We need to count subarrays [i:j] (i <= k < j) such that\n    # sum(arr[i:j]) % n == 0.\n    # Let prefix[k] = sum(arr[0:k]) for k = 0..n (prefix[0] = 0).\n    # Then sum(arr[i:j]) = prefix[j] - prefix[i].\n    # Condition: (prefix[j] - prefix[i]) % n == 0  <=>  prefix[j] % n == prefix[i] % n.\n    # So we need to count pairs (i, j) with i < j and prefix[i] % n == prefix[j] % n.\n    # Additionally, the subarray length is j - i, but the divisibility condition\n    # only depends on the sum modulo n, not on the subarray length.\n    # Therefore the standard prefix-sum modulo counting works.\n\n    # Compute prefix sums modulo n.\n    # Use Python integers to avoid overflow; modulo n keeps values in [0, n-1].\n    prefix_mod = [0] * (n + 1)\n    cur = 0\n    for i in range(n):\n        cur += arr[i]\n        prefix_mod[i + 1] = cur % n\n\n    # Count frequencies of each residue among prefix_mod[0..n].\n    # prefix_mod[0] = 0 corresponds to empty prefix.\n    from collections import Counter\n    freq = Counter(prefix_mod)\n\n    # For each residue r with count c, the number of pairs (i < j) with same residue\n    # is C(c, 2) = c * (c - 1) // 2.\n    total = 0\n    for c in freq.values():\n        total += c * (c - 1) // 2\n\n    return total",
+  "arm": "solo",
+  "case": "count",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 12.47,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 592,
+    "calls": 2,
+    "cost": 0.00047931,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "CoreWeave": 2
+    },
+    "failed_requests": 0,
+    "model": "ibm-granite/granite-4.2-8b",
+    "reasoning_tokens": 40,
+    "tokens": 7003,
+    "tokens_in": 6050,
+    "tokens_out": 953,
+    "truncated_outputs": 0
+  }
+}

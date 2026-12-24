@@ -1,0 +1,39 @@
+{
+  "activity": {
+    "check": 1,
+    "preview": 1,
+    "read": 2,
+    "tree": 1,
+    "write": 1
+  },
+  "actors": [
+    "main"
+  ],
+  "answer": "\"\"\"Balanced window algorithm for finding longest contiguous subarray with equal positive and negative counts.\"\"\"\n\nfrom typing import List, Tuple\n\n\ndef balanced_window(x: List[int]) -> Tuple[int, int]:\n    \"\"\"\n    Find the longest nonempty contiguous subarray x[i:j] with equal numbers of\n    strictly positive and strictly negative elements. Zeros count as neither.\n    \n    Returns [i, j] for the longest such subarray. Among ties, returns the one\n    with the largest i (earliest start). Returns [-1, -1] if no such subarray exists.\n    \n    Time complexity: O(n)\n    Space complexity: O(n)\n    \"\"\"\n    n = len(x)\n    if n == 0:\n        return [-1, -1]\n    \n    # Transform array: +1 for positive, -1 for negative, 0 for zero\n    transformed = []\n    for val in x:\n        if val > 0:\n            transformed.append(1)\n        elif val < 0:\n            transformed.append(-1)\n        else:\n            transformed.append(0)\n    \n    # We need to find the longest subarray where sum of transformed values is 0\n    # This means we need prefix_sum[j] == prefix_sum[i] for some i < j\n    # where prefix_sum[k] = sum(transformed[0:k])\n    \n    # For each position, we track the first occurrence of each prefix sum value\n    # When we see a prefix sum we've seen before, we have a candidate subarray\n    \n    # However, we also need to handle zeros specially because they don't contribute\n    # to the sum but can be part of the subarray\n    \n    # Let's use a different approach:\n    # For each position i, we want to find the farthest j > i such that\n    # sum(transformed[i:j]) == 0\n    # \n    # But this is still O(n^2) in worst case.\n    # \n    # Better approach: Use the fact that we want equal number of +1 and -1.\n    # Let's define a new transformation:\n    #   If val > 0: +1\n    #   If val < 0: -1  \n    #   If val == 0: 0\n    # \n    # A subarray has equal + and - iff its sum is 0.\n    # \n    # We can use prefix sums. Let P[k] = sum(transformed[0:k]).\n    # Then sum(transformed[i:j]) = P[j] - P[i].\n    # We want P[j] - P[i] = 0, i.e., P[j] = P[i].\n    # \n    # To maximize j - i (length), for each value v, we want to find\n    # the minimum index i_min[v] and maximum index j_max[v] where P[index] = v.\n    # Then the longest subarray with sum 0 would be from i_min[v] to j_max[v].\n    # \n    # But wait, we also need to prefer largest i among ties in length.\n    # So if there are multiple pairs (i, j) with the same maximal length,\n    # we pick the one with largest i.\n    # \n    # Actually, let me reconsider. The problem says \"prefer largest i among ties\".\n    # This means if we have two subarrays of the same maximal length, we pick\n    # the one that starts later.\n    # \n    # Let's think about it differently. For each starting position i, we want\n    # to find the farthest j such that sum(i:j) == 0.\n    # \n    # Here's an O(n) approach using a hash map:\n    # 1. Compute prefix sums P[0], P[1], ..., P[n] where P[0] = 0\n    # 2. For each value v, store all indices where P[index] = v\n    # 3. For each pair of indices (i, j) with i < j and P[i] = P[j], \n    #    the subarray x[i:j] has sum 0\n    # 4. Among all such pairs, find the one maximizing (j - i), then maximizing i\n    \n    # Implementation:\n    # Store first occurrence of each prefix sum value\n    first_occurrence = {}\n    # Store last occurrence of each prefix sum value\n    last_occurrence = {}\n    \n    # P[0] = 0 at index 0\n    current_sum = 0\n    first_occurrence[0] = 0\n    last_occurrence[0] = 0\n    \n    max_length = -1\n    best_i = -1\n    best_j = -1\n    \n    for k in range(1, n + 1):\n        current_sum += transformed[k - 1]\n        \n        if current_sum not in first_occurrence:\n            first_occurrence[current_sum] = k\n        \n        if current_sum in last_occurrence:\n            # Found a subarray from last_occurrence[current_sum] to k with sum 0\n            i = last_occurrence[current_sum]\n            j = k\n            length = j - i\n            \n            if length > max_length or (length == max_length and i > best_i):\n                max_length = length\n                best_i = i\n                best_j = j\n        \n        last_occurrence[current_sum] = k\n    \n    if max_length == -1:\n        return [-1, -1]\n    \n    return [best_i, best_j]\n",
+  "arm": "solo",
+  "case": "interval",
+  "domain": "swe",
+  "events": [],
+  "problems": [],
+  "public": true,
+  "receipt": true,
+  "seconds": 8.062,
+  "status": "done",
+  "stop": "complete",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 1,
+    "cost": 0.0004338,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "tokens": 4512,
+    "tokens_in": 3255,
+    "tokens_out": 1257,
+    "truncated_outputs": 0
+  }
+}

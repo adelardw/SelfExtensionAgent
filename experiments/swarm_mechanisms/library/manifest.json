@@ -1,0 +1,105 @@
+{
+  "cap": 4,
+  "core": "632d68ce7e0e438b3f5b4ac00b353284e0da5f43fb980fb7717a0f7203c15bd7",
+  "grader": "86fe10625d457722b10420b642b8d024554c498999e314e3f0ce32b4feb4fcca",
+  "metric": "First full Lean acceptance per task. Check same source again.",
+  "script": "8ad0871fe279d7ad67a772912ca4187ac06a0b9fbbeedcb1952c81e70d940063",
+  "tasks": {
+    "budget": {
+      "base": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro]\n",
+        "  grind only []\n",
+        "  grind []\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add]\n"
+      ],
+      "library": "bfa259595f4cd6b29dd8cc20ef8a76394b8d2a1c00ca6e4d1e5c04a41a542a4e",
+      "packet": "def spent : Nat → List α → Nat\n  | 0, _ => 0\n  | _ + 1, [] => 0\n  | n + 1, x :: xs => 1 + if ok x then 0 else spent n xs\ntheorem call_bound (budget : Nat) (xs : List α) : spent ok budget xs ≤ budget\ntheorem order_invariant {b : Nat} {xs ys : List α}\n    (p : xs.Perm ys) (h : xs.length ≤ b) :\n    (run ok b xs).isSome = (run ok b ys).isSome\ndef weave : List α → List α → List α\n  | [], ys => ys\n  | x :: xs, [] => x :: xs\n  | x :: xs, y :: ys => x :: y :: weave xs ys\ntheorem protected_prefix (n : Nat) (xs ys : List α) :\n    xs.take n ⊆ (weave xs ys).take (2*n)\ntheorem reserve (n : Nat) (xs ys : List α)\n    (h : (run ok n xs).isSome = true) :\n    (run ok (2*n) (weave xs ys)).isSome = true\ntheorem item_order {xs ys : List Nat} (perm : xs.Perm ys) (caps : List Nat) :\n    Fits xs caps ↔ Fits ys caps\ndef run (budget : Nat) (xs : List α) := (xs.take budget).find? ok\ntheorem accepted_checked {b : Nat} {xs : List α} {x : α}\n    (h : run ok b xs = some x) : x ∈ xs.take b ∧ ok x = true\ntheorem success_iff (b : Nat) (xs : List α) :\n    (run ok b xs).isSome = true ↔ ∃ x ∈ xs.take b, ok x = true\ntheorem pivotal {xs : List α} {x : α} (before : xs.any ok = false) :\n    (xs ++ [x]).any ok = ok x\ndef pivotCount (wins : List Nat) (i : Nat) :=\n  permutations.countP fun xs => xs.find? (wins.contains ·) == some i",
+      "retrieved": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro, call_bound, order_invariant, protected_prefix, reserve, item_order]\n",
+        "  grind only [call_bound, order_invariant, protected_prefix, reserve, item_order]\n",
+        "  grind [call_bound, order_invariant, protected_prefix, reserve, item_order]\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add, call_bound, order_invariant, protected_prefix, reserve, item_order]\n"
+      ]
+    },
+    "check": {
+      "base": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro]\n",
+        "  grind only []\n",
+        "  grind []\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add]\n"
+      ],
+      "library": "35aa55b8b5c923a362c3c5dec11d50629b58d18850340cafff093fb8c02ca4fa",
+      "packet": "theorem public_nonregression (current : Bool) (check : α → Bool) (draft : α)\n    (pool : List α) (pick : Nat) (ok : check draft = true) :\n    check (choose current check draft pool pick) = true\ndef choose (current : Bool) (check : α → Bool) (draft : α)\n    (pool : List α) (pick : Nat) : α :=\n  if current then\n    let accepted := pool.filter check\n    (accepted[pick]?).getD draft\n  else draft\ntheorem stale_keeps_draft (check : α → Bool) (draft : α)\n    (pool : List α) (pick : Nat) :\n    choose false check draft pool pick = draft\ntheorem replacement (current : Bool) (check : α → Bool) (draft : α)\n    (pool : List α) (pick : Nat)\n    (changed : choose current check draft pool pick ≠ draft) :\n    current = true ∧ choose current check draft pool pick ∈ pool ∧\n    check (choose current check draft pool pick) = true\ntheorem hidden_regression_possible :\n    ∃ (publicTest finalTest : Bool → Bool) (draft : Bool) (pool : List Bool) (pick : Nat),\n      publicTest draft = true ∧ finalTest draft = true ∧\n      publicTest (choose true publicTest draft pool pick) = true ∧\n      finalTest (choose true publicTest draft pool pick) = false",
+      "retrieved": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro, public_nonregression, stale_keeps_draft, replacement, hidden_regression_possible]\n",
+        "  grind only [public_nonregression, stale_keeps_draft, replacement, hidden_regression_possible]\n",
+        "  grind [public_nonregression, stale_keeps_draft, replacement, hidden_regression_possible]\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add, public_nonregression, stale_keeps_draft, replacement, hidden_regression_possible]\n"
+      ]
+    },
+    "maxima": {
+      "base": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro]\n",
+        "  grind only []\n",
+        "  grind []\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add]\n"
+      ],
+      "library": "238c3e3efe3894ba18e00fa6e70269533f66fa9b94e397f15e8450423cd6c0d9",
+      "packet": "theorem leaf_le (xs : List X) (b : Nat) (a : A) (ha : a ∈ choices g) :\n    leaf g xs b a ≤ oracle g xs b\ndef peak (f : A → Nat) : List A → Nat\n  | [] => 0\n  | a :: xs => max (f a) (peak f xs)\ntheorem peak_ge (f : A → Nat) (xs : List A) {a : A} (h : a ∈ xs) :\n    f a ≤ peak f xs\ntheorem peak_le (f : A → Nat) (xs : List A) (b : Nat) (h : ∀ a ∈ xs, f a ≤ b) :\n    peak f xs ≤ b\ntheorem peak_witness (f : A → Nat) (xs : List A) (h : 0 < peak f xs) :\n    ∃ a ∈ xs, f a = peak f xs\ndef fixed (xs : List X) (b : Nat) := peak (leaf g xs b) (choices g)\ndef value : Nat → List X → Nat → Nat\n  | 0, xs, b => fixed g xs b\n  | d+1, xs, b => max (fixed g xs b) (peak (fun q =>\n      value d (left g xs q) (b-g.fee q) + value d (right g xs q) (b-g.fee q)) (menu g b))\ndef oracle (xs : List X) (b : Nat) :=\n  (xs.map fun x => peak (fun a => g.reward x a b) (choices g)).sum\ntheorem merge_iff (xs : List X) (b : Nat) :\n    fixed g xs b = oracle g xs b ↔\n    ∃ a ∈ choices g, ∀ x ∈ xs, g.reward x a b =\n      peak (fun z => g.reward x z b) (choices g)\ndef shared (xs : List X) (b : Nat) :=\n  ∃ a ∈ choices g, ∀ x ∈ xs, g.reward x a b =\n    peak (fun z => g.reward x z b) (choices g)\ndef leaf (xs : List X) (b : Nat) (a : A) :=\n  (xs.map fun x => g.reward x a b).sum\ndef left (xs : List X) (q : Q) := xs.filter fun x => !(g.read q x)\ndef right (xs : List X) (q : Q) := xs.filter (g.read q)\ndef score (p : Plan A Q) (xs : List X) (b : Nat) :=\n  (xs.map fun x => run g p x b).sum\ntheorem split (q : Q) (l r : Plan A Q) (xs : List X) (b : Nat) :\n    score g (.ask q l r) xs b =\n    score g l (left g xs q) (b-g.fee q) + score g r (right g xs q) (b-g.fee q)\ntheorem base_le (d : Nat) (xs : List X) (b : Nat) :\n    fixed g xs b ≤ value g d xs b\ntheorem upper (d : Nat) (xs : List X) (b : Nat) (p : Plan A Q)\n    (ok : legal g d b p) : score g p xs b ≤ value g d xs b\ntheorem constant_witness (xs : List X) (b d : Nat) :\n    ∃ p, legal g d b p ∧ score g p xs b = fixed g xs b\ntheorem attainable (d : Nat) (xs : List X) (b : Nat) :\n    ∃ p, legal g d b p ∧ score g p xs b = value g d xs b",
+      "retrieved": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro, leaf_le, peak_ge, peak_le, peak_witness, merge_iff]\n",
+        "  grind only [leaf_le, peak_ge, peak_le, peak_witness, merge_iff]\n",
+        "  grind [leaf_le, peak_ge, peak_le, peak_witness, merge_iff]\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add, leaf_le, peak_ge, peak_le, peak_witness, merge_iff]\n"
+      ]
+    },
+    "mutual": {
+      "base": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro]\n",
+        "  grind only []\n",
+        "  grind []\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add]\n"
+      ],
+      "library": "0563baf26bb390b7523e62dbc80793445a8443e47b0cbe22be3d2d5d2c9b399c",
+      "packet": "theorem ancestor_current (dep : Depends parents x z) (hx : Supported parents current x) :\n    current z = true\ntheorem revoke_descendants (rows : List Nat) (dep : Depends parents x z)\n    (invalid : current z = false) : x ∉ scan parents current rows\ninductive Supported (parents : Parents) (current : Current) : Nat → Prop\n  | insert (x : Nat) (ok : current x = true)\n      (deps : ∀ p ∈ parents x, Supported parents current p) : Supported parents current x\ntheorem scan_sound (rows : List Nat) (mem : x ∈ scan parents current rows) :\n    Supported parents current x\ndef scan (parents : Parents) (current : Current) (rows : List Nat) : List Nat :=\n  rows.foldl (admit parents current) []\ninductive Depends (parents : Parents) : Nat → Nat → Prop\n  | self (x : Nat) : Depends parents x x\n  | via {x p z : Nat} (edge : p ∈ parents x) (rest : Depends parents p z) :\n      Depends parents x z\ndef admit (parents : Parents) (current : Current) (acc : List Nat) (x : Nat) : List Nat :=\n  if current x && (parents x).all (fun p => acc.contains p) then x :: acc else acc\nvariable {parents : Parents} {current : Current} {x z : Nat}\ntheorem cycle_rejected (rows : List Nat) (group : Nat → Prop)\n    (internal : ∀ a, group a → ∃ b ∈ parents a, group b)\n    (memberOf : group x) : x ∉ scan parents current rows\nabbrev Current := Nat → Bool\nabbrev Parents := Nat → List Nat",
+      "retrieved": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro, ancestor_current, revoke_descendants, scan_sound, cycle_rejected]\n",
+        "  grind only [ancestor_current, revoke_descendants, scan_sound, cycle_rejected]\n",
+        "  grind [ancestor_current, revoke_descendants, scan_sound, cycle_rejected]\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add, ancestor_current, revoke_descendants, scan_sound, cycle_rejected]\n"
+      ]
+    },
+    "slots": {
+      "base": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro]\n",
+        "  grind only []\n",
+        "  grind []\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add]\n"
+      ],
+      "library": "98f6cab86d1067fb8e24b647560c0396c1ca8abbef243be712156737c32972f8",
+      "packet": "def auxiliaryLeft (cap keep : Nat) (u : Usage) : Nat :=\n  cap - (u.aux + max keep (u.main + min 3 keep))\ninductive Reachable (cap keep : Nat) : Usage → Prop where\n  | start : Reachable cap keep ⟨0, 0⟩\n  | primary {u} : Reachable cap keep u → u.main + u.aux < cap →\n      Reachable cap keep ⟨u.main + 1, u.aux⟩\n  | worker {u} : Reachable cap keep u → 0 < auxiliaryLeft cap keep u →\n      Reachable cap keep ⟨u.main, u.aux + 1⟩\ntheorem after_worker {cap keep : Nat} {u : Usage}\n    (h : 0 < auxiliaryLeft cap keep u) :\n    u.main + (u.aux + 1) + min 3 keep ≤ cap\ntheorem exact_gate (cap keep : Nat) (u : Usage) :\n    0 < auxiliaryLeft cap keep u ↔\n      keep + u.aux + 1 ≤ cap ∧ u.main + u.aux + 1 + min 3 keep ≤ cap\ntheorem invariant {cap keep : Nat} (valid : keep ≤ cap) {u : Usage}\n    (h : Reachable cap keep u) :\n    u.main + u.aux ≤ cap ∧ keep + u.aux ≤ cap\ntheorem finish_window {cap keep : Nat} {u : Usage} (h : Reachable cap keep u)\n    (n : Nat) (room : u.main + u.aux + n ≤ cap) :\n    Reachable cap keep ⟨u.main + n, u.aux⟩\nstructure Usage where\n  main : Nat\n  aux : Nat",
+      "retrieved": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro, after_worker, exact_gate, invariant, finish_window]\n",
+        "  grind only [after_worker, exact_gate, invariant, finish_window]\n",
+        "  grind [after_worker, exact_gate, invariant, finish_window]\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add, after_worker, exact_gate, invariant, finish_window]\n"
+      ]
+    },
+    "validity": {
+      "base": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro]\n",
+        "  grind only []\n",
+        "  grind []\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add]\n"
+      ],
+      "library": "d13f636c8293eb98b909ffb2c1dc764d95d3c821fb191600ceae0c0570509954",
+      "packet": "theorem admitted (lib : List T) (d : D) (ok : Valid w lib) :\n    Valid w (admit w lib d)\ntheorem lineage (lib : List T) (ds : List D) (ok : Valid w lib) :\n    Valid w (publish w lib ds) ∧ lib ⊆ publish w lib ds\ndef Valid (lib : List T) := ∀ t ∈ lib, w.valid t\ndef synergy : World Nat Nat Unit where\n  valid := fun _ => True\n  incumbent := 0\n  trusted := trivial\n  proposals := [1,2]\n  synth := fun lib d => if d == 2 && !(lib.contains 1) then 0 else d\n  check := fun n => n != 0\n  sound := by simp\n  price := fun _ _ => 1\n  reward := fun _ lib b => if b > 0 && lib.contains 2 then 1 else 0\ndef shifted : World Nat Nat Bool where\n  valid := fun _ => True\n  incumbent := 0\n  trusted := trivial\n  proposals := [1,2]\n  synth := fun _ d => d\n  check := fun n => n == 1\n  sound := by simp\n  price := fun _ _ => 1\n  reward := fun x lib b => if x then\n    (if lib.contains 1 && b > 0 then 1 else 0)\n    else if 2 ≤ b then 1 else 0\nstructure World (T D X : Type) where\n  valid : T → Prop\n  incumbent : T\n  trusted : valid incumbent\n  proposals : List D\n  synth : List T → D → T\n  check : T → Bool\n  sound : ∀ t, check t = true → valid t\n  price : List T → D → Nat\n  reward : X → List T → Nat → Nat\nvariable (w : World T D X)\ndef admit (lib : List T) (d : D) : List T :=\n  let t := w.synth lib d\n  if w.check t then t :: lib else lib\ntheorem retained (lib : List T) (d : D) : lib ⊆ admit w lib d\ndef publish (lib : List T) : List D → List T\n  | [] => lib\n  | d :: ds => publish (admit w lib d) ds\ndef legal : Nat → List T → Nat → List D → Prop\n  | _, _, _, [] => True\n  | 0, _, _, _::_ => False\n  | n+1, lib, b, d::ds =>\n      d ∈ allowed w lib b ∧ legal n (admit w lib d) (b-w.price lib d) ds\ndef cost (lib : List T) : List D → Nat\n  | [] => 0\n  | d::ds => w.price lib d + cost (admit w lib d) ds\ntheorem step (x : X) (lib : List T) (b : Nat) (d : D) (ds : List D) :\n    score w x lib b (d::ds) =\n      score w x (admit w lib d) (b-w.price lib d) ds\ntheorem feasible (n : Nat) (lib : List T) (b : Nat) (ds : List D)\n    (ok : legal w n lib b ds) : cost w lib ds ≤ b",
+      "retrieved": [
+        "  solve_by_elim (maxDepth := 5) only [*, And.intro, admitted, lineage, retained, step, feasible]\n",
+        "  grind only [admitted, lineage, retained, step, feasible]\n",
+        "  grind [admitted, lineage, retained, step, feasible]\n",
+        "  solve_by_elim (maxDepth := 7) only [*, And.intro, Nat.le_trans, Nat.add_le_add, admitted, lineage, retained, step, feasible]\n"
+      ]
+    }
+  }
+}

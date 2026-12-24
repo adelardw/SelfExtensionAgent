@@ -1,0 +1,157 @@
+{
+  "actions": [
+    [
+      "read",
+      true
+    ],
+    [
+      "write",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "check",
+      false
+    ],
+    [
+      "read",
+      true
+    ],
+    [
+      "read",
+      false
+    ]
+  ],
+  "admissions": [
+    "main",
+    "main",
+    "mind-1",
+    "mind-2",
+    "mind-3",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main",
+    "main"
+  ],
+  "arm": "flat",
+  "budget": {
+    "accounted": 47382,
+    "auxiliary_calls": 3,
+    "auxiliary_left": 1,
+    "call_limit": 16,
+    "estimated": 0,
+    "limit": 64000,
+    "main_calls": 9,
+    "main_floor": 8,
+    "provider_bound_overruns": 0,
+    "remaining": 16618,
+    "reserved": 0
+  },
+  "case": "karate",
+  "domain": "ml",
+  "elapsed": 16.701,
+  "peak": 3,
+  "problems": [
+    [
+      "main",
+      "BudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "source": "import numpy as np\n\n\ndef predict(adj, labels):\n    \"\"\"\n    Semi-supervised node classification using label propagation.\n    \n    Parameters:\n    -----------\n    adj : ndarray of shape (n, n)\n        Adjacency matrix of the graph (unweighted).\n    labels : ndarray of shape (n,)\n        Integer labels for each node; -1 indicates unknown/unlabeled.\n    \n    Returns:\n    --------\n    pred : ndarray of shape (n,)\n        Predicted labels for all nodes, using the same integer codes as input.\n        Only values at indices where labels[i] == -1 are guaranteed to be predictions.\n    \"\"\"\n    n = adj.shape[0]\n    \n    # Create a copy to avoid mutating inputs\n    X = labels.copy().astype(float)\n    \n    # Identify known and unknown nodes\n    known_mask = labels != -1\n    unknown_mask = ~known_mask\n    \n    if not np.any(unknown_mask):\n        # All nodes are labeled; return a copy\n        return labels.copy()\n    \n    # Build degree vector (sum of adjacency row)\n    deg = np.sum(adj, axis=1)\n    \n    # Avoid division by zero for isolated nodes\n    deg_safe = np.where(deg > 0, deg, 1.0)\n    \n    # Compute normalized adjacency matrix (symmetric normalization)\n    # D^{-1/2} * A * D^{-1/2}\n    d_inv_sqrt = 1.0 / np.sqrt(deg_safe)\n    d_inv_sqrt[np.isinf(d_inv_sqrt)] = 0.0\n    D_inv_sqrt = np.diag(d_inv_sqrt)\n    W = D_inv_sqrt @ adj @ D_inv_sqrt\n    \n    # Initialize prediction matrix with current labels\n    P = X.copy()\n    \n    # Label propagation iterations\n    # Use a fixed number of iterations for determinism\n    max_iter = 100\n    tol = 1e-6\n    \n    for iteration in range(max_iter):\n        P_new = W @ P\n        \n        # Check convergence\n        diff = np.abs(P_new - P)\n        if np.max(diff) < tol:\n            break\n        \n        P = P_new\n    \n    # Convert predicted probabilities back to discrete labels\n    # For each node, pick the label with highest probability among known labels\n    pred_labels = np.zeros(n, dtype=int)\n    \n    # Get unique known labels\n    known_labels = np.unique(labels[known_mask])\n    \n    if len(known_labels) == 0:\n        # No known labels; this shouldn't happen given problem constraints\n        return labels.copy()\n    \n    for i in range(n):\n        if unknown_mask[i]:\n            # Find which known label has the highest value in P[i]\n            best_label = known_labels[0]\n            best_val = P[i, best_label]\n            \n            for label in known_labels[1:]:\n                if P[i, label] > best_val:\n                    best_val = P[i, label]\n                    best_label = label\n            \n            pred_labels[i] = best_label\n        else:\n            pred_labels[i] = int(X[i])\n    \n    return pred_labels\n",
+  "source_hash": "edebe4054ff5b50800acabc03c5c9b538b6f8271d2b03abc4f84599416dbcc5d",
+  "stage": 1,
+  "status": "paused",
+  "stop": "budget_or_provider",
+  "trace": [
+    {
+      "actor": "main",
+      "digest": "edebe4054ff5b50800acabc03c5c9b538b6f8271d2b03abc4f84599416dbcc5d",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "initial_pass": false,
+      "requested": 3,
+      "text": "allocation"
+    },
+    {
+      "actor": "mind-1",
+      "channels": [],
+      "context_bytes": 3026,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 3026,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-3",
+      "channels": [],
+      "context_bytes": 3026,
+      "mode": "implement",
+      "parent": "main",
+      "text": "branch"
+    },
+    {
+      "actor": "mind-1",
+      "digest": "d14baa622f0a51bf86ba74595538b7404f48d739d29e7303e683fd56bcede0fb",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-2",
+      "digest": "5dcc26c7f1cb1aad346622351467146b9581fec10f5d51ff212cc40df8063eb3",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "actor": "mind-3",
+      "digest": "ea4ef1f4163ac26dc6c8121040dd73ddaca26fadc0eff40460a8bd2758e71654",
+      "ok": false,
+      "text": "preview"
+    },
+    {
+      "passed": 0,
+      "replaced": false,
+      "selected": "edebe4054ff5b50800acabc03c5c9b538b6f8271d2b03abc4f84599416dbcc5d",
+      "text": "selection",
+      "unique": 4
+    }
+  ],
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 12,
+    "cost": 0.00422211,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 12
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 0,
+    "reasoning_usage_calls": 12,
+    "tokens": 47382,
+    "tokens_in": 42516,
+    "tokens_out": 4866,
+    "truncated_outputs": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def pack(items):\n    out = []\n    for s in items:\n        enc = s.encode('utf-8')\n        out.append(str(len(enc)).encode('ascii'))\n        out.append(b':')\n        out.append(enc)\n    return b''.join(out)\n\ndef unpack(data):\n    if not data:\n        return []\n    idx = 0\n    result = []\n    while idx < len(data):\n        start = idx\n        while idx < len(data) and data[idx].isdigit():\n            idx += 1\n        if start == idx or idx >= len(data):\n            raise ValueError(\"Missing length\")\n        length_str = data[start:idx].decode('ascii')\n        try:\n            length = int(length_str)\n        except ValueError:\n            raise ValueError(\"Non-ASCII digits\")\n        if length <= 0:\n            raise ValueError(\"Empty or negative length\")\n        if idx + length > len(data):\n            raise ValueError(\"Truncated frame\")\n        chunk = data[idx:idx+length]\n        try:\n            result.append(chunk.decode('utf-8'))\n        except UnicodeDecodeError:\n            raise ValueError(\"Invalid UTF-8\")\n        idx += length\n    return result\n\ndef response(items):\n    from httpx import Response\n    return Response(200, content=pack(items), headers={'Content-Type':'application/octet-stream'})",
+  "usage": {
+    "calls": 1,
+    "cost": 0.000103,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 1065
+  }
+}

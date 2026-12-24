@@ -1,0 +1,81 @@
+--- a/src/harness/chain.py
++++ b/src/harness/chain.py
+@@ -129,6 +129,6 @@
+ 
+-def rescue_scope(search):
+-    """Return fanout only when this stage can use shared public evidence."""
+-    if not getattr(search, "stage_preview", False):
+-        return 0
++async def rescue(search, source):
++    """One bounded reconstruction only for a failing prerequisite with dependents."""
++    from .case_witness import observed
++
+     cfg = search.o.harness.config
+@@ -147,41 +147,10 @@
+         or search.passing
++        or not search.capacity()
+     ):
+-        return 0
+-    name = search.checks[0]
+-    return sum(name in spec["needs"] for spec in search.hierarchy.graph.plan.values())
+-
+-
+-def reserve(search, source):
+-    """Give the third attempt a new evidence packet after two unproductive calls."""
+-    marginal = getattr(search, "marginal", None)
+-    if not marginal or marginal.dispatched < 2 or not rescue_scope(search):
+-        return False
+-    feedback = search.evidence
+-    name = search.checks[0]
+-    ledger = feedback.ledger
+-    if not ledger or name not in feedback.seeded or name in ledger.unstable:
+-        return False
+-    base = ledger.baseline[name]
+-    if not base.cases or not base.failed:
+-        return False
+-    # Retain ordinary depth-first refinement while any child has a strict gain.
+-    if any(
+-        (row := samples.get(name)) and base.compatible(row) and row.failed < base.failed
+-        for draft, samples in ledger.rows.items()
+-        if draft not in feedback.incomplete
+-    ):
+-        return False
+-    from .case_witness import observed
+-
+-    return any(not row["passed"] for row in observed(feedback, source, "reserve"))
+-
+-
+-async def rescue(search, source):
+-    """One bounded reconstruction only for a failing prerequisite with dependents."""
+-    from .case_witness import observed
+-
+-    blocked = rescue_scope(search)
+-    if not blocked or not search.capacity():
+         return None
+     name = search.checks[0]
++    plan = search.hierarchy.graph.plan
++    blocked = sum(name in spec["needs"] for spec in plan.values())
++    if not blocked:
++        return None
+     rows = observed(search.evidence, source, "reconstruct")
+--- a/src/harness/recursive.py
++++ b/src/harness/recursive.py
+@@ -909,13 +909,2 @@
+         return None
+-
+-    def available(parent):
+-        slots = search.capacity(parent)
+-        if slots and getattr(search, "stage_preview", False):
+-            from .chain import reserve
+-
+-            if reserve(search, source):
+-                search.record("chain-reserved", check=search.checks[0])
+-                return 0
+-        return slots
+-
+     candidate = await controller.solve(
+@@ -923,3 +912,3 @@
+         dispatch,
+-        capacity=available,
++        capacity=search.capacity,
+         current=lambda: search.current() and isolated is None,

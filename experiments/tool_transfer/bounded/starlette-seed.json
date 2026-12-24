@@ -1,0 +1,97 @@
+{
+  "actions": [
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Patch URL query string by replacing/removing keys while preserving order",
+        "js_body": "const pairs = data.query.split('&').filter(x => x).map(x => { const eq = x.indexOf('='); return {k: x.slice(0, eq), v: eq === -1 ? '' : x.slice(eq + 1)} }); const remove = new Set(Object.keys(data.updates || {}).filter(k => data.updates[k] == null || data.updates[k].length === 0)); const keep = []; const updates = []; for (const p of pairs) { if (remove.has(p.k)) continue; const upd = data.updates && data.updates[p.k]; if (upd != null && upd.length > 0) { updates.push({k: p.k, v: upd[0]}); } else { keep.push(p); } } for (const k in data.updates) { if (data.updates[k] != null && data.updates[k].length > 0) { updates.push({k, v: data.updates[k][0]}); } } const result = [...keep, ...updates].map(p => p.v == '' ? p.k : `${p.k}=${p.v}`).join('&'); return {query: result};",
+        "name": "url_query_patch",
+        "tests": "[[\"{\\\"query\\\":\\\"a=1&b=2&a=3\\\",\\\"updates\\\":{\\\"a\\\":[\\\"x\\\"]}}\",\"{\\\"query\\\":\\\"b=2&a=x\\\"}\"],[\"{\\\"query\\\":\\\"a=1&b=&c=3\\\",\\\"updates\\\":{\\\"b\\\":null,\\\"a\\\":[]}}\",\"{\\\"query\\\":\\\"c=3\\\"}\"]"
+      },
+      "ok": false,
+      "output": "Invalid or excessively nested JSON",
+      "receipt": null
+    },
+    {
+      "action": "make_tool",
+      "args": {
+        "description": "Patch URL query string by replacing/removing keys while preserving order",
+        "js_body": "const pairs = data.query.split('&').filter(x => x).map(x => { const eq = x.indexOf('='); return {k: x.slice(0, eq), v: eq === -1 ? '' : x.slice(eq + 1)} }); const remove = new Set(Object.keys(data.updates || {}).filter(k => data.updates[k] == null || data.updates[k].length === 0)); const keep = []; const updates = []; for (const p of pairs) { if (remove.has(p.k)) continue; const upd = data.updates && data.updates[p.k]; if (upd != null && upd.length > 0) { updates.push({k: p.k, v: upd[0]}); } else { keep.push(p); } } for (const k in data.updates) { if (data.updates[k] != null && data.updates[k].length > 0) { updates.push({k, v: data.updates[k][0]}); } } const result = [...keep, ...updates].map(p => p.v == '' ? p.k : `${p.k}=${p.v}`).join('&'); return {query: result};",
+        "name": "url_query_patch",
+        "tests": "[[\"{\\\"query\\\":\\\"a=1&b=2&a=3\\\",\\\"updates\\\":{\\\"a\\\":[\\\"x\\\"]}}\",\"{\\\"query\\\":\\\"b=2&a=x\\\"}\"],[\"{\\\"query\\\":\\\"a=1&b=&c=3\\\",\\\"updates\\\":{\\\"b\\\":null,\\\"a\\\":[]}}\",\"{\\\"query\\\":\\\"c=3\\\"}]"
+      },
+      "ok": false,
+      "output": "Invalid or excessively nested JSON",
+      "receipt": null
+    },
+    {
+      "action": "write",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 8, in <module>\n    v=patch(u,{'a':['two','3']})\n  File \"/privatePROJECT/starlette/query_patch.py\", line 62, in patch\n    split_result = url._split()\n                   ^^^^^^^^^^\nAttributeError: 'URL' object has no attribute '_split'\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 9, in <module>\n    assert isinstance(v,URL) and str(v)=='https://demo.test/z?b=&a=two&a=3#p', v\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: https://demo.test/z?a=1&b&a=2&a=two\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 9, in <module>\n    assert isinstance(v,URL) and str(v)=='https://demo.test/z?b=&a=two&a=3#p', v\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: https://demo.test/z?a=1&b&a=2&a=twop\n"
+    },
+    {
+      "action": "edit",
+      "ok": true
+    },
+    {
+      "action": "check",
+      "ok": false,
+      "output": "Traceback (most recent call last):\n  File \"/privatePROJECT/test_entry.py\", line 9, in <module>\n    assert isinstance(v,URL) and str(v)=='https://demo.test/z?b=&a=two&a=3#p', v\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: https://demo.test/z?a=1&b&a=2&a=two#p\n"
+    }
+  ],
+  "admissions": 10,
+  "author_tools": {
+    "events": [],
+    "mode": "project",
+    "saved": []
+  },
+  "case": "starlette",
+  "elapsed": 15.809,
+  "exported": [],
+  "label": "seed",
+  "mode": "project",
+  "problems": [],
+  "public": false,
+  "source": "\"\"\"URL query string patching utilities.\"\"\"\n\nfrom typing import Any, Dict, List, Optional\n\nfrom starlette.datastructures import URL\n\n\ndef patch(url: URL, updates: Optional[Dict[str, List[str]]]) -> URL:\n    \"\"\"Patch a URL's query string by replacing/removing keys while preserving order.\n    \n    Args:\n        url: The original URL object.\n        updates: A dictionary mapping query key names to lists of values (or None/empty list to remove).\n                 Keys are processed in insertion order; new keys are appended after existing ones.\n    \n    Returns:\n        A new URL with the patched query string. Original URL is not mutated.\n    \"\"\"\n    if updates is None:\n        return URL(str(url))\n    \n    # Parse the query string into pairs, preserving order and handling duplicates\n    query = url.query\n    parts = query.split('&') if query else []\n    pairs = []\n    for part in parts:\n        if not part:\n            continue\n        eq_idx = part.find('=')\n        if eq_idx == -1:\n            key, value = part, ''\n        else:\n            key, value = part[:eq_idx], part[eq_idx + 1:]\n        pairs.append((key, value))\n    \n    # Determine which keys to remove (None or empty list)\n    remove_keys = set()\n    for k, v in updates.items():\n        if v is None or len(v) == 0:\n            remove_keys.add(k)\n    \n    # Build the result: keep existing pairs that aren't being removed\n    result_pairs = []\n    for key, value in pairs:\n        if key not in remove_keys:\n            result_pairs.append((key, value))\n    \n    # Append new pairs in the order they appear in updates dict\n    for key, values in updates.items():\n        if key in remove_keys:\n            continue\n        if values is None:\n            continue\n        # Use the first value from the list\n        result_pairs.append((key, values[0]))\n    \n    # Reconstruct the query string\n    new_query = '&'.join(f'{k}={v}' if v != '' else k for k, v in result_pairs)\n    \n    # Create a new URL with the updated query string\n    # We need to preserve all other components of the URL\n    from starlette.datastructures import URL as StarletteURL\n    new_url_str = str(url)\n    # Replace the query part in the original URL string\n    if '#' in new_url_str:\n        scheme_netloc_path, _, fragment_part = new_url_str.rpartition('#')\n        if '?' in scheme_netloc_path:\n            query_part, _, _ = scheme_netloc_path.rpartition('?')\n            new_url_str = f\"{query_part}?{new_query}#{fragment_part}\"\n        else:\n            new_url_str = f\"{scheme_netloc_path}?{new_query}#{fragment_part}\"\n    elif '?' in new_url_str:\n        scheme_netloc_path, _, _ = new_url_str.partition('?')\n        new_url_str = f\"{scheme_netloc_path}?{new_query}\"\n    elif new_query:\n        new_url_str = f\"{new_url_str}?{new_query}\"\n    \n    return StarletteURL(new_url_str)\n",
+  "source_hash": "6083b2a3ed7c506470ccde150f37c65396758f79dbf1c024cf5b8d9bb669a2af",
+  "stage": 1,
+  "status": "paused",
+  "stop": "failed_check_limit",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 10,
+    "cost": 0.00335971,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 10
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 38254,
+    "tokens_in": 35551,
+    "tokens_out": 2703,
+    "truncated_outputs": 0
+  }
+}

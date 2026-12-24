@@ -1,0 +1,46 @@
+{
+  "calls": 1,
+  "checked": false,
+  "code": "import urllib.parse\nfrom typing import Any, Dict, Iterable, List, Union\n\nfrom httpx._models import QueryParams\n\n\ndef merge_query(query: QueryParams,\n                 params: Union[Dict[str, Any], List[str], None]) -> QueryParams:\n    \"\"\"\n    Merge `params` into `query`.\n    `params` can be:\n      - dict with primitive values (str, int, float, bool) or lists of primitives,\n      - raw query string (str),\n      - None (no merge).\n    Returns a new QueryParams instance.\n    \"\"\"\n    if params is None:\n        return query.copy()\n\n    # Normalize params to a list of (key, value) pairs respecting order for dict.\n    pairs: List[tuple[str, str]] = []\n\n    if isinstance(params, str):\n        # Parse raw query string preserving order and duplicates.\n        pairs = urllib.parse.parse_qsl(params, keep_blank_values=True)\n    elif isinstance(params, dict):\n        # dict may contain primitive values or lists.\n        for key, val in params.items():\n            if isinstance(val, list):\n                # list of primitives; each becomes a separate pair with same key.\n                for item in val:\n                    # convert primitive to string using str(item) (HTTPX style).\n                    pairs.append((key, str(item)))\n            else:\n                # primitive value; convert to string.\n                pairs.append((key, str(val)))\n    else:\n        # unexpected type; ignore\n        pass\n\n    # Build new QueryParams from merged pairs.\n    # QueryParams constructor expects list of pairs.\n    # Use query._pairs as internal? We'll use QueryParams(pairs).\n    # Ensure we preserve original query pairs that are not overridden.\n    # Override: for each key in pairs, replace all occurrences in query.\n    # Build dict of latest value per key? HTTPX ordering: duplicates kept.\n    # Merge: replace all values of updated keys using HTTPX ordering.\n    # Approach: collect all query pairs, then for each key in pairs, replace.\n    # Simpler: start with empty list, iterate query pairs and skip if key in params.\n    # But need to respect order of params? HTTPX merge uses params order.\n    # We'll construct new list:\n    # First, include query pairs whose key not in params keys.\n    # Then append params pairs (in order they appear).\n    # This matches typical merge where params override.\n    param_keys = {k for k, _ in pairs}\n    new_pairs = []\n    for key, val in query._pairs:\n        if key in param_keys:\n            continue  # skip overridden\n        new_pairs.append((key, val))\n    new_pairs.extend(pairs)\n\n    # Create new QueryParams from new_pairs.\n    return QueryParams(new_pairs)\n",
+  "cost": 0.00013056,
+  "endpoints": {
+    "CoreWeave": 1
+  },
+  "hidden": false,
+  "offered": false,
+  "problems": [],
+  "public": false,
+  "search": {
+    "api_bytes": 160,
+    "caller": false,
+    "kind": "experiment-read"
+  },
+  "seconds": 6.618,
+  "sent": false,
+  "tokens": 1330,
+  "trace": [
+    {
+      "channel": null,
+      "kind": "peer-window",
+      "offered": false
+    },
+    {
+      "actor": "mind-2",
+      "channels": [],
+      "context_bytes": 1222,
+      "effort": "medium",
+      "examples": 0,
+      "kind": "branch",
+      "mode": "reason",
+      "parent": "main"
+    },
+    {
+      "actor": "mind-2",
+      "check": "public",
+      "digest": "401414fa6fe3bcf1b428fe68485bee6fbbc359c6c47ddb4d7afcca5480ccb31a",
+      "kind": "preview",
+      "ok": false
+    }
+  ],
+  "truncations": 0
+}

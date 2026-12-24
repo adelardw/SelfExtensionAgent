@@ -1,0 +1,16 @@
+{
+  "error": "",
+  "problems": [],
+  "source": "def unit(rows):\n    from collections import defaultdict\n    groups = defaultdict(lambda: [0, 0])\n    for score, label in rows:\n        if label == 1:\n            groups[score][0] += 1\n        else:\n            groups[score][1] += 1\n    result = []\n    for score in sorted(groups.keys()):\n        pos, neg = groups[score]\n        result.append((score, pos, neg))\n    return result\n\ndef total(rows):\n    if not rows:\n        return None\n    unique_scores = set()\n    for _, label in rows:\n        if label not in (0, 1):\n            return None\n        unique_scores.add(label)\n    if len(unique_scores) < 2:\n        return None\n    \n    scores = []\n    labels = []\n    for score, label in rows:\n        scores.append(score)\n        labels.append(label)\n    \n    n = len(scores)\n    scores_sorted = sorted(scores)\n    \n    # Count ties for each score\n    tie_counts = {}\n    i = 0\n    while i < n:\n        current_score = scores_sorted[i]\n        count = 0\n        j = i\n        while j < n and scores_sorted[j] == current_score:\n            count += 1\n            j += 1\n        tie_counts[current_score] = count\n        i = j\n    \n    # Calculate concordant and discordant pairs\n    concordant = 0\n    discordant = 0\n    \n    for i in range(n):\n        for j in range(i + 1, n):\n            if scores[i] != scores[j]:\n                if (labels[i] == 1 and labels[j] == 0) or (labels[i] == 0 and labels[j] == 1):\n                    if scores[i] < scores[j]:\n                        concordant += 1\n                    else:\n                        discordant += 1\n            else:\n                # Ties: half credit\n                if labels[i] != labels[j]:\n                    concordant += 0.5\n                    discordant += 0.5\n    \n    total_pairs = concordant + discordant\n    if total_pairs == 0:\n        return None\n    \n    auc = (concordant - discordant) / (total_pairs * (n - 1))\n    return auc",
+  "usage": {
+    "calls": 1,
+    "cost": 8.326e-05,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 1
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "tokens": 816
+  }
+}
