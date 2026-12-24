@@ -2,7 +2,32 @@
 
 [Full paper](paper.pdf) · [Local protocols and offline verification](README.md) · [Source](paper.tex)
 
-## The finding that survived an out-of-sample repair comparison
+## Study I · Does the gain transfer to Exercism?
+
+[Design](../contrast_fork/protocol.md) · [Screening and scope](../contrast_fork/README.md) · [Assignment ledger](../contrast_fork/assignments.csv) · [Exact comparison](../contrast_fork/report.json) · [Repetition and sensitivity](../contrast_fork/sensitivity.json)
+
+The adaptive policy delivered **31/140 strict repairs** against **19/140** for the owner. The raw difference is 8.57 percentage points. The primary comparison averages paired differences within each exercise, then gives the 50 exercises equal weight. It yields **+10.50 pp**, a descriptive 95% exercise bootstrap interval of **[+3.00, +19.00] pp** and a two-sided exact sign-flip p of **0.015625**. Ten exercises improved, two deteriorated and 38 tied. The gain was +10.23 pp on Ministral, +5.77 pp on Qwen, +11 pp in the first round and +10 pp in the second. These are directions of change, with no separate significance claim per endpoint. The primary criterion was met on this cohort.
+
+| Arm | Live | Strict | 3B / 9B strict | Rounds 1 / 2 | Attempts | Tokens | Recorded USD |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A · Owner | 26 | 19 | 8 / 11 | 9 / 10 | 311 | 1,266,653 | 0.10844 |
+| B · Serial roles with transcript | 42 | 33 | 19 / 14 | 20 / 13 | 531 | 1,498,320 | 0.11137 |
+| C · Separate roles | 44 | 33 | 17 / 16 | 16 / 17 | 550 | 1,517,542 | 0.10834 |
+| D · Sibling cards | 35 | 26 | 13 / 13 | 16 / 10 | 572 | 1,556,262 | 0.11614 |
+| E · Parent cards and nesting | 43 | 33 | 17 / 16 | 15 / 18 | 530 | 1,457,519 | 0.10710 |
+| F · Local adaptation | 39 | 31 | 17 / 14 | 16 / 15 | 567 | 1,540,139 | 0.11258 |
+
+The arm names are specific to study I. Each row covers 70 rejected programs twice, with 88 Ministral and 52 Qwen assignments. The adaptive arm used 21.6% more recorded tokens and 82.3% more recorded attempts than A. Both received the same ceilings. Counts include local preflight admissions. Recorded usage excludes shared generation and unknown charges on interruptions.
+
+**Simpler alternatives remained competitive.** No component contrast passed its Holm adjustment. C minus B was −0.5 pp, D minus C −6.0 pp, E minus D +5.5 pp and F minus E −0.5 pp. Adjusted p values were 1, .15625, .328125 and 1. D minus C had unadjusted p = .039. Its round estimates were 0 and −12 pp. B attempted a bounded transcript in 111 runs. D, E and F packed sibling cards in 88, 89 and 88 runs. Only eight E and nine F trajectories reached depth two. None reached depth three. Counting 135 evolution decision events at the trajectory level in F does not show whether any plan was improved by that mechanism.
+
+**Where the additional successes appeared.** An isolated audit rechecked 1,521 distinct exercise–source pairs. F had a passing revision in 36 trajectories, A in 22. Five of those opportunities in F and three in A were missed. The difference in availability (+14) minus the difference in missed hits (+2) equals the raw gain (+12). Among 138 matched pairs with both records complete, F alone solved 14. In 13 of these the owner had no passing archived revision. In the two owner-only successes F had no passing revision either. A different final selector cannot rescue a missing candidate on the same trace. A policy that writes new programs can change that trace. See the [decomposition](availability.json) and [Lean proof](Delivery.lean).
+
+**Interruptions and stability.** The [operational amendment](../contrast_fork/README.md#recorded-interruption) retained five interrupted slots as failures. Sixteen runs recorded HTTP 429. Allowing all 21 affected outcomes to vary arbitrarily while holding other outcomes fixed yields an F minus A range of +8.5 to +15 pp. This post hoc bound does not establish significance for every reassignment. Across 70 states F solved 12 twice and seven once. The owner solved eight twice and three once. The exercise-weighted comparison uses both rounds.
+
+Study I uses a different policy and a new corpus. It provides evidence for delegating under these limits. It cannot establish the value of all components, cross-project learning, an advantage at identical realized token cost or a win on repositories.
+
+## Earlier tests of a cancellable pair
 
 After an executable failure, giving a first worker a second, cancellable partner improved the number of submitted repairs on two problem sets compared with the owner alone. The comparison changes worker access, response schemas, history, activation and the optional message path together. On the first set this contrast was exploratory. On the second set it was the sole planned comparison. The requirement for positive change on **each** model and corpus failed because six HumanEval+ states produced a tie.
 
@@ -46,10 +71,12 @@ Single went from 24 to 28 strict deliveries. Relay went from 35 to 36. Truncatio
 
 The only role of the replay of 500 [archived repository issues](../contrast_transfer/README.md) is to evaluate stopping given recorded verdicts. There were no new SWE-bench submissions. There is no independent project-scale comparator in these data. Interventions on admission live in the experimental runners. The production default is unchanged. The paper does not establish a general advantage across domains, verification of arbitrary programs or autonomous long-term self-improvement.
 
-The primary outcomes and protocols are local records, without a public preregistration timestamp. F's 30-test sensitivity family and the trace analysis are post hoc. D, F, G and H are repair trajectories from common failures. A–C and E have different denominators. The results cannot be combined into a single benchmark solve rate.
+The primary outcomes and protocols are local records, without a public preregistration timestamp. F's 30-test sensitivity family and the trace analysis are post hoc. D, F, G, H and I are repair trajectories from common failures. A–C and E have different denominators. The results cannot be combined into a single benchmark solve rate.
 
 ## Verification
 
 Run `python3 -S experiments/contrast/check.py` in the working tree or the unpacked review archive. It checks hashes and replays all analyses using the Python standard library. Regrading untrusted submissions requires the isolated repository environment and pinned datasets. See [reproduction notes](README.md).
 
 Across A–H the local receipts account for 5,689 attempt admissions, 8,657,222 recorded tokens and approximately USD 0.698 in model usage, including controls and estimates. Three admissions stopped before a request was packed. Missing and estimated provider records make this a usage estimate, not an invoice. In A–C and E identical controls and shared first calls are counted once. The 1,200 full-loop runs are D (360), F (572), G (134) and H (134). Additional candidate grading uses separate isolated processes. By trial the grader checked 538, 1,052, 275 and 307 distinct problem–source pairs, respectively. A program that appeared in more than one trial was checked in each.
+
+Study I adds 840 assigned trajectories, 3,203 recorded attempts including screening, 8,969,409 tokens and USD 0.676244225 in recorded usage. The conservative debit is USD 0.782490455 with uncertain reservations included. Across A–I the corresponding totals are 8,892 attempts, 17,626,631 tokens and approximately USD 1.374 in recorded usage. The [archive audit](availability.json) partitions 2,040 assignments into 669 strict hits, 35 missed hits, 1,331 complete records without a passing revision and five interrupted assignments. These are bookkeeping totals across different protocols and repeated problems.

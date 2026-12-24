@@ -1,0 +1,30 @@
+{
+  "model": "m3",
+  "passed": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "reason": "eligible",
+  "request": "b11de939fb31bf539067126936274800ca016e2c015f31e295f41229215915bb",
+  "source": "from collections import defaultdict\n\ndef solve(data):\n    state = 'Ready'\n    current_lap = 0\n    previous_laps = []\n    \n    for cmd in data['commands']:\n        if cmd['command'] == 'start':\n            state = 'Running'\n        elif cmd['command'] == 'stop':\n            if state == 'Running':\n                state = 'Stopped'\n        elif cmd['command'] == 'lap':\n            if state == 'Running':\n                previous_laps.append(current_lap)\n                current_lap = 0\n        elif cmd['command'] == 'reset':\n            if state == 'Stopped':\n                state = 'Ready'\n                current_lap = 0\n                previous_laps = []\n        elif cmd['command'] == 'advanceTime':\n            if state == 'Running':\n                current_lap += int(cmd['by'].replace(':', '').replace(' ', ''))\n        \n        if cmd.get('expected'):\n            expected = cmd['expected']\n            if cmd['command'] == 'previousLaps':\n                # Convert expected lap times from string to total seconds for comparison\n                expected_seconds = [int(t.replace(':', '').replace(' ', '')) for t in expected]\n                actual_seconds = [int(lap.replace(':', '').replace(' ', '')) for lap in previous_laps]\n                # Ensure the expected laps match the actual laps in order\n                if actual_seconds == expected_seconds:\n                    continue\n                # If not, return the actual lap times in HH:MM:SS format\n                return [f\"{h:02d}:{m:02d}:{s:02d}\" for h, m, s in zip(*[iter(map(int, lap.split(':'))) for lap in previous_laps])]\n    \n    # If no expected check, return the current state's lap times\n    if state == 'Ready':\n        return []\n    elif state == 'Stopped':\n        return previous_laps\n    else:\n        return [f\"{h:02d}:{m:02d}:{s:02d}\" for h, m, s in zip(*[iter(map(int, lap.split(':'))) for lap in [current_lap]]) if current_lap > 0]",
+  "task": "split_second_stopwatch",
+  "usage": {
+    "input": 518,
+    "model": "mistralai/ministral-3b-2512",
+    "ms": 1769,
+    "output": 546,
+    "provider": "Mistral",
+    "status": "ok",
+    "tokens": 1064,
+    "tools": [
+      "submit"
+    ],
+    "usd": 9.488e-05
+  }
+}

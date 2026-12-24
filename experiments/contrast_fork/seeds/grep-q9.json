@@ -1,0 +1,30 @@
+{
+  "model": "q9",
+  "passed": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "reason": "invalid",
+  "request": "126bfebc628511fc6ee17dc338ab4abc859007f979036b8fa8dd9a502f77dfbd",
+  "source": "def solve(data):\n    pattern = data['pattern']\n    flags = data.get('flags', [])\n    files = data['files']\n\n    case_insensitive = '-i' in flags\n    invert = '-v' in flags\n    entire_line = '-x' in flags\n    line_numbers = '-n' in flags\n    file_names_only = '-l' in flags\n\n    results = []\n    matched_files = set()\n\n    for filename in files:\n        try:\n            with open(filename, 'r') as f:\n                lines = f.readlines()\n        except FileNotFoundError:\n            continue\n\n        has_match = False\n        for line_num, line in enumerate(lines, 1):\n            # Remove trailing newline for matching but keep original for output\n            line_content = line.rstrip('\\n\\r')\n            \n            # Prepare search string and line content based on flags\n            if case_insensitive:\n                search_str = pattern.lower()\n                check_line = line_content.lower()\n            else:\n                search_str = pattern\n                check_line = line_content\n            \n            match = False\n            if entire_line:\n                match = (check_line == search_str)\n            else:\n                match = (search_str in check_line)\n            \n            if invert:\n                match = not match\n            \n            if match:\n                has_match = True\n                \n                if file_names_only:\n                    break\n                \n                # Build output line\n                output_parts = []\n                if filename:\n                    output_parts.append(filename)\n                if line_numbers:\n                    output_parts.append(str(line_num))\n                output_parts.append(line_content)\n                \n                results.append(':'.join(output_parts))\n\n        if has_match and file_names_only:\n            matched_files.add(filename)\n\n    if file_names_only:\n        return sorted(list(matched_files))\n    \n    return results",
+  "task": "grep",
+  "usage": {
+    "input": 794,
+    "model": "qwen/qwen3.5-9b",
+    "ms": 1243,
+    "output": 420,
+    "provider": "PrimeIntellect",
+    "status": "ok",
+    "tokens": 1214,
+    "tools": [
+      "submit"
+    ],
+    "usd": 0.00011999
+  }
+}

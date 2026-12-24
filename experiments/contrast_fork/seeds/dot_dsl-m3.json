@@ -1,0 +1,26 @@
+{
+  "model": "m3",
+  "passed": [
+    false,
+    false,
+    false,
+    false
+  ],
+  "reason": "invalid",
+  "request": "248e0f8eb601ef6e546c6233cdef3b9fc35eaf07c3ae4e93e6cec4bf7d2dc839",
+  "source": "from collections import defaultdict\n\ndef solve(data):\n    lines = data['text']\n    nodes = defaultdict(dict)\n    edges = defaultdict(list)\n    attrs = defaultdict(dict)\n    current_node = None\n    \n    for line in lines:\n        line = line.strip()\n        if not line:\n            continue\n        \n        if line.startswith('graph {'):\n            continue\n        elif line.startswith('}'):\n            continue\n        elif '[' in line:\n            # Handle attributes\n            parts = line.split('[')\n            key = parts[0].strip()\n            attr_part = parts[1].rstrip(']')\n            if ';' in attr_part:\n                attr_name, attr_value = attr_part.split(';', 1)\n                attr_value = attr_value.strip().strip('\"').strip('\n')\n                attrs[key][attr_name.strip()] = attr_value\n        elif ';' in line:\n            # Handle nodes or edges\n            node_part = line.split(';', 1)[0].strip()\n            if '[' in node_part:\n                # Node with attributes\n                node_name = node_part.split('[')[0].strip()\n                current_node = node_name\n                nodes[node_name] = attrs[node_name].copy()\n                attrs[node_name] = defaultdict(dict)\n            else:\n                # Node without attributes\n                node_name = node_part.strip()\n                current_node = node_name\n                nodes[node_name] = {}\n        elif '--' in line:\n            # Handle edges\n            parts = line.split('--')\n            if len(parts) != 2:\n                continue\n            src = parts[0].strip()\n            dst = parts[1].strip().split('[')[0].strip()\n            edges[src].append(dst)\n    \n    return {'nodes': dict(nodes), 'edges': dict(edges), 'attrs': dict(attrs)}",
+  "task": "dot_dsl",
+  "usage": {
+    "input": 617,
+    "model": "mistralai/ministral-3b-2512",
+    "ms": 1546,
+    "output": 453,
+    "provider": "Mistral",
+    "status": "ok",
+    "tokens": 1070,
+    "tools": [
+      "submit"
+    ],
+    "usd": 9.548e-05
+  }
+}

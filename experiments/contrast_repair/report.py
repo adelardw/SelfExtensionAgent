@@ -146,7 +146,12 @@ def measures(row, k, m, a, d, config, grades, sources):
             or (
                 use["cost_estimated"]
                 and use["calls"] + 1 == len(sent)
-                and ["main", "ValueError", None] in row["problems"][:-1]
+                # A malformed metered stream can precede a later local
+                # refusal even when a worker owned the earlier request.
+                and any(
+                    [actor, "ValueError", None] in row["problems"][:-1]
+                    for actor in sent
+                )
             )
         )
         and row["problems"][-1:] == [["main", "BudgetExceeded", None]]

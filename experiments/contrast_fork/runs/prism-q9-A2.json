@@ -1,0 +1,118 @@
+{
+  "actors": [
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "anchors": 1,
+  "events": {
+    "branch-progress": 1,
+    "contract-final": 1,
+    "marginal": 1,
+    "preview": 1,
+    "probe": 1,
+    "profile-start": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "exchanges": [],
+  "final": "f470cf91cb0dbe4b17fc4ced89ca558bb357e315ac2c619e86ae4ea64189669c",
+  "history": [],
+  "job": [
+    "prism",
+    "q9",
+    "A2"
+  ],
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "4d337a738c14520d5dcd6c61f8239e829d753b16f04b79a7cc159fbf9a7a9aaa",
+      "edges": []
+    },
+    {
+      "actor": "main",
+      "digest": "f49d3f58fc75ab9ca950d41e529297f20d0d2e82afb24cf9351472510ddfb4d3",
+      "edges": []
+    }
+  ],
+  "peak": 1,
+  "probes": [
+    {
+      "actor": "main",
+      "digest": "04a3cc02e7a0d46bad17718de3bf7ac4d385a08a44505640497b4b68015e4fdb",
+      "kind": "preview",
+      "passed": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "status": "checked"
+    },
+    {
+      "actor": "main",
+      "digest": "04a3cc02e7a0d46bad17718de3bf7ac4d385a08a44505640497b4b68015e4fdb",
+      "kind": "live",
+      "passed": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "status": "checked"
+    },
+    {
+      "actor": "main",
+      "digest": "f470cf91cb0dbe4b17fc4ced89ca558bb357e315ac2c619e86ae4ea64189669c",
+      "kind": "live",
+      "passed": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "status": "checked"
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": true,
+  "quotes": [],
+  "seconds": 12.0401,
+  "seed": "04a3cc02e7a0d46bad17718de3bf7ac4d385a08a44505640497b4b68015e4fdb",
+  "sources": {
+    "04a3cc02e7a0d46bad17718de3bf7ac4d385a08a44505640497b4b68015e4fdb": "import math\n\ndef solve(data):\n    start = data['start']\n    prisms = data['prisms']\n    \n    x, y = start['x'], start['y']\n    angle = start['angle']\n    \n    sequence = []\n    \n    for prism in prisms:\n        px, py = prism['x'], prism['y']\n        pa = prism['angle']\n        \n        dx = math.cos(math.radians(angle))\n        dy = math.sin(math.radians(angle))\n        \n        if dx == 0 and dy == 0:\n            continue\n        \n        if abs(dx) > abs(dy):\n            # Horizontal movement\n            if dx > 0:\n                if py < y:\n                    continue\n                elif py > y:\n                    continue\n                else:\n                    if px > x:\n                        x = px\n                        y = py\n                        angle += pa\n                        sequence.append(prism['id'])\n                    else:\n                        continue\n            else:\n                if py < y:\n                    continue\n                elif py > y:\n                    continue\n                else:\n                    if px < x:\n                        x = px\n                        y = py\n                        angle += pa\n                        sequence.append(prism['id'])\n                    else:\n                        continue\n        else:\n            # Vertical movement\n            if dy > 0:\n                if px < x:\n                    continue\n                elif px > x:\n                    continue\n                else:\n                    if py > y:\n                        x = px\n                        y = py\n                        angle += pa\n                        sequence.append(prism['id'])\n                    else:\n                        continue\n            else:\n                if px < x:\n                    continue\n                elif px > x:\n                    continue\n                else:\n                    if py < y:\n                        x = px\n                        y = py\n                        angle += pa\n                        sequence.append(prism['id'])\n                    else:\n                        continue\n    \n    return {'sequence': sequence}",
+    "f470cf91cb0dbe4b17fc4ced89ca558bb357e315ac2c619e86ae4ea64189669c": "import math\nfrom collections import defaultdict\n\ndef solve(data):\n    start = data['start']\n    prisms = data['prisms']\n    \n    x, y = start['x'], start['y']\n    angle = start['angle']\n    \n    sequence = []\n    \n    # Group prisms by their y-coordinate (for horizontal rays)\n    # and by their x-coordinate (for vertical rays)\n    horizontal_prisms = defaultdict(list)  # y -> list of (x, id, angle)\n    vertical_prisms = defaultdict(list)    # x -> list of (y, id, angle)\n    \n    for prism in prisms:\n        px, py = prism['x'], prism['y']\n        pa = prism['angle']\n        horizontal_prisms[py].append((px, prism['id'], pa))\n        vertical_prisms[px].append((py, prism['id'], pa))\n    \n    while True:\n        # Find next hit based on current direction\n        if abs(math.cos(math.radians(angle))) > abs(math.sin(math.radians(angle))):\n            # Horizontal ray\n            cos_val = math.cos(math.radians(angle))\n            sin_val = math.sin(math.radians(angle))\n            \n            if cos_val > 0:  # Moving right\n                target_y = y\n                candidates = horizontal_prisms.get(target_y, [])\n                valid_candidates = [(px, pid, pa) for px, pid, pa in candidates if px > x]\n                if not valid_candidates:\n                    break\n                valid_candidates.sort(key=lambda c: c[0])\n                px, pid, pa = valid_candidates[0]\n                x, y, angle = px, py, angle + pa\n                sequence.append(pid)\n            else:  # Moving left\n                target_y = y\n                candidates = horizontal_prisms.get(target_y, [])\n                valid_candidates = [(px, pid, pa) for px, pid, pa in candidates if px < x]\n                if not valid_candidates:\n                    break\n                valid_candidates.sort(key=lambda c: -c[0])\n                px, pid, pa = valid_candidates[0]\n                x, y, angle = px, py, angle + pa\n                sequence.append(pid)\n        else:\n            # Vertical ray\n            cos_val = math.cos(math.radians(angle))\n            sin_val = math.sin(math.radians(angle))\n            \n            if sin_val > 0:  # Moving up\n                target_x = x\n                candidates = vertical_prisms.get(target_x, [])\n                valid_candidates = [(py, pid, pa) for py, pid, pa in candidates if py > y]\n                if not valid_candidates:\n                    break\n                valid_candidates.sort(key=lambda c: c[0])\n                py, pid, pa = valid_candidates[0]\n                x, y, angle = px, py, angle + pa\n                sequence.append(pid)\n            else:  # Moving down\n                target_x = x\n                candidates = vertical_prisms.get(target_x, [])\n                valid_candidates = [(py, pid, pa) for py, pid, pa in candidates if py < y]\n                if not valid_candidates:\n                    break\n                valid_candidates.sort(key=lambda c: -c[0])\n                py, pid, pa = valid_candidates[0]\n                x, y, angle = px, py, angle + pa\n                sequence.append(pid)\n    \n    return {'sequence': sequence}"
+  },
+  "status": "done",
+  "stop": "complete",
+  "task": "e7b6e9bb4dd47a5e4571757163680c43cb8d11da83b176d3f33813771ff71f77",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 2,
+    "cost": 0.00097016,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 2
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 428,
+    "tokens": 10112,
+    "tokens_in": 7346,
+    "tokens_out": 2766,
+    "truncated_outputs": 1
+  }
+}

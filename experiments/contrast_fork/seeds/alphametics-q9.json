@@ -1,0 +1,26 @@
+{
+  "model": "q9",
+  "passed": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "reason": "pass",
+  "request": "3492aa38747d4d2789d152c3de73bd925f982274bfce3c4ee05fba7001a1a4ba",
+  "source": "import re\nfrom itertools import permutations\n\ndef solve(data):\n    puzzle = data['puzzle']\n    # Remove spaces and normalize\n    puzzle = puzzle.replace(' ', '')\n    \n    # Parse the equation: left side == right side\n    if '==' not in puzzle:\n        return None\n    \n    left_str, right_str = puzzle.split('==')\n    \n    # Extract all unique letters\n    letters = set(puzzle)\n    if len(letters) > 10:\n        return None\n    \n    # Identify words on each side\n    def get_words(side):\n        # Split by + or - (but here we only have + based on example)\n        # Actually, the format is \"WORD1 + WORD2 == RESULT\" or similar\n        # We need to handle multiple terms on left side\n        terms = []\n        current = \"\"\n        for char in side:\n            if char.isalpha():\n                current += char\n            elif char == '+':\n                if current:\n                    terms.append(current)\n                    current = \"\"\n            else:\n                if current:\n                    terms.append(current)\n                    current = \"\"\n        if current:\n            terms.append(current)\n        return terms\n    \n    left_words = get_words(left_str)\n    right_words = get_words(right_str)\n    \n    # Get all unique letters from all words\n    all_letters = set()\n    for word in left_words + right_words:\n        all_letters.update(word)\n    \n    if len(all_letters) > 10:\n        return None\n    \n    # Map letters to positions (for leading zeros check)\n    leading_letters = set()\n    for word in left_words + right_words:\n        if len(word) > 1:\n            leading_letters.add(word[0])\n    \n    # Build number values for each word given a mapping\n    def word_to_number(word, mapping):\n        value = 0\n        for char in word:\n            value = value * 10 + mapping[char]\n        return value\n    \n    # Try all permutations of digits for the letters\n    letters_list = list(all_letters)\n    \n    for perm in permutations(range(10), len(letters_list)):\n        mapping = dict(zip(letters_list, perm))\n        \n        # Check leading zeros\n        valid = True\n        for letter in leading_letters:\n            if mapping[letter] == 0:\n                valid = False\n                break\n        \n        if not valid:\n            continue\n        \n        # Calculate left side sum\n        left_sum = 0\n        for word in left_words:\n            left_sum += word_to_number(word, mapping)\n        \n        # Calculate right side sum\n        right_sum = 0\n        for word in right_words:\n            right_sum += word_to_number(word, mapping)\n        \n        if left_sum == right_sum:\n            return mapping\n    \n    return None",
+  "task": "alphametics",
+  "usage": {
+    "input": 634,
+    "model": "qwen/qwen3.5-9b",
+    "ms": 1816,
+    "output": 645,
+    "provider": "PrimeIntellect",
+    "status": "ok",
+    "tokens": 1279,
+    "tools": [
+      "submit"
+    ],
+    "usd": 0.000134515
+  }
+}

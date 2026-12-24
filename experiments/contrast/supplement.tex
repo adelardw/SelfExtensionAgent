@@ -1,0 +1,705 @@
+\documentclass[11pt]{article}
+\usepackage{amssymb,booktabs,xcolor,graphicx,hyperref,times}
+\usepackage[cmex10]{amsmath}
+\DeclareFontShape{OMX}{cmex}{m}{n}{<->cmex10}{}
+\definecolor{ink}{HTML}{153149}
+\definecolor{teal}{HTML}{006A66}
+\definecolor{muted}{HTML}{475F72}
+\definecolor{panel}{HTML}{E7F4F0}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,pdftitle={Technical supplement on ordered selection and repair},pdfauthor={}}
+\setlength{\textwidth}{450pt}\setlength{\oddsidemargin}{9pt}
+\setlength{\topmargin}{-30pt}\setlength{\textheight}{655pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{14pt}
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\newcommand{\head}[1]{\par{\color{teal}\sffamily\bfseries\large #1}\par}
+\newcommand{\kicker}[1]{{\sffamily\color{muted}\small CODE GENERATION AND REPAIR \hfill #1}\par\vspace{3pt}{\color{teal}\hrule}\vspace{7pt}}
+\newcommand{\page}[2]{\newpage\kicker{#1}{\color{ink}\bfseries\LARGE #2\par}\vspace{3pt}}
+\newcommand{\pre}[2]{\href{https://arxiv.org/abs/#1}{#2}}
+\newcommand{\note}[1]{{\small\color{muted}#1\par}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\panel}[1]{\par\begingroup\setlength{\fboxsep}{9pt}\colorbox{panel}{\parbox{431pt}{#1}}\par\endgroup}
+\newcommand{\refitem}[2]{\par\noindent\hangindent=24pt\makebox[24pt][l]{[#1]}#2\par}
+\begin{document}
+\kicker{TECHNICAL SUPPLEMENT \quad / \quad STUDIES A--H}
+{\fontsize{24}{27}\selectfont\color{ink}\bfseries\raggedright Choosing and Repairing Code Under a Fixed Budget\par}
+{\large\color{teal}Derivations, experimental designs and detailed results for studies A--H\par}
+\vspace{4pt}
+\head{Guide to the supplementary analyses}
+This supplement documents the studies that motivated the new Exercism experiment. Section numbers, tables and references are local. Study I, the decomposition of delivery failures and the combined accounting appear in the main article. The historical totals in Section 23 cover A--H only.
+
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llp{256pt}@{}}
+\toprule
+Sections & Study & What can be checked\\
+\midrule
+1--4 & Model & One-query criterion and minimum certificates\\
+5--9 & A, B & Probe choice, common failures and minimax auditing\\
+10--11 & A--C & Deferred generation and an online execution check\\
+12--13 & D & Rejected drafts and challenge defects\\
+14--15 & E & Controlled transfer of one failure example\\
+16--18 & F & Admission, cancellation and message receipt\\
+19--20 & G, H & Follow-up cohort and response capacity\\
+21 & Archive & Oracle replay on repository issue verdicts\\
+22--23 & Synthesis & Interpretation, tooling and inference use through H\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{The order reflects the experiments' development. In particular, the aggregate Relay comparison in F was exploratory. Its result motivated the focused G trial, followed by H on the same initial states. Treating every follow-up as an independent replication would duplicate evidence.}
+
+\head{1 \quad A decision after a failing test}
+Two implementations of a parser produce the same wrong answer. A third might expose a boundary case. If the controller already has a trusted test for that case, it can reject both drafts directly. What, then, does a third worker add?
+
+We separate two decisions at the same rejection. A controller can request the next item in a fixed stream, or it can change that stream by sending a worker the failing example. The first decision admits an exact accounting argument. The second requires an intervention on the agent that actually proposes the next edit.
+
+\page{BACKGROUND}{2 \quad What an informative test can decide}
+\head{2.1 \quad Prior work and scope of the comparison}
+CodeT [1] uses agreement between generated tests and candidate programs to rank code. Fan et al. [2] generate distinguishing inputs and ask a language model to choose an output. For at most three rows, entropy and the number of separated pairs rank the same partitions in the same order, given identical multiplicities and ties. Our contribution concerns the evidence needed to make and change a decision. We take a fixed collection of inputs and an executable reference for that collection. This removes errors of the learned oracle from the selection experiment. It leaves reference defects, panel coverage and the cost of obtaining new proposals visible. Our agreement baseline is a simple vote over execution signatures. We do not reproduce the training, test generation or evaluation pipelines of [1,2].
+
+Equivalence class determination [3] asks which decisions can be distinguished by observations under a probabilistic model. Certificate complexity [4] asks which observed coordinates force an answer. We use the second perspective with two different read operations. Reading a program reveals a vector of outputs. Reading a reference reveals only one coordinate, shared across programs. The controller must return the earliest passing program or explicitly report absence.
+
+EvalPlus [5] motivates checking additional inputs even when standard examples pass. Work on self-repair [6] shows why extra sampling must be priced when assessing repair. We therefore separate the ranking question at identical generation cost from the scheduling question at identical acceptance semantics. We then vary communication and the policy that admits workers [7].
+
+\head{2.2 \quad A recorded minority win}
+HumanEval/135 asks for the last position where a sequence decreases. In one Qwen bank the first and third proposals took the first descent. The second scanned backwards. The table shows two inputs with zero-based positions.
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Input & Draft 1 & Draft 2 & Draft 3 & Reference & Pairs separated\\
+\midrule
+$[1,2,4,3,5]$ &3&3&3&3&0\\
+$[4,8,5,7,3]$ &2&\textbf{4}&2&4&2\\
+\bottomrule
+\end{tabular*}
+\end{center}
+The first example accepts every program. The second exposes two descents and identifies the only correct proposal in this bank. A majority vote favors the repeated error. An input that differentiates the programs supplies a question. Choosing which output to trust still requires an independent answer.
+
+\head{2.3 \quad Research questions}
+At one revealed answer, how much does selecting the input add over a uniform or a first input? If the controller must match a complete finite-panel decision, what evidence is necessary? How much does a distinct policy for auditing agreement change false deliveries, abstention and cost? The first question motivated A and B. The last two analyses followed inspection of the banks. C tests early stopping prospectively. D--H ask whether delegation or a failing example improves the delivered code.
+
+\page{DECISION MODEL}{3 \quad Identification and certification}
+Let $X$ be a nonempty finite panel of $n$ probes. An ordered bank contains $k$ slots. Reading slot $i$ yields either an ineligible marker or a row $r_i\in V^X$. A query reveals $y_j$ for $j\in X$. Values can be replaced by equality classes local to each probe. A full match has $r_i=y$. The target $F$ is the earliest full match, or $\bot$ if none exists. Strict success additionally requires passing a held-out audit. The selector never sees those outcomes.
+
+\head{3.1 \quad A one-query selection criterion}
+Write $S(j)=\sum_{a<b}\mathbf{1}[r_{aj}\ne r_{bj}]$ over eligible rows. Choose the earliest maximizer, reveal its label and return the earliest matching row or abstain. A uniform selector averages exactly over all $n$ possible choices. Neither observes any label before choosing.
+
+\textbf{Proposition 1.} If a strictly successful row exists, let $g$ be the earliest. The one-query decision is strictly successful exactly when $j$ rejects every eligible row before $g$.
+
+\textit{Proof.} Row $g$ passes every probe. Any earlier survivor takes precedence and is strictly unsuccessful. If all earlier rows fail, the rule selects $g$. $\square$
+
+Consequently the uniform success probability on such a bank is $|\bigcap_{i<g} D_i|/n$, where $D_i=\{j:r_{ij}\ne y_j\}$ and the empty intersection is $X$. An earlier panel-perfect row that fails the audit makes this intersection empty. The number of pairs separated can miss the relevant prefix. With rows $01,00,10$ and reference $00$, both columns split two pairs. The first retains the wrong first row, the second selects $00$.
+
+\head{3.2 \quad What a promise buys}
+\textbf{Proposition 2.} Assume at least one of $m>0$ eligible rows matches the panel. Repeatedly query any column on which survivors disagree, eliminating mismatches. After at most $\min(n,m-1)$ queries the survivors are exactly all full matches in order.
+
+\textit{Proof.} Each informative label removes at least one survivor. All full matches survive. A queried column is unanimous afterwards. At termination every survivor agrees with a full match on every column. $\square$
+
+This bound is tight for $n\ge m-1$. Order $m-1$ distinct unit vectors before the zero vector and take the zero reference. Leaving coordinate $i$ unread permits a unit-vector reference at that position, changing the first match while preserving the promise. With no promise, even a singleton can be wrong on every unqueried coordinate. The next section accounts for the cost of checking it.
+
+\head{3.3 \quad When no ranking of tests can help}
+If an earlier wrong row and a later strict hit have identical outputs on $X$, every adaptive sequence of labels from $X$ retains both. The ordered selector can never reach the later hit. This statement concerns this decision rule. A controller observing execution time or inspecting the code has additional information and need not obey the same bound.
+
+\page{CERTIFICATES}{4 \quad Exactly what must be paid for}
+A transcript records opened rows and purchased labels. Unobserved cells are unrestricted, and each output alphabet has at least two values. Eligibility is learned when the slot is opened. A transcript certifies an answer if every completion compatible with it yields that answer. Costs below count slots and distinct labels. Candidate execution and latency are separate resources.
+
+\head{4.1 \quad The ordered certificate}
+\textbf{Theorem 1.} For $F=i$, the minimum certificate opens slots $1$ through $i$ and all $n$ labels. For $F=\bot$, it opens all slots and a smallest set of labels hitting every eligible row's disagreement set. When no row is eligible the required label count is zero.
+
+\textit{Proof.} To force row $i$ to pass, every label must be read. An unread label can be changed to disagree with that row. An unread winning row can itself be changed to fail. Every earlier slot must be known, since an unread earlier row can be made equal to the reference. Once those slots and labels are known, checking the prefix suffices.
+
+To force a particular eligible row to fail, one must exhibit a read label contradicting it. Otherwise fill all unread labels from that row. This completion remains compatible and makes the row pass. Conversely a witnessed contradiction persists under all completions. Applying the criterion to every slot proves the absence case. $\square$
+
+For the negative case form masks $M_j=\{i:j\in D_i\}$. Starting with cost zero for the empty mask and infinity elsewhere, update $d'(S\cup M_j)\gets\min(d'(S\cup M_j),d(S)+1)$ with $d'$ initialized from $d$. After all probes the full eligible mask has the minimum label count. This takes $O(n2^m)$ mask operations and uses complete audit information. It is a retrospective lower bound, generally unavailable to the scheduler.
+
+\head{4.2 \quad Two schedules with one shared order}
+\textbf{Theorem 2.} Fix any ordered prefix of $h$ distinct probes. A batch scheduler filters all rows until empty or the prefix ends. A lazy scheduler checks rows in order until the first prefix match, caching labels. Both use the same number of labels and return the same decision.
+
+\textit{Proof.} Let $t_i$ be the position of row $i$'s first mismatch, capped at $h$ and zero for invalid rows. The batch reads $\max_i t_i$ labels, taking the empty maximum as zero. The lazy scheduler reads the union of the prefixes of visited rows. If it stops early a visited row has $t_i=h$, so no unseen row extends the union. Otherwise it visits every row. The first survivor is the same by construction. $\square$
+
+For $h=n$ lazy generation reaches the slot lower bound for every bank. A worker can reduce label cost only by changing a condition such as the probe order. Parallel latency and new proposals remain open. Here labels are cached per probe position. Repeated inputs are distinct positions unless deduplicated before scheduling.
+
+\page{EXPERIMENTAL DESIGN}{5 \quad Two cohorts and one fixed budget}
+\head{5.1 \quad Assignment and generation}
+We used HumanEval+ v0.1.10 and MBPP+ v0.2.0 [5]. We excluded task IDs identified in prior tracked experiment filenames at repository revision \code{d5410f4}. This does not guarantee a task was unseen by a model or by earlier researchers. We required zero tolerance, at least three base inputs, at least 50 additional inputs before deduplication, a prompt of at most 1,300 characters, one top-level Python function and 30 distinct additional inputs after deduplication by Python representation. Within each corpus we sorted by decreasing canonical solution length and then by ID.
+
+Cohort A used 36 problems per corpus after a pre-generation amendment replacing four unusable references. The rejected preflight is retained. After seeing A we selected the next 96 eligible MBPP+ problems for B. Its six failed controls stayed in the denominator with zero successes for both models. One was rejected by validation, three raised exceptions and two timed out. The cohorts differ in corpus mix and reference length. B provides a disjoint follow-up, with a stricter primary comparator chosen after A.
+
+For each task we used Qwen3.5-9B through PrimeIntellect and Ministral-3B-2512 through Mistral on OpenRouter. Each model saw three separate requests with the public specification, entry point and one submission tool. In order, the instructions emphasized simplicity, boundaries and invariants, then independent counterexamples. Requests shared no draft history. Temperature was 0.2, with a 900-token output cap, a 7,500-token envelope and 45 seconds per slot. Qwen reasoning was disabled. No retry or model substitution was allowed. Up to four banks ran concurrently with one active request per bank.
+
+\head{5.2 \quad Measurement and isolation}
+Base inputs followed by the first 12 distinct additional inputs formed the panel. Remaining additional inputs formed the audit. On gradable problems A had 1,252 panel and 32,006 audit inputs, B had 1,369 and 8,519 respectively, counted once per task. The harness launched separate clean-room Python processes for the reference and drafts, with six seconds per batch. A validation failure, unsupported output, exception or process failure on a panel made a slot ineligible. An audit failure counted against strict success. We compared decoded results by Python equality. This differs from official benchmark scoring.
+
+We physically evaluated all labels once. Offline selectors had access only to candidate equality classes and the requested label through a simulated query. A strict hit required all panel and audit outputs to match. A delivered draft failing either stage counted as a false delivery. A policy returning no draft abstained. We made 1,008 attempts, received 1,005 responses and recorded three Qwen rate limits in A. Recorded usage was 498,237 tokens and USD 0.04299111 across both cohorts, including the ungraded slots.
+
+\page{RESULTS}{6 \quad The comparator changes the conclusion}
+\head{6.1 \quad Paired selection outcomes}
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Policy & A Qwen & A Min. & A total & B Qwen & B Min. & B total\\
+\midrule
+Assigned banks &72&72&144&96&96&192\\
+First slot &44&40&84&58&51&109\\
+First eligible &51&40&91&61&53&114\\
+Uniform query &52.69&45.29&97.98&63.47&56.20&119.67\\
+First query &53&49&102&64&56&120\\
+Maximum split &54&50&\textbf{104}&64&57&\textbf{121}\\
+All labels &55&50&105&64&58&122\\
+Any strict hit &55&51&106&66&58&124\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Table 1. Strict hits on identical proposals. Uniform entries are exact expectations rounded for display. The final row uses the audit and bounds what selection from this bank could deliver.}
+
+Summing candidate agreement across probes and breaking ties by order gave 95 hits in A and 118 in B. Restricting maximum split to two slots gave 99 and 118. At three slots, eligible candidates disagreed in only 36 banks in each cohort. Looking at the first probe already captured most opportunities. In A the split selector improved from 61 to 63 hits on HumanEval+ and tied at 41 on MBPP+. In B its single improvement came from Ministral on MBPP/167.
+
+\head{6.2 \quad How much evidence is there?}
+For each task, we averaged the two model-specific differences in strict hit or expected hit. The local protocols required a positive mean in each specified stratum and a two-sided sign-flip tail area below .05. We enumerated all signs of the nonzero task differences. This reference distribution assumes independent sign symmetry conditional on magnitudes. The policies are deterministic and the sample is purposive. The tail areas are conditional diagnostics, with no randomized assignment of strategies to tasks.
+
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrl@{}}
+\toprule
+Cohort & Comparator & Gain (pp)& $+ / 0 / -$ tasks & Tail area & Resampling range\\
+\midrule
+A & Uniform (primary) &4.18&12 / 59 / 1&.00073&[1.70, 7.12]\\
+A & First &1.39&2 / 70 / 0&.50000&[0, 3.47]\\
+B & Uniform &0.69&5 / 90 / 1&.06250&[0.07, 1.63]\\
+B & First (primary) &0.52&1 / 95 / 0&1.00000&[0, 1.56]\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Table 2. Descriptive 2.5th and 97.5th percentiles over 20,000 task resamples, keeping both models together. Sparse differences and a selected corpus limit interpretation. These ranges do not replace the planned criterion or capture another generation draw.}
+
+A met its original uniform comparison. B missed the first-probe criterion and the uniform comparison also weakened. The two effects should not be pooled as independent confirmations of one primary endpoint.
+
+\page{FAILURE ANALYSIS}{7 \quad What agreement leaves unresolved}
+\head{7.1 \quad A census of missed opportunities}
+In 230 of the 324 gradable banks at least one proposal passed both stages. The maximum-split query captured 225 of these opportunities. The difference between the two numbers can be assigned entirely to two mechanisms in this sample.
+
+\textbf{Order-sensitive ties.} In MBPP/92 with Qwen the first proposal failed only probe 14, indexing from zero. The second passed both stages. The third failed probe 1 and several others. Both probes 1 and 14 separated two pairs. The earliest tie retained the wrong first proposal. In MBPP/465 with Ministral, probe 4 eliminated only the second draft. Probe 11 eliminated both predecessors of the strict hit. A rule developed on A that distinguished the earliest candidate from its earliest distinguishable competitor recovered the first case but missed the second. It scored 105 on A and 121 on B.
+
+\textbf{Invisible distinctions.} All three programs agreed with every panel label for HumanEval/25 with Ministral and for MBPP/283 and MBPP/308 with Qwen. In the first bank the earliest program timed out on the audit. In the latter two it produced incorrect results. Each bank contained a later strict hit. Reordering the same tests cannot help a selector that returns the earliest survivor. A new input, a different ranking rule or an independent resource check could change the decision.
+
+\head{7.2 \quad Counting unsafe submissions}
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{A, 144 gradable}&\multicolumn{3}{c}{B, 180 gradable}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Policy &Hit&False&Abstain&Hit&False&Abstain\\
+\midrule
+First label&102&25&17&120&30&30\\
+Maximum split, one label&104&23&17&121&25&34\\
+Split to agreement&105&26&13&122&38&20\\
+Check the whole panel&105&5&34&122&8&50\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Table 3. Every row accounts for every gradable bank. A false delivery includes execution failures on the held-out inputs. Split to agreement can deliver without any query if only one row is eligible or the rows agree initially.}
+
+The one-label split rule made 305 queries. Of its 48 false deliveries, 35 failed at least one other panel probe. Splitting repeatedly to agreement took only 78 informative labels. It retained every panel hit, yet returned 64 failures. In 51 cases a surviving group, possibly a singleton, shared a panel error. A full panel audit removes these 51 deliveries by abstaining. The remaining 13 failures are outside the certificate.
+
+A practical distinction follows. On a bank with a panel match, splitting to agreement fixes which row will be returned. Further panel labels cannot alter that choice. Without a match, every later rejection can only convert a false delivery into an abstention. Thus agreement followed by audit changes the cost of false deliveries while preserving the number of strict hits, for every fixed bank under these assumptions.
+
+\page{POST-HOC ANALYSIS}{8 \quad Pricing a check of shared assumptions}
+\head{8.1 \quad An exact audit curve}
+After splitting to agreement, sample up to $h$ remaining probes uniformly without replacement, stopping at the first mismatch. For a nonempty group with $N$ remaining probes and $d$ shared mismatches, the probability of surviving $t$ further labels is
+\[
+ q_t(N,d)=\frac{\binom{N-d}{t}}{\binom Nt},\qquad
+ E[\text{additional labels}]=\sum_{t=0}^{\min(h,N)-1}q_t(N,d).
+\]
+This is finite-lot acceptance sampling with zero allowed defects [8]. The ratio counts subsets missing all $d$ errors. The sum follows by counting each test only when the previous tests passed. The audit does not require $d$. We use it only to integrate over test orders. A bank with $d=1$ survives with probability $1-h/N$ for $h\le N$. Thus a small random audit offers weak protection against a single rare violation.
+
+\begin{center}
+\includegraphics[width=0.92\linewidth]{audit-curve.pdf}
+\end{center}
+\note{Figure 1. Expected false deliveries versus expected label cost. The pooled policy buys three draft slots, splits until agreement, then audits up to 0, 1, 2, 4, 8 or all remaining probes. The lazy policy checks a common uniform prefix of length 1, 2, 4, 8 or all. Lines connect these discrete policies. Endpoint markers can overlap. Hit counts differ before the endpoint. Codex assisted with plotting code.}
+
+\head{8.2 \quad An exact comparator with correlated errors}
+For a lazy common random order with $h\le n$, let $U_i(t)$ be the probability at least one of the first $i$ slots survives $t$ probes. Put $U_0(t)=0$. Over the eligible positions $A_i$ in that prefix, inclusion-exclusion gives
+\[
+ U_i(t)=\sum_{\emptyset\ne B\subseteq A_i}(-1)^{|B|+1}
+ q_t\!\left(n,\left|\bigcup_{b\in B}D_b\right|\right).
+\]
+A subset survives jointly exactly when no test touches its union of errors. Expected slot count is $\sum_{i=1}^{k}(1-U_{i-1}(h))$. Expected labels are $\sum_{t=0}^{h-1} U_k(t)$ by Theorem 2. Row $i$ is selected with probability $U_i(h)-U_{i-1}(h)$. The calculation retains shared errors and is exponential in bank width. We checked it against exhaustive permutations on small panels.
+
+\page{ROBUSTNESS}{9 \quad A worst-case limit on verification}
+\head{9.1 \quad Auditing without a prior over error locations}
+The previous section priced an audit under uniform sampling. We can characterize exactly when any adaptive policy could do better in the worst case. Fix a nonempty unanimous group after the informative queries. Assume $N>0$ probes remain. All observed outcomes and the common predictions are fixed. Any subset of the remaining positions may be wrong. The controller may use private randomization, inspect the predictions, and request at most $h\le N$ distinct labels.
+
+\textbf{Theorem 3.} Require acceptance of an error-free panel with probability one. Against any placement of exactly $d$ shared mismatches, the minimum possible worst-case probability of accepting a wrong panel, for $1\le d\le N$, is
+\[
+  \min_{\pi}\max_{D\subseteq [N],\ |D|=d}
+  \Pr_\pi(\text{accept}\mid D)=\binom{N-d}{h}\big/\binom Nh .
+\]
+
+\textit{Proof.} Fix the controller's random seed and follow the transcript where every answer agrees. Almost every such path ends in acceptance and visits a set $S$ of size at most $h$. If a uniformly chosen size-$d$ error set avoids $S$, the transcript is identical. The chance of avoidance is
+$\binom{N-|S|}{d}/\binom Nd\ge \binom{N-h}{d}/\binom Nd$.
+Averaging over seeds, at least one error placement attains this lower bound. Conversely, sample $h$ positions uniformly without replacement, rejecting on the first discrepancy. Every fixed placement has the same miss probability $\binom{N-d}{h}/\binom Nh$, equal to the lower bound by double counting disjoint subsets. $\square$
+
+\head{9.2 \quad What side information must accomplish}
+For a single possible error, even the best such policy needs at least $\lceil(1-\delta)N\rceil$ labels to guarantee false acceptance at most $\delta$. With 20 unresolved positions and a 5\% tolerance this means 19 labels. With at least five errors the same tolerance requires only nine labels, since $\binom{15}{9}/\binom{20}{9}<.05$ while the ratio at eight is above .05.
+
+A proposal conditioned on a trace or an invariant can change the set of feasible error locations. Under the unrestricted model, more messages expressing the same prediction cannot improve this worst-case guarantee. A nonuniform prior can improve the average. A policy allowed to abstain even on perfect panels can also trade coverage for lower risk. The theorem makes neither assumption.
+
+\panel{\textbf{Boundary.} This minimax result concerns errors on the remaining panel. Outside the panel, even checking all $N$ labels can leave every candidate wrong. The proof is analytic. It is separate from the Lean development.}
+
+\page{RESOURCE ACCOUNTING}{10 \quad A cost comparison at identical decisions}
+\head{10.1 \quad Full-panel replay}
+The two schedules in Theorem 2 were replayed on the 324 gradable banks. We also compared a pooled procedure choosing a maximum split at each step, falling back to the earliest unqueried input on agreement. A hybrid opened two rows initially and requested the third only when both failed. Every schedule below returned the identical row or abstention for every bank.
+
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{A}&\multicolumn{2}{c}{B}&Both\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Schedule & Slots & Labels & Slots & Labels & Tokens\\
+\midrule
+Pool, fixed order &432&2,069&540&2,117&482,924\\
+Lazy, fixed order &242&2,069&299&2,117&257,688\\
+Two initially, then split &328&2,069&414&2,118&366,687\\
+Pool, split first &432&2,063&540&2,104&482,924\\
+Lazy, uniform order &242&2,045.50&299&2,104.32&257,688\\
+Pool, split then uniform &432&2,050.76&540&2,090.86&482,924\\
+\midrule
+Certificate lower bound &242&1,985&299&2,021&---\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Table 4. Slots include failed requests. Tokens use recorded values for the visited slots. Fractional entries integrate over permutations. The bound uses the reference, so it is unavailable before the choice. The 36 ungraded slots are excluded from this table only.}
+
+Lazy generation consumed 44.34\% fewer slots and 46.64\% fewer recorded tokens than a full pool. The stock recursive scheduler, given opaque candidate keys and their panel verdicts in order, exited without delegating on 201 banks. It opened 217 additional groups with a single slot. The adapter ignored new instructions. This checks actual stopping behavior on a frozen stream. It cannot measure what a prompted worker would have generated.
+
+\head{10.2 \quad How much can better scheduling recover?}
+Among 84 negative banks, 19 lacked an eligible program, 62 needed one label and three needed two in a minimum certificate. The 240 positive banks alone required 3,938 labels. Fixed-order lazy search used 4,186 labels against a lower bound of 4,006. Only 180 labels were avoidable under these assumptions.
+
+Pooling to split first saved 19 labels over fixed-order lazy search at the cost of 431 additional slots. With constant prices $c_g$ per slot and $c_y$ per label, pooling wins this comparison only if $c_y/c_g>431/19\approx22.68$, ignoring local execution and latency. Under uniform audit orders pooling used 5.26 more expected labels in A and 13.46 fewer in B. This sensitivity rules out treating the fixed-order threshold as universal.
+
+\page{PROSPECTIVE EXECUTION}{11 \quad Does early stopping work during generation?}
+After developing the scheduling analysis on A and B, we froze a third local protocol on the next 50 qualifying MBPP+ problems. We kept both providers, role order, per-request limits and strict audit rule. We required identical selected indices, including abstentions, after fresh execution, and strictly fewer draft requests on each model. Five reference modules failed preflight, three during validation and two by exception. Those problems counted as zero for both models, with no paid requests. The remaining 45 problems supplied 676 panel and 4,255 audit inputs.
+
+\head{11.1 \quad Decisions before counterfactual collection}
+For each bank the online driver generated the first proposal and executed it against the complete panel. It requested another only after rejection, up to three slots. It recorded the index and hashes of the consumed receipts. Only after all 90 decisions were saved and their hashes sealed did a second phase collect the missing suffixes. A third phase executed the whole bank again, including the withheld audit. This control shares the entire observed prefix and deliberately preserves order.
+
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Cohort C & Qwen & Ministral & Total & Unit\\
+\midrule
+Assigned / gradable &50 / 45&50 / 45&100 / 90&banks\\
+First proposal strict hits &36&32&68&banks\\
+Online strict hits &40&34&74&banks\\
+Online false deliveries &1&2&3&banks\\
+Online abstentions &4&9&13&banks\\
+Changed decisions on replay &0&0&0&banks\\
+\midrule
+Online requests &59&67&126&slots\\
+Extra control requests &76&68&144&slots\\
+Online tokens &28,003&19,339&47,342&tokens\\
+Exhaustive tokens &68,017&43,685&111,702&tokens\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Table 5. All 270 requests were ultimately issued for research. The online phase cost USD 0.003750915. The suffix cost USD 0.005277710. One online Qwen rate limit consumed a slot without a retry.}
+
+\head{11.2 \quad Interpretation}
+The operational criterion was met. Seventy banks stopped on the first attempt, four on the second and three on the third. Thirteen exhausted the budget. The online phase used 53.33\% fewer requests and 57.62\% fewer tokens than materializing these same banks. Of the six additional strict hits over the first proposal, five replaced programs with wrong outputs and one recovered from the rate limit. All used extra attempts. This comparison therefore cannot establish a quality advantage at equal inference cost.
+
+The controller here calls the shared provider meter and checker directly. It does not expose earlier diagnostics to later workers. The check tests whether the scheduling rule survives real execution and regrading, including failures. Equality with this nested control neither implies equality with an independent fresh run nor measures the value of multi-agent reasoning.
+
+\page{LIVE REPAIR \quad / \quad D}{12 \quad Can a worker change the next proposal?}
+A fixed bank cannot reveal what a worker would write after seeing a failure. We therefore moved the intervention to a rejected write. Regression test ordering [9], overfitting in repair [10,11] and controlled comparisons of feedback [6,12] each motivate a separate measurement here. What gets sampled, which program reaches the user and how that program generalizes can differ.
+
+\head{12.1 \quad Two sources of failure}
+\textbf{Generated.} We took all 30 A--C problems where both endpoints produced an executable panel mismatch on the first attempt. Each endpoint kept its own failed source. Three problems came from HumanEval+ and 27 from MBPP+. Conditioning on joint failure selects difficult states and excludes asymmetric failures.
+
+\textbf{Challenge.} We screened 31 QuixBugs Python functions with JSON cases at revision \code{4257f44} [10]. We de-duplicated rows, applied the upstream slow-case exclusions, collected generator outputs and respected the square-root tolerance. The upstream control for edit distance failed one of six cases, leaving 30 functions. We released the first failure and first pass, or a second failure if needed. Other cases were withheld. Both endpoints started from the same upstream buggy code.
+
+\head{12.2 \quad Three ways to spend the remaining allowance}
+For each of 120 problem--endpoint states, three fresh \code{CodingHarness} workspaces received an identical task, source, up to three examples prioritizing failures and the same public checker. A laboratory adapter replayed the first write without an API call and registered its measured failure mask. The production coding loop rechecked it. Subsequent requests went to the assigned frozen endpoint. Local transformations remained available.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 6. Allocation after a matched rejection\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllr@{}}
+\toprule
+Arm & Who can propose edits & Optional evidence & Node ceiling\\
+\midrule
+Single & Owner with retries & None &1\\
+Masked & Owner and recursive workers & None &7\\
+Open & Owner and recursive workers & Parent and sibling &7\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Every arm retained task instructions, checks, the rejected draft and required control messages. Workers and owners used different response schemas. Like comparisons with multi-turn agents [13,14], this design estimates a policy change that includes the interface. It cannot attribute a difference to the number of histories alone.
+
+Worker tools, an external critic and an observer were off. One inference slot served each run. Limits were six new requests, 32,000 aggregate tokens, 1,500 output tokens per request, USD 0.005 and 105 seconds. Integration reserved two calls, 6,000 tokens and USD 0.0008 in the allocator. We shuffled blocks and arm order, permitted concurrent independent runs and disabled provider retries, fallback and cross-task memory.
+
+\page{LIVE REPAIR \quad / \quad D}{13 \quad The sibling channel stayed silent}
+We sealed all assignments before withheld grading. A strict delivery required loop completion, a live panel pass, a final file passing separate public and withheld execution, and compliance with every run ceiling. Missing outputs scored zero. The audit covered 538 distinct problem--source pairs, including drafts which the controller discarded.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 7. Repair outcomes by source and model\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Arm & Live pass & Strict & Any passing file & Attempts & Tokens & Median s\\
+\midrule
+Single &55&45&50&227&717,671&6.24\\
+Masked &66&59&59&326&592,342&3.34\\
+Open   &61&53&54&320&603,236&3.48\\
+\midrule
+\multicolumn{7}{@{}l}{Strict successes out of 60 in each column below, with overlapping strata}\\
+\multicolumn{2}{@{}l}{Arm}& Generated & Challenge & Ministral & Qwen &\\
+\multicolumn{2}{@{}l}{Single}&11&34&17&28&\\
+\multicolumn{2}{@{}l}{Masked}&12&47&30&29&\\
+\multicolumn{2}{@{}l}{Open}&7&46&28&25&\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Each arm had 120 assignments. Any passing file credits a run if an observed revision passed both rechecks, even if the run never submitted it. This is a retrospective ceiling on selection from that trace. All 360 assignments respected the ceilings.}
+
+\head{13.1 \quad Paired decisions}
+We summed differences over endpoints within problem, removed tied problems and used two-sided exact sign tests under independent fair signs. The two planned contrasts used a Bonferroni threshold of .025. Ranges are descriptive 95\% percentile intervals over 10,000 resamples of whole problems within source. Effects use assignment means in percentage points (pp). The tests concern directions among discordant problems, a different estimand.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 8. Prespecified and exploratory comparisons\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrl@{}}
+\toprule
+Contrast & Status & Task $+/-$ & Gain (pp)& $p$ & Range (pp)\\
+\midrule
+Open vs Single & Planned &14/9& $+6.67$ &.405&$[-1.67,15.00]$\\
+Open vs Masked & Planned &3/10& $-5.00$ &.092&$[-10.83,1.67]$\\
+Masked vs Single & Exploratory &16/5& $+11.67$ &.027&$[3.33,20.00]$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\head{13.2 \quad Where the comparison lost leverage}
+Workers ran in all 240 enabled trajectories. Only 14 reached depth two. Across 114 Open runs we matched 179 parent diagnostics to packed prompts and found zero sibling diagnostics. The two planned tests miss their thresholds. The exploratory difference is concentrated in QuixBugs and Ministral.
+
+The three arms encountered 9, 17 and 16 HTTP 429 responses, all on Qwen. Output limits interrupted 42, 18 and 28 runs respectively. Treating unsuccessful rate-limited runs as potentially recoverable gives an Open minus Single range of $[-0.83,20.00]$ pp. This sensitivity calculation leaves other runs fixed.
+
+\page{CONTROLLED TRANSFER \quad / \quad E}{14 \quad Separating a message from another try}
+A channel may have no effect because no worker receives the message. We next created a recipient at a common failure and varied only the information supplied at the second request. This experiment uses the project's witness selector and checker outside the recursive scheduler. It measures the opportunity to benefit from a message.
+
+\head{14.1 \quad A common first request}
+We took the remaining compatible EvalPlus IDs after A--C, requiring 3--42 base inputs, at least 50 additional cases before deduplication and 18 audit cases after splitting. The prompt, numeric and single-function restrictions remained. Of 282 candidates, 273 passed pre-generation screening and reference checks on both panels, comprising 108 HumanEval+ and 165 MBPP+ problems.
+
+The first role emphasized simplicity. A public pass ended a trajectory. An executable rejection with a printable failure triggered one boundaries-and-invariants request. Case exceptions counted as mismatches. Other failures led to common abstention. Each second request started with the task and one of four histories.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 9. Information supplied to a second request\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Policy & Required example & Previous source\\
+\midrule
+Fresh & None & None\\
+Static & First printable in panel order & None\\
+Routed & Short failing example from public mask & None\\
+Retain & Same example as Routed & Complete rejected draft\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Static and Routed used identical fields without indicating failure. We locked the first response and request assignments, shuffled distinct continuations and reused the same draw for identical requests within each block. Each policy paid for its logical calls, at most two, with 15,000 total tokens, USD 0.003 and 45 seconds per slot plus local checking. We sealed the results before the withheld audit.
+
+\head{14.2 \quad A sharp limit from unchanged requests}
+Let $b_i$ be a baseline strict outcome, $z_i$ the intervention outcome and $c_i$ indicate a changed payload. Suppose $c_i=0$ implies $z_i=b_i$, as enforced by reuse here. For binary outcomes,
+\[
+ -\sum_i c_i b_i\ \le\ \sum_i (z_i-b_i)\ \le\ \sum_i c_i(1-b_i).
+\]
+\textit{Proof.} Unchanged blocks contribute zero. A changed failure can add at most one, a changed success can lose at most one. Setting all changed outcomes to one or all to zero attains the endpoints over unrestricted binary completions. $\square$
+
+The result uses no independence assumption. It need not hold for two fresh samples from an unchanged prompt, as in the repair trials. Shared replies here identify exact ties. They also remove sampling variance on those blocks.
+
+\page{CONTROLLED TRANSFER \quad / \quad E}{15 \quad What the failure example added}
+Of 546 first responses, 377 passed publicly and 369 survived audit. In 143 cases the controller could ask for a second program. Another 26 cases yielded no usable second request. The 143 cases came from 105 problems.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 10. One additional attempt per eligible failure\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Policy & Public & Strict & Rescued & False & Abstained & Tokens\\
+\midrule
+Fresh  &409&397&28&12&137&322,010\\
+Static &406&394&25&12&140&325,527\\
+Routed &411&400&31&11&135&328,556\\
+Retain &405&395&26&10&141&337,185\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Per policy, 546 assignments and 689 logical calls. Rescues are strict hits after a rejected first proposal. False counts deliveries that failed audit. The 1,101 distinct calls used 588,031 tokens, with three rate-limit responses, two gateway errors and a missing field in one response.}
+
+\head{15.1 \quad Gross rescues and incremental contribution}
+Routed rescued 31 failures. Fresh rescued 28 under the same limits. Fourteen strict outcomes improved and eleven deteriorated when using Routed instead of Fresh. Assigning all 31 rescues to information transfer would count the value of sampling again as the value of the message.
+
+Against Static only 126 second requests changed. Seventeen were identical. Static passed on 21 of the changed blocks. The bounds in Section 14 give $[-21,105]$ possible net successes. The observed change was $14-8=6$, or 4.76 pp among changed requests, 4.20 pp among eligible failures and 1.10 pp over all assignments. Only the last denominator measures the deployed two-step policy in this study.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 11. Incremental value of a routed example\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule
+Routed against & Task $+/-$ & Gain (pp) & $p$ & Holm $p$ & Range (pp)\\
+\midrule
+Static &14/7&1.10&.189&.568&$[-0.73,2.75]$\\
+Fresh &14/11&0.55&.690&.946&$[-1.28,2.38]$\\
+Retain &18/13&0.92&.473&.946&$[-1.10,2.93]$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+We used the Section 13 sign test and resampled problems within corpus. Holm adjustment [18] controls this three-test family at .05. No comparison passes. Routed versus Static moved from 192 to 195 on Ministral and 202 to 205 on Qwen. By corpus, HumanEval+ moved from 161 to 160 and MBPP+ from 233 to 240. A common direction across models does not establish a common direction across tasks. The design has one draw per distinct request and no blind human adjudication.
+
+\page{SCHEDULER INTERVENTION \quad / \quad F}{16 \quad Should the scheduler reserve a sibling?}
+D left the sibling channel unused. E changed the content of a second request but removed the scheduler. We returned to the full repair loop and changed one decision before a potential transfer. We also carried the exploratory Masked versus Single comparison from D into a planned test on disjoint problem IDs.
+
+\head{16.1 \quad Matching at the decision point}
+F includes all 143 eligible initial rejections in E, 91 from Ministral and 52 from Qwen. Only the rejected program, public task and public outcome mask entered each repair. No second E reply or audit result entered the controller. The E findings motivated this design, so F shares its selection event with E. Four fresh trajectories started per state with the Section 12 limits and checker. We randomized block and arm order and paced the endpoints separately.
+
+\head{16.2 \quad Feasibility, admission and cancellation}
+The deployed rule considers a repair, an independent attempt, a pair and returning control. A candidate exceeding any remaining allowance is excluded. Given a heuristic value $v_a$, expected calls $n_a$, tokens $t_a$ and costs $c_{ar}$ against allowances $L_r$ for calls, tokens, time and money, the controller scores feasible actions by
+\[
+ u_a=v_a-0.28\max_r(c_{ar}/L_r)-0.055n_a-t_a/36000 .
+\]
+An unused zero allowance contributes zero. Returning scores zero. The prices are controller settings. No model was fitted to these benchmarks.
+
+\textbf{Single and Masked} repeat the two policies in D. \textbf{Deferred} changes the first worker decision if a one-worker action won and a feasible pair has positive score. It admits the pair with the full cost estimate. The two roles run serially. A shareable success on the first cancels the second. Optional messages remain disabled. \textbf{Relay} uses the same admission rule and enables sibling evidence alone. A remaining or newly failing example or a diagnostic summary can enter the second worker's prompt. We counted a receipt only when the recorded edge matched a packed message.
+
+\head{16.3 \quad What this changes}
+Let $R$ be the event of starting the second job. The expected cost of this wave is
+$\mathbb{E} C_1+\Pr(R)\mathbb{E}[C_2\mid R]$, with the second term zero if $R$ never occurs. This local identity does not price the later owner actions. Unlike the setting of Theorem 2, both the proposal distribution and the budget left for integration can change. We count the entire trajectory. A comparison restricted to actual recipients would condition on a post-assignment failure.
+
+\page{LIVE REPAIR \quad / \quad F}{17 \quad More communication, uncertain gain}
+All 572 trajectories stayed within the common limits. We sealed the files before rechecking 1,052 distinct problem--source pairs. For each of 143 states, the first wave recommended one worker in Masked, Deferred and Relay. The pair was feasible with a positive score in every case. The intervention therefore changed all first-wave admissions in the latter two arms.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 12. Repair outcomes with cancellable workers\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Policy & Public & Strict & Ministral / Qwen & Attempts & Tokens & Median s\\
+\midrule
+Single &51&46&23 / 23&309&993,484&7.54\\
+Masked &65&54&29 / 25&471&925,962&8.83\\
+Deferred &63&55&31 / 24&495&930,806&8.50\\
+Relay &68&59&35 / 24&490&938,435&8.47\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Each row has 91 Ministral and 52 Qwen states. Five HTTP 429 responses occurred. Attempts include one Single admission blocked by the local budget before prompt packing. Runs experiencing output truncation numbered 47, 50, 51 and 49 in row order.}
+
+\head{17.1 \quad The three planned contrasts}
+The unit of resampling was a problem with all its available endpoints and assigned arms. Within each of 10,000 resamples stratified by corpus, we divided the sum of outcome differences by the resampled number of states. Thirty-eight problems contributed two endpoints and 67 contributed one. For testing we used the paired problem signs as in D, applying Holm's correction within F.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 13. Prespecified comparisons in F\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrl@{}}
+\toprule
+Contrast & Task $+/-$ & Gain (pp)& Holm $p$ & Range (pp)\\
+\midrule
+Masked vs Single &15/9&$+5.59$&.922&$[-2.03,13.10]$\\
+Deferred vs Masked &9/8&$+0.70$&1.000&$[-4.86,6.47]$\\
+Relay vs Deferred &11/7&$+2.80$&.961&$[-2.90,8.45]$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+The exploratory benefit of Masked in D was smaller here, with a range spanning zero. Allowing a pair produced one additional strict hit without the channel. Enabling the channel added four in aggregate. All four were on Ministral. For this last contrast HumanEval+ moved from 25 to 27 successes in 54 states and MBPP+ from 30 to 32 in 89 states.
+
+\head{17.2 \quad The cost trade-off}
+Compared with Single, Relay used 5.54\% fewer tokens and 181 more attempt admissions. Its median time was 0.93 seconds longer under endpoint pacing. Measured API usage fell from USD 0.08197 to USD 0.07183. Counting only tokens would hide the additional requests. Counting only public passes would report a 17-case gap, four larger than the difference under the withheld checks.
+
+\page{MECHANISM AUDIT \quad / \quad F}{18 \quad How much of a repair reached the file?}
+\head{18.1 \quad From an available link to submitted code}
+In Deferred, 33 first-worker successes cancelled the second job. In Relay there were 34 cancellations and 109 opportunities to send a message in that wave. We matched 116 sibling records across 104 trajectories to the receiving prompts, including later exchanges. Repeated messages do not count as additional assignments.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 14. Evidence of sibling transmission\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr@{}}
+\toprule
+Nested events in Relay & Trajectories out of 143\\
+\midrule
+A worker received a recorded sibling diagnostic in a request &104\\
+A receiving worker had a candidate checked in preview &80\\
+A preview from a recipient passed the public recheck &15\\
+A preview from a recipient also passed the withheld recheck &13\\
+The strict final file exactly matched such a preview &13\\
+\bottomrule
+\end{tabular*}
+\end{center}
+This exploratory linkage matches actor identifiers and source digests. It misses transformed contributions and cannot establish why a worker generated a given program. In 27 trajectories with a receipt, the controller delivered a strict success. Of the 13 exact matches, 12 had a strict counterpart in Deferred. Only one matched a Relay win over Deferred. Single also solved that problem. The finding cautions against using accepted worker output as a measure of marginal contribution.
+
+\head{18.2 \quad A check before the message}
+All 143 first-worker message digests matched between Deferred and Relay. Calls were sampled independently. In eleven pairs the first success cancelled a job on only one side, before a sibling message could have been read in that wave. Of eleven Relay wins over Deferred, eight had any packed receipt. Of seven losses, five had one. Conditioning on receipt would discard discordant states whose outcomes diverged before transfer.
+
+\begin{center}
+\includegraphics[width=0.94\linewidth]{effects.pdf}
+\end{center}
+\note{Figure 2. Planned comparisons in D--F. Each point is a paired state-weighted difference. Bars are 95\% problem-resampling ranges without multiplicity adjustment. See Sections 13, 15 and 17 for tests. Codex assisted with plotting code.}
+
+\page{FOLLOW-UP \quad / \quad G}{19 \quad Testing the combined policy}
+\head{19.1 \quad A contrast suggested by the data}
+The three planned tests in F compare adjacent steps in the policy sequence. The largest end-to-end difference, Relay versus Single, was exploratory. It amounted to 20 wins and seven losses across states, or $+9.09$ pp. Nineteen problems improved and seven deteriorated. The unadjusted sign test gives $p=.029$. In a sensitivity analysis covering all six arm pairs overall and in each of four model or corpus strata, the Holm-adjusted value is .840.
+
+Ministral accounts for 12 of the 13 net successes, with 13 wins and one loss across 91 problems. Qwen has seven wins and six losses across 52. The smallest unadjusted tail area in the 30 comparisons was .00183 for Ministral on this contrast, rising to .0549 after correction. The family itself was defined after inspection. These observations motivated a new test with just one planned comparison.
+
+\head{19.2 \quad A different set of failures}
+We froze Relay and Single without changing the model configuration, controller, pacing, verifier, per-trajectory caps or admission rule. We took every remaining gradable A--C bank outside the D repair problems, selecting its earliest executable public mismatch in original role order. This yielded 67 states on 53 problems, all disjoint from D--F by repair problem ID. Forty seeds came from role one, fifteen from role two and twelve from role three. Audit outcomes did not enter the inclusion rule.
+
+This cohort was previously used for program selection. Its problem statements and earlier drafts were known. The new observations are the 134 live repair trajectories. We shuffled blocks and policy order, sealed outputs before withheld regrading and used the F estimators. The local protocol required a two-sided problem sign test below .05 and a positive difference for each model and corpus. Only six states came from HumanEval+.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 15. A new test of the combined policy\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Arm & Public & Strict & Ministral / Qwen & Attempts & Tokens\\
+\midrule
+Single &26&24&13 / 11&129&434,054\\
+Relay &39&35&22 / 13&203&400,939\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\head{19.3 \quad Results on further repair assignments}
+Relay won on 14 problems and lost on 3, with 36 ties. Its state-weighted difference was $+16.42$ pp, with a 95\% resampling range of $[5.63,27.94]$ pp and a two-sided sign test of $p=0.013$. Both policies solved four of six HumanEval+ states. The entire gain came from MBPP+ (31 versus 20). A sibling message reached a packed request in 45 of 67 Relay trajectories. The aggregate test passed, while the strict criterion requiring a positive change in both corpora failed. Relay used 7.63\% fewer tokens and 57.36\% more attempts. No rate limits occurred.
+
+\page{ROBUSTNESS \quad / \quad H}{20 \quad Does the output ceiling explain the gain?}
+\head{20.1 \quad A competing explanation}
+In G, nine of the 14 Relay-only successes coincided with output truncation in Single alone. Two of three Single-only successes coincided with truncation in Relay alone. Among the 32 pairs with neither trajectory truncated, Relay won five and lost one. These counts suggest that the space available for an edit matters. Excluding truncated runs would select on an outcome of the policy.
+
+We therefore ran both policies afresh from every G state, doubling the configured output ceiling from 1,500 to 3,000 tokens per call. The same six-call, 32,000-token, 105-second and monetary ceilings applied to each trajectory. An individual request can receive less than the maximum. Changing this setting can also alter automatic effort allocation, including a low-cap rule at 2,048 tokens. This intervention tests the controller as a whole under a different constraint.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 16. Per-request limits at the same aggregate budget\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Output cap & Policy & Strict & Truncated & Attempts & Tokens & API USD\\
+\midrule
+1,500 & Single &24&27&129&434,054&0.03547\\
+1,500 & Relay &35&16&203&400,939&0.03353\\
+3,000 & Single &28&16&139&507,303&0.04236\\
+3,000 & Relay &36&10&201&415,020&0.03268\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Each row covers the same 67 states. Truncated counts trajectories with at least one output limit error. The two settings used fresh calls in separately shuffled orders.}
+\head{20.2 \quad Sensitivity to the ceiling}
+Relay won on 14 problems and lost on 6, with 33 ties. The difference was $+11.94$ pp, with a 95\% resampling range of $[0.00,24.62]$ and $p=0.115$. The change in the policy gap from G to H was $-4.48$ pp, with a range of $[-20.59,10.61]$.
+
+Ministral improved from 16 to 21 strict hits and Qwen from 12 to 15. Both corpora moved in the same direction, but the sign test missed its threshold. One Relay call encountered a rate limit and two Single admissions stopped before packing. Fewer output limits in both arms coincided with four additional Single hits and one additional Relay hit relative to G. The smaller gap is compatible with several explanations, including sampling variability.
+
+\head{20.3 \quad Interpretation}
+H was designed after observing G and ran later against the same services. We kept both settings, arms and available endpoints together in each problem resample. This preserves within-problem dependence but cannot remove service drift or sampling noise. The difference of gaps is a sensitivity estimate. It is insufficient to identify a pure effect of truncation. Counting H as 67 further independent tasks would double-count the evidence.
+
+\page{TRANSFER \quad / \quad RETROSPECTIVE}{21 \quad Repository issues and the price of an oracle}
+Do the savings from stopping transfer to a larger granularity of work? We analyzed archived SWE-bench Verified reports [15,16] on the same 500 issues in 12 repositories. The available histograms record joint outcomes and missing generations by repository. They allow us to change ordering and access to a verdict. They do not support generating a new patch, querying its tests or measuring API cost.
+
+\head{21.1 \quad Leave one repository out}
+For each held-out repository we learned an order from the other eleven. Greedy coverage first chooses the report resolving the most training issues and repeats on the residual set. Marginal ranking orders by total training successes alone. For a random order we enumerated all permutations. We evaluated five SWE-agent reports with different model identifiers, five mixed reports and a two-entry subset of the mixed reports. These are overlapping comparisons with unequal underlying inference budgets.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 17. Access to repository verdicts\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Greedy order & First & Available & One verdict & All needed & Union\\
+\midrule
+SWE-agent &333&333&363&373&373\\
+Mixed &355&356&378&390&390\\
+R2E pair &294&294&309&309&309\\
+\midrule
+Visits & Full list & Source order & Random mean & Marginal & Greedy\\
+\midrule
+SWE-agent &2,500&1,474&1,269.3&1,064&1,070\\
+Mixed &2,500&1,135&1,200.6&1,000&991\\
+R2E pair &1,000&789&747.5&706&706\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Top, selected reports marked resolved. First uses the first entry. Available skips missing generations. One verdict checks the first available entry and submits an unchecked backup after rejection. All needed stops at the first positive verdict. Bottom, slot visits including missing generations.}
+
+\head{21.2 \quad A ceiling on what selection can recover}
+With one verdict, the mixed list delivers 378 credited submissions, of which only 356 are confirmed. The other 22 come from unchecked backups. With unrestricted sequential verdicts, greedy needs 963 actual verdicts in 991 visits on this list. It saves nine visits over marginal ranking and incurs six more on the SWE-agent list. Stopping explains most of the gap relative to exhaustive inspection.
+
+A perfect verdict reproduces the union by construction. The same archived bit defines credit and controls stopping. There is no independent audit here. Data exposure and test quality also limit interpretation of this benchmark [17]. This replay measures the value of access to an answer that an agent would usually have to approximate. It cannot rank our implementation against the systems in the archive.
+
+\page{DISCUSSION}{22 \quad What a controller can infer}
+\head{22.1 \quad Three different decisions}
+\textbf{Opening another slot.} When an ordered choice must be preserved, later requests can be deferred if generation is expensive relative to latency. The guarantee depends on the stream remaining fixed. If a parent changes its next request after a failure, even a perfect implementation of the stopping rule need not return the same program.
+
+\textbf{Spending a label.} A controller can recognize a split without knowing which answer is correct. In A, after resolving disagreements, two further random checks per surviving group would reduce expected false deliveries from 26 to 14.07. In B they reduce 38 to 18.07. Full-panel checking reduces these counts to five and eight. The appropriate stopping point depends on how much a false delivery costs relative to abstention.
+
+\textbf{Sharing evidence.} A worker can report a true failure which does not change the next request, or an example the recipient would have handled without help. E charges the same logical attempt to all policies. D and F allow the controller to spend the saved effort elsewhere. Their comparisons therefore answer different questions. We did not test a memory promotion policy.
+
+\textbf{The denominator changes the practical gain.} If the 369 strict first hits in E are kept and only its 143 eligible rejections go through F, Single gives 415 strict hits in 546 states and Relay gives 428. This post hoc reconstruction shrinks the 9.09 pp conditional gain to 2.38 pp across the original task stream. It assumes the same gate and adds the repair allowance only when the gate opens.
+
+\head{22.2 \quad Threats to validity}
+Public problems may have been memorized. Length and interface restrictions exclude many difficult inputs and dependency structures. Requiring joint failure in D changes the population relative to F. Different corpora also have different test densities. The panels share their source of truth with the audit in EvalPlus. A canonical program can disagree with the intended contract. Python equality can reject equivalent representations and accept coincidentally matching mistakes.
+
+Each endpoint confounds a model with its provider. Per-arm limits are equal within a trial but actual expenditure varies. Rate limits, output truncation, scheduling and service drift can alter the effective treatment. In A--H each distinct trajectory was sampled once. Problem resampling cannot estimate within-prompt variation. Tied task sums can hide opposing effects on the two endpoints. Intervals describe conditional variability on these tasks. The successive local protocols were fixed at different times and do not constitute a single externally registered family.
+
+\head{22.3 \quad What would distinguish a reasoning gain}
+A project-level test would serialize the same worker roles in a single history as an additional control and fork at the first rejected patch. With identical remaining budgets, a held-out regression suite could separate the benefit of the information from that of the role or the interface. Hidden tests must stay outside the workspace. Large codebases, long-running scientific work and transfer to new model families remain untested here.
+
+\page{REPRODUCIBILITY}{23 \quad Evidence and scope of the result}
+\head{23.1 \quad Materials and costs}
+See \code{assignments.csv} for the 1,200 coding trajectories through H. From the supplement root run \code{python3 -S experiments/contrast/check.py} with Python 3.11 or later. This checks the manifests and recomputes outcomes from receipts. It neither contacts an endpoint nor executes a submitted program. Full regeneration and sandboxed regrading require the repository environment and pinned datasets. Earlier study controls are included in the costs.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 18. Recorded inference usage\par}\vspace{2pt}
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Study & Directory under experiments & Attempts & Tokens & API USD\\
+\midrule
+A--C & \code{contrast} &1,278&609,939&0.05202\\
+D & \code{contrast\_repair} &873&1,913,249&0.15874\\
+E & \code{contrast\_peer} &1,101&588,031&0.04995\\
+F & \code{contrast\_admission} &1,765&3,788,687&0.29301\\
+G & \code{contrast\_followup} &332&834,993&0.06900\\
+H & \code{contrast\_capacity} &340&922,323&0.07503\\
+\midrule
+Total & Recorded attempts &5,689&8,657,222&0.69775\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Usage comes from local meters, including estimates and incomplete responses. Actual billing may differ. E counts each physical request once. F and H include three attempts blocked before transmission. No inference was purchased for the repository replay in \code{contrast\_transfer}.}
+
+Each live phase records a protocol, input hashes, configuration and outcomes. A seal binds the chosen files before withheld checks in C--H. These records detect subsequent changes relative to the manifest. They do not authenticate a timestamp. Treat archived code as untrusted data. Live runs need the checkout.
+
+\head{23.2 \quad Mechanized scope}
+Lean 4.33.1 with Std checks the prefix criterion and a tie counterexample in \code{Selection.lean}, the promised elimination invariant in \code{Elimination.lean} and the transcript characterization for eligible Boolean rows in \code{Certificate.lean}. \code{Order.lean} checks equality of label counts on common ordered prefixes. \code{Exposure.lean} checks the two bounds and attainability in Section 14. The proofs do not cover the Python interpreter, reference code, scheduler implementation, model behavior or correctness outside a panel.
+
+\head{23.3 \quad Conclusion}
+For a fixed stream, acceptance order and cached labels, a lazy controller attains the exact draft lower bound without increasing reference reads under the same test order. When requests can adapt, effort saved and defects corrected are separate outcomes. The combined policy improved strict delivery on the aggregate follow-up, with more calls but fewer tokens. We could not isolate a reliable benefit from sibling messages or establish a gain across corpora and response ceilings.
+
+\note{\textbf{Use of generative AI.} OpenAI Codex assisted with the design, code, runs, analysis, plots, proofs and writing. Human review is pending. See the disclosure in the main article.}
+
+\page{BIBLIOGRAPHY}{References}
+{\small\setlength{\parskip}{3pt}
+\refitem{1}{B. Chen et al. \pre{2207.10397}{CodeT: Code Generation with Generated Tests}. ICLR, 2023.}
+\refitem{2}{Z. Fan, H. Ruan, S. Mechtaev and A. Roychoudhury. \href{https://doi.org/10.1145/3650212.3680308}{Oracle-Guided Program Selection from Large Language Models}. ISSTA, 2024.}
+\refitem{3}{D. Golovin, A. Krause and D. Ray. \href{https://las.inf.ethz.ch/files/golovin10near.pdf}{Near-Optimal Bayesian Active Learning with Noisy Observations}. NeurIPS, 2010.}
+\refitem{4}{H. Buhrman and R. de Wolf. \href{https://doi.org/10.1016/S0304-3975(01)00144-X}{Complexity measures and decision tree complexity: a survey}. Theoretical Computer Science 288, 2002.}
+\refitem{5}{J. Liu et al. \pre{2305.01210}{Is Your Code Generated by ChatGPT Really Correct? Rigorous Evaluation of Large Language Models for Code Generation}. NeurIPS, 2023.}
+\refitem{6}{T. X. Olausson et al. \pre{2306.09896}{Is Self-Repair a Silver Bullet for Code Generation?} ICLR, 2024.}
+\refitem{7}{Y. Kim et al. \pre{2512.08296}{Towards a Science of Scaling Agent Systems}. arXiv:2512.08296.}
+\refitem{8}{NCSS. \href{https://www.ncss.com/wp-content/themes/ncss/pdf/Procedures/NCSS/Acceptance_Sampling_for_Attributes.pdf}{Acceptance Sampling for Attributes}. Statistical software documentation, finite-lot model.}
+\refitem{9}{Y. Lou et al. \href{https://doi.org/10.1145/3672450}{When Automated Program Repair Meets Regression Testing---An Extensive Study on Two Million Patches}. ACM TOSEM 33(7), 180, 2024.}
+\refitem{10}{D. Lin, J. Koppel, A. Chen and A. Solar-Lezama. \href{https://doi.org/10.1145/3135932.3135941}{QuixBugs: A Multi-Lingual Program Repair Benchmark Set Based on the Quixey Challenge}. SPLASH Companion, 2017.}
+\refitem{11}{H. Ye, M. Martinez, T. Durieux and M. Monperrus. \href{https://doi.org/10.1016/j.jss.2020.110825}{A comprehensive study of automatic program repair on the QuixBugs benchmark}. Journal of Systems and Software 171, 110825, 2021.}
+\refitem{12}{M. Iscan. \pre{2606.31511}{Falsification, Not Exposure: An Internally Preregistered Placebo-Controlled Decomposition of Self-Repair Feedback in Frozen Small Code Models}. arXiv:2606.31511.}
+\refitem{13}{J. Xu et al. \pre{2601.12307}{Rethinking the Value of Multi-Agent Workflow: A Strong Single Agent Baseline}. arXiv:2601.12307.}
+\refitem{14}{K. Samway et al. \pre{2610.17471}{Scaling Inference-Time Compute with Teams of Coding Agents}. arXiv, 2026.}
+\refitem{15}{C. E. Jimenez et al. \pre{2310.06770}{SWE-bench: Can Language Models Resolve Real-World GitHub Issues?} ICLR, 2024.}
+\refitem{16}{J. Yang et al. \pre{2405.15793}{SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering}. NeurIPS, 2024.}
+\refitem{17}{OpenAI. \href{https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/}{Why we no longer evaluate SWE-bench Verified}. Technical report, 2026.}
+\refitem{18}{S. Holm. \href{https://www.jstor.org/stable/4615733}{A simple sequentially rejective multiple test procedure}. Scandinavian Journal of Statistics 6(2), 65--70, 1979.}
+}
+\end{document}

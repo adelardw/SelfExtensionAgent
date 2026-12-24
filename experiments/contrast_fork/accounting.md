@@ -1,0 +1,7 @@
+# Operational accounting note for I
+
+The collection driver reserves USD 0.005 per active trajectory. On closing a run it keeps that entire reservation whenever admissions exceed metered calls. The owner's local budget check occurs after admission and before transport. An unsent request can therefore exhaust the collection allowance on paper. This was detected while monitoring costs, before inspecting any treatment outcomes or opening the withheld panel.
+
+The final ledger reports both this original accounting and a reconciliation for completed, fully metered runs. Reconciliation releases the unused balance only if the final owner admission failed the local budget check, has no packed request and every preceding packet has a metered call. Any estimated cost, transport failure, interruption or unexplained mismatch keeps the full reservation. Failed seed requests retain USD 0.0015. The USD 0.90 aggregate limit, all trajectory caps and the set of assigned jobs remain unchanged. Admission counts still include locally blocked attempts.
+
+If original reservations stop collection early, freeze the partial ledger before resuming unstarted slots. Record any started slot without a receipt as interrupted, reserve its full ceiling and count it as a failure. Never retry a slot. Report this operational amendment and the number affected, even if the primary result is unfavorable. No outcome-based changes to treatments, tests or sampling are allowed.

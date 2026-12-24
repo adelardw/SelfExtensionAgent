@@ -1,0 +1,129 @@
+{
+  "actors": [
+    "main",
+    "main",
+    "main"
+  ],
+  "agents": [],
+  "anchors": 1,
+  "events": {
+    "branch-progress": 1,
+    "marginal": 1,
+    "preview": 1,
+    "probe": 1,
+    "profile-start": 1,
+    "repair-symptom": 1,
+    "selection": 1,
+    "swarm-choice": 4
+  },
+  "exchanges": [],
+  "final": "c1a867176941a8d6255aeb652ef65aa95a175106aa6f99800c88a749eed8ddea",
+  "history": [],
+  "job": [
+    "dot_dsl",
+    "q9",
+    "A2"
+  ],
+  "packets": [
+    {
+      "actor": "main",
+      "digest": "2a6d1c114b7aaeaa72d2124c906bfac8f523484292523a94e3055fc8b41c0856",
+      "edges": []
+    },
+    {
+      "actor": "main",
+      "digest": "3a87614ba5ed944b64725cb635ab38ebb450e39192d4a143cce933791bfc311f",
+      "edges": []
+    },
+    {
+      "actor": "main",
+      "digest": "4e834782a9c58c98779d087c1be1102ac366ba82e75650461905b57355cd08a6",
+      "edges": []
+    }
+  ],
+  "peak": 1,
+  "probes": [
+    {
+      "actor": "main",
+      "digest": "87e18ec5dd9b874aa96f5c38238ac408d9e1b192a1cbca5ce864b8d9d39f55da",
+      "kind": "preview",
+      "passed": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "status": "checked"
+    },
+    {
+      "actor": "main",
+      "digest": "87e18ec5dd9b874aa96f5c38238ac408d9e1b192a1cbca5ce864b8d9d39f55da",
+      "kind": "live",
+      "passed": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "status": "checked"
+    },
+    {
+      "actor": "main",
+      "digest": "c1a867176941a8d6255aeb652ef65aa95a175106aa6f99800c88a749eed8ddea",
+      "kind": "live",
+      "passed": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "status": "checked"
+    },
+    {
+      "actor": "main",
+      "digest": "c1a867176941a8d6255aeb652ef65aa95a175106aa6f99800c88a749eed8ddea",
+      "kind": "live",
+      "passed": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "status": "checked"
+    }
+  ],
+  "problems": [
+    [
+      "main",
+      "OutputBudgetExceeded",
+      null
+    ]
+  ],
+  "public": false,
+  "quotes": [],
+  "seconds": 14.5007,
+  "seed": "87e18ec5dd9b874aa96f5c38238ac408d9e1b192a1cbca5ce864b8d9d39f55da",
+  "sources": {
+    "87e18ec5dd9b874aa96f5c38238ac408d9e1b192a1cbca5ce864b8d9d39f55da": "def solve(data):\n    nodes = {}\n    edges = {}\n    attrs = {}\n\n    text = data.get('text', [])\n    lines = [line.strip() for line in text if line.strip()]\n\n    i = 0\n    while i < len(lines):\n        line = lines[i]\n        if line.startswith('graph '):\n            content = line[6:].strip()\n            if '=' in content:\n                key, val = content.split('=', 1)\n                key = key.strip().strip('\"\\'')\n                val = val.strip().strip('\"\\'')\n                attrs[key] = val\n        elif line.startswith('node '):\n            content = line[5:].strip()\n            if '=' in content:\n                key, val = content.split('=', 1)\n                key = key.strip().strip('\"\\'')\n                val = val.strip().strip('\"\\'')\n                if key not in nodes:\n                    nodes[key] = {}\n                nodes[key][val] = True\n        elif line.startswith('edge '):\n            content = line[5:].strip()\n            parts = content.split()\n            if len(parts) >= 2:\n                src, dst = parts[0], parts[1]\n                edge_key = (src, dst)\n                attrs_in_edge = {}\n                for part in parts[2:]:\n                    if '=' in part:\n                        k, v = part.split('=', 1)\n                        attrs_in_edge[k.strip()] = v.strip()\n                edges[edge_key] = attrs_in_edge\n        elif line.startswith('attr '):\n            content = line[5:].strip()\n            if '=' in content:\n                key, val = content.split('=', 1)\n                key = key.strip().strip('\"\\'')\n                val = val.strip().strip('\"\\'')\n                attrs[key] = val\n        i += 1\n\n    return {'nodes': nodes, 'edges': edges, 'attrs': attrs}",
+    "c1a867176941a8d6255aeb652ef65aa95a175106aa6f99800c88a749eed8ddea": "def solve(data):\n    nodes = {}\n    edges = {}\n    attrs = {}\n\n    text = data.get('text', [])\n    lines = []\n    for line in text:\n        stripped = line.strip()\n        # Skip comments and empty lines\n        if stripped.startswith('//') or stripped.startswith('#') or not stripped:\n            continue\n        lines.append(stripped)\n\n    for line in lines:\n        # Handle graph-level attributes: graph [key=value];\n        if line.startswith('graph '):\n            content = line[6:].strip()\n            if content.endswith(';'):\n                content = content[:-1].strip()\n            if '[' in content and ']' in content:\n                inner = content[1:content.rfind(']')]\n                if '=' in inner:\n                    key, val = inner.split('=', 1)\n                    key = key.strip().strip('\"\\'')\n                    val = val.strip().strip('\"\\'')\n                    attrs[key] = val\n        # Handle bare node declarations: a;\n        elif line.endswith(';') and not line.startswith('['):\n            name = line[:-1].strip()\n            if name and not name.startswith('['):\n                nodes[name] = {}\n        # Handle attribute declarations: [foo=1];\n        elif line.startswith('[') and line.endswith(';'):\n            inner = line[1:-1].strip()\n            if '=' in inner:\n                key, val = inner.split('=', 1)\n                key = key.strip().strip('\"\\'')\n                val = val.strip().strip('\"\\'')\n                attrs[key] = val\n\n    return {'nodes': nodes, 'edges': edges, 'attrs': attrs}"
+  },
+  "status": "paused",
+  "stop": "turn_limit",
+  "task": "f7bdb631e638fd3b50d4407699c3540bba8464696dbe21692a4d43bb9ecca84f",
+  "usage": {
+    "cached_tokens": 0,
+    "calls": 3,
+    "cost": 0.00134437,
+    "cost_estimated": false,
+    "endpoints_used": {
+      "PrimeIntellect": 3
+    },
+    "failed_requests": 0,
+    "model": "qwen/qwen3.5-9b",
+    "reasoning_tokens": 1125,
+    "tokens": 14202,
+    "tokens_in": 10772,
+    "tokens_out": 3430,
+    "truncated_outputs": 1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "model": "m3",
+  "passed": [
+    false,
+    false,
+    false,
+    false
+  ],
+  "reason": "invalid",
+  "request": "36e3353fdcdd9a06c7d83c871067ec3f82888b770ae6e2a262265f88d20d2dfb",
+  "source": "import threading\nfrom collections import defaultdict\n\nclass BankAccount:\n    def __init__(self, account_id, initial_balance=0):\n        self.account_id = account_id\n        self.balance = initial_balance\n        self.lock = threading.Lock()\n        self.closed = False\n\n    def deposit(self, amount):\n        with self.lock:\n            if self.closed:\n                raise ValueError('Account is closed')\n            self.balance += amount\n\n    def withdraw(self, amount):\n        with self.lock:\n            if self.closed:\n                raise ValueError('Account is closed')\n            if amount > self.balance:\n                raise ValueError('Insufficient funds')\n            self.balance -= amount\n\n    def close(self):\n        with self.lock:\n            if self.closed:\n                raise ValueError('Account is already closed')\n            self.closed = True\n\n    def get_balance(self):\n        with self.lock:\n            if self.closed:\n                raise ValueError('Account is closed')\n            return self.balance\n\nclass Bank:\n    def __init__(self):\n        self.accounts = defaultdict(BankAccount)\n        self.next_account_id = 1\n\n    def process_operations(self, operations):\n        account = None\n        for op in operations:\n            if op['operation'] == 'open':\n                account_id = self.next_account_id\n                self.next_account_id += 1\n                account = self.accounts[account_id]\n                account.deposit(0)  # Opening an account implicitly sets balance to 0\n            elif op['operation'] == 'deposit':\n                if not account:\n                    raise ValueError('No active account')\n                account.deposit(op['amount'])\n            elif op['operation'] == 'withdraw':\n                if not account:\n                    raise ValueError('No active account')\n                account.withdraw(op['amount'])\n            elif op['operation'] == 'close':\n                if not account:\n                    raise ValueError('No active account')\n                account.close()\n                account = None\n            elif op['operation'] == 'balance':\n                if not account:\n                    raise ValueError('No active account')\n                return account.get_balance()\n        return None\n\ndef solve(data):\n    bank = Bank()\n    result = bank.process_operations(data['operations'])\n    return result if result is not None else 0",
+  "task": "bank_account",
+  "usage": {
+    "input": 402,
+    "model": "mistralai/ministral-3b-2512",
+    "ms": 1892,
+    "output": 569,
+    "provider": "Mistral",
+    "status": "ok",
+    "tokens": 971,
+    "tools": [
+      "submit"
+    ],
+    "usd": 8.558e-05
+  }
+}

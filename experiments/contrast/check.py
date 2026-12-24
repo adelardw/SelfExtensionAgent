@@ -25,11 +25,13 @@ def interventions():
     from experiments.contrast_admission import report as admission
     from experiments.contrast_capacity import report as capacity
     from experiments.contrast_followup import report as followup
+    from experiments.contrast_fork import report as fork
+    from experiments.contrast_fork import sensitivity
     from experiments.contrast_peer import report as peer
     from experiments.contrast_repair import report as repair
     from experiments.contrast_transfer import replay
 
-    for study in (repair, peer, admission, followup, capacity):
+    for study in (repair, peer, admission, followup, capacity, fork):
         result = study.report()
         report.require(
             result == repair.read(study.HERE / "report.json"), study.HERE.name
@@ -56,7 +58,24 @@ def interventions():
         render() == (ROOT / "experiments/contrast/assignments.csv").read_bytes(),
         "assignment ledger",
     )
-    print("verified 1,200 assignment rows")
+    report.require(
+        fork.render(fork.rows()[1]) == (fork.HERE / "assignments.csv").read_bytes(),
+        "Exercism ledger",
+    )
+    from experiments.contrast.availability import build
+    from experiments.contrast.fork_figure import render as figure
+
+    report.require(figure() == (report.HERE / "fork-figure.tex").read_text(), "figure")
+
+    report.require(
+        sensitivity.build() == repair.read(fork.HERE / "sensitivity.json"),
+        "sensitivity",
+    )
+    result = build()
+    report.require(
+        result == repair.read(report.HERE / "availability.json"), "selection bound"
+    )
+    print("verified 2,040 assignment rows", result["all"])
 
 
 def verify():

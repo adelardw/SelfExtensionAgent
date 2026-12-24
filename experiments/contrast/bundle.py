@@ -33,6 +33,7 @@ def bundle(dest):
         "contrast_followup",
         "contrast_capacity",
         "contrast_transfer",
+        "contrast_fork",
     ):
         root = HERE.parent / study
         files.extend(
@@ -40,6 +41,9 @@ def bundle(dest):
             for p in root.rglob("*")
             if p.suffix in {".json", ".gate", ".py", ".md", ".LICENSE"}
         )
+        if (root / "screen.json").exists():
+            for name in json.loads((root / "screen.json").read_bytes())["files"]:
+                files.append(HERE.parent / name)
         if (root / "plan.json").exists():
             for name in json.loads((root / "plan.json").read_bytes())["files"]:
                 files.append(HERE.parent / name)
@@ -49,6 +53,8 @@ def bundle(dest):
             HERE.parent / "paired_audit/histograms.json",
             HERE.parent / "feedback_timing/inputs.json",
             ROOT / "tests/test_contrast_repair.py",
+            ROOT / "tests/test_contrast_fork.py",
+            HERE.parent / "contrast_fork/assignments.csv",
             ROOT / "docs/research/contrast-prior-art.md",
         ]
     )

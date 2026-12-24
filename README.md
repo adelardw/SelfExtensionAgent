@@ -12,7 +12,7 @@ Use `sea code` or `sea solve` for Swarm. Both run the same [task loop](src/codin
 for software changes, algorithm experiments, calculations and Lean checks.
 Plain `sea` opens the separate [LangGraph assistant](#other-entry-points).
 
-**Research.** [When Does Disagreement Pay in Code Generation and Repair?](experiments/contrast/paper.pdf)
+**Research.** [Choosing and Repairing Code Under a Fixed Budget](experiments/contrast/paper.pdf)
 compares repair strategies on two small models. You can [replay the results](#offline-replay)
 without an API key.
 
@@ -238,13 +238,26 @@ They describe normal interactive runs. Research protocols set their own limits.
 
 ## Experiments
 
-[Manuscript (PDF)](experiments/contrast/paper.pdf) · [LaTeX](experiments/contrast/paper.tex) · [Protocols](experiments/contrast/README.md) · [Analysis](experiments/contrast/results.md) · [Runs (CSV)](experiments/contrast/assignments.csv)
+[Manuscript (PDF)](experiments/contrast/paper.pdf) · [Supplement](experiments/contrast/supplement.pdf) · [LaTeX](experiments/contrast/paper.tex) · [Protocols](experiments/contrast/README.md) · [Analysis](experiments/contrast/results.md) · [D–H runs](experiments/contrast/assignments.csv) · [I runs](experiments/contrast_fork/assignments.csv)
 
-**When Does Disagreement Pay in Code Generation and Repair?** studies how
+**Choosing and Repairing Code Under a Fixed Budget** studies how
 to select a draft and when to spend more on repairs. Can a pair of repair
 workers improve the submitted program under the same spending and time limits?
 
-Each arm starts from the same rejected program for a given problem and model.
+**Newest comparison on Exercism.** From 70 executable failures on 50
+exercises, each policy ran twice on the same starting programs. With equal
+limits, adaptive Swarm delivered **31/140 strict repairs** and the owner
+alone **19/140**. The preselected exercise-weighted difference was **+10.5
+percentage points** (95% bootstrap interval +3 to +19, exact p = 0.0156).
+Both endpoints and rounds showed positive differences. Swarm used 21.6%
+more recorded tokens. Three simpler worker configurations each delivered 33
+repairs. The individual benefits of nesting, diagnostics and adaptation remain
+uncertain. Five interrupted assignments count as failures.
+[Study I and limitations](experiments/contrast_fork/README.md) ·
+[Component comparisons](experiments/contrast/results.md) ·
+[Where a better selector could help](experiments/contrast/availability.json)
+
+**Earlier paired policy.** Each arm starts from the same rejected program for a given problem and model.
 **Single** lets the owner retry. **Relay** admits a feasible pair, runs the
 first worker, cancels the second on early success and otherwise permits a
 sibling diagnostic. This [experimental admission rule](experiments/contrast_admission/run.py)
@@ -297,7 +310,7 @@ Other studies address different questions.
 From the repository root or the extracted [replay archive](output/pdf/swarm-journal-replay.zip),
 run the following command with Python 3.11 or later. It uses the standard
 library, recomputes reported results from recorded outcomes and checks the
-1,200 assignment rows. It makes no API calls and executes no generated programs.
+2,040 assignment rows across both ledgers. It makes no API calls and executes no generated programs.
 
 ```sh
 python3 -S experiments/contrast/check.py

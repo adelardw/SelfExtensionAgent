@@ -1,0 +1,30 @@
+{
+  "model": "m3",
+  "passed": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "reason": "invalid",
+  "request": "126bfebc628511fc6ee17dc338ab4abc859007f979036b8fa8dd9a502f77dfbd",
+  "source": "import re\nfrom collections import defaultdict\nfrom typing import List, Dict, Optional, Union\n\n\ndef solve(data: Dict[str, Union[str, List[str], List[str]]]) -> Union[List[str], List[str]]:\n    pattern = data['pattern']\n    flags = data['flags']\n    files = data['files']\n    \n    # Initialize variables for flags\n    include_line_numbers = '-n' in flags\n    invert_match = '-v' in flags\n    case_insensitive = '-i' in flags\n    exact_line_match = '-x' in flags\n    only_file_names = '-l' in flags\n    \n    # Adjust pattern for case insensitivity\n    if case_insensitive:\n        pattern = re.escape(pattern).lower()\n    else:\n        pattern = re.escape(pattern)\n    \n    # Compile regex pattern with appropriate flags\n    regex_flags = []\n    if case_insensitive:\n        regex_flags.append('i')\n    \n    regex = re.compile(pattern, *regex_flags)\n    \n    results = []\n    file_matches = defaultdict(bool)\n    \n    for filename in files:\n        try:\n            with open(filename, 'r') as file:\n                for line_num, line in enumerate(file, 1):\n                    if exact_line_match:\n                        if regex.fullmatch(line.strip()):\n                            if invert_match:\n                                continue\n                            if include_line_numbers:\n                                results.append(f'{filename}:{line_num}:{line.strip()}')\n                            else:\n                                results.append(f'{filename}:{line.strip()}')\n                    else:\n                        if regex.search(line):\n                            if invert_match:\n                                continue\n                            if include_line_numbers:\n                                results.append(f'{filename}:{line_num}:{line.strip()}')\n                            else:\n                                results.append(f'{filename}:{line.strip()}')\n                    \n                    if regex.search(line):\n                        file_matches[filename] = True\n        except FileNotFoundError:\n            continue\n    \n    if only_file_names:\n        return [filename for filename in file_matches if file_matches[filename]]\n    \n    return results",
+  "task": "grep",
+  "usage": {
+    "input": 598,
+    "model": "mistralai/ministral-3b-2512",
+    "ms": 1701,
+    "output": 509,
+    "provider": "Mistral",
+    "status": "ok",
+    "tokens": 1107,
+    "tools": [
+      "submit"
+    ],
+    "usd": 9.918e-05
+  }
+}
