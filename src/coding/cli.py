@@ -96,6 +96,10 @@ def main(args=None):
     parser.add_argument('--working-notes',action='store_true',help='Directed versioned session notes')
     parser.add_argument('--worker-tools', action='store_true', help='Enable private worker functions with --project-tools session or project')
     parser.add_argument('--node-harnesses', type=Path, help='Reviewed local JSON catalogue of node harnesses')
+    parser.add_argument('--swarm-topology', action='store_true',
+                        help='Allow validated transfers of finished public read-only subtrees and one-off report requests')
+    parser.add_argument('--swarm-selector', choices=['jev','liquid'],
+                        help='Optional cloud tie-breaker for ranked read-only assignments')
     opts = parser.parse_args(args)
     if opts.router and (opts.task or opts.resume or opts.interactive or opts.evolve or opts.auto == opts.plan):
         parser.error('--router requires exactly one of --plan or --auto and no positional task')
@@ -236,6 +240,13 @@ def main(args=None):
         if config.get('project_tools','off')=='off':
             parser.error('--worker-tools requires --project-tools session or project')
         config.setdefault('orchestration',{}).update(worker_tools=True,enabled=True)
+    if opts.swarm_topology:
+        config.setdefault('orchestration',{}).update(swarm_topology=True,enabled=True)
+    if opts.swarm_selector:
+        policy = config.setdefault('orchestration',{})
+        if policy.get('same_model') or config.get('backend') != 'openrouter':
+            parser.error('--swarm-selector requires cloud execution without --same-model')
+        policy.update(enabled=True,potential_workers=True,swarm_selector=opts.swarm_selector)
     if opts.node_harnesses:
         from .node_harness import Registry
         path = opts.node_harnesses

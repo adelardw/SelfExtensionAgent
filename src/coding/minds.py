@@ -123,6 +123,7 @@ class MindScheduler:
         self.nodes = {'main': Mind('main', '', 'inspect', '', 0, self.main_tools)}
         self.counter = 0
         self.created = 0
+        self.topology_version = 0
         from .profiles import ProfileRegistry
         self.profiles = ProfileRegistry(workspace.directory if workspace else None,restore=config.get('resume',False))
         self.nodes['main'].registry = self.profiles
@@ -144,6 +145,8 @@ class MindScheduler:
         report=self.report()
         for item in report:
             node=self.nodes[item['id']]
+            if node.id == 'main':
+                item['topology_version'] = self.topology_version
             item['runtime']={'potential':node.potential,'potential_epoch':node.potential_epoch,
                 'archive':node.archive,'retained':node.retained, 'questions':node.questions,
                 'inbox':node.inbox,'checks_for_returns':node.checks_for_returns,'own_evidence':node.own_evidence,
@@ -159,6 +162,14 @@ class MindScheduler:
         except (ValueError,OSError): return
         from .potential import LIMIT, restore
         pending_count = 0
+        from .topology import depths
+        parents = {item['id']:item['parent'] for item in items}
+        levels = depths(parents, int(self.config.get('max_depth', 3)))
+        if len(parents) != len(items) or any(levels[i['id']] != i.get('depth') for i in items):
+            raise ValueError('Invalid ownership checkpoint')
+        self.topology_version = next(i.get('topology_version', 0) for i in items if i['id']=='main')
+        if type(self.topology_version) is not int or self.topology_version < 0:
+            raise ValueError('Invalid topology version')
         for item in sorted(items,key=lambda x:x.get('depth',0)):
             mid,parent=item['id'],item['parent']
             if mid!='main' and parent not in self.nodes: continue
@@ -249,6 +260,7 @@ class MindScheduler:
         self.harnesses.attach(node,ancestor,getattr(branch,'subswarm','inherit'),getattr(branch,'harness','inherit'))
         self.counter += 1
         self.created += 1
+        self.topology_version += 1
         inherit(ancestor, node)
         self.nodes[mid] = node
         self.supervisor.register(mid, branch.mode, branch.task)

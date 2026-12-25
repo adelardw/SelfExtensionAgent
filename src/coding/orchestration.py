@@ -123,6 +123,8 @@ class Orchestrator:
             # A strict backbone experiment must not hide a stronger controller or critic.
             router_config['backend']=critic_config['backend']='local'
         self.router = DecisionRouter(self.model, router_config)
+        from .selector import client
+        self.selector = client(harness, config)
         if self.router.remote is not None:
             self.router.remote.on_event = supervisor.model_event
         if self.router.planner is not None:
@@ -203,7 +205,7 @@ class Orchestrator:
     def usage(self):
         usage=dict(self.model.usage()) if hasattr(self.model,'usage') else {}
         usage['worker_tokens']=usage.get('tokens',0)
-        for engine in (self.router,self.critic.remote,getattr(getattr(self.ws,'navigator',None),'scorer',None)):
+        for engine in (self.router,self.selector,self.critic.remote,getattr(getattr(self.ws,'navigator',None),'scorer',None)):
             if engine is None: continue
             extra=engine.usage()
             for key in ('calls','tokens','tokens_in','tokens_out','cached_tokens','cost'):
@@ -1072,6 +1074,7 @@ class Orchestrator:
                                  answer_keys=answer_keys,answer_fields=delivery_fields(node.task,self.control.instructions(node.id),answer_keys),
                                  blocked_calls=frontier.calls.values(),registered_checks=ws.checks)
             schema.channels_enabled=bool(channels)
+            schema.topology_enabled=bool(self.config.get('swarm_topology') and node.context != 'isolated')
             schema.resources_enabled=bool(self.resources)
             if not schema.model_json_schema()['oneOf']:
                 node.status='partial';return 'No untried permitted actions remain; checkpoint retained.'
@@ -1119,6 +1122,9 @@ class Orchestrator:
                     prompt+='\nPrivate helper: make_tool {name,description,js_body,examples:[{input,expected},...]} with at least two distinct tests. Return a JSON value from data. Reuse via use_tool {name,data} on a fresh JSON value. No files or network.'
                 if channels and "context" in offered:
                     from .channels import HINT
+                    prompt+=HINT
+                if self.config.get('swarm_topology') and 'context' in offered and node.context != 'isolated':
+                    from .topology import HINT
                     prompt+=HINT
                 prompt+=continuation.prompt + guidance(node.task, packet.get('workspace',{}).get('paths',[]))
                 if packet['working_memory'].get('inspected_content'):

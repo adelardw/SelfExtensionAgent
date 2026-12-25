@@ -11,7 +11,7 @@ BOOLEAN={'type':'boolean'}
 STRINGS={'type':'array','items':STRING}
 
 
-def parameters(name, *, channels=False, resources=False):
+def parameters(name, *, channels=False, resources=False, topology=False):
     if name == 'make_tool':
         sample = {'type':'object','required':['input','expected'],'additionalProperties':False,
                   'properties':{'input':{'description':'JSON input to solve(data)'},
@@ -71,9 +71,14 @@ def parameters(name, *, channels=False, resources=False):
     props,required=fields[name]
     if name=='context':
         actions=props['action']['enum']
+        if not topology:
+            for op in ('reparent','bridge'):
+                actions.remove(op)
         if not channels:
-            for field in ('text','kind','audience','version','evidence','files'):
+            for field in ('text','kind','audience','evidence','files'):
                 props.pop(field)
+            if not topology:
+                props.pop('version')
             for op in ('note','revise','withdraw','notes'):
                 actions.remove(op)
         if not resources:
@@ -96,6 +101,7 @@ def compile_tools(schema):
         if action=='tool':
             for name in props['tool']['enum']:
                 args=parameters(name,channels=getattr(schema,'channels_enabled',False),
+                                topology=getattr(schema,'topology_enabled',False),
                                 resources=getattr(schema,'resources_enabled',False))
                 if name=='edit' and props['args'].get('properties',{}).get('path',{}).get('enum'):
                     args=props['args']

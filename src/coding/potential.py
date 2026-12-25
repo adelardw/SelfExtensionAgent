@@ -252,9 +252,11 @@ async def dispatch(o, parent, turn, branches):
     if turn.schedule == "queue":
         return [{"status": "potential", "count": len(parent.potential)}]
     left = allowance(o, parent)
-    selected = next(
-        (r for r in choices(o, parent) if left is None or r[2] <= left), None
-    )
+    affordable = [r for r in choices(o, parent) if left is None or r[2] <= left]
+    selected = affordable[0] if affordable else None
+    if len(affordable) > 1 and getattr(o, "selector", None) is not None:
+        from .selector import resolve
+        selected = await resolve(o, parent, affordable)
     if not selected:
         return [
             {

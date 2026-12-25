@@ -1384,6 +1384,7 @@ class CodingHarness:
                                             answer_keys=delivery_keys,answer_fields=delivery_shapes,
                                             blocked_calls=frontier.calls.values(),registered_checks=ws.checks)
                 turn_schema.channels_enabled=bool(channels)
+                turn_schema.topology_enabled=bool(orchestration.config.get('swarm_topology'))
                 turn_schema.resources_enabled=bool(orchestration.resources)
                 if not turn_schema.model_json_schema()['oneOf']:
                     stop_reason='no_new_action'
@@ -1436,6 +1437,9 @@ class CodingHarness:
                 system_prompt += '\nWithin the current task and permissions: ' + route.prompt
             if channels and 'context' in effective_tools:
                 from .channels import HINT
+                system_prompt+=HINT
+            if orchestration and orchestration.config.get('swarm_topology') and 'context' in effective_tools:
+                from .topology import HINT
                 system_prompt+=HINT
             system_prompt+=continuation.prompt
             system_prompt += guidance(query, context.get('workspace', {}).get('paths', []))

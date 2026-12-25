@@ -51,6 +51,8 @@ def evolution_version(hashes):
 
 
 def undo(hashes, name):
+    if name == "potential_workers":
+        hashes = undo(hashes, "swarm_topology")
     if name == "worker_lifecycle":
         hashes = undo(hashes, "potential_workers")
     if name == "release_replay/limit":

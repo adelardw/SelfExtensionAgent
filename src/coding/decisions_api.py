@@ -89,7 +89,7 @@ class DecisionsClient:
                 self.cost += reserve
                 self.estimated_calls += 1
                 reservation.sent = True
-                response = await client.post('https://openrouter.ai/api/alpha/decisions',json=payload,
+                response = await client.post('https://openrouter.ai/api/v1/decisions',json=payload,
                                              headers={'Authorization':'Bearer '+api_key()})
                 if response.status_code in {400,401,402,403,404,422,429}:
                     reservation.rejected()

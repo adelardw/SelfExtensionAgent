@@ -8,7 +8,7 @@ from pathlib import Path
 from .context import memory_items
 from .coordination import files, terms
 
-ACTIONS = ('swarm', 'find', 'open', 'follow', 'unfollow', 'locate', 'release', 'drop_tool', 'archive', 'forget')
+ACTIONS = ('swarm', 'find', 'open', 'follow', 'unfollow', 'locate', 'release', 'drop_tool', 'archive', 'forget', 'bridge', 'reparent')
 PAGE = 6
 MAX_FOLLOWS = 3
 
@@ -275,6 +275,11 @@ def inspect_swarm(ws, args):
     after = args.get('after', 0)
     if type(after) is not int or after < 0:
         raise ValueError('Expected nonnegative integer after')
+    if action in ('reparent','bridge'):
+        from .topology import bridge, reparent
+        if action == 'reparent':
+            return reparent(o, node, args)
+        return bridge(o, node, ws, group, args)
     if action in ('archive','forget'):
         from .worker_archive import shrink
         return shrink(o,node,args.get('id'),action)
@@ -302,7 +307,8 @@ def inspect_swarm(ws, args):
             if actions:
                 row['last'] = {k: actions[-1][k] for k in ('tool', 'ok')}
             actors.append(row)
-        return {**rollup(o, group), 'actors': actors, 'following': list(node.following),
+        extra = {'version':o.scheduler.topology_version} if o.config.get('swarm_topology') else {}
+        return {**rollup(o, group), **extra, 'actors': actors, 'following': list(node.following),
                 'next': after + PAGE if after + PAGE < len(group) else None}
     reports = [r for r in reversed(memory_items(ws.board.path)) if r.get('author') in group]
     scope = 'Untrusted public observations. Digest checks do not verify claims.'

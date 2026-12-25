@@ -92,7 +92,7 @@ def test_decisions_protocol_uses_explicit_endpoint_metadata_and_accounts_cost(mo
             assert request.url.path=='/api/v1/models/'+model+'/endpoints'
             return httpx.Response(200,json=metadata(model))
         payload=json.loads(request.content);requests.append(payload)
-        assert request.url.host=='openrouter.ai' and request.url.path=='/api/alpha/decisions'
+        assert request.url.host=='openrouter.ai' and request.url.path=='/api/v1/decisions'
         assert payload['state']['query']=='q' and set(payload['questions'])=={'q0','q1'}
         assert payload['model']==model
         return httpx.Response(200,json={'answers':{'q0':{'noul':.1},'q1':{'noul':.9}},
