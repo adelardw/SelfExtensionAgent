@@ -7,6 +7,20 @@ The intended audience studies empirical software engineering, test selection and
 - [Data and software](README.md) with local protocol records, SHA-256 seals and offline reconstruction. A separate public deposit and persistent identifier have not been created.
 - [Closest related work](../../docs/research/contrast-prior-art.md) and [source of the design requirements](../../docs/adr/0007-foundational-swarm.md).
 
+## Editorial package
+
+[Manuscript ZIP](../../output/pdf/swarm-journal-manuscript.zip) contains
+the PDF, all three LaTeX files, editable highlights and an unsigned
+[cover letter](cover-letter.txt). Extract them together and compile
+`paper.tex` with Tectonic. Keep the A–H technical supplement in the
+[reproduction archive](../../output/pdf/swarm-journal-replay.zip).
+It is a separate technical record and falls outside the manuscript word count.
+
+The four new comparisons in Sections 11–13 test role choice, recovery and
+feedback. Section 10 reuses the Study I runs under shared queue limits.
+The new results narrow the claim to specific budget and verification
+decisions. Use strict delivery as the endpoint when describing repair.
+
 ## Review record
 
 - The main text separates fixed-order stopping, diagnostic content, scheduling interventions and the revised adaptive policy. The supplement retains the unsuccessful tests and distinguishes the reuse of problems in G and H.
@@ -20,8 +34,8 @@ The [additional comparisons](../potential_workers/controls.json) reuse the same
 Study I exercises. The designated primary comparison remains F versus A.
 Treating all five contrasts against F as one exploratory family gives a
 Holm-adjusted p of 0.078125 for F versus A. B, C and E each delivered two more
-strict repairs than F in raw counts. The later optional worker scheduler has
-only been evaluated in separate scheduling and retrieval experiments.
+strict repairs than F in raw counts. The subsequent scheduler tests use a
+fixed decision to delegate. No autonomous topology effect is identified.
 
 ## Scope of a defensible submission
 
@@ -31,4 +45,4 @@ Only human authors can take responsibility for this work. Before external submis
 
 ## Format checks
 
-The [journal instructions](https://www.sciencedirect.com/journal/information-and-software-technology/publish/guide-for-authors) count references and appendices toward the research article limit of 15,000 words. Keep the five abstract headings. Recount the typeset files, including the technical supplement, when editing. The highlights are a separate editable file. The plots are computed from study records and accompanied by code and an AI-assistance disclosure. Check the current guide again before submitting. The single-anonymized process will require the author information intentionally omitted from this draft.
+The [journal instructions](https://www.sciencedirect.com/journal/information-and-software-technology/publish/guide-for-authors) count references and appendices toward the research article limit of 15,000 words. Count 200 words per table or figure. The 16-page draft has a structured abstract under 300 words and five separate highlights. Repeat these checks after editing. Keep the data availability statement up to date. Before submission, arrange a citable data repository record for redistributable materials and cite it, or explain any restrictions under the journal's data policy. Verify permissions, AI disclosure and author declarations before signing the letter. The Git archive supports review in the interim.

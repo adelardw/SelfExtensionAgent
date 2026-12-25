@@ -15,6 +15,9 @@ def bundle(dest):
         HERE.parent / "swarm_validation/cloud.py",
         ROOT / "docs/adr/0007-foundational-swarm.md",
         ROOT / "tests/test_contrast.py",
+        ROOT / "tests/test_contrast_transfer.py",
+        HERE.parent / "potential_workers/controls.py",
+        HERE.parent / "potential_workers/controls.json",
         *[
             p
             for p in HERE.iterdir()
@@ -34,6 +37,10 @@ def bundle(dest):
         "contrast_capacity",
         "contrast_transfer",
         "contrast_fork",
+        "contrast_line",
+        "contrast_feedback",
+        "contrast_return",
+        "contrast_contract",
     ):
         root = HERE.parent / study
         files.extend(
@@ -44,7 +51,16 @@ def bundle(dest):
         if (root / "screen.json").exists():
             for name in json.loads((root / "screen.json").read_bytes())["files"]:
                 files.append(HERE.parent / name)
-        if (root / "plan.json").exists():
+        if (
+            study
+            not in {
+                "contrast_line",
+                "contrast_feedback",
+                "contrast_return",
+                "contrast_contract",
+            }
+            and (root / "plan.json").exists()
+        ):
             for name in json.loads((root / "plan.json").read_bytes())["files"]:
                 files.append(HERE.parent / name)
     files.extend(

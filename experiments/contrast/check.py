@@ -76,6 +76,26 @@ def interventions():
         result == repair.read(report.HERE / "availability.json"), "selection bound"
     )
     print("verified 2,040 assignment rows", result["all"])
+    from experiments.contrast.queue_cost import build as backlog
+    from experiments.contrast.regrade import verify as sources
+    from experiments.contrast_contract.report import report as contract
+    from experiments.contrast_feedback.report import report as feedback
+    from experiments.contrast_line.report import report as line
+    from experiments.contrast_return.report import report as recovery
+    from experiments.potential_workers.controls import compute as controls
+
+    for name, compute in (
+        ("contrast/queue_cost.json", backlog),
+        ("potential_workers/controls.json", controls),
+        ("contrast_line/results.json", line),
+        ("contrast_feedback/results.json", feedback),
+        ("contrast_return/results.json", recovery),
+        ("contrast_contract/results.json", contract),
+        ("contrast/sources.json", sources),
+    ):
+        result = compute()
+        report.require(result == repair.read(ROOT / "experiments" / name), name)
+        print("verified", name)
 
 
 def verify():
@@ -115,7 +135,7 @@ def verify():
         count += calls
         tokens += usage
         usd += cost
-    print("verified", count, "attempts,", tokens, "tokens, USD", usd / 1e9)
+    print("verified A-I", count, "attempts,", tokens, "tokens, USD", usd / 1e9)
 
 
 if __name__ == "__main__":

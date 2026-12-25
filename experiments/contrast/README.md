@@ -4,7 +4,38 @@
 
 The first three studies isolate one controller decision. A single model proposes up to three programs in a fixed order. The controller can open another draft, reveal a reference answer, deliver or abstain. A full panel match and a strict success are separate events. The latter requires an additional audit. The controller has no access to the audit outcomes.
 
-## A rejection connects the nine studies
+## Extensions and replication
+
+The [manuscript files](../../output/pdf/swarm-journal-manuscript.zip) and
+[offline archive](../../output/pdf/swarm-journal-replay.zip) serve different
+purposes. See the [editorial checklist](journal.md) for what remains.
+
+| Study | Matched comparison | What the comparison measures |
+|---|---|---|
+| [Localized edits](../contrast_line/README.md) | 11 vs 13 of 106 | Adaptive vs stopped fixed roles, lexical match only |
+| [Execution feedback](../contrast_feedback/README.md) | 42 vs 43 of 98 | Same comparison with independent program checks |
+| [Worker recovery](../contrast_return/README.md) | 11 vs 3 of 100 | Detailed vs generic feedback on earlier failures, exploratory |
+| [Sandbox contract](../contrast_contract/README.md) | 43 vs 43 of 136 | Explicit vs generic constraints on exercises reused from I |
+
+Each linked protocol has a commit preceding collection. Later studies respond
+to earlier results. Keep their denominators separate. The extensions used
+1,748 physical attempts including two rate limits, 1,613,613 tokens and
+USD 0.086027139 in recorded charges. Shared seeds and replayed control
+prefixes count once. The [queue analysis](queue_cost.py) separately replays
+Study I with 10,000 shared orders per budget. It assumes order-invariant
+outcomes and reserves a full run before starting each assignment.
+[Lean results](Backlog.lean) cover admission, early voting and audit counts.
+
+Run `python3 -S experiments/contrast/check.py` from the extracted archive
+to check the records offline. The full checkout can rebuild the archives
+with `python3 -S experiments/contrast/bundle.py replay.zip` and
+`python3 -S experiments/contrast/submission.py manuscript.zip` to new paths.
+Only in the full development environment with a working OS sandbox, run
+`.venv/bin/python -m experiments.contrast.regrade --sandbox` to repeat the
+193 graded exercise–program checks. This optional step executes untrusted
+generated code inside the project sandbox. Never run candidate text directly.
+
+## A rejection connects the original nine studies
 
 The remaining studies change the next proposal. They share the original one-slot requirement and prohibit training or a second model within a trajectory. They use different failure populations. D, F, G, H and I replay the first rejected write into a fresh coding workspace, then use live inference through the production repair loop. E controls the content of a single additional request. The controller never receives withheld outcomes.
 

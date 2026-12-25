@@ -246,7 +246,20 @@ They describe normal interactive runs. Research protocols set their own limits.
 to select a draft and when to spend more on repairs. Can a pair of repair
 workers improve the submitted program under the same spending and time limits?
 
-**Newest comparison on Exercism.** From 70 executable failures on 50
+**Follow-up tests of worker selection.** On 49 other Exercism tasks across
+two endpoints, fixed workers with early stopping passed **43/98** independent
+checks, adaptive roles **42/98**, and owner retries **39/98**. The two teams
+each used 204 calls including the common drafts. A separate experiment improved
+the number of drafts passing public tests from 53 to 66. Both policies delivered
+43 independently verified solutions. We keep role selection optional.
+
+[Execution feedback](experiments/contrast_feedback/README.md) ·
+[Restoring a worker](experiments/contrast_return/README.md) ·
+[Sandbox instructions](experiments/contrast_contract/README.md) ·
+[Localized edit reconstruction](experiments/contrast_line/README.md) ·
+[Manuscript files](output/pdf/swarm-journal-manuscript.zip)
+
+**Earlier six-arm comparison on Exercism.** From 70 executable failures on 50
 exercises, each policy ran twice on the same starting programs. With equal
 limits, adaptive Swarm delivered **31/140 strict repairs** and the owner
 alone **19/140**. The preselected exercise-weighted difference was **+10.5
@@ -260,8 +273,11 @@ uncertain. Five interrupted assignments count as failures.
 [Where a better selector could help](experiments/contrast/availability.json)
 
 A [post hoc comparison with all five controls](experiments/potential_workers/README.md#what-the-experiments-measure)
-finds no consistent advantage over simpler teams. The archived trials predate
-the optional worker scheduler. Its file-ranking results measure search only.
+finds no consistent advantage over simpler teams. In a separate
+[queue replay](experiments/contrast/queue_cost.json), at a shared ceiling
+of 1.28 million tokens, the adaptive policy delivered 22.40 repairs on average,
+the owner 16.87 and the team without local evolution 27.16. These averages
+measure sensitivity to task order on archived trajectories.
 
 **Earlier paired policy.** Each arm starts from the same rejected program for a given problem and model.
 **Single** lets the owner retry. **Relay** admits a feasible pair, runs the
@@ -316,7 +332,9 @@ Other studies address different questions.
 From the repository root or the extracted [replay archive](output/pdf/swarm-journal-replay.zip),
 run the following command with Python 3.11 or later. It uses the standard
 library, recomputes reported results from recorded outcomes and checks the
-2,040 assignment rows across both ledgers. It makes no API calls and executes no generated programs.
+2,040 assignment rows across both ledgers. It also checks the four follow-up
+experiments, program digests and queue replay. It makes no API calls and
+executes no generated programs.
 
 ```sh
 python3 -S experiments/contrast/check.py

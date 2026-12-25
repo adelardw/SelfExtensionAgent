@@ -1,0 +1,105 @@
+\page{RESOURCE SENSITIVITY}{10 \quad What if the queue shares one budget?}
+\head{10.1 \quad Changing the comparator}
+The designated comparison in I addresses a choice between adaptive workers and owner retries. It does not answer whether the adaptive rule improves on affordable alternatives. All five comparisons with F are informative for that question. Treating them as one exploratory family gives Holm-adjusted $p=.0781$ for F versus A. The other exercise-weighted differences for F versus B, C, D and E were $-1.5$, $-1.0$, $+5.0$ and $-0.5$ pp. This sensitivity calculation leaves the original test and its interpretation unchanged.
+
+\head{10.2 \quad Admission to a common queue}
+We shuffled all 140 exercise--endpoint--round assignments in I 10,000 times at each of four token limits. The six policies see the same order within a draw. Before starting a trajectory we reserve its full 32,000-token allowance. We charge recorded tokens after completion, retaining the entire reservation for interruptions, estimated charges, failed requests or missing token counts. The queue stops when it cannot fund the next reservation. Already purchased seeds are common to all arms.
+
+\textbf{Proposition 2.} Write $r$ for the reservation and $c_i\in[0,r]$ for the final charge of job $i$. Job $j$ starts exactly when $r+\sum_{i<j}c_i\le B$. Indeed, all earlier partial sums are smaller or equal, so this condition funds every earlier reservation as well. Conversely the controller must still have $r$ at step $j$. Debiting at most $r$ after admission keeps spending within $B$. The expected number of hits under random order $\pi$ can therefore be estimated by averaging
+\[
+  \sum_j Y_{\pi(j)}\,\mathbf{1}\!\left\{r+\sum_{i<j} c_{\pi(i)}\le B\right\}.
+\]
+This replay assumes charges and outcomes would remain unchanged under reordering. It never uses the hit indicator to decide which job to admit.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 6. Mean strict deliveries per queue, post hoc replay of Study I\par}\vspace{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Token ceiling & A & B & C & D & E & F\\
+\midrule
+320,000 & 3.96 & 5.97 & 6.15 & 4.65 & 6.39 & 5.30\\
+640,000 & 8.26 & 12.39 & 12.81 & 9.68 & 13.35 & 10.98\\
+960,000 & 12.55 & 18.74 & 19.39 & 14.68 & 20.23 & 16.66\\
+1,280,000 & 16.87 & 25.23 & 26.07 & 19.74 & 27.16 & 22.40\\
+\bottomrule
+\end{tabular*}
+\end{center}
+At the largest ceiling A started 124.8 jobs on average, E started 115.9 and F started 101.8. F beat A on 9,712 of 10,000 orders and E on 110. These frequencies quantify order sensitivity in this archive. They are not independent replications or significance levels. The changing set of admitted tasks is part of the queue outcome.
+
+\page{TRANSFER TESTS}{11 \quad Selecting a role before creating a worker}
+\head{11.1 \quad A stronger serial comparison}
+Two subsequent studies asked whether choosing the next role adds value after allowing a fixed team to stop early. Both ran the production single-slot scheduler with a constrained proposal adapter. A fixed parent decides when to delegate. It can store optional read-only assignments without running a model. The selector ranks their role instructions by topical similarity to the goal and latest observation (BM25 with an adjacent-term bonus), novelty versus completed siblings and estimated tokens. No training occurs. These tests isolate a scheduling rule within the harness. They exclude autonomous decisions to delegate and cross-task memory.
+
+\head{11.2 \quad Localized maintainer edits}
+We used 53 single-line changes from eight repositories in the SWE-bench Verified test split [15,17,20]. We inspected issues and some patches before fixing eligibility. We gave the file, faulty line, local hunk and a cleaned issue prefix. Cases with the literal replacement in the issue were excluded. The score is a lexical match to the maintainer's replacement after discarding whitespace and comments. Equivalent edits may fail. We ran no repository tests and claim no SWE-bench resolution rate.
+
+A single owner sees its preceding guesses. A fixed team requests three roles in order. A serial control replays that trace. It stops if the first two guesses are valid and equal. Otherwise it uses all three. Two equal first votes cannot lose a three-vote plurality, so this replay is exact for the specified rule. The adaptive team selects up to three roles from six with the same stop. Invalid outputs have no vote. The earliest valid proposal breaks ties. Each request allows 160 output tokens.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 7. Localized edits and executable functions. Each column has its own outcome.\par}\vspace{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Policy & Edits / 106 & Calls & Functions / 98 & Calls\\
+\midrule
+Owner &13&260&39&205\\
+Fixed roles &13&318&43&210\\
+Fixed with stopping &13&274&43&204\\
+Adaptive with stopping &11&275&42&204\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Counts include both endpoints. Fixed and stopped traces share requests. Serial stopping saved 44 requests on edits and six on functions. One cannot count the two rows as independent trials.}
+
+The adaptive minus stopped difference was $-1.89$ pp, interval $[-4.72,0]$, $p=.50$. Swapping labels at repository level also gives $.50$. Only two issues had nonzero differences. Responses without a usable token sequence numbered 123 of 444 on Ministral and 35 of 409 on Qwen. The recorded hashes cannot distinguish unsupported formatting from refusals. The extractor and model jointly determine this score.
+
+\page{EXECUTABLE TRANSFER}{12 \quad Does feedback rescue the next attempt?}
+\head{12.1 \quad Shared draft and fresh test panels}
+We took 49 further exercises disjoint from the 71 screened in I, using the same release [19]. We chose the largest eligible property with at least four distinct cases and allowed longer instructions. We revealed two examples per task and reserved 238 cases in total. The same seed draft initializes all arms within each endpoint and exercise. A public success ends selection. Otherwise the owner retries, or two workers try in sequence with the best earlier draft and pass flags. The fixed control buys both calls. Its stopped variant omits the second after success. The adaptive policy ranks seven instructions. It reopens a worker that improved the public score without solving both cases. Otherwise it can choose a fresh role. Each call allows 900 output tokens. Fresh processes recheck selected programs on both panels.
+
+Of 98 seeds, 42 passed the examples and 37 passed the full audit. Among 56 failures, including one rate-limited seed, the owner recovered two, fixed roles six and adaptive roles five. Only one adaptive worker qualified for reopening and it failed to recover. The adaptive comparison with stopped fixed roles gave $-1.02$ pp $[-5.10,3.06]$, $p=1$. The difference versus the owner was $+3.06$ pp $[0,7.14]$, $p=.25$. Costs for stopped fixed and adaptive roles were 262,657 and 264,846 tokens respectively.
+
+\head{12.2 \quad Reopening versus fresh context}
+The first adaptive worker failed on 50 states spanning 34 exercises. Static validation rejected 21 proposals, including 13 imports of \code{sys}. The prompt allowed standard library use while the evaluator permitted a subset. We designed an exploratory crossed experiment after seeing these failures. Each cell bought one new call with the original role, public inputs and failure flags. Reopening also supplies the failed source. Detailed feedback adds a restriction reminder and any static rejection reason. No API session memory was restored.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 8. One-call recovery after the same 50 failures\par}\vspace{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Context and message & Admitted & Public pass & Strict & Tokens\\
+\midrule
+Fresh, generic &31&6&3&59,743\\
+Fresh, detailed &38&8&6&61,912\\
+Reopened, generic &28&0&0&80,209\\
+Reopened, detailed &41&6&5&82,221\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Averaging the other factor and eligible endpoints within exercise, detailed feedback improved admission by 22.79 pp and strict success by 12.50 pp (Holm $p=.0032$ and $.0938$ over four tests). Restoring code changed these outcomes by $-0.74$ and $-5.15$ pp (adjusted $p=1$ and $.25$). We cannot identify the separate effect of the error text and the reminder.
+
+\page{VALIDATION}{13 \quad When more accepted drafts leave delivery flat}
+\head{13.1 \quad Testing the restriction reminder on another panel}
+We next tested an explicit guide to allowed modules and operations before the first request. The 68 exercises were disjoint from Section 12 but reused from I, excluding cipher and crypto exercises. One fresh request per condition and endpoint received the task with two public examples and up to 900 output tokens. The generic condition allowed standard library use. The other added the sandbox guide. We held the evaluator fixed. The primary outcome was a metered response passing static validation, which may still fail during execution. The secondary outcome required both examples and fresh passes on every original public and reserved case.
+
+\begin{center}\small
+{\color{muted}\sffamily\footnotesize Table 9. Providing a sandbox guide before generation, 68 exercises per row\par}\vspace{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Endpoint and instructions & Admitted & Public pass & Strict & Tokens\\
+\midrule
+Ministral, generic &41&15&12&49,007\\
+Ministral, explicit &63&28&16&57,989\\
+Qwen, generic &50&38&31&61,533\\
+Qwen, explicit &52&38&27&70,918\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Static admission rose by 17.65 pp $[10.29,25.00]$, $p=.0000302$. One generic Qwen request returned HTTP 429 and scored zero. Strict success was unchanged in aggregate, $0.00$ pp $[-6.62,6.62]$, $p=1$. Opposite endpoint differences of four hits each are descriptive. A null result does not establish equivalence.
+
+\head{13.2 \quad An observable condition for net improvement}
+For two policies on the same panel, let $O_i$ count public offers and $S_i$ count offers surviving the independent audit. Define $F_i=O_i-S_i$. Then
+\[
+ S_1>S_0\quad\Longleftrightarrow\quad O_1-O_0> F_1-F_0 .
+\]
+With only the offer counts and the inclusion constraint, every integer difference in $[-O_0,O_1]$ is feasible. To realize $d$ choose $S_1=\max(d,0)$ and $S_0=\max(-d,0)$. Here offers rose from 53 to 66 while failed offers rose from 10 to 23. The 13 extra public passes produced zero net extra strict hits. A controller trained to maximize public passes alone could favor the more expensive policy.
+
+\note{Across Sections 11--13, models were fixed within trajectory and job orders were shuffled. Primary comparisons use exercise or issue sign flips with both endpoints together and two-sided tails. Intervals use 10,000 paired block resamples. Each new design followed the preceding findings. We report each test locally and make no joint superiority claim.}
