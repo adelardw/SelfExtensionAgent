@@ -65,7 +65,7 @@ class SessionControl:
         supervisor = getattr(self, 'supervisor', None)
         if supervisor and target not in {'main', '*'}:
             agent = supervisor.agents.get(target)
-            if not agent or agent['status'] in {'done', 'paused', 'interrupted', 'partial', 'error', 'retained'}:
+            if not agent or agent['status'] in {'done', 'paused', 'interrupted', 'partial', 'error', 'retained', 'released'}:
                 raise ValueError('No active recipient. Select an active agent or steer main.')
         self.revision += 1
         entry = {'id': event_id or uuid.uuid4().hex, 'text': text, 'ts': time.time(), 'target': target, 'origin': origin}

@@ -92,7 +92,7 @@ def inherit(parent, node):
 class Allocation:
     """Greedy incremental coverage under a shared node and token envelope."""
     def __init__(self, nodes, cold_tokens=1536):
-        self.history = [n for n in nodes if n.depth and n.status in {'done','partial','error','interrupted'}]
+        self.history = [n for n in nodes if n.depth and n.status in {'done','partial','error','interrupted','released'}]
         # Each token is charged to its actor once. A parent prediction includes
         # its descendants, even when they were scheduled many levels deeper.
         self.subtree = {}

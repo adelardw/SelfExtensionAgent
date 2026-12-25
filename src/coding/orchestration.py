@@ -209,6 +209,7 @@ class Orchestrator:
 
     def subtask_ledger(self,parent='main'):
         """Retain direct-child progress after the rolling tool window has moved on."""
+        from .retained import available
         children=[n for n in self.scheduler.nodes.values() if n.parent==parent]
         parent_ws=self.workspaces.get(parent) or self.readviews.get(parent) or self.ws
         items=[]
@@ -227,6 +228,9 @@ class Orchestrator:
                           'stale_parent_files':validation['stale_files'][:8],
                           'evidence_present':validation['evidence_present'],
                           'summary_status':'model_report_unverified'})
+            if (not validation['stale_files'] and validation['evidence_present']
+                    and available(self, self.scheduler.nodes[parent], child)):
+                items[-1]['followup'] = True
             if advisory:
                 items[-1]['task'] = 'Optional diagnosis. Check against the current source.'
             if self.config.get('observer', False):
@@ -855,7 +859,7 @@ class Orchestrator:
                 actions = self.supervisor.agents.get(node.id,{}).get('actions',[])
                 signal = anomaly(actions)
                 key = (node.id,len(actions),actions[-1]['evidence'] if actions else '')
-                if not signal or key in reviewed or node.status in {'done','partial','error','interrupted'}: continue
+                if not signal or key in reviewed or node.status in {'done','partial','error','interrupted','released'}: continue
                 if self.policy and (node.id in self.policy.advisers or not self.policy.budget.auxiliary_left):
                     continue
                 reviewed.add(key)
@@ -903,8 +907,15 @@ class Orchestrator:
 
     async def run_mind(self,node):
         from .budget import worker_scope
+        from .retained import retain
+        if node.status == 'released':
+            raise ValueError('Released worker cannot run')
+        node.retained = None
         with worker_scope(self.parent_reserve,node,usd=self.parent_usd):
-            return await self._run_mind(node)
+            result = await self._run_mind(node)
+        if node.status != 'partial':
+            retain(self, node)
+        return result
 
     async def _run_mind(self,node):
         from .harness import Turn,clipped

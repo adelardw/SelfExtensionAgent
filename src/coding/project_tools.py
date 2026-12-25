@@ -217,11 +217,24 @@ class ProjectTools:
             raise ValueError('Project functions require their owner in execution mode')
         if self.actor != 'main':
             node = getattr(ws,'context_owner',None)
-            if (not node or node.id != self.actor or node.advisory or action not in node.tools
+            required = {'context', 'make_tool'} if action == 'drop_tool' else {action}
+            if (not node or node.id != self.actor or node.advisory or not required <= node.tools
                 or control is None or control.execution != 'auto' or control.pause
                 or control.expired() or control.is_cancelled(node.id)):
                 raise ValueError('Unavailable worker helper')
         name = args.get('name')
+        if action == 'drop_tool':
+            if (not hitl.full_auto() or not isinstance(name, str) or name in self.carried
+                    or (control and control.execution != "auto")
+                    or name not in self.items or (control and (control.pause or control.pending
+                    or control.expired() or control.is_cancelled(self.actor)))):
+                raise ValueError('Only a current session helper can be discarded in auto mode')
+            receipt = dict(action=action, name=name, sha256=digest(self.items[name]))
+            del self.items[name]
+            self.used.discard(name)
+            self.checked.discard(name)
+            self.events.append(receipt)
+            return dict(ok=True, output='Discarded session helper '+name, project_tool=receipt)
         create = action == 'make_tool'
         if create:
             self.attempts += 1

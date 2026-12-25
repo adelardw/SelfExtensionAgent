@@ -105,35 +105,9 @@ async def execute_extra(ws, name, args):
     if name=='resume_agent':
         o=getattr(ws,'orchestrator',None)
         if o is None: raise ValueError('Cognitive orchestration is disabled')
-        node=o.scheduler.nodes.get(str(args.get('id')))
-        if node is None or node.parent!=ws.owner_id:
-            raise ValueError('Only the direct parent may resume its retained child')
-        parent=o.scheduler.nodes[ws.owner_id]
-        if node.ceiling & {'write','edit','run','accept'} and not parent.tools & {'write','edit'}:
-            raise ValueError('Resuming a writable child requires current write permission')
-        if o.control.execution=='plan' or o.control.is_cancelled(node.id):
-            raise ValueError('Cannot resume in plan mode or after cancellation')
-        if node.status not in {'partial','interrupted','error'}:
-            raise ValueError('Only an unfinished child can be resumed')
-        proposal=o.branches.proposals.get(node.id,{})
-        if proposal.get('status')=='accepted':
-            raise ValueError('Accepted work needs a new branch based on current parent source')
-        if node.id in o.control._inflight:
-            raise ValueError('Child is already running; use operator steering instead')
-        if args.get('profile'):
-            mode=str(args['profile'])
-            if not o.scheduler.profiles.contains(mode):
-                raise ValueError('Unknown profile')
-            if o.scheduler.profiles.base(mode) in {'implement','repair'} and not node.ceiling & {'edit','write'}:
-                raise ValueError('Cannot grant write authority on resume')
-            o.scheduler.switch(node.id,mode,override=False)
-        node.memory.observations.append({'parent_update':str(args.get('instructions',''))[:1000]})
-        node.status='running'
-        result=await o.run_mind(node)
-        if node.status!='partial': node.status='done'
-        o.supervisor.finish(node.id,node.status)
-        o.scheduler.persist()
-        return {'ok':True,'output':json.dumps({'id':node.id,'status':node.status,'result':result},ensure_ascii=False)}
+        from .retained import resume
+        packet = await resume(o, ws, args)
+        return {'ok':True, 'output':json.dumps(packet, ensure_ascii=False)}
     if name=='register_check':
         label,argv=str(args.get('name','')),args.get('argv')
         if not label or len(label)>80 or not isinstance(argv,list) or not argv or not all(isinstance(a,str) for a in argv):
@@ -214,6 +188,12 @@ async def execute_extra(ws, name, args):
         return {'ok': True, 'output': '\n'.join(out)[:6000] or 'no matches'}
     if name == 'context':
         from .swarm import ACTIONS, inspect_swarm, locate
+        if args.get('action') == 'drop_tool':
+            tools = getattr(ws, 'project_tools', None)
+            actor = getattr(ws, 'context_owner', None)
+            if tools is None or (actor and actor.id != 'main' and not {'context', 'make_tool'} <= actor.tools):
+                raise ValueError('Project tool management disabled')
+            return await tools.execute(ws, 'drop_tool', {'name': args.get('id')})
         if args.get('action')=='resource':
             resources=getattr(getattr(ws,'orchestrator',None),'resources',None)
             if not resources:

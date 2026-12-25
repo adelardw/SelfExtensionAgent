@@ -8,7 +8,7 @@ from pathlib import Path
 from .context import memory_items
 from .coordination import files, terms
 
-ACTIONS = ('swarm', 'find', 'open', 'follow', 'unfollow', 'locate')
+ACTIONS = ('swarm', 'find', 'open', 'follow', 'unfollow', 'locate', 'release', 'drop_tool')
 PAGE = 6
 MAX_FOLLOWS = 3
 
@@ -41,7 +41,7 @@ def watch(o, nodes):
     for n in nodes.values():
         actions = o.supervisor.agents.get(n.id, {}).get('actions', [])
         signal = anomaly(actions)
-        if signal and n.status not in {'done', 'partial', 'error', 'interrupted'}:
+        if signal and n.status not in {'done', 'partial', 'error', 'interrupted', 'released'}:
             alerts[n.id] = signal
     return alerts
 
@@ -275,6 +275,9 @@ def inspect_swarm(ws, args):
     after = args.get('after', 0)
     if type(after) is not int or after < 0:
         raise ValueError('Expected nonnegative integer after')
+    if action == 'release':
+        from .retained import release
+        return release(o, node, args.get('id'))
     if action in ('follow', 'unfollow'):
         if 'root' not in args or root == node.id:
             raise ValueError('Specify another public branch id in root')

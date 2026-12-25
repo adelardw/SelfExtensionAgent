@@ -176,6 +176,7 @@ scheduler invoked it on a particular task.
 | Mechanism | What runs today | Boundary |
 |---|---|---|
 | One model, variable team size | Solo execution, one helper or recursive groups under one budget | The scheduler uses heuristics and measured costs. The best group size is unknown. |
+| [Worker lifetime](experiments/worker_lifecycle/README.md) | Reuse a report, ask a completed read-only worker up to three follow-ups, trim its context or release it. Workers can discard private session tools. | Follow-ups require current sources and budget. Independent checks need fresh branches. Release preserves the audit trail. |
 | Per-agent reasoning and harnesses | Profile switches, bounded custom instructions, separate effort and tool selection | Different group and worker harnesses require a [reviewed catalogue](src/coding/node_harness.py) via `--node-harnesses`. A switch cannot grant new permissions. |
 | Horizontal and vertical loops | Peer findings, cross-branch subscriptions, parent handoffs, returns to the root and branch continuation | The parent tree persists. The [edge policy](src/harness/edge_lattice.py) chooses among allowed diagnostic channels for a repair. Arbitrary graph rewrites remain an open problem. |
 | Human intervention and routing | [Thread chat](src/coding/thread_chat.py) and the [semantic router](src/coding/semantic_router.py) handle questions, corrections, branch targeting and queued requests | The optional [task router](src/coding/task_router.py) serves a local JSONL queue with separate project sessions. It runs while its process is active. |
@@ -322,7 +323,7 @@ tests. The command execution tests need a working system sandbox.
 ```sh
 .venv/bin/python -m pytest -q tests/test_workflows.py tests/test_node_harness.py \
   tests/test_swarm_transfer.py tests/test_semantic_router.py tests/test_joint_swarm.py \
-  tests/test_contrast.py tests/test_contrast_repair.py
+  tests/test_contrast.py tests/test_contrast_repair.py tests/test_retained_workers.py
 ```
 
 ## Other entry points

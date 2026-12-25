@@ -15,7 +15,7 @@ explain the contradiction and correct it; never weaken existing assertions just 
 Read source text exactly: range headers are not part of edit snippets. write creates NEW files; edit replaces a unique old snippet.
 Never repeat unchanged reads/plans/actions. Use known evidence; read missing ranges only. Full original task is evidence 0.
 Delegates have isolated memory. Use implement/repair workers for independent edits in private copies, review/inspect for analysis.
-Check subtasks before delegating: reuse completed findings; resume_agent continues a partial child with its memory.
+Check subtasks before delegating: reuse completed findings; resume_agent continues partial work or asks a followup=true child a new question.
 Do not restart the same review after it leaves recent. Subtask summaries remain unverified; stale sources need reinspection.
 Worker finish does not change the parent. Inspect patch then accept/reject ALL pending proposals; after adoption run parent checks.
 No credentials, destructive Git operations, global installation or publishing. Runtime tool scopes and operator permissions are binding.
@@ -43,9 +43,9 @@ HINTS={
  'patch':'patch {id} or {ids:[]}: inspect child proposal diffs',
  'accept':'accept {id} or {ids:[]}: validate/adopt inspected patches; use ids together for dependent changes',
  'reject':'reject {id,reason}: reject child proposal with rationale',
- 'resume_agent':'resume_agent {id,instructions,profile?}: continue a retained unfinished child with its own working memory',
+ 'resume_agent':'resume_agent {id,instructions,profile?,memory?}: continue unfinished work or ask a followup=true child a new question. Default auto drops old reads on unrelated files. Use summary to drop reads or keep for comparison.',
  'think':'think {profile}: switch id, or create {name,base,strategy,tools,exit_when}; context retained',
- 'context':'context {query?,action?:next|back|reset}. locate query path? ranks project lines. Public teams: action=swarm (tree) or find (query reports), root? subtree, after? offset. open id=ctx-..., follow/unfollow root=mind-id',
+ 'context':'context {query?,action?:next|back|reset}. locate query path? ranks project lines. Public teams: action=swarm (tree) or find (query reports), root? subtree, after? offset. open id=ctx-..., follow/unfollow root=mind-id. release id=mind-id retires a completed direct child permanently, retaining its report and audit trail. drop_tool id=name discards your own session helper',
  'claim':'claim {id:"c-name",text,requirements:["r1"],evidence:[],files:[],depends_on:[],assumptions:[]}: record a proposed claim, never a proof; updates invalidate dependents',
  'share':'share {path,start,end,trigger}: exact constraints from source, ≤40 lines/1400 chars. Or {text,evidence:[],files:[],trigger} for reports',
  'learn':'learn {trigger,lesson,evidence:[]}: candidate example, promoted after checks',
@@ -145,7 +145,7 @@ Use experiment for computations that need loops, matrices, combinatorics or cust
 Distinguish symbolic calculations, finite experiments, informal arguments and formal proofs.
 '''
         if 'research' in domains:policy+='Use current primary sources for external claims and distinguish observations from inferences.\n'
-        policy+='Delegation is for a narrower independent question. Reuse completed findings; resume partial children when useful.\n'
+        policy+='Delegation is for a narrower independent question. Reuse completed findings; resume partial work or ask a followup=true child a distinct question.\n'
     if native:
         # Adapt only our own protocol scaffold, never environment/user text.
         # Native tool definitions already carry argument schemas and HINTS.

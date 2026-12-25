@@ -96,6 +96,8 @@ class Mind:
     initial_mode: str = ''
     advisory: bool = False
     binding: object = None
+    retained: dict | None = None
+    questions: list[str] = field(default_factory=list)
 
     @property
     def tools(self):
@@ -138,7 +140,8 @@ class MindScheduler:
         report=self.report()
         for item in report:
             node=self.nodes[item['id']]
-            item['runtime']={'inbox':node.inbox,'checks_for_returns':node.checks_for_returns,'own_evidence':node.own_evidence,
+            item['runtime']={'retained':node.retained, 'questions':node.questions,
+                'inbox':node.inbox,'checks_for_returns':node.checks_for_returns,'own_evidence':node.own_evidence,
                 'initial_mode':node.initial_mode,'following':node.following,
                 'observed':node.observed,'ceiling':sorted(node.ceiling),'selection':sorted(node.selection) if node.selection is not None else None,
                 'advisory':node.advisory,'override':node.override,'files':node.memory.files,'needs_followup':node.needs_followup}
@@ -170,6 +173,8 @@ class MindScheduler:
             node.tokens = item.get('tokens',0)
             node.initial_mode = runtime.get('initial_mode',node.mode)
             node.observed = runtime.get('observed',False)
+            node.retained = runtime.get('retained')
+            node.questions = runtime.get('questions', [])
             node.own_evidence = runtime.get('own_evidence',[])
             node.checks_for_returns = runtime.get('checks_for_returns',{})
             node.inbox = runtime.get('inbox',{})
@@ -185,7 +190,7 @@ class MindScheduler:
                     node.status = 'interrupted'
                     self.nodes[parent].needs_followup = True
                 self.supervisor.register(mid,node.mode,node.task)
-                self.supervisor.agents[mid].update(parent=parent,depth=node.depth,status='retained')
+                self.supervisor.agents[mid].update(parent=parent,depth=node.depth,status='released' if node.status=='released' else 'retained')
                 if mid.startswith('mind-') and mid[5:].isdigit(): self.counter=max(self.counter,int(mid[5:]))
 
     @property
@@ -204,6 +209,8 @@ class MindScheduler:
 
     def create(self, parent, branch, *, save=True):
         ancestor = self.nodes[parent]
+        if ancestor.status == 'released':
+            raise ValueError('Released branch cannot delegate')
         if not ancestor.binding.width:
             raise ValueError('This harness cannot delegate')
         if 1+self.created >= int(self.config.get('max_nodes', 12)):
@@ -242,6 +249,8 @@ class MindScheduler:
         if any(rule not in RULES for rule in rules):
             raise ValueError('unknown cognitive rule')
         node = self.nodes[mid]
+        if node.status == 'released':
+            raise ValueError('Released worker cannot switch profiles')
         if mode == 'auto':
             node.override = False
             node.generation += 1
@@ -261,6 +270,8 @@ class MindScheduler:
                 '\n'+' '.join(RULES[r] for r in node.rules)+self.harnesses.instructions(node))
 
     async def call(self, node, factory):
+        if node.status == 'released':
+            raise ValueError('Released worker cannot run')
         # Slot covers one generation, never waiting for descendants (no recursive deadlock).
         async with self.slots:
             node.status = 'thinking'

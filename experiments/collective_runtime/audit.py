@@ -51,6 +51,8 @@ def evolution_version(hashes):
 
 
 def undo(hashes, name):
+    if name == "release_replay/limit":
+        hashes = undo(hashes, "worker_lifecycle")
     if name == "release_replay/branch":
         hashes = undo(hashes, "release_replay/limit")
     if name == "release_replay":
