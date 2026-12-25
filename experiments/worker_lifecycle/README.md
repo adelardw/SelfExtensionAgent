@@ -8,7 +8,7 @@ a fresh inspection. These choices matter when only one model slot is available.
 
 | State | Action available to the direct parent |
 |---|---|
-| Proposed | Compare assignments before allocating a node. A deferred assignment is returned to the parent. There is no durable backlog of uncreated workers. |
+| Proposed | Compare assignments before allocating a node. A deferred assignment is returned to the parent. The [optional queue](../potential_workers/README.md) can retain read-only alternatives across checkpoints. |
 | Active | Wait for a result or steer the running branch. A second concurrent resume is rejected. |
 | Interrupted, partial or failed | Continue unfinished work within the existing authority and budget. |
 | Completed | Use the report. An eligible worker is marked `followup` in the subtask ledger. Its completed descendants remain separate workers. |

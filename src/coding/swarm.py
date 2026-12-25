@@ -8,7 +8,7 @@ from pathlib import Path
 from .context import memory_items
 from .coordination import files, terms
 
-ACTIONS = ('swarm', 'find', 'open', 'follow', 'unfollow', 'locate', 'release', 'drop_tool')
+ACTIONS = ('swarm', 'find', 'open', 'follow', 'unfollow', 'locate', 'release', 'drop_tool', 'archive', 'forget')
 PAGE = 6
 MAX_FOLLOWS = 3
 
@@ -275,6 +275,9 @@ def inspect_swarm(ws, args):
     after = args.get('after', 0)
     if type(after) is not int or after < 0:
         raise ValueError('Expected nonnegative integer after')
+    if action in ('archive','forget'):
+        from .worker_archive import shrink
+        return shrink(o,node,args.get('id'),action)
     if action == 'release':
         from .retained import release
         return release(o, node, args.get('id'))

@@ -54,7 +54,7 @@ def retain(owner, node):
         return
 
 
-def available(owner, parent, node):
+def available(owner, parent, node, *, require_budget=True):
     saved = node.retained
     workspace = (
         owner.workspaces.get(parent.id) or owner.readviews.get(parent.id) or owner.ws
@@ -79,11 +79,16 @@ def available(owner, parent, node):
     ):
         return False
     budget = getattr(owner.harness, "token_budget", None)
-    if budget and (
-        (budget.call_limit and budget.auxiliary_left == 0)
-        or budget.packet()["remaining"] <= max(owner.parent_reserve, budget.token_floor)
-        or budget.usd + budget.pending_usd + max(owner.parent_usd, budget.usd_floor)
-        >= budget.usd_limit
+    if (
+        require_budget
+        and budget
+        and (
+            (budget.call_limit and budget.auxiliary_left == 0)
+            or budget.packet()["remaining"]
+            <= max(owner.parent_reserve, budget.token_floor)
+            or budget.usd + budget.pending_usd + max(owner.parent_usd, budget.usd_floor)
+            >= budget.usd_limit
+        )
     ):
         return False
     return evidence_valid(owner.ws, saved)
@@ -113,16 +118,32 @@ def reopen(owner, parent, node, args, ws):
     ):
         raise ValueError("Reuse the existing result for this question")
     strategy = args.get("memory", "auto")
-    if strategy not in ("auto", "summary", "keep"):
-        raise ValueError("Expected auto, summary or keep")
+    if strategy not in ("auto", "summary", "keep", "focused"):
+        raise ValueError("Expected auto, summary, keep or focused")
     targets = files(text)
+    if strategy == "focused" and not targets:
+        raise ValueError("Name the files to keep")
     if strategy == "auto":
         unrelated = (
             targets
-            and node.memory.reads
-            and not conflicts_with(targets, node.memory.reads.keys())
+            and (node.memory.reads or node.archive)
+            and not conflicts_with(
+                targets, node.memory.files.keys() | node.memory.reads.keys()
+            )
         )
         strategy = "summary" if unrelated else "keep"
+    from .worker_archive import discard, load
+
+    if node.archive:
+        if strategy in {"keep", "focused"}:
+            node.memory.reads = load(owner, node)
+        discard(owner, node)
+    from .potential import clear
+
+    clear(node)
+    if strategy == "focused":
+        node.memory.reads = {k: v for k, v in node.memory.reads.items() if k in targets}
+        node.memory.observations.clear()
     if strategy == "summary":
         node.memory.reads.clear()
         node.memory.observations.clear()
@@ -256,6 +277,11 @@ def release(owner, parent, child_id):
         raise ValueError(
             "Resolve dependencies and active work before releasing a worker"
         )
+    from .potential import clear
+    from .worker_archive import discard
+
+    discard(owner, child)
+    clear(child)
     memory = child.memory
     child.memory = WorkingMemory(
         summary=memory.summary[:400],

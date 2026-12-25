@@ -53,7 +53,7 @@ def parameters(name, *, channels=False, resources=False):
         'web':({'query':STRING},['query']),
         'fetch':({'url':STRING,'find':STRING},['url']),
         'resume_agent':({'id':STRING,'instructions':STRING,'profile':STRING,
-                         'memory':{'type':'string','enum':['auto','summary','keep']}},['id']),
+                         'memory':{'type':'string','enum':['auto','summary','keep','focused']}},['id']),
         'context':({'action':{'type':'string','enum':['next','back','reset','query','note','revise','withdraw','notes','resource',*ACTIONS]},'query':STRING,
                     'root':STRING,'after':INTEGER,'id':STRING,'path':STRING,
                     'text':STRING,'kind':STRING,'audience':STRING,'version':INTEGER,'evidence':STRINGS,'files':STRINGS,

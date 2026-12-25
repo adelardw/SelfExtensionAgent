@@ -19,7 +19,7 @@ from .request import ContextExhausted
 from .swarm import anomaly, dependencies, exchange, visible, rollup
 
 
-def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions=(),answer_keys=(),answer_fields=None,blocked_calls=(),registered_checks=None, worker=False, harnesses=()):
+def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions=(),answer_keys=(),answer_fields=None,blocked_calls=(),registered_checks=None, worker=False, harnesses=(), potential=False):
     from .progress import call_signature
     tools=frozenset(tools)
     blocked_actions=frozenset(blocked_actions)
@@ -33,6 +33,8 @@ def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions
             if (self.action in blocked_actions or self.action=='delegate' and not can_delegate
                     or self.action=='plan' and not can_plan):
                 raise ValueError('Action is not available this step: '+self.action)
+            if getattr(self,'schedule','now') != 'now' and (not potential or self.action!='delegate'):
+                raise ValueError('Optional scheduling unavailable')
             if getattr(self,'subswarm','inherit') != 'inherit' and (self.action!='delegate' or self.subswarm not in harnesses):
                 raise ValueError('Unknown or unavailable subswarm harness')
             if any(b.harness!='inherit' and b.harness not in harnesses for b in getattr(self,"branches",())):
@@ -65,6 +67,8 @@ def scoped_schema(base, tools, can_delegate=True, can_plan=True, blocked_actions
                 if action == 'delegate':
                     if not can_delegate:
                         continue
+                    if potential:
+                        branch['properties']['schedule']={'type':'string','enum':['now','queue','select','clear','locate']}
                     from .harness import Assignment
                     item=Assignment.model_json_schema()
                     if harnesses:
@@ -207,7 +211,7 @@ class Orchestrator:
             usage['cost_estimated']=usage.get('cost_estimated',False) or extra.get('cost_estimated',False)
         return usage
 
-    def subtask_ledger(self,parent='main'):
+    def subtask_ledger(self,parent='main', *, include_optional=True):
         """Retain direct-child progress after the rolling tool window has moved on."""
         from .retained import available
         children=[n for n in self.scheduler.nodes.values() if n.parent==parent]
@@ -231,6 +235,8 @@ class Orchestrator:
             if (not validation['stale_files'] and validation['evidence_present']
                     and available(self, self.scheduler.nodes[parent], child)):
                 items[-1]['followup'] = True
+                if child.archive:
+                    items[-1]['archived'] = True
             if advisory:
                 items[-1]['task'] = 'Optional diagnosis. Check against the current source.'
             if self.config.get('observer', False):
@@ -238,7 +244,13 @@ class Orchestrator:
                 state = rollup(self, group)
                 if state['size'] > 1 or state['alerts']:
                     items[-1]['swarm'] = state
-        return {'items':items[::-1],'older_omitted':max(0,len(children)-len(items))}
+        ledger = {'items':items[::-1],'older_omitted':max(0,len(children)-len(items))}
+        if include_optional and self.config.get('potential_workers') and parent in self.scheduler.nodes:
+            from .potential import preview
+            options = preview(self,self.scheduler.nodes[parent])
+            if options:
+                ledger['optional'] = options
+        return ledger
 
     async def verified_candidates(self, task, initial, strategies, propose, verify, *, parent='main', retries=2):
         """Developer API for bounded, independently checked artifacts.
@@ -475,6 +487,9 @@ class Orchestrator:
             raise ValueError('Missing delegation objective')
         branches = [Branch(mode=b.mode,task=b.task.strip(),tools=[],context=b.context,
                            subswarm=turn.subswarm,harness=b.harness) for b in turn.branches]
+        if getattr(turn,'schedule','now') != 'now':
+            from .potential import dispatch
+            return await dispatch(self,node,turn,branches)
         if turn.subswarm!='inherit' and not branches:
             branches=[Branch(mode={'explore':'inspect','reviewer':'review'}.get(turn.role,turn.role),
                              task=turn.task.strip(),tools=[],subswarm=turn.subswarm)]
@@ -692,7 +707,7 @@ class Orchestrator:
                 packet['returns'] = list(node.inbox.values())
                 parents = {item['parent'] for item in node.inbox.values() if item['parent'] != node.id}
                 if parents:
-                    packet['returned_subtasks'] = {mid:self.subtask_ledger(mid) for mid in sorted(parents)}
+                    packet['returned_subtasks'] = {mid:self.subtask_ledger(mid,include_optional=False) for mid in sorted(parents)}
                 sender=next(iter(node.inbox))
                 packet['delegation_recovery'] = ('Treat returns as unverified questions. Resolve each by resuming '
                     'a direct child to completion or by fresh observation. Use read {path,resolves:"'+sender+
@@ -1050,6 +1065,7 @@ class Orchestrator:
             delivered=[]
             schema=scoped_schema(base_schema,offered,can_delegate,worker=not advisory,
                                  harnesses=self.scheduler.harnesses.options(node),
+                                 potential=bool(self.config.get('potential_workers')) and not advisory,
                                  can_plan=not advisory and (not memory.plan or (failures>0 and evidence_epoch!=last_plan_epoch)
                                      or steering_revision!=last_plan_steering),
                                  blocked_actions=frontier.actions|({'finish'} if node.needs_followup else set()),

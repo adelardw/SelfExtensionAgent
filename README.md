@@ -177,6 +177,7 @@ scheduler invoked it on a particular task.
 |---|---|---|
 | One model, variable team size | Solo execution, one helper or recursive groups under one budget | The scheduler uses heuristics and measured costs. The best group size is unknown. |
 | [Worker lifetime](experiments/worker_lifecycle/README.md) | Reuse a report, ask a completed read-only worker up to three follow-ups, trim its context or release it. Workers can discard private session tools. | Follow-ups require current sources and budget. Independent checks need fresh branches. Release preserves the audit trail. |
+| [Optional workers](experiments/potential_workers/README.md) | Keep up to 1,000 read-only questions across checkpoints, rank them before dispatch and run one affordable inspection. Archive, narrow or forget prior reads independently. | A one-slot replay ties FIFO with early stopping. On two Python snapshots, first-file hits rise from 167 to 176 out of 518 against BM25. Repair gains remain untested. |
 | Per-agent reasoning and harnesses | Profile switches, bounded custom instructions, separate effort and tool selection | Different group and worker harnesses require a [reviewed catalogue](src/coding/node_harness.py) via `--node-harnesses`. A switch cannot grant new permissions. |
 | Horizontal and vertical loops | Peer findings, cross-branch subscriptions, parent handoffs, returns to the root and branch continuation | The parent tree persists. The [edge policy](src/harness/edge_lattice.py) chooses among allowed diagnostic channels for a repair. Arbitrary graph rewrites remain an open problem. |
 | Human intervention and routing | [Thread chat](src/coding/thread_chat.py) and the [semantic router](src/coding/semantic_router.py) handle questions, corrections, branch targeting and queued requests | The optional [task router](src/coding/task_router.py) serves a local JSONL queue with separate project sessions. It runs while its process is active. |
@@ -257,6 +258,10 @@ uncertain. Five interrupted assignments count as failures.
 [Study I and limitations](experiments/contrast_fork/README.md) ·
 [Component comparisons](experiments/contrast/results.md) ·
 [Where a better selector could help](experiments/contrast/availability.json)
+
+A [post hoc comparison with all five controls](experiments/potential_workers/README.md#what-the-experiments-measure)
+finds no consistent advantage over simpler teams. The archived trials predate
+the optional worker scheduler. Its file-ranking results measure search only.
 
 **Earlier paired policy.** Each arm starts from the same rejected program for a given problem and model.
 **Single** lets the owner retry. **Relay** admits a feasible pair, runs the

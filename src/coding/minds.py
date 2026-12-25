@@ -96,6 +96,10 @@ class Mind:
     initial_mode: str = ''
     advisory: bool = False
     binding: object = None
+    potential: dict = field(default_factory=dict)
+    potential_epoch: str = ''
+    selecting: bool = False
+    archive: str = ''
     retained: dict | None = None
     questions: list[str] = field(default_factory=list)
 
@@ -140,7 +144,8 @@ class MindScheduler:
         report=self.report()
         for item in report:
             node=self.nodes[item['id']]
-            item['runtime']={'retained':node.retained, 'questions':node.questions,
+            item['runtime']={'potential':node.potential,'potential_epoch':node.potential_epoch,
+                'archive':node.archive,'retained':node.retained, 'questions':node.questions,
                 'inbox':node.inbox,'checks_for_returns':node.checks_for_returns,'own_evidence':node.own_evidence,
                 'initial_mode':node.initial_mode,'following':node.following,
                 'observed':node.observed,'ceiling':sorted(node.ceiling),'selection':sorted(node.selection) if node.selection is not None else None,
@@ -152,6 +157,8 @@ class MindScheduler:
         if not path.exists(): return
         try: items=json.loads(path.read_text())
         except (ValueError,OSError): return
+        from .potential import LIMIT, restore
+        pending_count = 0
         for item in sorted(items,key=lambda x:x.get('depth',0)):
             mid,parent=item['id'],item['parent']
             if mid!='main' and parent not in self.nodes: continue
@@ -173,6 +180,12 @@ class MindScheduler:
             node.tokens = item.get('tokens',0)
             node.initial_mode = runtime.get('initial_mode',node.mode)
             node.observed = runtime.get('observed',False)
+            node.potential = restore(runtime.get('potential'))
+            pending_count += len(node.potential)
+            if pending_count > LIMIT:
+                raise ValueError('Candidate limit exceeded')
+            node.potential_epoch = runtime.get('potential_epoch','')
+            node.archive = runtime.get('archive','')
             node.retained = runtime.get('retained')
             node.questions = runtime.get('questions', [])
             node.own_evidence = runtime.get('own_evidence',[])

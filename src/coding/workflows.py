@@ -90,6 +90,7 @@ def automatic_swarm(config):
             options.setdefault('result_memory', True)
             policy = dict(orchestration)
             policy.setdefault('channels', True)
+            policy.setdefault('potential_workers', True)
             policy.setdefault('worker_tools', options['project_tools'] != 'off')
             options['orchestration'] = policy
     return options

@@ -40,6 +40,7 @@ class Turn(BaseModel):
     args: dict = Field(default_factory=dict)
     return_to: Literal['parent','root'] | None = None
     subswarm: str = Field(default='inherit',max_length=32)
+    schedule: Literal['now','queue','select','clear','locate'] = 'now'
     branches: list[Assignment] = Field(default_factory=list, max_length=64)
     role: str = Field(default='explore', max_length=48)
     task: str = Field(default="", max_length=3000)
@@ -1377,6 +1378,7 @@ class CodingHarness:
                               orchestration.delegation_ready(main_mind))
                 turn_schema = scoped_schema(turn_schema, offered,can_delegate,
                                             harnesses=orchestration.scheduler.harnesses.options(main_mind),
+                                            potential=bool(orchestration.config.get('potential_workers')),
                                             can_plan=not plan or (phase in {'plan','repair'} and evidence_version!=last_plan_evidence),
                                             blocked_actions=frontier.actions|({'finish'} if completion_blockers or main_mind.needs_followup else set()),
                                             answer_keys=delivery_keys,answer_fields=delivery_shapes,
@@ -2331,14 +2333,15 @@ class CodingHarness:
                 break
             elif turn.action == "delegate":
                 if (delegates >= group_limit or not turn.task.strip() or execution == 'plan'
-                        or (turn.branches and not orchestration)):
+                        or ((turn.branches or turn.schedule!='now') and not orchestration)):
                     recent.append({"error": "delegation unavailable; continue directly"})
                     continue
                 if orchestration and not orchestration.delegation_ready(main_mind):
                     recent.append({'error':'Delegation needs direct evidence first.',
                                    'delegation_gate':orchestration.delegation_status(main_mind)})
                     continue
-                delegates += 1
+                if turn.schedule not in {'queue','clear'}:
+                    delegates += 1
                 if orchestration:
                     try:
                         result = await orchestration.dispatch(turn)

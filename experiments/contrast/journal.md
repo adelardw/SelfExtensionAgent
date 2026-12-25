@@ -14,6 +14,15 @@ The intended audience studies empirical software engineering, test selection and
 - [The selection bound](Delivery.lean) constrains claims about the value of improving the final selector. The [ledger analysis](availability.json) is post hoc and separate from the primary comparison.
 - A comparison with a third-party production agent on unfamiliar repositories remains outside the evidence. No human adjudication of task ambiguity, signed independent reproduction, permanent data deposit or venue decision is available.
 
+### Subsequent sensitivity analysis
+
+The [additional comparisons](../potential_workers/controls.json) reuse the same
+Study I exercises. The designated primary comparison remains F versus A.
+Treating all five contrasts against F as one exploratory family gives a
+Holm-adjusted p of 0.078125 for F versus A. B, C and E each delivered two more
+strict repairs than F in raw counts. The later optional worker scheduler has
+only been evaluated in separate scheduling and retrieval experiments.
+
 ## Scope of a defensible submission
 
 The analytical result concerns finite panels under a fixed order. The empirical contribution is a linked series that distinguishes ordering, admission, actual receipt and strictly verified repair. The agent comparisons are conditional on a specific first failure. The project replay is an oracle analysis. No experiment supports general superiority on repository-scale engineering or arbitrary models.

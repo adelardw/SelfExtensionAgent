@@ -139,6 +139,8 @@ class ProjectTools:
         self.checked = set()
         self.events = []
         self.attempts = 0
+        self.testing = set()
+        self.proposed = set()
         if mode == 'project':
             if not hasattr(os, 'O_NOFOLLOW') or not hasattr(os, 'O_DIRECTORY'):
                 raise ValueError('Persistent project functions require safe directory descriptors')
@@ -207,6 +209,8 @@ class ProjectTools:
     def catalog(self):
         return [{'name': name, 'description': spec['description'], 'id': digest(spec)[:12],
                  'input_type': type(json.loads(spec['tests'])[0][0]).__name__,
+                 'state': 'reusable' if name in self.carried or name in self.checked else
+                          'exercised' if name in self.used else 'example_checked',
                  'origin': 'project' if name in self.carried else 'current'}
                 for name, spec in sorted(self.items.items())]
 
@@ -223,6 +227,8 @@ class ProjectTools:
                 or control.expired() or control.is_cancelled(node.id)):
                 raise ValueError('Unavailable worker helper')
         name = args.get('name')
+        if isinstance(name,str) and (name in self.testing or name in self.proposed):
+            raise ValueError('Helper is undergoing validation')
         if action == 'drop_tool':
             if (not hitl.full_auto() or not isinstance(name, str) or name in self.carried
                     or (control and control.execution != "auto")
@@ -261,9 +267,28 @@ class ProjectTools:
                 raise ValueError('This example was already checked. Supply a fresh input.')
             inputs = [x for x, _ in tests] + [value]
         key = digest(spec)
-        if not hitl.full_auto() and not await hitl.confirm(f'coding.{action} {name} {key[:12]} in isolated JS'):
-            return {'ok': False, 'denied': True, 'output': 'Project tool denied'}
-        results = await _run(spec['code'], inputs)
+        self.proposed.add(name)
+        try:
+            if not hitl.full_auto() and not await hitl.confirm(f'coding.{action} {name} {key[:12]} in isolated JS'):
+                return {'ok': False, 'denied': True, 'output': 'Project tool denied'}
+        finally:
+            self.proposed.discard(name)
+        if hitl.is_plan() or (control and (control.execution == 'plan' or control.pause
+                or control.expired() or control.is_cancelled(self.actor))):
+            raise ValueError('Helper interrupted before validation')
+        if name in self.testing or (create and (name in self.items or
+                len(self.items) + len(self.testing - self.items.keys()) >= LIMIT)):
+            raise ValueError('Helper unavailable or capacity exhausted')
+        if not create and self.items.get(name) is not spec:
+            raise ValueError('Helper changed before validation')
+        self.testing.add(name)
+        try:
+            results = await _run(spec['code'], inputs)
+        finally:
+            self.testing.discard(name)
+        if (hitl.is_plan() or (control and (control.execution == 'plan' or control.pause
+                or control.expired() or control.is_cancelled(self.actor)))):
+            raise ValueError('Helper interrupted during validation')
         guard_text(encode(results))
         for i, (_, expected) in enumerate(tests * (2 if create else 1)):
             if encode(results[i]) != encode(expected):

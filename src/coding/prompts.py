@@ -43,9 +43,9 @@ HINTS={
  'patch':'patch {id} or {ids:[]}: inspect child proposal diffs',
  'accept':'accept {id} or {ids:[]}: validate/adopt inspected patches; use ids together for dependent changes',
  'reject':'reject {id,reason}: reject child proposal with rationale',
- 'resume_agent':'resume_agent {id,instructions,profile?,memory?}: continue unfinished work or ask a followup=true child a new question. Default auto drops old reads on unrelated files. Use summary to drop reads or keep for comparison.',
+ 'resume_agent':'resume_agent {id,instructions,profile?,memory?}: continue unfinished work or ask a followup=true child a new question. Default auto drops old reads on unrelated files. Use focused for exact named files, summary to drop reads, keep for comparison.',
  'think':'think {profile}: switch id, or create {name,base,strategy,tools,exit_when}; context retained',
- 'context':'context {query?,action?:next|back|reset}. locate query path? ranks project lines. Public teams: action=swarm (tree) or find (query reports), root? subtree, after? offset. open id=ctx-..., follow/unfollow root=mind-id. release id=mind-id retires a completed direct child permanently, retaining its report and audit trail. drop_tool id=name discards your own session helper',
+ 'context':'context {query?,action?:next|back|reset}. locate query path? ranks project lines. Public teams: action=swarm (tree) or find (query reports), root? subtree, after? offset. open id=ctx-..., follow/unfollow root=mind-id. archive/forget id=mind-id offloads/drops prior reads. release id=mind-id retires a completed direct child permanently, retaining its report and audit trail. drop_tool id=name discards your own session helper',
  'claim':'claim {id:"c-name",text,requirements:["r1"],evidence:[],files:[],depends_on:[],assumptions:[]}: record a proposed claim, never a proof; updates invalidate dependents',
  'share':'share {path,start,end,trigger}: exact constraints from source, ≤40 lines/1400 chars. Or {text,evidence:[],files:[],trigger} for reports',
  'learn':'learn {trigger,lesson,evidence:[]}: candidate example, promoted after checks',
@@ -95,6 +95,10 @@ def action_policy(schema,native=False):
                'Prefer parallel plans or analyses and one integrator. Split edits only on disjoint files '
                'with can_assign_edits and role=implement. Keep coupled or small work inline. '
                'Check all results including deferred work.')
+        if any('schedule' in b['properties'] for b in schema.model_json_schema()['oneOf']):
+            text+=(' Required branches run now. Optional read-only hypotheses only: schedule=queue stores branches, '
+                   'select runs one ranked option, clear drops options. locate ranks Python files for task and delegates one inspection. '
+                   'See subtasks.optional. Unstarted options are not evidence.')
     elif 'delegate' not in actions: text+=' No new delegation is available yet: check delegation_gate, gather direct evidence and continue with available tools.'
     if 'finish' not in actions: text+=' Completion is currently blocked: satisfy completion_blockers or obtain new evidence before another finish proposal.'
     for branch in schema.model_json_schema()['oneOf']:

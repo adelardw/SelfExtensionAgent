@@ -175,6 +175,8 @@ class ActionFrontier:
         value=(turn.tool,turn.args) if turn.action=='tool' else turn.summary if turn.action=='finish' else turn.task if turn.action=='delegate' else 'plan'
         if turn.action=='delegate' and getattr(turn,'branches',None):
             value=(turn.role,turn.task,[b.model_dump() for b in turn.branches])
+        if turn.action=='delegate' and getattr(turn,'schedule','now')!='now':
+            value=(turn.schedule,value)
         key=json.dumps([turn.action,value],sort_keys=True,ensure_ascii=False)
         self.counts[key]+=1
         if self.counts[key]>=2:
